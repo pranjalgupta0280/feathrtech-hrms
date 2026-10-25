@@ -1,0 +1,284 @@
+================================================================================
+FEATHRTECH MOBILE APP (PMS & HRMS) - SYSTEM ARCHITECTURE & FLOWCHARTS
+Tech Stack: React Native (Frontend) + NestJS & PostgreSQL (Backend)
+================================================================================
+
+1. SYSTEM CONTEXT ARCHITECTURE
+--------------------------------------------------------------------------------
+
++------------------------------------------------------------------------------+
+|                     REACT NATIVE MOBILE APP (iOS / Android)                  |
+|  - UI State: TanStack Query (Server State) + Zustand/MMKV (Client/Offline)   |
+|  - Smooth Lists: @shopify/flash-list (Zero-jank recycling)                   |
+|  - Smooth Gestures: react-native-gesture-handler + react-native-reanimated    |
+|  - Offline Action Queue: MMKV persistence + auto-replay sync on reconnect    |
++------------------------------------------------------------------------------+
+                                      |
+                           HTTPS REST / WebSocket
+                                      |
++------------------------------------------------------------------------------+
+|                          NESTJS BACKEND API                                  |
+|  - Auth & RBAC Guard: JWT + Biometric confirmation + Role Permissions        |
+|  - Core Modules: Leave, Approvals, Calendar, Tasks, Projects, Admin, Notifs  |
+|  - Queue Workers: BullMQ (Redis) for SLA Escalations, Reminders, Imports     |
+|  - Transactional Engine: ACID balance ledger updates                         |
++------------------------------------------------------------------------------+
+                         |                           |
+                         v                           v
++-----------------------------------+     +------------------------------------+
+|       POSTGRESQL DATABASE         |     |       REDIS / BULLMQ QUEUE         |
+|  - Relational schema with index   |     |  - 48h Escalation delayed jobs     |
+|  - Balance ledger check locks     |     |  - Nightly leave lapse / reminders |
+|  - Audit logging table            |     |  - Bulk async file imports         |
++-----------------------------------+     +------------------------------------+
+
+
+================================================================================
+2. LEAVE MANAGEMENT & APPROVAL ENGINE
+================================================================================
+
+2.1 LEAVE APPLICATION & VALIDATION PIPELINE FLOWCHART
+--------------------------------------------------------------------------------
+[User initiates Apply Leave]
+            |
+            v
+[Step 1: Check Eligibility] ----(Not Eligible)----> [Show Greyed Out with Reason]
+            | (Eligible)
+            v
+[Step 2: Select Date Range & Halves]
+            |
+            v
+[Step 3: Run Validation Pipeline]
+    +---> Check 1: Attendance Conflict (Already attended full day?) ---> [Fail: Error]
+    +---> Check 2: Overlap Check (Existing approved/pending leave?)  ---> [Fail: Error]
+    +---> Check 3: Notice Period Check (e.g. EL requires 7 days)    ---> [Fail: Error]
+    +---> Check 4: Backdating Window (e.g. SL max 7 days back)     ---> [Fail: Error]
+    +---> Check 5: Sandwich Rule Check (Include weekend/holidays?) ---> [Auto recalculate days]
+    +---> Check 6: Document Upload Required (e.g. SL > 2 days)     ---> [Prompt File Upload]
+    +---> Check 7: Combined Leave Check (e.g. CL not with EL)      ---> [Fail: Error]
+    +---> Check 8: Balance Check (Requested <= Leaves Left?)
+              |
+              +---(No)--> [Is LOP (Loss of Pay) allowed?]
+              |                  |
+              |                  +---(Yes)--> [User Accepts LOP Prompt?]
+              |                  |                  |--(Yes)--> [Proceed]
+              |                  |                  |--(No)----> [Cancel]
+              |                  +---(No)----> [Reject Submission]
+              v (Pass)
+[Step 4: Database Transaction]
+    - Hold requested days in Balance Ledger as PENDING
+    - Deduct available "Leaves Left"
+    - Insert Leave Request record (Status: PENDING_L1)
+    - Schedule SLA escalation job in BullMQ (e.g. 48 hours)
+    - Dispatch push notification to Approver
+
+
+2.2 LEAVE APPROVAL & SLA ESCALATION FLOWCHART
+--------------------------------------------------------------------------------
+                 [Leave Request: PENDING_L1]
+                              |
+       +----------------------+----------------------+
+       |                      |                      |
+ (Approver Acts)       (48h SLA Timeout)      (Employee Acts)
+       |                      |                      |
+       |                      v                      v
+       |             [Escalate to L2 / PM]       [Withdraw]
+       |             [Notify Both Parties]           |
+       |                      |                      v
+       |                      v             [Status: WITHDRAWN]
+       |               [Status: PENDING_L2] [Release Held Balance]
+       v                      |
+  [Decision] <----------------+
+       |
+       +---> [Approve] ---> [Multi-level required?]
+       |                          |--(Yes)--> Move to [PENDING_L2]
+       |                          +--(No)---> [Status: APPROVED]
+       |                                      - Update Attendance: "On Leave"
+       |                                      - Confirm debit in Balance Ledger
+       |                                      - Push notification to Employee
+       |
+       +---> [Reject (Comment Mandatory)]
+       |            |
+       |            v
+       |     [Status: REJECTED]
+       |     - Restore pending held days to Leaves Left
+       |     - Push notification to Employee
+       |
+       +---> [Return for Clarification (Comment Mandatory)]
+                    |
+                    v
+             [Status: RETURNED]
+             - Employee edits and resubmits (re-enters approval queue)
+             - Or employee withdraws
+
+
+2.3 COMP-OFF WORKFLOW FLOWCHART
+--------------------------------------------------------------------------------
+[Employee Worked on Holiday / Weekend (Last 30 Days)]
+                       |
+                       v
+[Request Comp-Off (Half or Full Day)]
+                       |
+                       v
+[System Verification with Attendance API]
+  - Half Day: Check Attendance >= 4 Hours
+  - Full Day: Check Attendance >= 8 Hours
+                       |
+        +--------------+--------------+
+        | (Not Met)                   | (Hours Verified)
+        v                             v
+[Reject with Error]        [Submit for Manager Approval]
+                                      |
+                       +--------------+--------------+
+                       | (Approved)                  | (Rejected)
+                       v                             v
+           [Add Credit to Balance]               [Notify Employee]
+           - Set Expiry Date (Now + 60 days)
+           - BullMQ Job: Remind 7 days before expiry
+           - Nightly Job: Auto-lapse expired days
+
+
+================================================================================
+3. TASK MANAGEMENT & KANBAN ENGINE
+================================================================================
+
+3.1 TASK STATE MACHINE & WORKFLOW
+--------------------------------------------------------------------------------
+
+             +--------------+
+             |    TO DO     |
+             +--------------+
+                    |
+                    | (Assignee Starts)
+                    v
++------> +--------------------+ <------- (Changes Requested / Reviewer Sends Back)
+|        |    IN PROGRESS     |
+|        +--------------------+
+|               |          |
+|   (Blocker    |          | (Task Blocked)
+|    Resolved)  |          v
+|               |    +------------+
+|               |    |  BLOCKED   | (Reason & Blocking Task Mandatory)
+|               |    +------------+
+|               |
+|               +--------------------------------------+
+|               |                                      |
+| (Project has Review Step)                   (No Review Step)
+|               |                                      |
+v               v                                      v
+|        +---------------+                      +--------------+
++------- |   IN REVIEW   | ---(Reviewer Accept)->|     DONE     |
+         +---------------+                      +--------------+
+                                                       |
+                                            (Reopened by Reporter/PM)
+                                                       |
+                                                       v
+                                                [IN PROGRESS]
+
+* Note: "CANCELLED" status can be transitioned from ANY open status by Reporter/PM with reason.
+
+
+3.2 TIME LOGGING & WEEKLY TIMESHEET LOCK FLOWCHART
+--------------------------------------------------------------------------------
+[User Logs Hours on Task / Category] (0.25h increments)
+                 |
+                 v
+[Cross-Validate with Attendance]
+  - Attended hours vs Logged hours
+  - Check if date is Leave or Holiday (Flag / Highlight if mismatch)
+                 |
+                 v
+[Save Time Entry Record]
+                 |
+                 v
+[Scheduled Job: Every Monday 00:00]
+  - Lock all previous week timesheet entries
+  - After lock: Entries become immutable / read-only
+  - Send weekly summary report to Managers
+
+
+================================================================================
+4. PROJECT MANAGEMENT & TIMELINE (GANTT) ENGINE
+================================================================================
+
+4.1 HEALTH & VARIANCE COMPUTATION FLOWCHART
+--------------------------------------------------------------------------------
+[Trigger: Task Completion / Time Log / Milestone Update / Daily Cron]
+                             |
+                             v
++-----------------------------------------------------------------------+
+| 1. Compute Actual %:                                                  |
+|    (Completed Tasks / Total Tasks) or (Sum Completed Est / Total Est) |
+|                                                                       |
+| 2. Compute Planned %:                                                 |
+|    Calculated against saved Baseline schedule up to current date      |
+|                                                                       |
+| 3. Schedule Variance:                                                 |
+|    Schedule Variance = Actual % - Planned %                           |
+|                                                                       |
+| 4. Effort Burn:                                                       |
+|    Total Hours Logged vs Project Budget Hours                         |
++-----------------------------------------------------------------------+
+                             |
+                             v
+                 [Evaluate Health Rules]
+                             |
+       +---------------------+---------------------+
+       |                     |                     |
+[Variance <= -15% OR   [-15% < Variance < -5%| [Variance >= -5% AND
+ Overdue Milestone]    OR High Effort Burn]   Milestones On-Track]
+       |                     |                     |
+       v                     v                     v
+ [Health: RED]        [Health: AMBER]       [Health: GREEN]
+       |                     |                     |
+       +---------------------+---------------------+
+                             |
+                             v
+         [Update Project Health & Alert PM/Management]
+
+
+================================================================================
+5. FRONTEND PERFORMANCE & SMOOTHNESS ARCHITECTURE (REACT NATIVE)
+================================================================================
+Priority: Smoothness > Decoration (Strict 60 FPS / 120 FPS UI Thread guarantee)
+
+1. FlashList for Heavy Lists:
+   - Use @shopify/flash-list instead of FlatList for Task Board, Balance Ledgers,
+     and Timesheets to recycle native views and eliminate frame drops.
+
+2. Reanimated & Gesture Handler for Kanban & Swipe:
+   - Use react-native-reanimated v3 and react-native-gesture-handler.
+   - Run card drag & drop and swipe-to-action purely on the UI thread without
+     crossing the JavaScript asynchronous bridge.
+
+3. Optimized Gantt & Timeline Rendering:
+   - Render Gantt bar matrix using React Native Skia or virtualized grid
+     canvas to allow smooth pinch-to-zoom and horizontal pan.
+
+4. Client-side Local Cache & Offline Resiliency:
+   - Storage: react-native-mmkv (synchronous native C++ key-value storage).
+   - Server Sync: TanStack Query (React Query) with persistent cache.
+   - Offline Queue: Action mutators (status toggle, checklist tick, log time)
+     are saved into a local MMKV queue and synced in background when network resumes.
+
+
+================================================================================
+6. BACKEND DATABASE SCHEMA OVERVIEW (POSTGRESQL & NESTJS)
+================================================================================
+
+Core Tables & Relations:
+- users (id, email, name, role, department_id, reporting_manager_id, joining_date, ...)
+- leave_types (id, name, code, is_paid, yearly_entitlement, accrual_type, max_carry_forward, ...)
+- leave_balances (id, user_id, leave_type_id, year, entitled, taken, approved, pending)
+- leave_ledger (id, user_id, leave_type_id, action_type, days, balance_after, reference_id, ...)
+- leave_requests (id, user_id, leave_type_id, start_date, end_date, total_days, status, reason, ...)
+- leave_approval_steps (id, leave_request_id, approver_id, level, status, comment, acted_at)
+- holidays (id, location_id, year, date, name, is_mandatory)
+- projects (id, name, code, pm_id, status, health, start_date, end_date, budget_hours, ...)
+- project_milestones (id, project_id, title, due_date, status, baseline_date)
+- tasks (id, project_id, milestone_id, title, status, priority, assignee_id, reporter_id, due_date, ...)
+- task_dependencies (id, task_id, depends_on_task_id)
+- timesheets (id, user_id, task_id, date, hours, note, is_locked)
+- notifications (id, user_id, title, body, type, entity_id, is_read, created_at)
+- audit_logs (id, user_id, entity, entity_id, action, old_values, new_values, created_at)
+================================================================================

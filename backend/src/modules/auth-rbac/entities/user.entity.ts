@@ -1,0 +1,79 @@
+// backend/src/modules/auth-rbac/entities/user.entity.ts
+import {
+    Entity,
+    PrimaryGeneratedColumn,
+    Column,
+    CreateDateColumn,
+    UpdateDateColumn,
+    Index,
+} from 'typeorm';
+import { UserRole } from '../../../common/constants/roles.enum';
+
+@Entity('users')
+export class User {
+    @PrimaryGeneratedColumn('uuid')
+    id: string;
+
+    @Index({ unique: true })
+    @Column({ name: 'employee_code', length: 32 })
+    employeeCode: string;
+
+    @Column({ name: 'full_name', length: 120 })
+    fullName: string;
+
+    @Index({ unique: true })
+    @Column({ length: 160 })
+    email: string;
+
+    @Column({ name: 'password_hash', select: false, default: 'password123' })
+    passwordHash: string;
+
+    @Column({
+        type: 'enum',
+        enum: UserRole,
+        default: UserRole.EMPLOYEE,
+    })
+    role: UserRole;
+
+    @Column({ length: 80, default: 'Engineering' })
+    department: string;
+
+    @Column({ length: 100, default: 'Software Engineer' })
+    designation: string;
+
+    @Column({ length: 80, default: 'Noida' })
+    location: string;
+
+    @Column({ name: 'reporting_manager_id', type: 'uuid', nullable: true })
+    reportingManagerId: string | null;
+
+    @Column({ name: 'joining_date', type: 'date' })
+    joiningDate: string;
+
+    @Column({ name: 'date_of_birth', type: 'date', nullable: true })
+    dateOfBirth: string | null;
+
+    @Column({ length: 24, default: 'Not Specified' })
+    gender: string;
+
+    @Column({ name: 'employment_type', length: 40, default: 'Full-Time' })
+    employmentType: string;
+
+    @Column({ name: 'in_probation', default: false })
+    inProbation: boolean;
+
+    @Column({ name: 'show_birthday', default: true })
+    showBirthday: boolean;
+
+    @Column({ name: 'show_anniversary', default: true })
+    showAnniversary: boolean;
+
+    @Column({ name: 'is_active', default: true })
+    isActive: boolean;
+
+    @CreateDateColumn({ name: 'created_at' })
+    createdAt: Date;
+
+    @UpdateDateColumn({ name: 'updated_at' })
+    updatedAt: Date;
+}
