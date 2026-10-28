@@ -9,6 +9,7 @@ import { User } from '../auth-rbac/entities/user.entity';
 import { ApplyLeaveDto } from './dto/apply-leave.dto';
 import { AdjustBalanceDto, AdminApplyLeaveDto } from '../leave/dto/amin-leave.dto';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { CompOffRequest } from './entities/comp-off-request.entity';
 
 @Injectable()
 export class LeaveService implements OnModuleInit {
@@ -366,6 +367,160 @@ export class LeaveService implements OnModuleInit {
             message: action === 'Approved'
                 ? 'Leave request approved by manager and forwarded to HR for final review'
                 : 'Leave request rejected by manager successfully',
+            requestId: req.id,
+            status: req.status,
+        };
+    }
+    async returnRequest(approverId: string, requestId: string, comments: string) {
+        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
+        if (!req) throw new NotFoundException('Leave request not found');
+
+        if (!['Pending', 'Pending HR'].includes(req.status)) {
+            throw new BadRequestException('Only pending leave requests can be returned for clarification.');
+        }
+
+        if (!comments || comments.trim() === '') {
+            throw new BadRequestException('A comment/reason is mandatory when returning a request.');
+        }
+
+        const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
+
+        // Update status to Returned and append comment
+        req.status = 'Returned';
+        req.reason = `[Returned by Approver: ${comments}] ${req.reason}`;
+        await this.leaveRequestRepo.save(req);
+
+        // Release the held pending balance back to the employee while they edit/resubmit
+        if (!isUnpaid) {
+            await this.leaveBalanceRepo.decrement(
+                { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                'pending',
+                Number(req.totalDays),
+            );
+        }
+
+        return {
+            message: 'Leave request returned to employee for clarification successfully',
+            requestId: req.id,
+            status: req.status,
+        };
+    }
+    async editAndResubmit(userId: string, requestId: string, dto: ApplyLeaveDto & { isUnpaid?: boolean }) {
+        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId, userId } });
+        if (!req) throw new NotFoundException('Leave request not found');
+
+        if (req.status !== 'Returned') {
+            throw new BadRequestException('Only returned requests can be edited and resubmitted.');
+        }
+
+        const leaveType = await this.leaveTypeRepo.findOne({ where: { id: dto.leaveTypeId } });
+        if (!leaveType) throw new NotFoundException('Leave type not found');
+
+        const isUnpaid = dto.isUnpaid === true;
+
+        // Check balance if paid
+        if (!isUnpaid) {
+            const balances = await this.getBalances(userId);
+            const balance = balances.find((b) => b.leaveTypeCode === leaveType.code);
+            if (!balance || balance.available < dto.totalDays) {
+                throw new BadRequestException(`Insufficient ${leaveType.name} balance available.`);
+            }
+        }
+
+        // Update request details and route back to Pending (L1 Manager)
+        req.leaveTypeId = leaveType.id;
+        req.startDate = dto.startDate;
+        req.endDate = dto.endDate;
+        req.totalDays = dto.totalDays;
+        req.sessionType = dto.sessionType;
+        req.reason = isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason;
+        req.status = 'Pending';
+        await this.leaveRequestRepo.save(req);
+
+        // Re-lock pending balance
+        if (!isUnpaid) {
+            await this.leaveBalanceRepo.increment(
+                { userId, leaveTypeId: leaveType.id, year: 2026 },
+                'pending',
+                dto.totalDays,
+            );
+        }
+
+        return {
+            message: 'Leave request successfully updated and resubmitted for approval',
+            requestId: req.id,
+            status: 'Pending',
+        };
+    }
+    async requestCompOff(userId: string, dto: { workedDate: string; days: number; reason: string }) {
+        const workedDateObj = new Date(dto.workedDate);
+        const today = new Date();
+        const diffDays = Math.floor((today.getTime() - workedDateObj.getTime()) / (1000 * 3600 * 24));
+
+        if (diffDays < 0 || diffDays > 30) {
+            throw new BadRequestException('Comp-off can only be requested for weekly offs or holidays worked within the last 30 days.');
+        }
+
+        const compOffRepo = this.leaveRequestRepo.manager.getRepository(CompOffRequest);
+        const compOffReq = compOffRepo.create({
+            userId,
+            workedDate: dto.workedDate,
+            days: dto.days,
+            reason: dto.reason,
+            status: 'Pending',
+        });
+
+        const saved = await compOffRepo.save(compOffReq);
+        return {
+            message: 'Comp-off request submitted successfully for approval',
+            requestId: saved.id,
+        };
+    }
+
+    async reviewCompOff(approverId: string, requestId: string, action: 'Approved' | 'Rejected') {
+        const compOffRepo = this.leaveRequestRepo.manager.getRepository(CompOffRequest);
+        const req = await compOffRepo.findOne({ where: { id: requestId }, relations: ['user'] });
+        if (!req) throw new NotFoundException('Comp-off request not found');
+
+        if (req.status !== 'Pending') {
+            throw new BadRequestException('This comp-off request has already been processed.');
+        }
+
+        req.status = action;
+        await compOffRepo.save(req);
+
+        if (action === 'Approved') {
+            const expiry = new Date();
+            expiry.setDate(expiry.getDate() + 60);
+            req.expiryDate = expiry.toISOString().split('T')[0];
+            await compOffRepo.save(req);
+
+            let compLeaveType = await this.leaveTypeRepo.findOne({ where: { code: 'COMP' } });
+            if (!compLeaveType) {
+                compLeaveType = await this.leaveTypeRepo.save({ code: 'COMP', name: 'Comp-Off', defaultQuota: 0, requiresAttachment: false });
+            }
+
+            let balance = await this.leaveBalanceRepo.findOne({
+                where: { userId: req.userId, leaveTypeId: compLeaveType.id, year: 2026 },
+            });
+
+            if (!balance) {
+                balance = this.leaveBalanceRepo.create({
+                    userId: req.userId,
+                    leaveTypeId: compLeaveType.id,
+                    year: 2026,
+                    allocated: 0,
+                    consumed: 0,
+                    pending: 0,
+                });
+            }
+
+            balance.allocated = Number(balance.allocated) + Number(req.days);
+            await this.leaveBalanceRepo.save(balance);
+        }
+
+        return {
+            message: `Comp-off request ${action.toLowerCase()} successfully`,
             requestId: req.id,
             status: req.status,
         };

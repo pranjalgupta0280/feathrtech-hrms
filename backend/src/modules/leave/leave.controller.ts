@@ -108,4 +108,25 @@ export class LeaveController {
     ) {
         return this.leaveService.managerReviewRequest(user.id, requestId, dto.action, dto.comments);
     }
+    @Post(':id/return')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.REPORTING_MANAGER, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Return a pending leave request back to the employee for clarification' })
+    returnRequest(
+        @CurrentUser() user: User,
+        @Param('id') requestId: string,
+        @Body() dto: { comments: string },
+    ) {
+        return this.leaveService.returnRequest(user.id, requestId, dto.comments);
+    }
+
+    @Post(':id/resubmit')
+    @ApiOperation({ summary: 'Edit and resubmit a returned leave request' })
+    editAndResubmit(
+        @CurrentUser() user: User,
+        @Param('id') requestId: string,
+        @Body() dto: ApplyLeaveDto & { isUnpaid?: boolean },
+    ) {
+        return this.leaveService.editAndResubmit(user.id, requestId, dto);
+    }
 }
