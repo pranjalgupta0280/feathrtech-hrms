@@ -1,6 +1,6 @@
 // backend/src/modules/leave/leave.controller.ts
-import { Controller, Get, Post, Body, Param, UseGuards, HttpCode } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Param, UseGuards, HttpCode, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags, ApiQuery } from '@nestjs/swagger';
 import { LeaveService } from './leave.service';
 import { ApplyLeaveDto } from './dto/apply-leave.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -128,5 +128,11 @@ export class LeaveController {
         @Body() dto: ApplyLeaveDto & { isUnpaid?: boolean },
     ) {
         return this.leaveService.editAndResubmit(user.id, requestId, dto);
+    }
+    @Get('ledger')
+    @ApiOperation({ summary: 'Get full credit/debit audit trail and running balance ledger (Section 4.4)' })
+    @ApiQuery({ name: 'leaveTypeId', required: false })
+    getLedger(@CurrentUser() user: User, @Query('leaveTypeId') leaveTypeId?: string) {
+        return this.leaveService.getEmployeeLedger(user.id, leaveTypeId);
     }
 }

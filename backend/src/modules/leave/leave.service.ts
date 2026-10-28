@@ -10,6 +10,7 @@ import { ApplyLeaveDto } from './dto/apply-leave.dto';
 import { AdjustBalanceDto, AdminApplyLeaveDto } from '../leave/dto/amin-leave.dto';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { CompOffRequest } from './entities/comp-off-request.entity';
+import { LeaveLedger } from './entities/leave-ledger.entity';
 
 @Injectable()
 export class LeaveService implements OnModuleInit {
@@ -524,5 +525,18 @@ export class LeaveService implements OnModuleInit {
             requestId: req.id,
             status: req.status,
         };
+    }
+    async getEmployeeLedger(userId: string, leaveTypeId?: string) {
+        const ledgerRepo = this.leaveRequestRepo.manager.getRepository(LeaveLedger);
+        const query = ledgerRepo.createQueryBuilder('ledger')
+            .leftJoinAndSelect('ledger.leaveType', 'leaveType')
+            .where('ledger.userId = :userId', { userId })
+            .orderBy('ledger.createdAt', 'DESC');
+
+        if (leaveTypeId) {
+            query.andWhere('ledger.leaveTypeId = :leaveTypeId', { leaveTypeId });
+        }
+
+        return await query.getMany();
     }
 }
