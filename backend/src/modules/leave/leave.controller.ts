@@ -66,4 +66,46 @@ export class LeaveController {
     adminApplyLeave(@CurrentUser() user: User, @Body() dto: AdminApplyLeaveDto) {
         return this.leaveService.adminApplyLeave(user.id, dto);
     }
+    @Get('types')
+    @ApiOperation({ summary: 'Get all active leave types and their true IDs' })
+    getLeaveTypes() {
+        return this.leaveService.getLeaveTypes();
+    }
+    @Get('escalated-inbox')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Get all leave requests escalated to HR due to 48-hour manager timeout' })
+    getEscalatedInbox() {
+        return this.leaveService.getEscalatedRequests();
+    }
+    @Get('hr-inbox')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval' })
+    getHRInbox() {
+        return this.leaveService.getHRPendingInbox();
+    }
+
+    @Post(':id/hr-review')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Approve or reject a leave request at the HR review layer' })
+    hrReview(
+        @CurrentUser() user: User,
+        @Param('id') requestId: string,
+        @Body() dto: { action: 'Approved' | 'Rejected'; comments?: string },
+    ) {
+        return this.leaveService.hrReviewRequest(user.id, requestId, dto.action, dto.comments);
+    }
+    @Post(':id/manager-review')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Approve or reject a leave request at the Manager review layer (forwards to Pending HR)' })
+    managerReview(
+        @CurrentUser() user: User,
+        @Param('id') requestId: string,
+        @Body() dto: { action: 'Approved' | 'Rejected'; comments?: string },
+    ) {
+        return this.leaveService.managerReviewRequest(user.id, requestId, dto.action, dto.comments);
+    }
 }

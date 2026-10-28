@@ -1,6 +1,7 @@
 // backend/src/modules/leave/dto/apply-leave.dto.ts
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsDateString, IsNumber, IsOptional } from 'class-validator';
+import { IsNotEmpty, IsString, IsDateString, IsNumber, IsOptional, IsBoolean } from 'class-validator';
+
 
 export class ApplyLeaveDto {
     @ApiProperty({ example: 'uuid-leave-type-cl', description: 'ID of the leave type (Casual/Sick/etc.)' })
@@ -33,4 +34,10 @@ export class ApplyLeaveDto {
     @IsOptional()
     @IsString()
     attachmentUrl?: string;
+
+    @ApiPropertyOptional({ description: 'Flag to apply as unpaid leave / Loss of Pay when balance is insufficient', default: false })
+    @IsBoolean()
+    @IsOptional()
+    isUnpaid?: boolean;
+
 }

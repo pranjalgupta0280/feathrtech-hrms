@@ -1,7 +1,7 @@
 // backend/src/modules/leave/leave.service.ts
 import { Injectable, BadRequestException, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { LeaveType } from './entities/leave-type.entity';
 import { LeaveBalance } from './entities/leave-balance.entity';
 import { LeaveRequest } from './entities/leave-request.entity';
@@ -62,8 +62,11 @@ export class LeaveService implements OnModuleInit {
             available: Number(b.allocated) - Number(b.consumed) - Number(b.pending),
         }));
     }
+    async getLeaveTypes() {
+        return this.leaveTypeRepo.find({ where: { isActive: true } });
+    }
 
-    async applyLeave(userId: string, dto: ApplyLeaveDto) {
+    async applyLeave(userId: string, dto: ApplyLeaveDto & { isUnpaid?: boolean }) {
         const user = await this.userRepo.findOne({ where: { id: userId } });
         if (!user) throw new NotFoundException('User not found');
 
@@ -74,10 +77,33 @@ export class LeaveService implements OnModuleInit {
             throw new BadRequestException('Medical certificate attachment is mandatory for sick leaves exceeding 2 days.');
         }
 
-        const balances = await this.getBalances(userId);
-        const balance = balances.find((b) => b.leaveTypeCode === leaveType.code);
-        if (!balance || balance.available < dto.totalDays) {
-            throw new BadRequestException(`Insufficient ${leaveType.name} balance available.`);
+        const isUnpaid = dto.isUnpaid === true;
+
+        // ONLY check balance if it is NOT an unpaid leave request
+        if (!isUnpaid) {
+            const balances = await this.getBalances(userId);
+            const balance = balances.find((b) => b.leaveTypeCode === leaveType.code);
+            if (!balance || balance.available < dto.totalDays) {
+                throw new BadRequestException(`Insufficient ${leaveType.name} balance available. You can apply as Unpaid/Loss of Pay if needed.`);
+            }
+        }
+
+        const existingRequests = await this.leaveRequestRepo.find({
+            where: { userId, status: In(['Pending', 'Approved']) },
+        });
+
+        const newStart = new Date(dto.startDate);
+        const newEnd = new Date(dto.endDate);
+
+        for (const req of existingRequests) {
+            const reqStart = new Date(req.startDate);
+            const reqEnd = new Date(req.endDate);
+
+            if (newStart <= reqEnd && newEnd >= reqStart) {
+                throw new BadRequestException(
+                    `You already have an active (${req.status.toLowerCase()}) leave request from ${req.startDate} to ${req.endDate} overlapping with these dates.`
+                );
+            }
         }
 
         const leaveRequest = this.leaveRequestRepo.create({
@@ -87,7 +113,8 @@ export class LeaveService implements OnModuleInit {
             endDate: dto.endDate,
             totalDays: dto.totalDays,
             sessionType: dto.sessionType,
-            reason: dto.reason,
+            // Optionally tag the reason if unpaid
+            reason: isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason,
             status: 'Pending',
             approverId: user.reportingManagerId,
             attachmentUrl: dto.attachmentUrl || null,
@@ -96,16 +123,20 @@ export class LeaveService implements OnModuleInit {
 
         const savedRequest = await this.leaveRequestRepo.save(leaveRequest);
 
-        await this.leaveBalanceRepo.increment(
-            { userId, leaveTypeId: leaveType.id, year: 2026 },
-            'pending',
-            dto.totalDays,
-        );
+        // ONLY increment pending balance if it is NOT an unpaid request
+        if (!isUnpaid) {
+            await this.leaveBalanceRepo.increment(
+                { userId, leaveTypeId: leaveType.id, year: 2026 },
+                'pending',
+                dto.totalDays,
+            );
+        }
 
         return {
-            message: 'Leave application submitted successfully',
+            message: isUnpaid ? 'Unpaid leave application submitted successfully' : 'Leave application submitted successfully',
             requestId: savedRequest.id,
             approverId: user.reportingManagerId,
+            isUnpaid,
             status: 'Pending',
         };
     }
@@ -247,5 +278,96 @@ export class LeaveService implements OnModuleInit {
             relations: ['user', 'leaveType'],
             order: { createdAt: 'ASC' },
         });
+    }
+    async getHRPendingInbox() {
+        return this.leaveRequestRepo.find({
+            where: { status: 'Pending HR' },
+            relations: ['user', 'leaveType'],
+            order: { createdAt: 'ASC' },
+        });
+    }
+
+    async hrReviewRequest(hrId: string, requestId: string, action: 'Approved' | 'Rejected', comments?: string) {
+        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
+        if (!req) throw new NotFoundException('Leave request not found');
+
+        if (req.status !== 'Pending HR') {
+            throw new BadRequestException('This request is not pending HR review.');
+        }
+
+        const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
+
+        if (action === 'Approved') {
+            req.status = 'Approved';
+            await this.leaveRequestRepo.save(req);
+
+            // If it was a paid leave, move days from 'pending' to 'consumed'
+            if (!isUnpaid) {
+                await this.leaveBalanceRepo.decrement(
+                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    'pending',
+                    Number(req.totalDays),
+                );
+                await this.leaveBalanceRepo.increment(
+                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    'consumed',
+                    Number(req.totalDays),
+                );
+            }
+        } else {
+            req.status = 'Rejected';
+            await this.leaveRequestRepo.save(req);
+
+            // Return pending balance if paid
+            if (!isUnpaid) {
+                await this.leaveBalanceRepo.decrement(
+                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    'pending',
+                    Number(req.totalDays),
+                );
+            }
+        }
+
+        return {
+            message: `Leave request ${action.toLowerCase()} by HR successfully`,
+            requestId: req.id,
+            status: req.status,
+        };
+    }
+    async managerReviewRequest(managerId: string, requestId: string, action: 'Approved' | 'Rejected', comments?: string) {
+        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
+        if (!req) throw new NotFoundException('Leave request not found');
+
+        if (req.status !== 'Pending') {
+            throw new BadRequestException('This request is not pending manager review.');
+        }
+
+        const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
+
+        if (action === 'Approved') {
+            // Forward to second-layer HR approval inbox instead of fully approving
+            req.status = 'Pending HR';
+            await this.leaveRequestRepo.save(req);
+        } else {
+            req.status = 'Rejected';
+            await this.leaveRequestRepo.save(req);
+
+            // Return pending balance if it was a paid leave
+            if (!isUnpaid) {
+                await this.leaveBalanceRepo.decrement(
+                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    'pending',
+                    Number(req.totalDays),
+                );
+            }
+        }
+
+        return {
+            message: action === 'Approved'
+                ? 'Leave request approved by manager and forwarded to HR for final review'
+                : 'Leave request rejected by manager successfully',
+            requestId: req.id,
+            status: req.status,
+        };
     }
 }
