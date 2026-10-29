@@ -1,0 +1,164 @@
+================================================================================
+FEATHRTECH MOBILE FRONTEND - WORKABLE IMPLEMENTATION PLAN
+Target: Auth & Login Flow + Role-Specific Dashboards + Leave & Team Calendar
+Tech Stack: React Native (Expo) + TypeScript + Native Pressable (Smoothness-First)
+================================================================================
+
+1. USER AUTHENTICATION & ROLE-BASED ROUTING FLOWCHART
+--------------------------------------------------------------------------------
+
++------------------------------------------------------------------------------+
+|                                LOGIN SCREEN                                  |
+|  - Email & Password Inputs                                                   |
+|  - One-tap "Demo Persona Quick-Select" (Employee, Manager, HR Admin, etc.)   |
+|  - "Sign In" Button ---> Calls POST /api/v1/auth/login                       |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
+                    [Verify Credentials & Receive Token]
+                    - Store JWT in Memory / Secure Store
+                    - Save User Object & Role Navigation Matrix
+                                       |
+        +------------------------------+------------------------------+
+        |                              |                              |
+        v                              v                              v
+[Role: Employee]             [Role: Manager]               [Role: HR / Super Admin]
+- My Leaves & Balances       - Employee Features           - Manager Features
+- Apply Leave Modal          - Approvals Inbox (L1)        - HR Approvals Inbox (L2)
+- My Requests History        - Return for clarification    - 48h Escalated Inbox
+- Team Calendar (Read)       - Team Leave Calendar         - Balance Adjustment
+                                                           - Apply on Behalf
+
+
+================================================================================
+2. SCREEN HIERARCHY & FLOWCHARTS
+================================================================================
+
+2.1 SCREEN TREE
+--------------------------------------------------------------------------------
+App (Root)
+ ├── [State: Unauthenticated]
+ │    └── LoginScreen (Form + 1-Tap Persona Fill)
+ │
+ └── [State: Authenticated]
+      ├── Top AppHeader (User Name, Role Badge, Logout Button)
+      │
+      ├── Screen View (Based on Active Tab & User Role):
+      │    ├── Tab 1: Dashboard (SCR-HM-01)
+      │    │    ├── Attendance Check-in/out
+      │    │    ├── KPI Cards: Leaves Left, Pending Requests, Inbox Items
+      │    │    └── Quick Actions (+ Apply Leave, Team Calendar)
+      │    │
+      │    ├── Tab 2: Leave Management (SCR-LV-01 & SCR-LV-02)
+      │    │    ├── Balance Cards (CL, SL, EL, COMP)
+      │    │    ├── + Apply Leave Button ---> ApplyLeaveModal (Unpaid/LOP toggle)
+      │    │    ├── My Requests List (Status badges: Pending, Pending HR, Approved, Returned)
+      │    │    ├── Returned Request Action ---> Edit & Resubmit Modal
+      │    │    └── Cancel Pending Request Action
+      │    │
+      │    ├── Tab 3: Approvals Inbox (SCR-AP-01 & SCR-AP-02) [Manager / HR only]
+      │    │    ├── Segmented Tabs: "Manager Inbox (L1)" vs "HR Review (L2)"
+      │    │    ├── Request Details Card with Employee info
+      │    │    └── Action Buttons:
+      │    │         ├── Manager: [Approve (Forward to HR)] / [Return] / [Reject]
+      │    │         └── HR Admin: [Approve (Final)] / [Reject]
+      │    │
+      │    ├── Tab 4: Team Leave Calendar (SCR-LV-07)
+      │    │    ├── Month / Date Range Filter (e.g., 2026-10-01 to 2026-10-31)
+      │    │    ├── Department & Status Filter
+      │    │    └── Day-by-Day Employee Leave Schedule List
+      │    │
+      │    └── Tab 5: Admin Actions [HR Admin / Super Admin only]
+      │         ├── Adjust Balance Modal (Credit/Debit with reason)
+      │         ├── Apply on Behalf of Employee Modal
+      │         └── 48-Hour Escalated Requests Watchlist
+      │
+      └── Bottom Navigation Bar (Dynamic tabs based on user.role)
+
+
+2.2 LEAVE REQUEST LIFECYCLE (FRONTEND VIEW)
+--------------------------------------------------------------------------------
+[Employee applies: POST /leaves/apply]
+                 |
+                 v
+        Status: 'Pending'
+                 |
+       +---------+---------+
+       | (Reject)|         | (Manager approves: POST /leaves/:id/manager-review)
+       v         |         v
+  'Rejected'     |   Status: 'Pending HR'
+                 |         |
+                 |         +---> HR Action: POST /leaves/:id/hr-review
+                 |         |       |--(Approve)--> Status: 'Approved'
+                 |         |       +--(Reject)---> Status: 'Rejected'
+                 |         |
+                 | (Manager/HR returns: POST /leaves/:id/return)
+                 |         |
+                 +---------+---> Status: 'Returned'
+                                   |
+                                   v
+             [Employee edits in modal: POST /leaves/:id/resubmit]
+                                   |
+                                   v
+                            Status: 'Pending' (Re-enters approval pipeline)
+
+
+================================================================================
+3. FRONTEND MODULES & CODE STRUCTURE PLAN
+================================================================================
+
+frontend/src/
+├── api/
+│   ├── client.ts              # API client with token storage & 401 logout handling
+│   ├── auth.api.ts            # login(), me(), getPersonas()
+│   ├── leave.api.ts           # getBalances(), apply(), cancel(), ledger(), return(), resubmit()
+│   ├── approvals.api.ts       # getInbox(), managerReview(), hrReview()
+│   └── calendar.api.ts        # getTeamLeaveCalendar(startDate, endDate, dept, status)
+│
+├── context/
+│   └── AuthContext.tsx        # Provides user, role, token, login(), and logout()
+│
+├── components/
+│   ├── AppHeader.tsx          # Top bar with User Name, Role Tag, and Logout
+│   ├── ActionButton.tsx       # Native Pressable button (high FPS)
+│   ├── StatusBadge.tsx        # Visual chip for Pending, Pending HR, Approved, Returned
+│   └── BottomTabs.tsx         # Role-aware bottom navigation
+│
+├── screens/
+│   ├── LoginScreen.tsx        # Login form + 1-tap quick persona selector
+│   ├── DashboardScreen.tsx    # Attendance card, leave balance overview, quick action shortcuts
+│   ├── LeaveScreen.tsx        # My balances, request history, cancel & resubmit buttons
+│   ├── ApplyLeaveModal.tsx    # Leave apply form with isUnpaid LOP toggle
+│   ├── ResubmitModal.tsx      # Edit & resubmit returned requests
+│   ├── ApprovalsScreen.tsx    # L1 Manager & L2 HR approvals with Approve/Return/Reject
+│   ├── TeamCalendarScreen.tsx # Team leave calendar with month & department filters
+│   └── AdminActionsModal.tsx  # Adjust Balance & Apply on Behalf (HR only)
+│
+└── App.tsx                    # Root routing (LoginScreen vs Dashboard & Tabs)
+
+
+================================================================================
+4. IMPLEMENTATION PHASING
+================================================================================
+
+Step 1: AuthContext & LoginScreen
+  - Implement AuthContext to track currentUser and accessToken.
+  - Build LoginScreen with credential inputs and 1-tap demo persona quick-select.
+
+Step 2: Role-Aware AppHeader & Dynamic Bottom Tabs
+  - Show user greeting, designation, role badge, and instant Logout button.
+  - Dynamically display Approvals and Admin tabs only if role permits.
+
+Step 3: Leave Management & Return/Resubmit Flow
+  - Connect LeaveScreen to `/api/v1/leaves/balances` and `/api/v1/leaves/requests`.
+  - Connect ApplyLeaveModal with `isUnpaid` flag support.
+  - Add "Resubmit" button for `Returned` requests.
+
+Step 4: Two-Layer Approvals Screen (Manager L1 + HR L2)
+  - For Managers: Approve (forwards to HR), Return (with comment), Reject.
+  - For HR Admins: L2 Review (Approved / Rejected) and 48h Escalations.
+
+Step 5: Team Leave Calendar Screen
+  - Connect TeamCalendarScreen to `GET /api/v1/calendar/team-leave-calendar`.
+  - Render employee leave dates, session type, and status badges.
+================================================================================

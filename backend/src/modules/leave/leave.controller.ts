@@ -10,7 +10,6 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/constants/roles.enum';
 import { AdjustBalanceDto, AdminApplyLeaveDto } from '../leave/dto/amin-leave.dto';
-
 @ApiTags('03. Leave Management')
 @Controller('api/v1/leaves')
 @UseGuards(JwtAuthGuard)
@@ -134,5 +133,10 @@ export class LeaveController {
     @ApiQuery({ name: 'leaveTypeId', required: false })
     getLedger(@CurrentUser() user: User, @Query('leaveTypeId') leaveTypeId?: string) {
         return this.leaveService.getEmployeeLedger(user.id, leaveTypeId);
+    }
+    @Get('pending')
+    @ApiOperation({ summary: 'Get all pending leave requests for the current user or their team' })
+    getPendingRequests(@CurrentUser() user: User) {
+        return this.leaveService.getPendingRequests(user);
     }
 }

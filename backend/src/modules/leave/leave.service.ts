@@ -11,6 +11,7 @@ import { AdjustBalanceDto, AdminApplyLeaveDto } from '../leave/dto/amin-leave.dt
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { CompOffRequest } from './entities/comp-off-request.entity';
 import { LeaveLedger } from './entities/leave-ledger.entity';
+// import { UserRole } from '../auth-rbac/'; // Adjust path to match your folder structure
 
 @Injectable()
 export class LeaveService implements OnModuleInit {
@@ -535,6 +536,21 @@ export class LeaveService implements OnModuleInit {
 
         if (leaveTypeId) {
             query.andWhere('ledger.leaveTypeId = :leaveTypeId', { leaveTypeId });
+        }
+
+        return await query.getMany();
+    }
+    async getPendingRequests(user: User) {
+        const query = this.leaveRequestRepo.createQueryBuilder('req')
+            .leftJoinAndSelect('req.leaveType', 'leaveType')
+            .where('req.status IN (:...statuses)', { statuses: ['Pending', 'Pending HR', 'Returned'] });
+
+        // Check using string values directly based on your role types
+        if (user.role === 'Employee') {
+            query.andWhere('req.userId = :userId', { userId: user.id });
+        }
+        else if (['Reporting Manager', 'Project Manager'].includes(user.role)) {
+            // Add manager/PM filtering logic here if needed
         }
 
         return await query.getMany();
