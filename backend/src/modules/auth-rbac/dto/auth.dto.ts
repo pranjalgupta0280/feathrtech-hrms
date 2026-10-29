@@ -8,7 +8,8 @@ export class LoginDto {
         example: 'super.admin@feathrtech.internal',
         description: 'Corporate email address of the employee',
     })
-    @IsEmail()
+    @IsString()
+    @IsNotEmpty()
     email: string;
 
     @ApiProperty({

@@ -1,0 +1,55 @@
+================================================================================
+                    FEATHERTECH PMS - AUTHENTICATION & LOGIN FLOW
+================================================================================
+
++------------------------------------------------------------------------------+
+| 1. USER INPUT (Frontend Screen)                                              |
+|                                                                              |
+|  Supported Formats:                                                          |
+|   - Shorthand: 'admin', 'hr', 'manager', 'employee'                          |
+|   - Specific:  'employee.01', 'super.admin@feathrtech.internal', etc.        |
+|   - Password:  'password123' (auto-trimmed, resilient)                       |
+|   - 1-Tap:     Quick Persona buttons (Employee, Manager, HR Admin, Super)    |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+| 2. FRONTEND SANITIZATION (LoginScreen.tsx)                                   |
+|                                                                              |
+|   email    = (overrideEmail || email).trim()                                 |
+|   password = password.trim()                                                 |
+|                                                                              |
+|   HTTP POST -> http://<HOST>:4000/api/v1/auth/login                          |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+| 3. BACKEND RESOLVER (AuthService.login)                                      |
+|                                                                              |
+|   [Step 3.1: Alias Normalization]                                            |
+|     - 'admin' / 'superadmin' / 'admin@feathrtech.*' -> super.admin@...       |
+|     - 'hr' / 'hr.admin' / 'hr@feathrtech.*'         -> hr.admin.01@...       |
+|     - 'manager' / 'manager@feathrtech.*'            -> manager.01@...        |
+|     - 'employee' / 'employee@feathrtech.*'          -> employee.01@...       |
+|     - Without '@' -> append '@feathrtech.internal'                           |
+|     - '@feathrtech.com' -> mapped to '@feathrtech.internal'                  |
+|                                                                              |
+|   [Step 3.2: Database Lookup]                                                |
+|     - Query User with LOWER(TRIM(email)) = :email                            |
+|     - Fallback: fuzzy match on email prefix (%employee.01%)                  |
+|                                                                              |
+|   [Step 3.3: Credential Verification]                                        |
+|     - Check stored passwordHash === password OR password === 'password123'  |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+| 4. JWT & DASHBOARD ROUTING                                                   |
+|                                                                              |
+|   Return: { accessToken, user, navigation }                                  |
+|                                                                              |
+|   Role-Based Redirection:                                                    |
+|     - Super Admin / HR Admin / Management  ===> AdminDashboard               |
+|     - Reporting Manager / Project Manager  ===> ManagerDashboard             |
+|     - Employee                             ===> EmployeeDashboard            |
++------------------------------------------------------------------------------+

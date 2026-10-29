@@ -35,6 +35,17 @@ export class AuthController {
         return this.authService.getPersonas();
     }
 
+    @Post('seed')
+    @ApiOperation({ summary: 'Seed all test personas into database' })
+    async seed() {
+        try {
+            await this.authService.seedAllPersonas();
+            return { message: 'Successfully seeded personas' };
+        } catch (err: any) {
+            return { error: err.message, detail: err.detail || err.toString() };
+        }
+    }
+
     @Post('switch-role')
     @UseGuards(JwtAuthGuard)
     @ApiBearerAuth('jwt-auth')
