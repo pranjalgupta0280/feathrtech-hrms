@@ -58,9 +58,11 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 
             // Explicitly check if the server is unreachable (Network Error / CORS / Port mismatch)
             if (err.message === 'Network Error' || !err.response) {
-                setError('Network Error: Cannot connect to server. Check if backend is running and port matches (3000 vs 4000).');
+                setError(`Network Error: Cannot reach server at ${apiClient.defaults.baseURL}. Ensure phone and PC are on the same Wi-Fi.`);
             } else {
-                setError(err.response?.data?.message || err.message || 'Invalid email or password');
+                const raw = err.response?.data?.message;
+                const msg = Array.isArray(raw) ? raw.join(', ') : (raw || err.message || 'Invalid email or password');
+                setError(msg);
             }
         } finally {
             setLoading(false);
