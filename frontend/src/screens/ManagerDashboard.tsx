@@ -10,6 +10,7 @@ import {
     RefreshControl,
     TextInput,
     Modal,
+    Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,7 +20,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
-    const [activeTab, setActiveTab] = useState<'inbox' | 'calendar'>('inbox');
+    const [activeTab, setActiveTab] = useState<'inbox' | 'calendar' | 'apply'>('inbox');
 
     // Data
     const [inbox, setInbox] = useState<any[]>([]);
@@ -29,6 +30,15 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
     const [returnModalVisible, setReturnModalVisible] = useState(false);
     const [selectedReqId, setSelectedReqId] = useState<string | null>(null);
     const [returnComments, setReturnComments] = useState('');
+
+    // Leave Application State
+    const [leaveTypes, setLeaveTypes] = useState<any[]>([]);
+    const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
+    const [startDate, setStartDate] = useState('2026-11-02');
+    const [endDate, setEndDate] = useState('2026-11-03');
+    const [totalDays, setTotalDays] = useState('2');
+    const [reason, setReason] = useState('');
+    const [isUnpaid, setIsUnpaid] = useState(false);
 
     useEffect(() => {
         loadUser();
@@ -43,17 +53,48 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [inboxRes, calRes] = await Promise.all([
+            const [inboxRes, calRes, typesRes] = await Promise.all([
                 apiClient.get('/approvals/inbox').catch(() => ({ data: [] })),
                 apiClient.get('/calendar/team-leave-calendar?startDate=2026-10-01&endDate=2026-10-31').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/types').catch(() => ({ data: [] })),
             ]);
             setInbox(Array.isArray(inboxRes.data) ? inboxRes.data : []);
             setTeamCalendar(Array.isArray(calRes.data) ? calRes.data : []);
+            const types = Array.isArray(typesRes.data) ? typesRes.data : [];
+            setLeaveTypes(types);
+            if (types.length > 0 && !selectedTypeId) setSelectedTypeId(types[0].id);
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Failed to fetch manager data');
         } finally {
             setLoading(false);
             setRefreshing(false);
+        }
+    };
+
+    const handleApply = async () => {
+        if (!selectedTypeId || !reason.trim()) {
+            Alert.alert('Missing Field', 'Please select a leave type and provide a reason');
+            return;
+        }
+
+        try {
+            setLoading(true);
+            const res = await apiClient.post('/leaves/apply', {
+                leaveTypeId: selectedTypeId,
+                startDate: startDate || '2026-11-02',
+                endDate: endDate || '2026-11-03',
+                totalDays: parseFloat(totalDays) || 1,
+                sessionType: 'Full Day',
+                reason,
+                isUnpaid,
+            });
+            Alert.alert('Success', res.data?.message || 'Leave applied and routed directly to Admin for approval!');
+            setReason('');
+            fetchData();
+        } catch (err: any) {
+            Alert.alert('Apply Failed', err.response?.data?.message || 'Server error');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -115,7 +156,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                     onPress={() => setActiveTab('inbox')}
                 >
                     <Text style={[styles.tabText, activeTab === 'inbox' && styles.tabTextActive]}>
-                        Approvals Inbox ({inbox.length})
+                        Approvals ({inbox.length})
                     </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -123,7 +164,15 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                     onPress={() => setActiveTab('calendar')}
                 >
                     <Text style={[styles.tabText, activeTab === 'calendar' && styles.tabTextActive]}>
-                        Team Calendar ({teamCalendar.length})
+                        Calendar ({teamCalendar.length})
+                    </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.tabItem, activeTab === 'apply' && styles.tabItemActive]}
+                    onPress={() => setActiveTab('apply')}
+                >
+                    <Text style={[styles.tabText, activeTab === 'apply' && styles.tabTextActive]}>
+                        Apply Leave
                     </Text>
                 </TouchableOpacity>
             </View>
@@ -218,6 +267,62 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                                 </View>
                             </View>
                         ))}
+                    </View>
+                )}
+
+                {/* TAB 3: APPLY FOR LEAVE (DIRECT TO ADMIN) */}
+                {activeTab === 'apply' && (
+                    <View style={styles.formCard}>
+                        <Text style={styles.sectionTitle}>Apply for Leave (Direct to Admin)</Text>
+
+                        {/* Type selector */}
+                        <Text style={styles.fieldLabel}>LEAVE TYPE</Text>
+                        <View style={styles.chipRow}>
+                            {leaveTypes.map((t) => (
+                                <TouchableOpacity
+                                    key={t.id}
+                                    style={[styles.chip, selectedTypeId === t.id && styles.chipActive]}
+                                    onPress={() => setSelectedTypeId(t.id)}
+                                >
+                                    <Text style={[styles.chipText, selectedTypeId === t.id && styles.chipTextActive]}>
+                                        {t.code} ({t.name})
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        <View style={styles.row}>
+                            <View style={styles.flex1}>
+                                <Text style={styles.fieldLabel}>FROM DATE</Text>
+                                <TextInput style={styles.input} value={startDate} onChangeText={setStartDate} />
+                            </View>
+                            <View style={styles.flex1}>
+                                <Text style={styles.fieldLabel}>TO DATE</Text>
+                                <TextInput style={styles.input} value={endDate} onChangeText={setEndDate} />
+                            </View>
+                            <View style={{ width: 70 }}>
+                                <Text style={styles.fieldLabel}>DAYS</Text>
+                                <TextInput style={styles.input} value={totalDays} onChangeText={setTotalDays} keyboardType="numeric" />
+                            </View>
+                        </View>
+
+                        <View style={styles.switchRow}>
+                            <Text style={styles.switchLabel}>Apply as Unpaid / Loss of Pay (LOP)?</Text>
+                            <Switch value={isUnpaid} onValueChange={setIsUnpaid} trackColor={{ false: '#334155', true: '#6366f1' }} />
+                        </View>
+
+                        <Text style={styles.fieldLabel}>REASON</Text>
+                        <TextInput
+                            style={[styles.input, { height: 50 }]}
+                            placeholder="Reason for leave"
+                            placeholderTextColor="#64748b"
+                            value={reason}
+                            onChangeText={setReason}
+                        />
+
+                        <TouchableOpacity style={styles.submitBtn} onPress={handleApply} disabled={loading}>
+                            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Submit Leave Application</Text>}
+                        </TouchableOpacity>
                     </View>
                 )}
             </ScrollView>
@@ -316,4 +421,16 @@ const styles = StyleSheet.create({
     modalInput: { backgroundColor: '#0f172a', borderWidth: 1, borderColor: '#334155', borderRadius: 8, padding: 10, color: '#fff', fontSize: 13, marginBottom: 14 },
     modalBtnRow: { flexDirection: 'row', gap: 10 },
     modalBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+    formCard: { backgroundColor: '#1e293b', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#334155', marginTop: 14 },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
+    chip: { backgroundColor: '#0f172a', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: '#334155' },
+    chipActive: { backgroundColor: '#4f46e5', borderColor: '#6366f1' },
+    chipText: { fontSize: 11, color: '#94a3b8' },
+    chipTextActive: { color: '#fff', fontWeight: 'bold' },
+    row: { flexDirection: 'row', gap: 8 },
+    flex1: { flex: 1 },
+    input: { backgroundColor: '#0f172a', borderWidth: 1, borderColor: '#334155', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, color: '#fff', fontSize: 13 },
+    switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 8 },
+    switchLabel: { fontSize: 12, color: '#cbd5e1' },
+    submitBtn: { backgroundColor: '#4f46e5', paddingVertical: 11, borderRadius: 8, alignItems: 'center', marginTop: 10 },
 });

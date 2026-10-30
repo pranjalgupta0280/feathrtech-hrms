@@ -1,0 +1,39 @@
+================================================================================
+           MANAGER LEAVE APPLICATION ROUTING (DIRECT-TO-ADMIN FLOW)
+================================================================================
+
+[ 1. Manager Applies for Leave in ManagerDashboard (Tab: Apply Leave) ]
+                           |
+                           v
+              POST /api/v1/leaves/apply
+                           |
+                           v
+           [ 2. Backend Role Check (leave.service.ts) ]
+                           |
+      +--------------------+--------------------+
+      |                                         |
+      | Is Employee?                            | Is Manager / PM / Management?
+      v                                         v
+ [ Normal 2-Step Flow ]                [ Direct-to-Admin Bypass ]
+ - status: 'Pending'                   - status: 'Pending HR'
+ - approverId: Manager ID              - approverId: null
+      |                                         |
+      v                                         v
+ [ Manager Approvals Inbox ]           [ NO MIDDLEMAN NEEDED ]
+      |                                         |
+      v (Manager Approves)                      |
+ - status: 'Pending HR'                         |
+      |                                         |
+      +--------------------+--------------------+
+                           |
+                           v
+           [ 3. Admin / HR Dashboard (AdminDashboard.tsx) ]
+           - Appears directly under 'HR 2nd Layer Approvals'
+           - GET /api/v1/leaves/hr-inbox
+                           |
+                           v
+           [ 4. Admin Reviews & Approves ]
+           - POST /api/v1/leaves/:id/hr-review (action: 'Approved')
+           - status: 'Approved'
+           - Settles leave ledger and deducts balance
+================================================================================

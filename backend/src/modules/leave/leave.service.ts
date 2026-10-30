@@ -11,7 +11,7 @@ import { AdjustBalanceDto, AdminApplyLeaveDto } from '../leave/dto/amin-leave.dt
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { CompOffRequest } from './entities/comp-off-request.entity';
 import { LeaveLedger } from './entities/leave-ledger.entity';
-// import { UserRole } from '../auth-rbac/'; // Adjust path to match your folder structure
+import { UserRole } from '../../common/constants/roles.enum';
 
 @Injectable()
 export class LeaveService implements OnModuleInit {
@@ -92,7 +92,7 @@ export class LeaveService implements OnModuleInit {
         }
 
         const existingRequests = await this.leaveRequestRepo.find({
-            where: { userId, status: In(['Pending', 'Approved']) },
+            where: { userId, status: In(['Pending', 'Pending HR', 'Approved']) },
         });
 
         const newStart = new Date(dto.startDate);
@@ -109,6 +109,12 @@ export class LeaveService implements OnModuleInit {
             }
         }
 
+        const isManager = [
+            UserRole.REPORTING_MANAGER,
+            UserRole.PROJECT_MANAGER,
+            UserRole.MANAGEMENT,
+        ].includes(user.role);
+
         const leaveRequest = this.leaveRequestRepo.create({
             userId,
             leaveTypeId: leaveType.id,
@@ -118,8 +124,8 @@ export class LeaveService implements OnModuleInit {
             sessionType: dto.sessionType,
             // Optionally tag the reason if unpaid
             reason: isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason,
-            status: 'Pending',
-            approverId: user.reportingManagerId,
+            status: isManager ? 'Pending HR' : 'Pending',
+            approverId: isManager ? null : user.reportingManagerId,
             attachmentUrl: dto.attachmentUrl || null,
             isEscalated: false,
         });
@@ -136,11 +142,13 @@ export class LeaveService implements OnModuleInit {
         }
 
         return {
-            message: isUnpaid ? 'Unpaid leave application submitted successfully' : 'Leave application submitted successfully',
+            message: isManager
+                ? 'Leave application submitted directly to Admin for approval'
+                : (isUnpaid ? 'Unpaid leave application submitted successfully' : 'Leave application submitted successfully'),
             requestId: savedRequest.id,
-            approverId: user.reportingManagerId,
+            approverId: isManager ? null : user.reportingManagerId,
             isUnpaid,
-            status: 'Pending',
+            status: isManager ? 'Pending HR' : 'Pending',
         };
     }
 
