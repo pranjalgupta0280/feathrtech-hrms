@@ -187,7 +187,12 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                             </View>
                         ) : (
                             hrInbox.map((req) => (
-                                <View key={req.id} style={styles.card}>
+                                <TouchableOpacity
+                                    key={req.id}
+                                    style={styles.card}
+                                    activeOpacity={0.8}
+                                    onPress={() => navigation.navigate('LeaveDetail', { leave: req, user })}
+                                >
                                     <View style={styles.cardHeader}>
                                         <View>
                                             <Text style={styles.userName}>{req.user?.fullName || 'Employee'}</Text>
@@ -205,21 +210,27 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                                     <Text style={styles.detailDates}>{req.startDate} → {req.endDate} ({req.sessionType})</Text>
                                     <Text style={styles.reasonText}>"{req.reason}"</Text>
 
+                                    <View style={{ marginBottom: 10, flexDirection: 'row', justifyContent: 'flex-start' }}>
+                                        <Text style={{ fontSize: 11.5, color: '#38bdf8', fontWeight: '600' }}>
+                                            Tap to view timeline & journey status →
+                                        </Text>
+                                    </View>
+
                                     <View style={styles.actionRow}>
                                         <TouchableOpacity
                                             style={[styles.actionBtn, styles.rejectBtn]}
-                                            onPress={() => handleHrReview(req.id, 'Rejected')}
+                                            onPress={(e) => { e.stopPropagation?.(); handleHrReview(req.id, 'Rejected'); }}
                                         >
                                             <Text style={styles.btnText}>Reject</Text>
                                         </TouchableOpacity>
                                         <TouchableOpacity
                                             style={[styles.actionBtn, styles.approveBtn]}
-                                            onPress={() => handleHrReview(req.id, 'Approved')}
+                                            onPress={(e) => { e.stopPropagation?.(); handleHrReview(req.id, 'Approved'); }}
                                         >
                                             <Text style={styles.btnText}>Approve (Final)</Text>
                                         </TouchableOpacity>
                                     </View>
-                                </View>
+                                </TouchableOpacity>
                             ))
                         )}
                     </View>

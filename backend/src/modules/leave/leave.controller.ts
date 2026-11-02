@@ -139,4 +139,10 @@ export class LeaveController {
     getPendingRequests(@CurrentUser() user: User) {
         return this.leaveService.getPendingRequests(user);
     }
+
+    @Get('detail/:id')
+    @ApiOperation({ summary: 'Get full leave request details and approver info' })
+    getLeaveDetail(@Param('id') id: string) {
+        return this.leaveService.getLeaveDetail(id);
+    }
 }

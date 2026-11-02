@@ -8,6 +8,7 @@ import EmployeeDashboard from './src/screens/EmployeeDashboard';
 import ManagerDashboard from './src/screens/ManagerDashboard';
 import AdminDashboard from './src/screens/AdminDashboard';
 import TeamLeaveCalendarScreen from './src/screens/TeamLeaveCalendarScreen';
+import LeaveDetailScreen from './src/screens/LeaveDetailScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -27,6 +28,11 @@ export default function App() {
                 <Stack.Screen name="ManagerDashboard" component={ManagerDashboard} />
                 <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
                 <Stack.Screen name="TeamLeaveCalendar" component={TeamLeaveCalendarScreen} />
+                <Stack.Screen
+                    name="LeaveDetail"
+                    component={LeaveDetailScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
             </Stack.Navigator>
         </NavigationContainer>
     );

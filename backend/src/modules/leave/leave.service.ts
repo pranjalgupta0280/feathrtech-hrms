@@ -164,20 +164,53 @@ export class LeaveService implements OnModuleInit {
         const req = await this.leaveRequestRepo.findOne({ where: { id: requestId, userId } });
         if (!req) throw new NotFoundException('Leave request not found');
 
-        if (req.status !== 'Pending') {
-            throw new BadRequestException('Only pending leave requests can be cancelled.');
+        if (!['Pending', 'Pending HR', 'Approved'].includes(req.status)) {
+            throw new BadRequestException('Only pending or approved leave requests can be cancelled.');
         }
 
+        const prevStatus = req.status;
+        const isUnpaid = req.reason?.startsWith('[Unpaid/LOP]');
         req.status = 'Cancelled';
         await this.leaveRequestRepo.save(req);
 
-        await this.leaveBalanceRepo.decrement(
-            { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-            'pending',
-            Number(req.totalDays),
-        );
+        if (!isUnpaid) {
+            if (prevStatus === 'Pending' || prevStatus === 'Pending HR') {
+                await this.leaveBalanceRepo.decrement(
+                    { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    'pending',
+                    Number(req.totalDays),
+                );
+            } else if (prevStatus === 'Approved') {
+                await this.leaveBalanceRepo.decrement(
+                    { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    'consumed',
+                    Number(req.totalDays),
+                );
+            }
+        }
 
-        return { message: 'Leave request cancelled successfully' };
+        return { message: 'Leave request cancelled successfully', status: 'Cancelled' };
+    }
+
+    async getLeaveDetail(requestId: string) {
+        const req = await this.leaveRequestRepo.findOne({
+            where: { id: requestId },
+            relations: ['user', 'leaveType'],
+        });
+        if (!req) throw new NotFoundException('Leave request not found');
+
+        let approverUser = null;
+        if (req.approverId) {
+            approverUser = await this.userRepo.findOne({
+                where: { id: req.approverId },
+                select: ['id', 'fullName', 'designation', 'role', 'department'],
+            });
+        }
+
+        return {
+            ...req,
+            approver: approverUser,
+        };
     }
 
     async getTeamOrAllRequests(currentUser: User) {

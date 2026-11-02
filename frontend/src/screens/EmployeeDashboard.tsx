@@ -227,7 +227,12 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                 {/* 3. REQUEST HISTORY */}
                 <Text style={[styles.sectionTitle, { marginTop: 16 }]}>My Requests & Approvals ({requests.length})</Text>
                 {requests.map((r) => (
-                    <View key={r.id} style={styles.reqCard}>
+                    <TouchableOpacity
+                        key={r.id}
+                        style={styles.reqCard}
+                        activeOpacity={0.8}
+                        onPress={() => navigation.navigate('LeaveDetail', { leave: r, user })}
+                    >
                         <View style={styles.reqHeader}>
                             <View>
                                 <Text style={styles.reqType}>{r.leaveType?.name || 'Leave'} ({r.totalDays}d)</Text>
@@ -239,20 +244,26 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                         </View>
                         <Text style={styles.reqReason}>"{r.reason}"</Text>
 
-                        {/* Interactive Buttons */}
-                        <View style={styles.actionRow}>
-                            {r.status === 'Pending' && (
-                                <TouchableOpacity style={styles.cancelBtn} onPress={() => handleCancel(r.id)}>
-                                    <Text style={styles.cancelBtnText}>Cancel Request</Text>
-                                </TouchableOpacity>
-                            )}
-                            {r.status === 'Returned' && (
-                                <TouchableOpacity style={styles.resubmitBtn} onPress={() => handleResubmit(r.id)}>
-                                    <Text style={styles.btnText}>Edit & Resubmit</Text>
-                                </TouchableOpacity>
-                            )}
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+                            <Text style={{ fontSize: 11.5, color: '#38bdf8', fontWeight: '600' }}>
+                                Tap to view timeline & status →
+                            </Text>
+
+                            {/* Interactive Buttons */}
+                            <View style={styles.actionRow}>
+                                {r.status === 'Pending' && (
+                                    <TouchableOpacity style={styles.cancelBtn} onPress={(e) => { e.stopPropagation?.(); handleCancel(r.id); }}>
+                                        <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    </TouchableOpacity>
+                                )}
+                                {r.status === 'Returned' && (
+                                    <TouchableOpacity style={styles.resubmitBtn} onPress={(e) => { e.stopPropagation?.(); handleResubmit(r.id); }}>
+                                        <Text style={styles.btnText}>Edit</Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
                         </View>
-                    </View>
+                    </TouchableOpacity>
                 ))}
             </ScrollView>
         </SafeAreaView>

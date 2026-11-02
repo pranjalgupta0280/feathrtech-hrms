@@ -367,17 +367,22 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
                             }
 
                             return (
-                                <View key={leave.id} style={styles.employeeCard}>
+                                <TouchableOpacity
+                                    key={leave.id}
+                                    style={styles.employeeCard}
+                                    activeOpacity={0.8}
+                                    onPress={() => navigation.navigate('LeaveDetail', { leave })}
+                                >
                                     <View style={styles.cardHeader}>
                                         <View style={styles.empAvatar}>
                                             <Text style={styles.empAvatarText}>
                                                 {leave.employeeName
                                                     ? leave.employeeName
-                                                          .split(' ')
-                                                          .map((n) => n[0])
-                                                          .slice(0, 2)
-                                                          .join('')
-                                                          .toUpperCase()
+                                                        .split(' ')
+                                                        .map((n) => n[0])
+                                                        .slice(0, 2)
+                                                        .join('')
+                                                        .toUpperCase()
                                                     : 'EM'}
                                             </Text>
                                         </View>
@@ -416,8 +421,14 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
                                                 <Text style={styles.reasonVal}>"{leave.reason}"</Text>
                                             </View>
                                         ) : null}
+
+                                        <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderColor: '#1e293b', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                            <Text style={{ fontSize: 11, color: '#38bdf8', fontWeight: '600' }}>
+                                                View Journey & Timeline →
+                                            </Text>
+                                        </View>
                                     </View>
-                                </View>
+                                </TouchableOpacity>
                             );
                         })
                     )}

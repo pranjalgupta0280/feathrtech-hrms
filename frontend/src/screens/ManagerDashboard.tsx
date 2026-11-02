@@ -194,7 +194,12 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                             </View>
                         ) : (
                             inbox.map((req) => (
-                                <View key={req.id} style={styles.card}>
+                                <TouchableOpacity
+                                    key={req.id}
+                                    style={styles.card}
+                                    activeOpacity={0.8}
+                                    onPress={() => navigation.navigate('LeaveDetail', { leave: req, user })}
+                                >
                                     <View style={styles.cardTop}>
                                         <View>
                                             <Text style={styles.empName}>{req.user?.fullName || 'Employee'}</Text>
@@ -213,18 +218,25 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                                         <Text style={styles.detailReason}>"{req.reason}"</Text>
                                     </View>
 
+                                    <View style={{ marginBottom: 10, flexDirection: 'row', justifyContent: 'flex-start' }}>
+                                        <Text style={{ fontSize: 11.5, color: '#38bdf8', fontWeight: '600' }}>
+                                            Tap to view timeline & journey status →
+                                        </Text>
+                                    </View>
+
                                     {/* Action Buttons: Approve / Return / Reject */}
                                     <View style={styles.actionRow}>
                                         <TouchableOpacity
                                             style={[styles.actionBtn, styles.rejectBtn]}
-                                            onPress={() => handleManagerReview(req.id, 'Rejected')}
+                                            onPress={(e) => { e.stopPropagation?.(); handleManagerReview(req.id, 'Rejected'); }}
                                         >
                                             <Text style={styles.btnText}>Reject</Text>
                                         </TouchableOpacity>
 
                                         <TouchableOpacity
                                             style={[styles.actionBtn, styles.returnBtn]}
-                                            onPress={() => {
+                                            onPress={(e) => {
+                                                e.stopPropagation?.();
                                                 setSelectedReqId(req.id);
                                                 setReturnModalVisible(true);
                                             }}
@@ -234,12 +246,12 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
 
                                         <TouchableOpacity
                                             style={[styles.actionBtn, styles.approveBtn]}
-                                            onPress={() => handleManagerReview(req.id, 'Approved')}
+                                            onPress={(e) => { e.stopPropagation?.(); handleManagerReview(req.id, 'Approved'); }}
                                         >
                                             <Text style={styles.btnText}>Forward to HR</Text>
                                         </TouchableOpacity>
                                     </View>
-                                </View>
+                                </TouchableOpacity>
                             ))
                         )}
                     </View>
