@@ -14,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
+import * as DocumentPicker from 'expo-document-picker';
+import { uploadLeaveAttachment } from '../api/client';
 
 export default function EmployeeDashboard({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
@@ -32,6 +34,7 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
     const [totalDays, setTotalDays] = useState('2');
     const [reason, setReason] = useState('');
     const [isUnpaid, setIsUnpaid] = useState(false);
+    const [attachment, setAttachment] = useState<any>(null);
 
     useEffect(() => {
         loadUser();
@@ -72,6 +75,10 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
 
         try {
             setLoading(true);
+            let attachmentUrl: string | undefined = undefined;
+            if (attachment) {
+                attachmentUrl = await uploadLeaveAttachment(attachment);
+            }
             const res = await apiClient.post('/leaves/apply', {
                 leaveTypeId: selectedTypeId,
                 startDate,
@@ -80,6 +87,7 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                 sessionType: 'Full Day',
                 reason,
                 isUnpaid,
+                attachmentUrl,
             });
             Alert.alert('Success', res.data?.message || 'Leave applied successfully');
             setReason('');
@@ -126,7 +134,19 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
         await AsyncStorage.multiRemove(['token', 'user']);
         navigation.replace('Login');
     };
-
+    const handlePickDocument = async () => {
+        try {
+            const result = await DocumentPicker.getDocumentAsync({
+                type: ['application/pdf', 'image/*'],
+                copyToCacheDirectory: true,
+            });
+            if (!result.canceled && result.assets?.[0]) {
+                setAttachment(result.assets[0]);
+            }
+        } catch {
+            Alert.alert('Error', 'Failed to pick file');
+        }
+    };
     return (
         <SafeAreaView style={styles.safeArea}>
             <View style={styles.header}>
@@ -222,6 +242,22 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                     <TouchableOpacity style={styles.submitBtn} onPress={handleApply} disabled={loading}>
                         {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Submit Leave Application</Text>}
                     </TouchableOpacity>
+                    {/* Document Attachment */}
+                    <Text style={styles.fieldLabel}>ATTACHMENT (OPTIONAL / SICK LEAVE CERTIFICATE)</Text>
+                    {attachment ? (
+                        <View style={styles.attachmentInfo}>
+                            <Text style={{ color: '#38bdf8', flex: 1, fontSize: 13 }} numberOfLines={1}>
+                                📎 {attachment.name}
+                            </Text>
+                            <TouchableOpacity onPress={() => setAttachment(null)}>
+                                <Text style={{ color: '#ef4444', fontWeight: 'bold' }}>Remove</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : (
+                        <TouchableOpacity style={styles.attachBtn} onPress={handlePickDocument}>
+                            <Text style={styles.attachBtnText}>📎 Choose File (PDF / Image)</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
 
                 {/* 3. REQUEST HISTORY */}
@@ -333,4 +369,8 @@ const styles = StyleSheet.create({
     cancelBtn: { backgroundColor: '#7f1d1d', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
     cancelBtnText: { color: '#fca5a5', fontSize: 11, fontWeight: 'bold' },
     resubmitBtn: { backgroundColor: '#6366f1', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
+    attachmentInfo: { backgroundColor: '#0f172a', borderWidth: 1, borderColor: '#334155', borderRadius: 8, padding: 10, marginBottom: 10 },
+    attachBtn: { backgroundColor: '#1e293b', borderWidth: 1, borderColor: '#334155', borderRadius: 8, padding: 12, alignItems: 'center' },
+    attachBtnText: { color: '#38bdf8', fontWeight: 'bold', fontSize: 12 },
+    // row: { flexDirection: 'row', alignItems: 'center' },
 });

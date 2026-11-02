@@ -20,5 +20,17 @@ apiClient.interceptors.request.use(async (config) => {
     }
     return config;
 });
+export const uploadLeaveAttachment = async (file: any) => {
+    const formData = new FormData();
+    formData.append('file', {
+        uri: file.uri,
+        name: file.name,
+        type: file.mimeType || 'application/octet-stream',
+    } as any);
 
+    const res = await apiClient.post('/leaves/upload-attachment', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.attachmentUrl; // e.g. /uploads/attachments/173053...pdf
+};
 export default apiClient;
