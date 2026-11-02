@@ -1,0 +1,67 @@
+================================================================================
+             INTERACTIVE TEAM LEAVE CALENDAR ARCHITECTURE & FLOWCHART
+================================================================================
+
++------------------------------------------------------------------------------+
+| 1. CALENDAR DATA FETCH & PRE-COMPUTATION (O(1) Instant Lookup)               |
+|                                                                              |
+|   GET /api/v1/calendar/team-leave-calendar?startDate=...&endDate=...         |
+|   -> Returns list of all leaves for the month (Approved, Pending, Pending HR)|
+|                                                                              |
+|   Precomputed Date-Map:                                                      |
+|   {                                                                          |
+|     "2026-11-01": [ LeaveRecord(Employee 1, Approved) ],                    |
+|     "2026-11-02": [ LeaveRecord(Employee 1, Approved),                      |
+|                     LeaveRecord(Employee 2, Pending) ],                      |
+|     ...                                                                      |
+|   }                                                                          |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+| 2. MONTH & DATE-OFF GRID RENDERING (60/120 FPS Native Smoothness)            |
+|                                                                              |
+|   7-Column Grid: [ Sun | Mon | Tue | Wed | Thu | Fri | Sat ]                 |
+|                                                                              |
+|   For each day cell (e.g., Nov 2):                                           |
+|     offCount = dateLeaveMap["2026-11-02"].length                             |
+|     (= Sum of Approved + Pending + Pending HR)                               |
+|                                                                              |
+|     Badge displayed on cell:                                                 |
+|       - If offCount > 0 -> Badge: "2 off"                                    |
+|         * Green  (#15803d) -> All approved                                   |
+|         * Amber  (#b45309) -> All pending                                    |
+|         * Indigo (#6366f1) -> Mixed (Approved + Pending)                     |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+| 3. ON-DATE CLICK INTERACTION (Zero-Latency Instant Filter)                   |
+|                                                                              |
+|   User taps date cell (e.g. Nov 2):                                          |
+|     -> selectedDateStr = "2026-11-02"                                        |
+|     -> Cell highlighted with border & selection glow                         |
+|     -> Instant O(1) lookup: dateLeaveMap["2026-11-02"]                       |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+| 4. EMPLOYEE LEAVE CARDS SECTION (Detailed Status Cards)                      |
+|                                                                              |
+|   Header: "Monday, Nov 2, 2026 • 2 members on leave"                         |
+|                                                                              |
+|   Card 1:                                                                    |
+|     - Employee: "Employee Test 1 (FT-EMP-01)" • Engineering                  |
+|     - Status:   [ APPROVED ] (Green Badge)                                   |
+|     - Details:  Casual Leave (Full Day) • 2026-11-01 to 2026-11-02           |
+|     - Reason:   "Family function out of station"                             |
+|                                                                              |
+|   Card 2:                                                                    |
+|     - Employee: "Manager 1 (FT-MGR-01)" • Delivery                           |
+|     - Status:   [ PENDING HR ] (Purple Badge)                                |
+|     - Details:  Annual Leave (Full Day) • 2026-11-02 to 2026-11-05           |
+|     - Reason:   "Personal leave"                                             |
+|                                                                              |
+|   If 0 on leave:                                                             |
+|     - Displays "🟢 Full Team Available - No leaves scheduled for this date"  |
++------------------------------------------------------------------------------+

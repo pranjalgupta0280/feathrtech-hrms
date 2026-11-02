@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 // Use local LAN IP so physical phone on same Wi-Fi can connect to laptop's NestJS server
 const API_BASE_URL = 'http://192.168.29.61:4000/api/v1';
+// const API_BASE_URL = 'http://10.5.48.10:4000/api/v1';
 
 const apiClient = axios.create({
     baseURL: API_BASE_URL,

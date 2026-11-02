@@ -248,7 +248,15 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                 {/* TAB 2: TEAM CALENDAR */}
                 {activeTab === 'calendar' && (
                     <View>
-                        <Text style={styles.sectionTitle}>Team Leave Calendar (Month View)</Text>
+                        <TouchableOpacity
+                            style={{ backgroundColor: '#0284c7', padding: 12, borderRadius: 10, alignItems: 'center', marginBottom: 14 }}
+                            onPress={() => navigation.navigate('TeamLeaveCalendar')}
+                        >
+                            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 13 }}>
+                                📅 Open Interactive Month & Date-Off Calendar →
+                            </Text>
+                        </TouchableOpacity>
+                        <Text style={styles.sectionTitle}>Recent Team Leaves</Text>
                         {teamCalendar.map((item, idx) => (
                             <View key={item.id || idx} style={styles.calCard}>
                                 <View style={styles.calDateCol}>

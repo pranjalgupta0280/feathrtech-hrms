@@ -17,18 +17,28 @@ export class CalendarService {
         let targetUserIds: string[] = [];
 
         const isHrOrAdmin = ['HR Admin', 'Super Admin', 'Management'].includes(currentUser.role);
+        const isManager = ['Reporting Manager', 'Project Manager'].includes(currentUser.role);
 
         if (isHrOrAdmin) {
             const userQuery = department ? { department, isActive: true } : { isActive: true };
             const users = await this.userRepo.find({ where: userQuery, select: ['id'] });
             targetUserIds = users.map(u => u.id);
-        } else {
-            // Reporting Manager sees direct reports
+        } else if (isManager) {
+            // Reporting Manager sees direct reports + self
             const directReports = await this.userRepo.find({
-                where: { reportingManagerId: currentUser.id, isActive: true },
+                where: [{ reportingManagerId: currentUser.id, isActive: true }, { id: currentUser.id, isActive: true }],
                 select: ['id'],
             });
             targetUserIds = directReports.map(u => u.id);
+        } else {
+            // Employee sees peers in same team/manager + self
+            const peers = await this.userRepo.find({
+                where: currentUser.reportingManagerId
+                    ? [{ reportingManagerId: currentUser.reportingManagerId, isActive: true }, { id: currentUser.id, isActive: true }]
+                    : [{ department: currentUser.department, isActive: true }, { id: currentUser.id, isActive: true }],
+                select: ['id'],
+            });
+            targetUserIds = peers.map(u => u.id);
         }
 
         if (targetUserIds.length === 0) return [];
@@ -44,24 +54,27 @@ export class CalendarService {
         if (status) {
             queryBuilder.andWhere('leave.status = :status', { status });
         } else {
-            // Default: Show Approved and Pending leaves on the calendar
-            queryBuilder.andWhere('leave.status IN (:...statuses)', { statuses: ['Approved', 'Pending'] });
+            // Default: Show Approved, Pending, and Pending HR leaves on the calendar
+            queryBuilder.andWhere('leave.status IN (:...statuses)', { statuses: ['Approved', 'Pending', 'Pending HR'] });
         }
 
         const leaveRequests = await queryBuilder.getMany();
 
-        // 3. Format into structured day-by-day mapping or raw list for the month view
+        // 3. Format into structured list with full employee metadata
         return leaveRequests.map(leave => ({
             id: leave.id,
-            userId: leave.user.id,
-            employeeName: leave.user.fullName,
-            department: leave.user.department,
-            leaveTypeCode: leave.leaveType.code,
-            leaveTypeName: leave.leaveType.name,
+            userId: leave.user?.id,
+            employeeName: leave.user?.fullName || 'Employee',
+            employeeCode: leave.user?.employeeCode,
+            department: leave.user?.department,
+            designation: leave.user?.designation,
+            leaveTypeCode: leave.leaveType?.code,
+            leaveTypeName: leave.leaveType?.name,
             startDate: leave.startDate,
             endDate: leave.endDate,
+            totalDays: leave.totalDays,
             sessionType: leave.sessionType, // 'Full Day', 'First Half', 'Second Half'
-            status: leave.status, // 'Approved' or 'Pending'
+            status: leave.status, // 'Approved', 'Pending', 'Pending HR'
             reason: leave.reason,
         }));
     }

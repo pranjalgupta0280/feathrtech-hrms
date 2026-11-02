@@ -18,7 +18,14 @@ export class CalendarController {
 
     @Get('team-leave-calendar')
     @UseGuards(RolesGuard)
-    @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @Roles(
+        UserRole.EMPLOYEE,
+        UserRole.REPORTING_MANAGER,
+        UserRole.PROJECT_MANAGER,
+        UserRole.MANAGEMENT,
+        UserRole.HR_ADMIN,
+        UserRole.SUPER_ADMIN,
+    )
     @ApiOperation({ summary: 'Get Team Leave Calendar data with filters for month view (SCR-LV-07)' })
     @ApiQuery({ name: 'startDate', required: true, example: '2026-10-01' })
     @ApiQuery({ name: 'endDate', required: true, example: '2026-10-31' })

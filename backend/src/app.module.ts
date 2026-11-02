@@ -9,6 +9,7 @@ import { HealthController } from './health.controller';
 import { AuthModule } from './modules/auth-rbac/auth.module';
 import { LeaveModule } from './modules/leave/leave.module';
 import { ApprovalsModule } from './modules/approvals/approval.module';
+import { CalendarModule } from './modules/calendar/calendar.module';
 @Module({
     imports: [
         ConfigModule.forRoot({ isGlobal: true }),
@@ -31,6 +32,7 @@ import { ApprovalsModule } from './modules/approvals/approval.module';
         AuthModule,
         LeaveModule,
         ApprovalsModule,
+        CalendarModule,
     ],
     controllers: [HealthController],
 })

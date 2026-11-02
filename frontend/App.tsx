@@ -7,6 +7,7 @@ import LoginScreen from './src/screens/LoginScreen';
 import EmployeeDashboard from './src/screens/EmployeeDashboard';
 import ManagerDashboard from './src/screens/ManagerDashboard';
 import AdminDashboard from './src/screens/AdminDashboard';
+import TeamLeaveCalendarScreen from './src/screens/TeamLeaveCalendarScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -25,6 +26,7 @@ export default function App() {
                 <Stack.Screen name="EmployeeDashboard" component={EmployeeDashboard} />
                 <Stack.Screen name="ManagerDashboard" component={ManagerDashboard} />
                 <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
+                <Stack.Screen name="TeamLeaveCalendar" component={TeamLeaveCalendarScreen} />
             </Stack.Navigator>
         </NavigationContainer>
     );

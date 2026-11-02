@@ -135,9 +135,17 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                     <Text style={styles.userName}>{user?.fullName || 'Employee'}</Text>
                     <Text style={styles.deptText}>{user?.department} • {user?.designation}</Text>
                 </View>
-                <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-                    <Text style={styles.logoutText}>Sign Out</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    <TouchableOpacity
+                        style={{ backgroundColor: '#1e293b', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#38bdf8' }}
+                        onPress={() => navigation.navigate('TeamLeaveCalendar')}
+                    >
+                        <Text style={{ color: '#38bdf8', fontSize: 12, fontWeight: '700' }}>📅 Calendar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+                        <Text style={styles.logoutText}>Sign Out</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             <ScrollView
