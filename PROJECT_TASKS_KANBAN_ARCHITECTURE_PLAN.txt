@@ -1,0 +1,134 @@
+========================================================================================
+     FEATHR PMS - TASK MANAGEMENT, SUBTASKS, ASSIGNMENT & KANBAN BOARD PLAN
+========================================================================================
+
+1. ARCHITECTURE & SYSTEM FLOWCHART
+----------------------------------------------------------------------------------------
+
+ +------------------------------------------------------------------+
+ |                          PROJECT / PMO                           |
+ |      (Projects -> Milestones -> Tasks -> Subtasks)               |
+ +--------------------------------+---------------------------------+
+                                  |
+                                  v
+ +------------------------------------------------------------------+
+ |                           TASK ENGINE                            |
+ |                                                                  |
+ |  [Task Status State Machine]                                     |
+ |                                                                  |
+ |      +---------+      Start       +-------------+                |
+ |      |  TO DO  | ---------------> | IN PROGRESS |                |
+ |      +----+----+                  +------+------+                |
+ |           |                              |                       |
+ |           | (Block)                      | (Submit Review)       |
+ |           v                              v                       |
+ |      +---------+                  +-------------+                |
+ |      | BLOCKED |                  |  IN REVIEW  |                |
+ |      +----+----+                  +------+------+                |
+ |           | (Unblock)                    |                       |
+ |           v                              v (Approved)            |
+ |      +-------------+              +-------------+                |
+ |      | IN PROGRESS |              |    DONE     |                |
+ |      +-------------+              +-------------+                |
+ +--------------------------------+---------------------------------+
+                                  |
+            +---------------------+---------------------+
+            |                                           |
+            v                                           v
+ +----------------------+                    +----------------------+
+ |    KANBAN BOARD      |                    |   TASK & SUBTASK     |
+ |     (SCR-TK-02)      |                    |    ASSIGNMENTS       |
+ | - Columns per status |                    | - Self-assign (All)  |
+ | - Subtask indicators |                    | - Assign team        |
+ | - Filter by Project  |                    |   (Managers / PMs)   |
+ +----------------------+                    +----------------------+
+
+
+2. RBAC & ASSIGNMENT RULES (FRD Section 7.5)
+----------------------------------------------------------------------------------------
+
+  Role                     | Can Create Task? | Can Assign to Self? | Can Assign to Others?
+  -------------------------+------------------+---------------------+----------------------
+  Employee                 | YES              | YES (Default)       | NO
+  Reporting Manager        | YES              | YES                 | YES (Direct Reports)
+  Project Manager (PM)     | YES              | YES                 | YES (Project Members)
+  Management / Admin       | YES              | YES                 | YES (All Employees)
+
+  * Availability Check: When assigning to another user, system checks against:
+    - Approved/Pending Leave dates (via Leave Engine)
+    - Company Holidays & Weekly Offs (via Calendar Module)
+    - Weekly capacity (warning if workload > 100%)
+
+
+3. DATA ENTITY RELATIONSHIPS
+----------------------------------------------------------------------------------------
+
+ +-----------------------+        1:N        +-----------------------+
+ |       projects        | ----------------> |         tasks         |
+ | id, name, code, pm_id |                   | id, title, status,    |
+ +-----------------------+                   | priority, due_date,   |
+                                             | project_id,           |
+                                             | assignee_id,          |
+                                             | reporter_id           |
+                                             +-----------+-----------+
+                                                         | 1:N
+                                                         v
+                                             +-----------------------+
+                                             |       subtasks        |
+                                             | id, task_id, title,   |
+                                             | is_completed,         |
+                                             | assignee_id, due_date |
+                                             +-----------------------+
+
+
+4. KANBAN BOARD LAYOUT & WIREFRAME (SCR-TK-02)
+----------------------------------------------------------------------------------------
+
+ +------------------------------------------------------------------+
+ |  Kanban Board                [Filter: All Projects ▼]   [+ Task] |
+ +------------------------------------------------------------------+
+ |  [ TO DO (4) ]     [ IN PROGRESS (2) ]     [ REVIEW ]  [ DONE ]  |
+ |  +---------------+ +-----------------+                           |
+ |  | TK-101 (High) | | TK-104 (Med)    |                           |
+ |  | Auth Migration| | API Swagger Doc |                           |
+ |  | 👤 Aarav M.   | | 👤 Priya K.     |                           |
+ |  | 📅 05 Nov     | | 📅 06 Nov       |                           |
+ |  | ☑️ 2/5 subtasks| | ☑️ 3/3 subtasks |                           |
+ |  +---------------+ +-----------------+                           |
+ |  | TK-102 (Low)  |                                               |
+ |  | Fix CSS Logo  |                                               |
+ |  +---------------+                                               |
+ +------------------------------------------------------------------+
+
+
+5. STEP-BY-STEP IMPLEMENTATION ROADMAP
+----------------------------------------------------------------------------------------
+
+  Phase 1: Backend Data Model & Task Engine
+    - Create `Task` and `Subtask` TypeORM entities.
+    - Endpoints:
+        POST   /api/v1/tasks              (Create task / assign)
+        GET    /api/v1/tasks              (My tasks & filtered query)
+        GET    /api/v1/tasks/:id          (Deep task detail + subtasks)
+        PATCH  /api/v1/tasks/:id/status   (State transition)
+        POST   /api/v1/tasks/:id/subtasks (Create subtask)
+        PATCH  /api/v1/subtasks/:id/check (Toggle subtask done)
+
+  Phase 2: Mobile Kanban Screen (`KanbanBoardScreen.tsx`)
+    - Horizontal swipeable columns (To Do, In Progress, In Review, Done).
+    - Status pills, priority tags, and subtask progress indicators (`X/Y`).
+    - Tap card to view details or drag/change status.
+
+  Phase 3: Task & Subtask Creation with Assignment (`CreateTaskModal.tsx`)
+    - Title, Project dropdown, Priority selector.
+    - Assignee picker:
+      - Employees can assign to self.
+      - Managers/PMs/Admins can search & assign team members.
+      - Displays leave/holiday conflict warning if assignee is off.
+    - Inline Subtask adder (add checklist items with individual assignees).
+
+  Phase 4: Task Detail & Subtask Checklist View (`TaskDetailScreen.tsx`)
+    - Full task metadata and status advancement button.
+    - Subtask checklist with one-tap checkboxes.
+    - Quick time log button.
+

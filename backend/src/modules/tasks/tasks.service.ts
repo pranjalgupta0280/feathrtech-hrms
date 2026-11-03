@@ -1,0 +1,450 @@
+// backend/src/modules/tasks/tasks.service.ts
+import {
+    Injectable,
+    NotFoundException,
+    BadRequestException,
+    ForbiddenException,
+    OnModuleInit,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In, Like } from 'typeorm';
+import { Task } from './entities/task.entity';
+import { Subtask } from './entities/subtask.entity';
+import { Project } from './entities/project.entity';
+import { User } from '../auth-rbac/entities/user.entity';
+import { LeaveRequest } from '../leave/entities/leave-request.entity';
+import { Holiday } from '../calendar/entities/holiday.entity';
+import { CreateTaskDto } from './dto/create-task.dto';
+import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
+import { CreateSubtaskDto } from './dto/create-subtask.dto';
+import { UserRole } from '../../common/constants/roles.enum';
+
+@Injectable()
+export class TasksService implements OnModuleInit {
+    constructor(
+        @InjectRepository(Task) private taskRepo: Repository<Task>,
+        @InjectRepository(Subtask) private subtaskRepo: Repository<Subtask>,
+        @InjectRepository(Project) private projectRepo: Repository<Project>,
+        @InjectRepository(User) private userRepo: Repository<User>,
+        @InjectRepository(LeaveRequest) private leaveRepo: Repository<LeaveRequest>,
+        @InjectRepository(Holiday) private holidayRepo: Repository<Holiday>,
+    ) { }
+
+    async onModuleInit() {
+        // Seed default projects if none exist
+        const projectCount = await this.projectRepo.count();
+        let hrmsProject: Project | null = null;
+        let pmsProject: Project | null = null;
+
+        if (projectCount === 0) {
+            hrmsProject = await this.projectRepo.save({
+                name: 'Feathr HRMS Mobile App',
+                code: 'PRJ-HRMS',
+                description: 'Core React Native mobile app covering HR, Leaves, and Calendar.',
+                status: 'Active',
+            });
+            pmsProject = await this.projectRepo.save({
+                name: 'PMS & Task Engine v3',
+                code: 'PRJ-PMS',
+                description: 'Project, Kanban board, and workload timesheet engine.',
+                status: 'Active',
+            });
+            console.log('✅ Seeded default FeathrTech Projects (PRJ-HRMS, PRJ-PMS)');
+        } else {
+            hrmsProject = await this.projectRepo.findOne({ where: { code: 'PRJ-HRMS' } });
+            pmsProject = await this.projectRepo.findOne({ where: { code: 'PRJ-PMS' } });
+        }
+
+        // Seed initial sample tasks with subtasks if none exist
+        const taskCount = await this.taskRepo.count();
+        if (taskCount === 0) {
+            const firstUser = await this.userRepo.findOne({ where: {} });
+            if (firstUser) {
+                // 1. To Do task
+                const task1 = await this.taskRepo.save({
+                    taskCode: 'TK-101',
+                    title: 'Implement biometric re-auth for admin actions',
+                    description: 'Enforce fingerprint / FaceID before adjusting leave balances or company settings.',
+                    status: 'To Do',
+                    priority: 'High',
+                    projectId: hrmsProject?.id || null,
+                    assigneeId: firstUser.id,
+                    reporterId: firstUser.id,
+                    startDate: '2026-11-03',
+                    dueDate: '2026-11-10',
+                    estimatedHours: 6.0,
+                });
+                await this.subtaskRepo.save([
+                    { taskId: task1.id, title: 'Check Expo LocalAuthentication support', isCompleted: false },
+                    { taskId: task1.id, title: 'Add BiometricConfirmGuard on backend', isCompleted: true },
+                ]);
+
+                // 2. In Progress task
+                const task2 = await this.taskRepo.save({
+                    taskCode: 'TK-102',
+                    title: 'Setup Multer storage and file upload endpoint',
+                    description: 'Store sick leave medical certificates in uploads/attachments folder.',
+                    status: 'In Progress',
+                    priority: 'Medium',
+                    projectId: hrmsProject?.id || null,
+                    assigneeId: firstUser.id,
+                    reporterId: firstUser.id,
+                    startDate: '2026-11-02',
+                    dueDate: '2026-11-06',
+                    estimatedHours: 4.5,
+                });
+                await this.subtaskRepo.save([
+                    { taskId: task2.id, title: 'Configure diskStorage destination & limits', isCompleted: true },
+                    { taskId: task2.id, title: 'Serve static assets via useStaticAssets', isCompleted: true },
+                    { taskId: task2.id, title: 'Hook expo-document-picker in mobile UI', isCompleted: false },
+                ]);
+
+                // 3. In Review task
+                const task3 = await this.taskRepo.save({
+                    taskCode: 'TK-103',
+                    title: 'Company Calendar SCR-CA-01 coloured dots',
+                    description: 'Support red holidays, brown optional offs, blue events and amber celebrations.',
+                    status: 'In Review',
+                    priority: 'High',
+                    projectId: pmsProject?.id || null,
+                    assigneeId: firstUser.id,
+                    reporterId: firstUser.id,
+                    startDate: '2026-11-01',
+                    dueDate: '2026-11-04',
+                    estimatedHours: 8.0,
+                });
+                await this.subtaskRepo.save([
+                    { taskId: task3.id, title: 'Aggregate holidays and leaves in backend', isCompleted: true },
+                    { taskId: task3.id, title: 'Implement filter chips on mobile view', isCompleted: true },
+                ]);
+
+                // 4. Done task
+                const task4 = await this.taskRepo.save({
+                    taskCode: 'TK-104',
+                    title: 'Leave request detail and journey timeline display',
+                    description: 'Full-screen mobile modal with visual approval journey and cancellation.',
+                    status: 'Done',
+                    priority: 'Critical',
+                    projectId: hrmsProject?.id || null,
+                    assigneeId: firstUser.id,
+                    reporterId: firstUser.id,
+                    startDate: '2026-10-28',
+                    dueDate: '2026-11-02',
+                    estimatedHours: 12.0,
+                    loggedHours: 11.5,
+                });
+                await this.subtaskRepo.save([
+                    { taskId: task4.id, title: 'Design mobile cards matching mock spec', isCompleted: true },
+                    { taskId: task4.id, title: 'Add cancel request quota restoration', isCompleted: true },
+                ]);
+
+                console.log('✅ Seeded initial Task Engine tasks (TK-101 to TK-104) with subtasks');
+            }
+        }
+    }
+
+    // CREATE TASK WITH AVAILABILITY CONFLICT CHECK & RBAC ASSIGNMENT
+    async createTask(currentUser: User, dto: CreateTaskDto) {
+        let assigneeId = dto.assigneeId || currentUser.id;
+
+        // RBAC: Check if assigning to someone else
+        if (assigneeId !== currentUser.id) {
+            const allowedRoles = [
+                UserRole.REPORTING_MANAGER,
+                UserRole.PROJECT_MANAGER,
+                UserRole.MANAGEMENT,
+                UserRole.HR_ADMIN,
+                UserRole.SUPER_ADMIN,
+            ];
+            if (!allowedRoles.includes(currentUser.role)) {
+                throw new ForbiddenException(
+                    'Regular employees can only assign tasks to themselves. Managers, Project Managers, and Admins can assign others.',
+                );
+            }
+        }
+
+        // Verify assignee user exists
+        const assigneeUser = await this.userRepo.findOne({ where: { id: assigneeId } });
+        if (!assigneeUser) throw new NotFoundException('Assignee user not found');
+
+        // Check Availability Warning (FRD Section 7.5)
+        let warning: string | null = null;
+        if (dto.dueDate) {
+            // 1. Check if assignee is on leave on due date
+            const conflictLeave = await this.leaveRepo.findOne({
+                where: {
+                    userId: assigneeId,
+                    status: In(['Approved', 'Pending', 'Pending HR']),
+                },
+            });
+
+            if (conflictLeave) {
+                const leaveStart = new Date(conflictLeave.startDate);
+                const leaveEnd = new Date(conflictLeave.endDate);
+                const due = new Date(dto.dueDate);
+                if (due >= leaveStart && due <= leaveEnd) {
+                    warning = `⚠️ Note: ${assigneeUser.fullName} has an active leave (${conflictLeave.startDate} to ${conflictLeave.endDate}) covering this due date.`;
+                }
+            }
+
+            // 2. Check if due date falls on a company holiday
+            const holiday = await this.holidayRepo.findOne({ where: { date: dto.dueDate } });
+            if (holiday) {
+                const holNote = `⚠️ Note: Due date ${dto.dueDate} falls on company ${holiday.type.toLowerCase()} '${holiday.name}'.`;
+                warning = warning ? `${warning} ${holNote}` : holNote;
+            }
+        }
+
+        // Generate next sequential task code: TK-101, TK-102...
+        const lastTask = await this.taskRepo.find({
+            order: { createdAt: 'DESC' },
+            take: 1,
+        });
+
+        let nextNum = 101;
+        if (lastTask.length > 0 && lastTask[0].taskCode) {
+            const match = lastTask[0].taskCode.match(/TK-(\d+)/);
+            if (match) nextNum = parseInt(match[1], 10) + 1;
+        }
+        const taskCode = `TK-${nextNum}`;
+
+        const task = this.taskRepo.create({
+            taskCode,
+            title: dto.title.trim(),
+            description: dto.description?.trim() || null,
+            status: 'To Do',
+            priority: dto.priority || 'Medium',
+            projectId: dto.projectId || null,
+            assigneeId,
+            reporterId: currentUser.id,
+            startDate: dto.startDate || null,
+            dueDate: dto.dueDate || null,
+            estimatedHours: dto.estimatedHours || null,
+            loggedHours: 0,
+        });
+
+        const savedTask = await this.taskRepo.save(task);
+
+        // Add inline subtasks if provided
+        if (dto.subtasks && dto.subtasks.length > 0) {
+            const subtaskEntities = dto.subtasks.map((st) =>
+                this.subtaskRepo.create({
+                    taskId: savedTask.id,
+                    title: st.title.trim(),
+                    isCompleted: false,
+                    assigneeId: st.assigneeId || assigneeId,
+                    dueDate: st.dueDate || dto.dueDate || null,
+                }),
+            );
+            await this.subtaskRepo.save(subtaskEntities);
+        }
+
+        const fullTask = await this.getTaskDetail(savedTask.id);
+
+        return {
+            message: 'Task created successfully',
+            task: fullTask,
+            warning,
+        };
+    }
+
+    // GET TASKS WITH SUBTASK PROGRESS AGGREGATION
+    async getTasks(
+        currentUser: User,
+        filters: { projectId?: string; status?: string; assigneeId?: string; priority?: string; search?: string },
+    ) {
+        const query = this.taskRepo.createQueryBuilder('task')
+            .leftJoinAndSelect('task.project', 'project')
+            .leftJoinAndSelect('task.assignee', 'assignee')
+            .leftJoinAndSelect('task.reporter', 'reporter')
+            .leftJoinAndSelect('task.subtasks', 'subtask')
+            .orderBy('task.createdAt', 'DESC');
+
+        if (filters.projectId) {
+            query.andWhere('task.projectId = :projectId', { projectId: filters.projectId });
+        }
+        if (filters.status) {
+            query.andWhere('task.status = :status', { status: filters.status });
+        }
+        if (filters.assigneeId) {
+            query.andWhere('task.assigneeId = :assigneeId', { assigneeId: filters.assigneeId });
+        }
+        if (filters.priority) {
+            query.andWhere('task.priority = :priority', { priority: filters.priority });
+        }
+        if (filters.search) {
+            query.andWhere('(task.title ILIKE :search OR task.taskCode ILIKE :search)', {
+                search: `%${filters.search}%`,
+            });
+        }
+
+        const tasks = await query.getMany();
+
+        return tasks.map((t) => {
+            const totalSubtasks = t.subtasks?.length || 0;
+            const completedSubtasks = t.subtasks?.filter((s) => s.isCompleted).length || 0;
+            return {
+                ...t,
+                totalSubtasks,
+                completedSubtasks,
+                subtaskProgress: totalSubtasks > 0 ? `${completedSubtasks}/${totalSubtasks}` : null,
+            };
+        });
+    }
+
+    // KANBAN BOARD AGGREGATION (SCR-TK-02)
+    async getKanbanBoard(currentUser: User, projectId?: string) {
+        const tasks = await this.getTasks(currentUser, { projectId });
+
+        const columns: Record<string, any[]> = {
+            'To Do': [],
+            'In Progress': [],
+            'In Review': [],
+            'Done': [],
+            'Blocked': [],
+        };
+
+        tasks.forEach((t) => {
+            if (columns[t.status]) {
+                columns[t.status].push(t);
+            } else {
+                columns['To Do'].push(t);
+            }
+        });
+
+        return {
+            columns,
+            counts: {
+                todo: columns['To Do'].length,
+                inProgress: columns['In Progress'].length,
+                inReview: columns['In Review'].length,
+                done: columns['Done'].length,
+                blocked: columns['Blocked'].length,
+                total: tasks.length,
+            },
+        };
+    }
+
+    // GET DEEP TASK DETAIL
+    async getTaskDetail(taskId: string) {
+        const task = await this.taskRepo.findOne({
+            where: { id: taskId },
+            relations: ['project', 'assignee', 'reporter', 'subtasks', 'subtasks.assignee'],
+        });
+
+        if (!task) throw new NotFoundException('Task not found');
+
+        const totalSubtasks = task.subtasks?.length || 0;
+        const completedSubtasks = task.subtasks?.filter((s) => s.isCompleted).length || 0;
+
+        return {
+            ...task,
+            totalSubtasks,
+            completedSubtasks,
+            subtaskProgress: totalSubtasks > 0 ? `${completedSubtasks}/${totalSubtasks}` : null,
+        };
+    }
+
+    // STATUS TRANSITION STATE MACHINE (FRD Section 7.1 Table 7)
+    async updateTaskStatus(currentUser: User, taskId: string, dto: UpdateTaskStatusDto) {
+        const task = await this.taskRepo.findOne({ where: { id: taskId } });
+        if (!task) throw new NotFoundException('Task not found');
+
+        const currentStatus = task.status;
+        const targetStatus = dto.status;
+
+        if (currentStatus === targetStatus) {
+            return task;
+        }
+
+        // Transition validation rules
+        if (currentStatus === 'To Do' && targetStatus !== 'In Progress' && targetStatus !== 'Cancelled') {
+            throw new BadRequestException("Tasks in 'To Do' can only transition to 'In Progress' or 'Cancelled'");
+        }
+
+        if (currentStatus === 'Blocked' && targetStatus !== 'In Progress' && targetStatus !== 'Cancelled') {
+            throw new BadRequestException("Blocked tasks must be unblocked to 'In Progress' first");
+        }
+
+        if (targetStatus === 'Blocked') {
+            if (!dto.blockedReason && !dto.comment) {
+                throw new BadRequestException('A reason or comment is required when marking a task Blocked');
+            }
+            task.blockedReason = dto.blockedReason || dto.comment || 'Blocked by dependency';
+        } else if (currentStatus === 'Blocked') {
+            task.blockedReason = null;
+        }
+
+        task.status = targetStatus;
+        await this.taskRepo.save(task);
+
+        return {
+            message: `Task status updated to '${targetStatus}'`,
+            task: await this.getTaskDetail(task.id),
+        };
+    }
+
+    // ADD SUBTASK
+    async createSubtask(currentUser: User, taskId: string, dto: CreateSubtaskDto) {
+        const task = await this.taskRepo.findOne({ where: { id: taskId } });
+        if (!task) throw new NotFoundException('Parent task not found');
+
+        const subtask = this.subtaskRepo.create({
+            taskId,
+            title: dto.title.trim(),
+            isCompleted: false,
+            assigneeId: dto.assigneeId || task.assigneeId,
+            dueDate: dto.dueDate || task.dueDate,
+        });
+
+        const saved = await this.subtaskRepo.save(subtask);
+        return {
+            message: 'Subtask added successfully',
+            subtask: saved,
+        };
+    }
+
+    // TOGGLE SUBTASK CHECKBOX
+    async toggleSubtask(subtaskId: string) {
+        const subtask = await this.subtaskRepo.findOne({ where: { id: subtaskId } });
+        if (!subtask) throw new NotFoundException('Subtask not found');
+
+        subtask.isCompleted = !subtask.isCompleted;
+        subtask.completedAt = subtask.isCompleted ? new Date() : null;
+
+        await this.subtaskRepo.save(subtask);
+
+        return {
+            message: subtask.isCompleted ? 'Subtask marked completed' : 'Subtask marked pending',
+            subtask,
+        };
+    }
+
+    // DELETE SUBTASK
+    async deleteSubtask(subtaskId: string) {
+        const subtask = await this.subtaskRepo.findOne({ where: { id: subtaskId } });
+        if (!subtask) throw new NotFoundException('Subtask not found');
+
+        await this.subtaskRepo.delete(subtaskId);
+        return { message: 'Subtask removed successfully' };
+    }
+
+    // GET ALL PROJECTS
+    async getProjects() {
+        return this.projectRepo.find({ order: { name: 'ASC' } });
+    }
+
+    // CREATE PROJECT
+    async createProject(dto: { name: string; code: string; description?: string; pmId?: string }) {
+        if (!dto.name || !dto.code) throw new BadRequestException('Project name and code are required');
+        const proj = this.projectRepo.create({
+            name: dto.name.trim(),
+            code: dto.code.trim().toUpperCase(),
+            description: dto.description || null,
+            pmId: dto.pmId || null,
+            status: 'Active',
+        });
+        return this.projectRepo.save(proj);
+    }
+}
+

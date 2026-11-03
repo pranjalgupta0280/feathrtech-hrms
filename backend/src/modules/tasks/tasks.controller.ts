@@ -1,0 +1,120 @@
+// backend/src/modules/tasks/tasks.controller.ts
+import {
+    Controller,
+    Get,
+    Post,
+    Patch,
+    Delete,
+    Body,
+    Param,
+    Query,
+    UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { TasksService } from './tasks.service';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../auth-rbac/entities/user.entity';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { UserRole } from '../../common/constants/roles.enum';
+import { CreateTaskDto } from './dto/create-task.dto';
+import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
+import { CreateSubtaskDto } from './dto/create-subtask.dto';
+
+@ApiTags('05. Task & Project Engine')
+@Controller('api/v1/tasks')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth('jwt-auth')
+export class TasksController {
+    constructor(private readonly tasksService: TasksService) { }
+
+    @Get('kanban')
+    @ApiOperation({ summary: 'Get Kanban Board columns (SCR-TK-02) with subtask progress indicators' })
+    @ApiQuery({ name: 'projectId', required: false })
+    getKanbanBoard(
+        @CurrentUser() user: User,
+        @Query('projectId') projectId?: string,
+    ) {
+        return this.tasksService.getKanbanBoard(user, projectId);
+    }
+
+    @Get('projects')
+    @ApiOperation({ summary: 'List all active projects for task attribution' })
+    getProjects() {
+        return this.tasksService.getProjects();
+    }
+
+    @Post('projects')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.PROJECT_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Create a new project (PM/Admin only)' })
+    createProject(
+        @Body() dto: { name: string; code: string; description?: string; pmId?: string },
+    ) {
+        return this.tasksService.createProject(dto);
+    }
+
+    @Get()
+    @ApiOperation({ summary: 'Get tasks with subtask progress and filters (SCR-TK-01 My Tasks)' })
+    @ApiQuery({ name: 'projectId', required: false })
+    @ApiQuery({ name: 'status', required: false })
+    @ApiQuery({ name: 'assigneeId', required: false })
+    @ApiQuery({ name: 'priority', required: false })
+    @ApiQuery({ name: 'search', required: false })
+    getTasks(
+        @CurrentUser() user: User,
+        @Query('projectId') projectId?: string,
+        @Query('status') status?: string,
+        @Query('assigneeId') assigneeId?: string,
+        @Query('priority') priority?: string,
+        @Query('search') search?: string,
+    ) {
+        return this.tasksService.getTasks(user, { projectId, status, assigneeId, priority, search });
+    }
+
+    @Post()
+    @ApiOperation({ summary: 'Create a new task with inline subtasks & availability warning (FRD 7.5)' })
+    createTask(@CurrentUser() user: User, @Body() dto: CreateTaskDto) {
+        return this.tasksService.createTask(user, dto);
+    }
+
+    @Get(':id')
+    @ApiOperation({ summary: 'Get deep task detail with all subtasks and assignees (SCR-TK-03)' })
+    getTaskDetail(@Param('id') id: string) {
+        return this.tasksService.getTaskDetail(id);
+    }
+
+    @Patch(':id/status')
+    @ApiOperation({ summary: 'Transition task status along the Kanban state machine (FRD 7.1 Table 7)' })
+    updateTaskStatus(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+        @Body() dto: UpdateTaskStatusDto,
+    ) {
+        return this.tasksService.updateTaskStatus(user, id, dto);
+    }
+
+    @Post(':id/subtasks')
+    @ApiOperation({ summary: 'Add a new subtask under an existing parent task' })
+    createSubtask(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+        @Body() dto: CreateSubtaskDto,
+    ) {
+        return this.tasksService.createSubtask(user, id, dto);
+    }
+
+    @Patch('subtasks/:id/toggle')
+    @ApiOperation({ summary: 'Toggle subtask completion status' })
+    toggleSubtask(@Param('id') id: string) {
+        return this.tasksService.toggleSubtask(id);
+    }
+
+    @Delete('subtasks/:id')
+    @ApiOperation({ summary: 'Remove a subtask' })
+    deleteSubtask(@Param('id') id: string) {
+        return this.tasksService.deleteSubtask(id);
+    }
+}
+
