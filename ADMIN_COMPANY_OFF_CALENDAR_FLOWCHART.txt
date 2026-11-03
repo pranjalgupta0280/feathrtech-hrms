@@ -1,0 +1,83 @@
+========================================================================================
+            FEATHR PMS - ADMIN-ONLY COMPANY OFF / HOLIDAY DECLARATION
+========================================================================================
+
+1. RBAC & ACCESS CONTROL FLOWCHART
+----------------------------------------------------------------------------------------
+
+                  [ User Opens TeamLeaveCalendarScreen ]
+                                    |
+                                    v
+                     +------------------------------+
+                     | Is user HR Admin/Super Admin?|
+                     +--------------+---------------+
+                                    |
+                    +---------------+---------------+
+                    |                               |
+                 YES|                               | NO (Employee/Manager)
+                    v                               v
+       +-------------------------+    +-------------------------+
+       | Show "+ Add Company Off"|    | Hide "+ Add Off" button |
+       | button on Selected Date |    | View-Only Calendar Mode |
+       +------------+------------+    +------------+------------+
+                    |                              |
+                    | (Admin clicks "+ Add Off")   |
+                    v                              |
+       +-------------------------+                 |
+       | Modal: Enter Off Title  |                 |
+       | (e.g., "Diwali Holiday")|                 |
+       +------------+------------+                 |
+                    |                              |
+                    v                              |
+       [ POST /calendar/company-offs ]             |
+       [ Protected: @Roles(ADMIN)    ]             |
+                    |                              |
+                    +---------------+--------------+
+                                    |
+                                    v
+                    +------------------------------+
+                    | GET /calendar/company-offs   |
+                    | (Accessible to ALL users)    |
+                    +---------------+--------------+
+                                    |
+                                    v
+                    +------------------------------+
+                    |  Calendar Grid & Date Card   |
+                    |  Displays Off with Title     |
+                    |  "🎉 Company Off: [Title]"   |
+                    +------------------------------+
+
+
+2. DATA MODEL & SCHEMA
+----------------------------------------------------------------------------------------
+
+ +---------------------------------------------------------------+
+ |                        company_offs                           |
+ +------------------+------------------+-------------------------+
+ | id               | UUID             | Primary Key             |
+ | date             | DATE             | e.g., '2026-11-04'      |
+ | title            | VARCHAR(120)     | e.g., 'Diwali Holiday'  |
+ | type             | VARCHAR(40)      | 'Company Off'/'Holiday' |
+ | created_by       | UUID             | Admin User FK           |
+ | created_at       | TIMESTAMP        | Auto Timestamp          |
+ +------------------+------------------+-------------------------+
+
+
+3. CALENDAR DISPLAY INTEGRATION
+----------------------------------------------------------------------------------------
+
+  +----------------------------------------------------------------+
+  |  Team Leave Calendar                                + Add Off  | <- Admin-only button
+  +----------------------------------------------------------------+
+  |  [Calendar Grid: 04 Nov has special Purple/Gold Pill: "OFF"]   |
+  +----------------------------------------------------------------+
+  |  Selected Date: 04 November 2026                               |
+  |                                                                |
+  |  +----------------------------------------------------------+  |
+  |  | ⭐ Company Off: Diwali Festival                           |  | <- Off Title Card
+  |  | Organization-wide holiday declared by HR Admin          |  |
+  |  +----------------------------------------------------------+  |
+  |                                                                |
+  |  [Team Leave List below...]                                    |
+  +----------------------------------------------------------------+
+

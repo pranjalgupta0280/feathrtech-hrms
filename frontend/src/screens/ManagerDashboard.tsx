@@ -260,14 +260,24 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                 {/* TAB 2: TEAM CALENDAR */}
                 {activeTab === 'calendar' && (
                     <View>
-                        <TouchableOpacity
-                            style={{ backgroundColor: '#0284c7', padding: 12, borderRadius: 10, alignItems: 'center', marginBottom: 14 }}
-                            onPress={() => navigation.navigate('TeamLeaveCalendar')}
-                        >
-                            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 13 }}>
-                                📅 Open Interactive Month & Date-Off Calendar →
-                            </Text>
-                        </TouchableOpacity>
+                        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                            <TouchableOpacity
+                                style={{ flex: 1, backgroundColor: '#0284c7', padding: 12, borderRadius: 10, alignItems: 'center' }}
+                                onPress={() => navigation.navigate('TeamLeaveCalendar')}
+                            >
+                                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12 }}>
+                                    📅 Team Leaves Calendar →
+                                </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={{ flex: 1, backgroundColor: '#b45309', padding: 12, borderRadius: 10, alignItems: 'center' }}
+                                onPress={() => navigation.navigate('CompanyCalendar')}
+                            >
+                                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12 }}>
+                                    🏛️ Company Offs & Holidays →
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
                         <Text style={styles.sectionTitle}>Recent Team Leaves</Text>
                         {teamCalendar.map((item, idx) => (
                             <View key={item.id || idx} style={styles.calCard}>

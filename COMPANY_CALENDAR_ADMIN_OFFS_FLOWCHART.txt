@@ -1,0 +1,92 @@
+========================================================================================
+       FEATHR PMS - COMPANY CALENDAR (SCR-CA-01) & ADMIN-ONLY OFF CREATION
+========================================================================================
+
+1. ARCHITECTURE & ROLE ACCESS CONTROL FLOWCHART
+----------------------------------------------------------------------------------------
+
+                 [ User Opens Company Calendar Screen (SCR-CA-01) ]
+                                         |
+                                         v
+                  +----------------------------------------------+
+                  |  Check User Role (from JWT / AsyncStorage)   |
+                  +----------------------+-----------------------+
+                                         |
+                         +---------------+---------------+
+                         |                               |
+             [ If HR Admin / Super Admin ]      [ If Employee / Manager ]
+                         |                               |
+                         v                               v
+            +--------------------------+    +--------------------------+
+            |  Show "+ Add Off" Button |    | Hide Add Button          |
+            |  Full Read + Write Access|    | Read-Only Access         |
+            +------------+-------------+    +------------+-------------+
+                         |                               |
+                         | (Admin enters Title & Type)   |
+                         v                               |
+            [ POST /api/v1/calendar/holidays ]           |
+            [ Protected: @Roles(Admin Only)  ]           |
+                         |                               |
+                         +---------------+---------------+
+                                         |
+                                         v
+                   [ GET /api/v1/calendar/company-calendar ]
+                   (Available to ALL Employees & Managers)
+                                         |
+                                         v
+            +----------------------------------------------------------+
+            |                  COMPANY CALENDAR DISPLAY                |
+            |                                                          |
+            |  Coloured Dots on Month Grid:                            |
+            |    - 🔴 Holiday (Red)           -> Admin Declared Title  |
+            |    - 🟤 Optional Holiday (Brown)-> Admin Declared Title  |
+            |    - 🔵 Event (Blue)            -> Admin / Org Events    |
+            |    - 🟡 Celebration (Amber)     -> Birthday / Anniv      |
+            |    - 🟢 Leave (Green)           -> Approved Team Leaves  |
+            |    - ⚪ Weekly Off (Grey)       -> Sat / Sun             |
+            |                                                          |
+            |  Agenda View: Tapping a day lists its items with title   |
+            +----------------------------------------------------------+
+
+
+2. BACKEND DATA MODEL (Holiday / Off Entity)
+----------------------------------------------------------------------------------------
+
+ +------------------------------------------------------------------+
+ |                            holidays                              |
+ +-------------------+------------------+---------------------------+
+ | id                | UUID             | Primary Key               |
+ | name              | VARCHAR(120)     | Title (e.g. "Diwali")     |
+ | date              | DATE             | e.g. "2026-11-04"         |
+ | type              | VARCHAR(32)      | 'Holiday' | 'Optional'    |
+ | is_mandatory      | BOOLEAN          | Default true              |
+ | location_id       | VARCHAR(64)      | Optional location filter  |
+ | created_by        | UUID             | Admin User ID             |
+ | created_at        | TIMESTAMP        | Auto Timestamp            |
+ +-------------------+------------------+---------------------------+
+
+
+3. UI WIREFRAME (SCR-CA-01 MOCK ALIGNMENT)
+----------------------------------------------------------------------------------------
+
+ +------------------------------------------------------------------+
+ |  ‹ Company Calendar                              [ + Add Off ]   | <- Admin Only
+ +------------------------------------------------------------------+
+ |  [All]  [🔴 Holiday]  [🟤 Optional]  [🔵 Event]  [🟡 Birthday]   | <- Filter Chips
+ +------------------------------------------------------------------+
+ |  ‹                    NOVEMBER 2026                            › |
+ |  Sun   Mon   Tue   Wed   Thu   Fri   Sat                         |
+ |   01    02    03    04    05    06    07                         |
+ |  [⚪]  [🟢]  [  ]  [🔴]  [  ]  [  ]  [⚪]                        |
+ +------------------------------------------------------------------+
+ |  AGENDA FOR 04 NOV 2026                                          |
+ |                                                                  |
+ |  +------------------------------------------------------------+  |
+ |  | 🔴 Holiday: Diwali Festival                                |  |
+ |  | Mandatory Public Holiday declared by HR Admin              |  |
+ |  +------------------------------------------------------------+  |
+ |  +------------------------------------------------------------+  |
+ |  | 🟢 Leave: Aarav Mehta (Earned Leave - 1 day)               |  |
+ |  +------------------------------------------------------------+  |
+ +------------------------------------------------------------------+
+

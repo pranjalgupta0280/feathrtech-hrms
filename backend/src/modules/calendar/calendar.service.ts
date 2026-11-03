@@ -1,16 +1,152 @@
-
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { Repository, Between } from 'typeorm';
 import { LeaveRequest } from '../leave/entities/leave-request.entity';
 import { User } from '../auth-rbac/entities/user.entity';
+import { Holiday } from './entities/holiday.entity';
 
 @Injectable()
-export class CalendarService {
+export class CalendarService implements OnModuleInit {
     constructor(
         @InjectRepository(LeaveRequest) private leaveRequestRepo: Repository<LeaveRequest>,
         @InjectRepository(User) private userRepo: Repository<User>,
+        @InjectRepository(Holiday) private holidayRepo: Repository<Holiday>,
     ) { }
+
+    async onModuleInit() {
+        // Seed default 2026 Company Holidays if none exist
+        const count = await this.holidayRepo.count();
+        if (count === 0) {
+            await this.holidayRepo.save([
+                { name: 'Republic Day', date: '2026-01-26', type: 'Holiday', isMandatory: true },
+                { name: 'Maha Shivratri', date: '2026-02-15', type: 'Holiday', isMandatory: true },
+                { name: 'Holi', date: '2026-03-04', type: 'Holiday', isMandatory: true },
+                { name: 'Id-ul-Fitr', date: '2026-03-21', type: 'Holiday', isMandatory: true },
+                { name: 'Good Friday', date: '2026-04-03', type: 'Holiday', isMandatory: true },
+                { name: 'Ambedkar Jayanti', date: '2026-04-14', type: 'Optional Holiday', isMandatory: false },
+                { name: 'Labour Day / May Day', date: '2026-05-01', type: 'Holiday', isMandatory: true },
+                { name: 'Independence Day', date: '2026-08-15', type: 'Holiday', isMandatory: true },
+                { name: 'Gandhi Jayanti', date: '2026-10-02', type: 'Holiday', isMandatory: true },
+                { name: 'Dussehra (Vijay Dashami)', date: '2026-10-20', type: 'Holiday', isMandatory: true },
+                { name: 'Diwali (Deepavali)', date: '2026-11-08', type: 'Holiday', isMandatory: true },
+                { name: 'Govardhan Puja', date: '2026-11-09', type: 'Optional Holiday', isMandatory: false },
+                { name: 'Bhai Dooj', date: '2026-11-11', type: 'Optional Holiday', isMandatory: false },
+                { name: 'Guru Nanak Jayanti', date: '2026-11-24', type: 'Holiday', isMandatory: true },
+                { name: 'Christmas Day', date: '2026-12-25', type: 'Holiday', isMandatory: true },
+            ]);
+            console.log('✅ Seeded default 2026 Company Holidays & Optional Offs');
+        }
+    }
+
+    // Admin-Only: Add a Company Off / Holiday with Title
+    async addHoliday(adminId: string, dto: { name: string; date: string; type?: string; description?: string; isMandatory?: boolean }) {
+        if (!dto.name || !dto.name.trim()) {
+            throw new BadRequestException('Holiday / Off title is mandatory');
+        }
+        if (!dto.date) {
+            throw new BadRequestException('Date is mandatory');
+        }
+
+        const validTypes = ['Holiday', 'Optional Holiday', 'Event'];
+        const type = validTypes.includes(dto.type || '') ? dto.type! : 'Holiday';
+
+        const holiday = this.holidayRepo.create({
+            name: dto.name.trim(),
+            date: dto.date,
+            type,
+            isMandatory: dto.isMandatory !== false,
+            description: dto.description || null,
+            createdBy: adminId,
+        });
+
+        const saved = await this.holidayRepo.save(holiday);
+        return {
+            message: `Company ${type.toLowerCase()} '${saved.name}' created successfully`,
+            holiday: saved,
+        };
+    }
+
+    // Admin-Only: Delete an Off
+    async deleteHoliday(id: string) {
+        const item = await this.holidayRepo.findOne({ where: { id } });
+        if (!item) throw new NotFoundException('Holiday/Off not found');
+        await this.holidayRepo.delete(id);
+        return { message: `'${item.name}' deleted successfully` };
+    }
+
+    // Get all holidays in date range
+    async getHolidays(startDate: string, endDate: string) {
+        return this.holidayRepo.find({
+            where: {
+                date: Between(startDate, endDate),
+            },
+            order: { date: 'ASC' },
+        });
+    }
+
+    // Unified SCR-CA-01 Company Calendar aggregation
+    async getCompanyCalendar(currentUser: User, startDate: string, endDate: string, department?: string) {
+        // 1. Fetch holidays / company offs
+        const holidays = await this.getHolidays(startDate, endDate);
+
+        // 2. Fetch team leaves in range
+        const leaves = await this.getTeamLeaveCalendar(currentUser, startDate, endDate, department);
+
+        // 3. Fetch birthdays and anniversaries from users
+        const allUsers = await this.userRepo.find({
+            where: { isActive: true },
+            select: ['id', 'fullName', 'department', 'designation', 'dateOfBirth', 'joiningDate', 'showBirthday', 'showAnniversary'],
+        });
+
+        const celebrations: any[] = [];
+        const [startYear, startMonthStr] = startDate.split('-');
+        const monthNum = parseInt(startMonthStr, 10); // 1-12
+
+        allUsers.forEach((u) => {
+            if (u.dateOfBirth && u.showBirthday !== false) {
+                const parts = u.dateOfBirth.split('-');
+                if (parts.length === 3 && parseInt(parts[1], 10) === monthNum) {
+                    const dayStr = parts[2].padStart(2, '0');
+                    celebrations.push({
+                        id: `bday-${u.id}-${dayStr}`,
+                        userId: u.id,
+                        title: `🎂 ${u.fullName}'s Birthday`,
+                        employeeName: u.fullName,
+                        department: u.department,
+                        date: `${startYear}-${startMonthStr}-${dayStr}`,
+                        type: 'Birthday',
+                    });
+                }
+            }
+
+            if (u.joiningDate && u.showAnniversary !== false) {
+                const parts = u.joiningDate.split('-');
+                if (parts.length === 3 && parseInt(parts[1], 10) === monthNum) {
+                    const joinYear = parseInt(parts[0], 10);
+                    const currentYr = parseInt(startYear, 10);
+                    const yearsAtCompany = currentYr - joinYear;
+                    if (yearsAtCompany > 0) {
+                        const dayStr = parts[2].padStart(2, '0');
+                        celebrations.push({
+                            id: `anniv-${u.id}-${dayStr}`,
+                            userId: u.id,
+                            title: `🎉 ${u.fullName}'s ${yearsAtCompany} Year Work Anniversary`,
+                            employeeName: u.fullName,
+                            department: u.department,
+                            date: `${startYear}-${startMonthStr}-${dayStr}`,
+                            type: 'Anniversary',
+                        });
+                    }
+                }
+            }
+        });
+
+        return {
+            holidays,
+            leaves,
+            celebrations,
+        };
+    }
 
     async getTeamLeaveCalendar(currentUser: User, startDate: string, endDate: string, department?: string, status?: string) {
         // 1. Determine which user IDs are visible based on role & filters

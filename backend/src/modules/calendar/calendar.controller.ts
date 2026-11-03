@@ -1,5 +1,5 @@
 // backend/src/modules/calendar/calendar.controller.ts
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CalendarService } from './calendar.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -39,5 +39,46 @@ export class CalendarController {
         @Query('status') status?: string,
     ) {
         return this.calendarService.getTeamLeaveCalendar(user, startDate, endDate, department, status);
+    }
+
+    @Get('company-calendar')
+    @ApiOperation({ summary: 'Get consolidated Company Calendar (Holidays, Leaves, Celebrations) for SCR-CA-01' })
+    @ApiQuery({ name: 'startDate', required: true, example: '2026-11-01' })
+    @ApiQuery({ name: 'endDate', required: true, example: '2026-11-30' })
+    @ApiQuery({ name: 'department', required: false })
+    getCompanyCalendar(
+        @CurrentUser() user: User,
+        @Query('startDate') startDate: string,
+        @Query('endDate') endDate: string,
+        @Query('department') department?: string,
+    ) {
+        return this.calendarService.getCompanyCalendar(user, startDate, endDate, department);
+    }
+
+    @Get('holidays')
+    @ApiOperation({ summary: 'Get all company holidays/offs for date range (All Employees)' })
+    @ApiQuery({ name: 'startDate', required: true, example: '2026-01-01' })
+    @ApiQuery({ name: 'endDate', required: true, example: '2026-12-31' })
+    getHolidays(@Query('startDate') startDate: string, @Query('endDate') endDate: string) {
+        return this.calendarService.getHolidays(startDate, endDate);
+    }
+
+    @Post('holidays')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN) // <-- ONLY ADMIN ACCESS
+    @ApiOperation({ summary: 'Declare a Company Off / Holiday with Title (Admin Only)' })
+    createHoliday(
+        @CurrentUser() admin: User,
+        @Body() dto: { name: string; date: string; type?: string; description?: string; isMandatory?: boolean },
+    ) {
+        return this.calendarService.addHoliday(admin.id, dto);
+    }
+
+    @Delete('holidays/:id')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN) // <-- ONLY ADMIN ACCESS
+    @ApiOperation({ summary: 'Delete a Company Off / Holiday (Admin Only)' })
+    deleteHoliday(@Param('id') id: string) {
+        return this.calendarService.deleteHoliday(id);
     }
 }

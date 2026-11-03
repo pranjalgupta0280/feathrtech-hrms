@@ -157,10 +157,16 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                     <TouchableOpacity
-                        style={{ backgroundColor: '#1e293b', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#38bdf8' }}
+                        style={{ backgroundColor: '#1e293b', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#38bdf8' }}
                         onPress={() => navigation.navigate('TeamLeaveCalendar')}
                     >
-                        <Text style={{ color: '#38bdf8', fontSize: 12, fontWeight: '700' }}>📅 Calendar</Text>
+                        <Text style={{ color: '#38bdf8', fontSize: 11, fontWeight: '700' }}>📅 Team Leaves</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={{ backgroundColor: '#1e293b', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#f59e0b' }}
+                        onPress={() => navigation.navigate('CompanyCalendar')}
+                    >
+                        <Text style={{ color: '#f59e0b', fontSize: 11, fontWeight: '700' }}>🏛️ Offs & Holidays</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
                         <Text style={styles.logoutText}>Sign Out</Text>
