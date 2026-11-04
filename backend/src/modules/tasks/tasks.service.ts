@@ -434,6 +434,15 @@ export class TasksService implements OnModuleInit {
         return this.projectRepo.find({ order: { name: 'ASC' } });
     }
 
+    // GET ASSIGNEES (TEAM MEMBERS FOR TASK ASSIGNMENT)
+    async getAssignees() {
+        return this.userRepo.find({
+            where: { isActive: true },
+            select: ['id', 'fullName', 'designation', 'department', 'role', 'email'],
+            order: { fullName: 'ASC' },
+        });
+    }
+
     // CREATE PROJECT
     async createProject(dto: { name: string; code: string; description?: string; pmId?: string }) {
         if (!dto.name || !dto.code) throw new BadRequestException('Project name and code are required');

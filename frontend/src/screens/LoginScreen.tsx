@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
+import { colors } from '../constants/theme';
 
 export default function LoginScreen({ navigation }: { navigation: any }) {
     const [email, setEmail] = useState('');
@@ -34,7 +35,6 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
             const response = await apiClient.post('/auth/login', { email: targetEmail, password });
             console.log("Login Response Data:", response.data);
 
-            // Support both camelCase and snake_case token properties from backend
             const token = response.data?.accessToken || response.data?.access_token;
             const user = response.data?.user;
 
@@ -56,7 +56,6 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
         } catch (err: any) {
             console.log("Full Login Error:", err);
 
-            // Explicitly check if the server is unreachable (Network Error / CORS / Port mismatch)
             if (err.message === 'Network Error' || !err.response) {
                 setError(`Network Error: Cannot reach server at ${apiClient.defaults.baseURL}. Ensure phone and PC are on the same Wi-Fi.`);
             } else {
@@ -76,10 +75,15 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 
     return (
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scroll}>
+            <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
                 <View style={styles.card}>
-                    <Text style={styles.title}>FeathrTech PMS</Text>
-                    <Text style={styles.subtitle}>HRMS, Leaves & Approvals</Text>
+                    <View style={styles.brandBox}>
+                        <View style={styles.logoBadge}>
+                            <Text style={styles.logoText}>F</Text>
+                        </View>
+                        <Text style={styles.title}>FeathrTech PMS</Text>
+                        <Text style={styles.subtitle}>HRMS, Leaves & Workflow Platform</Text>
+                    </View>
 
                     {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -87,7 +91,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
                     <TextInput
                         style={styles.input}
                         placeholder="e.g. employee.01@feathrtech.internal"
-                        placeholderTextColor="#64748b"
+                        placeholderTextColor="#a1a1aa"
                         value={email}
                         onChangeText={setEmail}
                         autoCapitalize="none"
@@ -97,48 +101,56 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
                     <Text style={styles.fieldLabel}>PASSWORD</Text>
                     <TextInput
                         style={styles.input}
-                        placeholder="Password"
-                        placeholderTextColor="#64748b"
+                        placeholder="••••••••"
+                        placeholderTextColor="#a1a1aa"
                         value={password}
                         onChangeText={setPassword}
                         secureTextEntry
                     />
 
-                    <TouchableOpacity style={styles.button} onPress={() => handleLogin()} disabled={loading}>
-                        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign In</Text>}
+                    <TouchableOpacity style={styles.button} onPress={() => handleLogin()} disabled={loading} activeOpacity={0.8}>
+                        {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Sign In</Text>}
                     </TouchableOpacity>
 
                     {/* 1-Tap Quick Select to test all dashboards */}
                     <View style={styles.divider} />
-                    <Text style={styles.quickTitle}>⚡ 1-Tap API Test Personas</Text>
+                    <Text style={styles.quickTitle}>Quick Demo Sign-In</Text>
 
                     <View style={styles.personaGrid}>
                         <TouchableOpacity
-                            style={[styles.personaChip, { borderColor: '#38bdf8' }]}
+                            style={styles.personaChip}
                             onPress={() => quickFillAndLogin('employee.01@feathrtech.internal')}
+                            activeOpacity={0.7}
                         >
-                            <Text style={styles.personaText}>👤 Employee (Test 1)</Text>
+                            <Text style={styles.personaTitle}>Aarav Sharma</Text>
+                            <Text style={styles.personaRole}>Employee • Senior Engineer</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.personaChip, { borderColor: '#c084fc' }]}
+                            style={styles.personaChip}
                             onPress={() => quickFillAndLogin('manager.01@feathrtech.internal')}
+                            activeOpacity={0.7}
                         >
-                            <Text style={styles.personaText}>👔 Manager (Approver)</Text>
+                            <Text style={styles.personaTitle}>Priya Kapoor</Text>
+                            <Text style={styles.personaRole}>Reporting Manager • Approver</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.personaChip, { borderColor: '#818cf8' }]}
+                            style={styles.personaChip}
                             onPress={() => quickFillAndLogin('hr.admin.01@feathrtech.internal')}
+                            activeOpacity={0.7}
                         >
-                            <Text style={styles.personaText}>🛡️ HR Admin</Text>
+                            <Text style={styles.personaTitle}>Vikram Malhotra</Text>
+                            <Text style={styles.personaRole}>HR Administrator</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.personaChip, { borderColor: '#f43f5e' }]}
+                            style={styles.personaChip}
                             onPress={() => quickFillAndLogin('super.admin@feathrtech.internal')}
+                            activeOpacity={0.7}
                         >
-                            <Text style={styles.personaText}>👑 Super Admin</Text>
+                            <Text style={styles.personaTitle}>Ananya Iyer</Text>
+                            <Text style={styles.personaRole}>Super Admin • Executive</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -148,19 +160,127 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#0f172a' },
-    scroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
-    card: { backgroundColor: '#1e293b', padding: 22, borderRadius: 18, borderWidth: 1, borderColor: '#334155' },
-    title: { fontSize: 26, fontWeight: 'bold', color: '#fff', textAlign: 'center' },
-    subtitle: { fontSize: 13, color: '#94a3b8', textAlign: 'center', marginBottom: 20, marginTop: 4 },
-    fieldLabel: { fontSize: 10, fontWeight: '700', color: '#94a3b8', marginBottom: 4, letterSpacing: 0.5 },
-    input: { backgroundColor: '#0f172a', borderWidth: 1, borderColor: '#334155', borderRadius: 10, padding: 12, color: '#fff', marginBottom: 12, fontSize: 14 },
-    button: { backgroundColor: '#4f46e5', padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 4 },
-    buttonText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
-    error: { color: '#f87171', marginBottom: 12, textAlign: 'center', fontSize: 13 },
-    divider: { height: 1, backgroundColor: '#334155', marginVertical: 18 },
-    quickTitle: { fontSize: 12, fontWeight: 'bold', color: '#cbd5e1', marginBottom: 10, textAlign: 'center' },
-    personaGrid: { gap: 8 },
-    personaChip: { backgroundColor: '#0f172a', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, alignItems: 'center' },
-    personaText: { color: '#f1f5f9', fontSize: 13, fontWeight: '600' },
+    container: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
+    scroll: {
+        flexGrow: 1,
+        justifyContent: 'center',
+        padding: 24,
+    },
+    card: {
+        backgroundColor: colors.surface,
+        padding: 24,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    brandBox: {
+        alignItems: 'center',
+        marginBottom: 24,
+    },
+    logoBadge: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: colors.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+    },
+    logoText: {
+        fontSize: 22,
+        fontWeight: '800',
+        color: '#ffffff',
+    },
+    title: {
+        fontSize: 24,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        letterSpacing: -0.5,
+    },
+    subtitle: {
+        fontSize: 13,
+        color: colors.textSecondary,
+        marginTop: 4,
+    },
+    fieldLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: colors.textSecondary,
+        marginBottom: 6,
+        letterSpacing: 0.5,
+    },
+    input: {
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        color: colors.textPrimary,
+        marginBottom: 16,
+        fontSize: 14,
+    },
+    button: {
+        backgroundColor: colors.primary,
+        paddingVertical: 14,
+        borderRadius: 12,
+        alignItems: 'center',
+        marginTop: 4,
+    },
+    buttonText: {
+        color: colors.primaryText,
+        fontWeight: '700',
+        fontSize: 15,
+    },
+    error: {
+        color: '#b91c1c',
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fca5a5',
+        borderRadius: 8,
+        padding: 10,
+        marginBottom: 16,
+        textAlign: 'center',
+        fontSize: 12,
+    },
+    divider: {
+        height: 1,
+        backgroundColor: colors.border,
+        marginVertical: 20,
+    },
+    quickTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: colors.textSecondary,
+        marginBottom: 12,
+        textAlign: 'center',
+        letterSpacing: 0.5,
+        textTransform: 'uppercase',
+    },
+    personaGrid: {
+        gap: 8,
+    },
+    personaChip: {
+        backgroundColor: colors.surfaceSubtle,
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: colors.border,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    personaTitle: {
+        color: colors.textPrimary,
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    personaRole: {
+        color: colors.textMuted,
+        fontSize: 11,
+    },
 });

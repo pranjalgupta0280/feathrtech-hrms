@@ -8,59 +8,56 @@ import {
     ActivityIndicator,
     Alert,
     RefreshControl,
-    Modal,
     TextInput,
+    Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
+import { colors } from '../constants/theme';
 
 export default function AdminDashboard({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
-    const [activeTab, setActiveTab] = useState<'approvals' | 'escalations' | 'calendar' | 'tools'>('approvals');
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
+    const [activeTab, setActiveTab] = useState<'approvals' | 'escalations' | 'calendar' | 'tools'>('approvals');
 
     // Data states
     const [hrInbox, setHrInbox] = useState<any[]>([]);
     const [escalatedList, setEscalatedList] = useState<any[]>([]);
     const [calendarLeaves, setCalendarLeaves] = useState<any[]>([]);
 
-    // Modal states
+    // Adjust Balance Modal State
     const [adjustModalVisible, setAdjustModalVisible] = useState(false);
     const [targetUserId, setTargetUserId] = useState('');
     const [targetLeaveTypeId, setTargetLeaveTypeId] = useState('');
-    const [adjustmentDays, setAdjustmentDays] = useState('1');
-    const [adjustmentReason, setAdjustmentReason] = useState('');
+    const [adjustmentDays, setAdjustmentDays] = useState('');
+    const [adjustReason, setAdjustReason] = useState('');
 
     useEffect(() => {
-        loadUserProfile();
-        fetchDashboardData();
+        loadUser();
+        fetchData();
     }, []);
 
-    const loadUserProfile = async () => {
-        try {
-            const storedUser = await AsyncStorage.getItem('user');
-            if (storedUser) setUser(JSON.parse(storedUser));
-        } catch (e) {
-            console.error('Failed to parse user profile', e);
-        }
+    const loadUser = async () => {
+        const u = await AsyncStorage.getItem('user');
+        if (u) setUser(JSON.parse(u));
     };
 
-    const fetchDashboardData = async () => {
+    const fetchData = async () => {
+        setLoading(true);
         try {
-            setLoading(true);
             const [hrRes, escRes, calRes] = await Promise.all([
-                apiClient.get('/leaves/hr-inbox').catch(() => ({ data: [] })),
-                apiClient.get('/leaves/escalated-inbox').catch(() => ({ data: [] })),
-                apiClient.get('/calendar/team-leave-calendar?startDate=2026-10-01&endDate=2026-10-31').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/admin/inbox').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/admin/escalations').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/team-calendar').catch(() => ({ data: [] })),
             ]);
 
             setHrInbox(Array.isArray(hrRes.data) ? hrRes.data : []);
             setEscalatedList(Array.isArray(escRes.data) ? escRes.data : []);
             setCalendarLeaves(Array.isArray(calRes.data) ? calRes.data : []);
         } catch (err: any) {
-            Alert.alert('Error', err.response?.data?.message || 'Failed to fetch admin data');
+            Alert.alert('Data Error', err.response?.data?.message || 'Failed to load HR data');
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -69,27 +66,24 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
 
     const onRefresh = () => {
         setRefreshing(true);
-        fetchDashboardData();
+        fetchData();
     };
 
     const handleHrReview = async (id: string, action: 'Approved' | 'Rejected') => {
         try {
             setLoading(true);
-            await apiClient.post(`/leaves/${id}/hr-review`, {
-                action,
-                comments: `HR ${action} via Mobile Admin Console`,
-            });
-            Alert.alert('Success', `Leave request has been marked as ${action}`);
-            fetchDashboardData();
+            const res = await apiClient.post(`/leaves/${id}/hr-review`, { action });
+            Alert.alert('HR Action Complete', res.data?.message || `Request ${action}`);
+            fetchData();
         } catch (err: any) {
-            Alert.alert('Action Failed', err.response?.data?.message || 'Failed to review request');
+            Alert.alert('Action Failed', err.response?.data?.message || 'Server error');
             setLoading(false);
         }
     };
 
     const handleAdjustBalance = async () => {
-        if (!targetUserId || !targetLeaveTypeId || !adjustmentReason) {
-            Alert.alert('Missing Fields', 'Please fill in all adjustment fields');
+        if (!targetUserId || !targetLeaveTypeId || !adjustmentDays) {
+            Alert.alert('Missing Field', 'Please provide user ID, leave type ID and day count');
             return;
         }
 
@@ -98,16 +92,16 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
             await apiClient.post('/leaves/admin/adjust-balance', {
                 userId: targetUserId,
                 leaveTypeId: targetLeaveTypeId,
-                adjustmentDays: parseFloat(adjustmentDays) || 0,
-                reason: adjustmentReason,
+                days: parseFloat(adjustmentDays),
+                reason: adjustReason || 'Administrative quota adjustment',
             });
             Alert.alert('Success', 'Employee leave balance adjusted successfully');
             setAdjustModalVisible(false);
-            setAdjustmentReason('');
-            fetchDashboardData();
+            setAdjustmentDays('');
+            setAdjustReason('');
+            fetchData();
         } catch (err: any) {
             Alert.alert('Adjustment Failed', err.response?.data?.message || 'Server error');
-        } finally {
             setLoading(false);
         }
     };
@@ -119,14 +113,50 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
 
     return (
         <SafeAreaView style={styles.safeArea}>
+            {/* CLEAN UNCLUTTERED HEADER */}
             <View style={styles.header}>
                 <View>
                     <Text style={styles.roleTag}>HR / SUPER ADMIN</Text>
                     <Text style={styles.adminName}>{user?.fullName || 'Admin User'}</Text>
                 </View>
-                <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+                <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
                     <Text style={styles.logoutText}>Sign Out</Text>
                 </TouchableOpacity>
+            </View>
+
+            {/* DISTINCT WORKSPACE NAVIGATION HUB */}
+            <View style={styles.hubContainer}>
+                <View style={styles.navRow}>
+                    <TouchableOpacity
+                        style={styles.navCard}
+                        onPress={() => navigation.navigate('KanbanBoard')}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.navIcon}>📋</Text>
+                        <Text style={styles.navTitle}>Kanban</Text>
+                        <Text style={styles.navSub}>Task Engine</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={styles.navCard}
+                        onPress={() => navigation.navigate('TeamLeaveCalendar')}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.navIcon}>👥</Text>
+                        <Text style={styles.navTitle}>Team Leaves</Text>
+                        <Text style={styles.navSub}>Leave Schedule</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={styles.navCard}
+                        onPress={() => navigation.navigate('CompanyCalendar')}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.navIcon}>🏛️</Text>
+                        <Text style={styles.navTitle}>Offs</Text>
+                        <Text style={styles.navSub}>Company Calendar</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             {/* Segmented Top Bar */}
@@ -134,6 +164,7 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                 <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'approvals' && styles.tabItemActive]}
                     onPress={() => setActiveTab('approvals')}
+                    activeOpacity={0.7}
                 >
                     <Text style={[styles.tabText, activeTab === 'approvals' && styles.tabTextActive]}>
                         HR Inbox ({hrInbox.length})
@@ -143,15 +174,17 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                 <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'escalations' && styles.tabItemActive]}
                     onPress={() => setActiveTab('escalations')}
+                    activeOpacity={0.7}
                 >
                     <Text style={[styles.tabText, activeTab === 'escalations' && styles.tabTextActive]}>
-                        48h Escalated ({escalatedList.length})
+                        Escalated ({escalatedList.length})
                     </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'calendar' && styles.tabItemActive]}
                     onPress={() => setActiveTab('calendar')}
+                    activeOpacity={0.7}
                 >
                     <Text style={[styles.tabText, activeTab === 'calendar' && styles.tabTextActive]}>
                         All Calendar
@@ -161,6 +194,7 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                 <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'tools' && styles.tabItemActive]}
                     onPress={() => setActiveTab('tools')}
+                    activeOpacity={0.7}
                 >
                     <Text style={[styles.tabText, activeTab === 'tools' && styles.tabTextActive]}>
                         Admin Tools
@@ -171,10 +205,11 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
             <ScrollView
                 style={styles.container}
                 contentContainerStyle={styles.content}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#09090b" />}
+                showsVerticalScrollIndicator={false}
             >
                 {loading && !refreshing ? (
-                    <ActivityIndicator size="large" color="#6366f1" style={{ marginTop: 40 }} />
+                    <ActivityIndicator size="large" color="#09090b" style={{ marginTop: 40 }} />
                 ) : null}
 
                 {/* TAB 1: HR APPROVALS INBOX (L2) */}
@@ -196,7 +231,9 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                                     <View style={styles.cardHeader}>
                                         <View>
                                             <Text style={styles.userName}>{req.user?.fullName || 'Employee'}</Text>
-                                            <Text style={styles.userMeta}>{req.user?.department || 'Tech'} • {req.user?.designation || 'Staff'}</Text>
+                                            <Text style={styles.userMeta}>
+                                                {req.user?.department || 'Tech'} • {req.user?.designation || 'Staff'}
+                                            </Text>
                                         </View>
                                         <View style={styles.badgePending}>
                                             <Text style={styles.badgeTextPending}>{req.status}</Text>
@@ -204,30 +241,33 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                                     </View>
 
                                     <View style={styles.detailsRow}>
-                                        <Text style={styles.detailLabel}>Type: <Text style={styles.detailValue}>{req.leaveType?.name || 'Leave'}</Text></Text>
-                                        <Text style={styles.detailLabel}>Days: <Text style={styles.detailValue}>{req.totalDays}</Text></Text>
-                                    </View>
-                                    <Text style={styles.detailDates}>{req.startDate} → {req.endDate} ({req.sessionType})</Text>
-                                    <Text style={styles.reasonText}>"{req.reason}"</Text>
-
-                                    <View style={{ marginBottom: 10, flexDirection: 'row', justifyContent: 'flex-start' }}>
-                                        <Text style={{ fontSize: 11.5, color: '#38bdf8', fontWeight: '600' }}>
-                                            Tap to view timeline & journey status →
+                                        <Text style={styles.detailLabel}>
+                                            Type: <Text style={styles.detailValue}>{req.leaveType?.name || 'Leave'}</Text>
+                                        </Text>
+                                        <Text style={styles.detailLabel}>
+                                            Days: <Text style={styles.detailValue}>{req.totalDays}</Text>
                                         </Text>
                                     </View>
+                                    <Text style={styles.detailDates}>
+                                        {req.startDate} → {req.endDate} ({req.sessionType})
+                                    </Text>
+                                    <Text style={styles.reasonText}>"{req.reason}"</Text>
 
                                     <View style={styles.actionRow}>
                                         <TouchableOpacity
                                             style={[styles.actionBtn, styles.rejectBtn]}
-                                            onPress={(e) => { e.stopPropagation?.(); handleHrReview(req.id, 'Rejected'); }}
+                                            onPress={() => handleHrReview(req.id, 'Rejected')}
+                                            activeOpacity={0.7}
                                         >
-                                            <Text style={styles.btnText}>Reject</Text>
+                                            <Text style={styles.rejectBtnText}>Reject</Text>
                                         </TouchableOpacity>
+
                                         <TouchableOpacity
                                             style={[styles.actionBtn, styles.approveBtn]}
-                                            onPress={(e) => { e.stopPropagation?.(); handleHrReview(req.id, 'Approved'); }}
+                                            onPress={() => handleHrReview(req.id, 'Approved')}
+                                            activeOpacity={0.7}
                                         >
-                                            <Text style={styles.btnText}>Approve (Final)</Text>
+                                            <Text style={styles.approveBtnText}>Final Approve</Text>
                                         </TouchableOpacity>
                                     </View>
                                 </TouchableOpacity>
@@ -236,38 +276,38 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                     </View>
                 )}
 
-                {/* TAB 2: 48H ESCALATED INBOX */}
+                {/* TAB 2: 48H ESCALATIONS */}
                 {activeTab === 'escalations' && (
                     <View>
-                        <Text style={styles.sectionTitle}>Escalated Due to 48-Hour Manager Timeout</Text>
+                        <Text style={styles.sectionTitle}>48-Hour Escalated Requests</Text>
                         {escalatedList.length === 0 ? (
                             <View style={styles.emptyCard}>
-                                <Text style={styles.emptyText}>No 48-hour manager timeouts currently escalated.</Text>
+                                <Text style={styles.emptyText}>Zero overdue requests. Approvers are on schedule!</Text>
                             </View>
                         ) : (
                             escalatedList.map((req) => (
-                                <View key={req.id} style={[styles.card, { borderColor: '#ef4444' }]}>
+                                <View key={req.id} style={[styles.card, { borderColor: '#fca5a5' }]}>
                                     <View style={styles.cardHeader}>
-                                        <Text style={styles.userName}>{req.user?.fullName}</Text>
-                                        <View style={[styles.badgePending, { backgroundColor: '#7f1d1d' }]}>
-                                            <Text style={[styles.badgeTextPending, { color: '#fca5a5' }]}>Escalated</Text>
+                                        <View>
+                                            <Text style={styles.userName}>{req.user?.fullName || 'Employee'}</Text>
+                                            <Text style={styles.userMeta}>Pending &gt; 48h without manager action</Text>
+                                        </View>
+                                        <View style={[styles.badgePending, { backgroundColor: '#fef2f2', borderColor: '#fca5a5' }]}>
+                                            <Text style={{ color: '#991b1b', fontSize: 10, fontWeight: '800' }}>ESCALATED</Text>
                                         </View>
                                     </View>
-                                    <Text style={styles.detailDates}>{req.startDate} → {req.endDate} ({req.totalDays} days)</Text>
-                                    <Text style={styles.reasonText}>Reason: {req.reason}</Text>
+                                    <Text style={styles.detailDates}>
+                                        {req.startDate} to {req.endDate} ({req.totalDays} days)
+                                    </Text>
+                                    <Text style={styles.reasonText}>"{req.reason}"</Text>
 
                                     <View style={styles.actionRow}>
                                         <TouchableOpacity
-                                            style={[styles.actionBtn, styles.rejectBtn]}
-                                            onPress={() => handleHrReview(req.id, 'Rejected')}
-                                        >
-                                            <Text style={styles.btnText}>Reject</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity
                                             style={[styles.actionBtn, styles.approveBtn]}
                                             onPress={() => handleHrReview(req.id, 'Approved')}
+                                            activeOpacity={0.7}
                                         >
-                                            <Text style={styles.btnText}>HR Override & Approve</Text>
+                                            <Text style={styles.approveBtnText}>HR Override & Approve</Text>
                                         </TouchableOpacity>
                                     </View>
                                 </View>
@@ -279,25 +319,28 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                 {/* TAB 3: ALL LEAVE CALENDAR */}
                 {activeTab === 'calendar' && (
                     <View>
-                        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
                             <TouchableOpacity
-                                style={{ flex: 1, backgroundColor: '#0284c7', padding: 12, borderRadius: 10, alignItems: 'center' }}
+                                style={styles.calLinkCard}
                                 onPress={() => navigation.navigate('TeamLeaveCalendar')}
+                                activeOpacity={0.8}
                             >
-                                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12 }}>
-                                    📅 Team Leaves Calendar →
-                                </Text>
+                                <Text style={styles.calLinkIcon}>📅</Text>
+                                <Text style={styles.calLinkTitle}>Team Leaves Calendar</Text>
+                                <Text style={styles.calLinkSub}>View employee absences →</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={{ flex: 1, backgroundColor: '#b45309', padding: 12, borderRadius: 10, alignItems: 'center' }}
+                                style={styles.calLinkCard}
                                 onPress={() => navigation.navigate('CompanyCalendar')}
+                                activeOpacity={0.8}
                             >
-                                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 12 }}>
-                                    🏛️ Company Offs & Holidays →
-                                </Text>
+                                <Text style={styles.calLinkIcon}>🏛️</Text>
+                                <Text style={styles.calLinkTitle}>Company Offs & Holidays</Text>
+                                <Text style={styles.calLinkSub}>Manage official holidays →</Text>
                             </TouchableOpacity>
                         </View>
-                        <Text style={styles.sectionTitle}>Company Leave Calendar (Current Month)</Text>
+
+                        <Text style={styles.sectionTitle}>Company Schedule (Current Month)</Text>
                         {calendarLeaves.length === 0 ? (
                             <View style={styles.emptyCard}>
                                 <Text style={styles.emptyText}>No scheduled leaves found for this period.</Text>
@@ -307,17 +350,19 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                                 <View key={item.id || idx} style={styles.calCard}>
                                     <View style={styles.calDateCol}>
                                         <Text style={styles.calDateText}>{item.startDate.slice(8, 10)}</Text>
-                                        <Text style={styles.calMonthText}>OCT</Text>
+                                        <Text style={styles.calMonthText}>DAY</Text>
                                     </View>
                                     <View style={styles.calInfoCol}>
                                         <Text style={styles.calName}>{item.employeeName}</Text>
-                                        <Text style={styles.calMeta}>{item.department} • {item.leaveTypeName} ({item.sessionType})</Text>
-                                        <Text style={styles.calDuration}>{item.startDate} to {item.endDate}</Text>
-                                    </View>
-                                    <View style={[styles.badgePending, item.status === 'Approved' ? { backgroundColor: '#14532d' } : {}]}>
-                                        <Text style={[styles.badgeTextPending, item.status === 'Approved' ? { color: '#86efac' } : {}]}>
-                                            {item.status}
+                                        <Text style={styles.calMeta}>
+                                            {item.department} • {item.leaveTypeName} ({item.sessionType})
                                         </Text>
+                                        <Text style={styles.calDuration}>
+                                            {item.startDate} to {item.endDate}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.statusBadge}>
+                                        <Text style={styles.statusBadgeText}>{item.status}</Text>
                                     </View>
                                 </View>
                             ))
@@ -330,7 +375,11 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                     <View>
                         <Text style={styles.sectionTitle}>Administrative Functions</Text>
                         <View style={styles.toolsGrid}>
-                            <TouchableOpacity style={styles.toolTile} onPress={() => setAdjustModalVisible(true)}>
+                            <TouchableOpacity
+                                style={styles.toolTile}
+                                onPress={() => setAdjustModalVisible(true)}
+                                activeOpacity={0.8}
+                            >
                                 <Text style={styles.toolIcon}>⚖️</Text>
                                 <Text style={styles.toolTitle}>Adjust Balance</Text>
                                 <Text style={styles.toolSub}>Credit or debit employee leave quota</Text>
@@ -339,6 +388,7 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                             <TouchableOpacity
                                 style={styles.toolTile}
                                 onPress={() => Alert.alert('Apply on Behalf', 'Feature wired to POST /leaves/admin/apply')}
+                                activeOpacity={0.8}
                             >
                                 <Text style={styles.toolIcon}>✍️</Text>
                                 <Text style={styles.toolTitle}>Apply on Behalf</Text>
@@ -350,61 +400,61 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
             </ScrollView>
 
             {/* ADJUST BALANCE MODAL */}
-            <Modal visible={adjustModalVisible} animationType="slide" transparent>
+            <Modal visible={adjustModalVisible} animationType="fade" transparent>
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <Text style={styles.modalTitle}>Adjust Leave Balance</Text>
 
-                        <Text style={styles.fieldLabel}>Employee User ID (UUID)</Text>
+                        <Text style={styles.fieldLabel}>EMPLOYEE USER ID (UUID)</Text>
                         <TextInput
                             style={styles.modalInput}
                             placeholder="e.g. 1a2b3c4d-..."
-                            placeholderTextColor="#64748b"
+                            placeholderTextColor="#a1a1aa"
                             value={targetUserId}
                             onChangeText={setTargetUserId}
                         />
 
-                        <Text style={styles.fieldLabel}>Leave Type ID (UUID)</Text>
+                        <Text style={styles.fieldLabel}>LEAVE TYPE ID (UUID)</Text>
                         <TextInput
                             style={styles.modalInput}
                             placeholder="e.g. 5e6f7g8h-..."
-                            placeholderTextColor="#64748b"
+                            placeholderTextColor="#a1a1aa"
                             value={targetLeaveTypeId}
                             onChangeText={setTargetLeaveTypeId}
                         />
 
-                        <Text style={styles.fieldLabel}>Days to Adjust (+ or -)</Text>
+                        <Text style={styles.fieldLabel}>DAYS TO ADJUST (+ OR -)</Text>
                         <TextInput
                             style={styles.modalInput}
                             placeholder="e.g. 2.5 or -1"
-                            placeholderTextColor="#64748b"
+                            placeholderTextColor="#a1a1aa"
                             keyboardType="numeric"
                             value={adjustmentDays}
                             onChangeText={setAdjustmentDays}
                         />
 
-                        <Text style={styles.fieldLabel}>Reason for Adjustment</Text>
+                        <Text style={styles.fieldLabel}>REASON / AUDIT NOTE</Text>
                         <TextInput
-                            style={[styles.modalInput, { height: 70 }]}
-                            placeholder="e.g. Compensation for off-day work"
-                            placeholderTextColor="#64748b"
-                            multiline
-                            value={adjustmentReason}
-                            onChangeText={setAdjustmentReason}
+                            style={styles.modalInput}
+                            placeholder="Reason for adjustment"
+                            placeholderTextColor="#a1a1aa"
+                            value={adjustReason}
+                            onChangeText={setAdjustReason}
                         />
 
                         <View style={styles.modalBtnRow}>
                             <TouchableOpacity
-                                style={[styles.modalBtn, { backgroundColor: '#334155' }]}
+                                style={[styles.modalBtn, { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.border }]}
                                 onPress={() => setAdjustModalVisible(false)}
                             >
-                                <Text style={styles.btnText}>Cancel</Text>
+                                <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Cancel</Text>
                             </TouchableOpacity>
+
                             <TouchableOpacity
-                                style={[styles.modalBtn, { backgroundColor: '#4f46e5' }]}
+                                style={[styles.modalBtn, { backgroundColor: colors.primary }]}
                                 onPress={handleAdjustBalance}
                             >
-                                <Text style={styles.btnText}>Save Adjustment</Text>
+                                <Text style={{ color: '#ffffff', fontWeight: '700' }}>Save Quota</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -415,110 +465,374 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: '#0f172a' },
+    safeArea: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        backgroundColor: '#1e293b',
+        paddingHorizontal: 20,
+        paddingVertical: 16,
+        backgroundColor: colors.surface,
         borderBottomWidth: 1,
-        borderColor: '#334155',
+        borderColor: colors.border,
     },
-    roleTag: { fontSize: 11, fontWeight: '700', color: '#818cf8', letterSpacing: 0.8 },
-    adminName: { fontSize: 18, fontWeight: 'bold', color: '#fff' },
-    logoutBtn: { backgroundColor: '#334155', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-    logoutText: { color: '#f87171', fontSize: 12, fontWeight: '600' },
+    roleTag: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: colors.textSecondary,
+        letterSpacing: 0.8,
+    },
+    adminName: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        marginTop: 2,
+    },
+    logoutBtn: {
+        backgroundColor: colors.surfaceSubtle,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    logoutText: {
+        color: colors.textPrimary,
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    hubContainer: {
+        paddingHorizontal: 20,
+        paddingTop: 16,
+        paddingBottom: 8,
+        backgroundColor: colors.surface,
+    },
+    navRow: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    navCard: {
+        flex: 1,
+        backgroundColor: colors.surfaceSubtle,
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: colors.border,
+        alignItems: 'center',
+    },
+    navIcon: {
+        fontSize: 22,
+        marginBottom: 6,
+    },
+    navTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    navSub: {
+        fontSize: 10,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
     tabBar: {
         flexDirection: 'row',
-        backgroundColor: '#1e293b',
+        backgroundColor: colors.surface,
         borderBottomWidth: 1,
-        borderColor: '#334155',
+        borderColor: colors.border,
+        paddingHorizontal: 8,
     },
-    tabItem: { flex: 1, paddingVertical: 12, alignItems: 'center' },
-    tabItemActive: { borderBottomWidth: 2, borderColor: '#6366f1' },
-    tabText: { fontSize: 12, color: '#94a3b8', fontWeight: '600' },
-    tabTextActive: { color: '#818cf8', fontWeight: 'bold' },
-    container: { flex: 1, backgroundColor: '#0f172a' },
-    content: { padding: 16, paddingBottom: 40 },
-    sectionTitle: { fontSize: 15, fontWeight: '700', color: '#f1f5f9', marginBottom: 12 },
-    card: {
-        backgroundColor: '#1e293b',
-        borderRadius: 12,
-        padding: 16,
+    tabItem: {
+        flex: 1,
+        paddingVertical: 14,
+        alignItems: 'center',
+    },
+    tabItemActive: {
+        borderBottomWidth: 2,
+        borderColor: colors.primary,
+    },
+    tabText: {
+        fontSize: 12,
+        color: colors.textMuted,
+        fontWeight: '600',
+    },
+    tabTextActive: {
+        color: colors.textPrimary,
+        fontWeight: '800',
+    },
+    container: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
+    content: {
+        padding: 20,
+        paddingBottom: 40,
+    },
+    sectionTitle: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: colors.textPrimary,
         marginBottom: 12,
-        borderWidth: 1,
-        borderColor: '#334155',
+        letterSpacing: -0.2,
     },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-    userName: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
-    userMeta: { fontSize: 12, color: '#94a3b8', marginTop: 2 },
-    badgePending: { backgroundColor: '#78350f', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 },
-    badgeTextPending: { color: '#fde68a', fontSize: 11, fontWeight: '700' },
-    detailsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-    detailLabel: { fontSize: 13, color: '#94a3b8' },
-    detailValue: { color: '#f1f5f9', fontWeight: '600' },
-    detailDates: { fontSize: 13, color: '#cbd5e1', marginTop: 4 },
-    reasonText: { fontSize: 13, color: '#94a3b8', fontStyle: 'italic', marginVertical: 8 },
-    actionRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
-    actionBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-    rejectBtn: { backgroundColor: '#991b1b' },
-    approveBtn: { backgroundColor: '#15803d' },
-    btnText: { color: '#fff', fontWeight: 'bold', fontSize: 13 },
-    emptyCard: { backgroundColor: '#1e293b', borderRadius: 12, padding: 24, alignItems: 'center' },
-    emptyText: { color: '#64748b', fontSize: 14 },
+    emptyCard: {
+        backgroundColor: colors.surfaceSubtle,
+        borderRadius: 14,
+        padding: 28,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    emptyText: {
+        color: colors.textMuted,
+        fontSize: 13,
+    },
+    card: {
+        backgroundColor: colors.surface,
+        borderRadius: 16,
+        padding: 16,
+        marginBottom: 14,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    cardHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+    },
+    userName: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    userMeta: {
+        fontSize: 12,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    badgePending: {
+        backgroundColor: colors.surfaceSubtle,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    badgeTextPending: {
+        color: colors.textPrimary,
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    detailsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginTop: 10,
+    },
+    detailLabel: {
+        fontSize: 13,
+        color: colors.textMuted,
+    },
+    detailValue: {
+        color: colors.textPrimary,
+        fontWeight: '700',
+    },
+    detailDates: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        marginTop: 4,
+    },
+    reasonText: {
+        fontSize: 13,
+        color: colors.textSecondary,
+        fontStyle: 'italic',
+        marginVertical: 8,
+    },
+    actionRow: {
+        flexDirection: 'row',
+        gap: 10,
+        marginTop: 10,
+    },
+    actionBtn: {
+        flex: 1,
+        paddingVertical: 10,
+        borderRadius: 10,
+        alignItems: 'center',
+    },
+    rejectBtn: {
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fca5a5',
+    },
+    rejectBtnText: {
+        color: '#991b1b',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    approveBtn: {
+        backgroundColor: colors.primary,
+    },
+    approveBtnText: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    calLinkCard: {
+        flex: 1,
+        backgroundColor: colors.surfaceSubtle,
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    calLinkIcon: {
+        fontSize: 20,
+        marginBottom: 6,
+    },
+    calLinkTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    calLinkSub: {
+        fontSize: 11,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
     calCard: {
-        backgroundColor: '#1e293b',
-        borderRadius: 12,
+        backgroundColor: colors.surface,
+        borderRadius: 14,
         padding: 12,
-        marginBottom: 8,
+        marginBottom: 10,
         flexDirection: 'row',
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: '#334155',
+        borderColor: colors.border,
     },
     calDateCol: {
-        backgroundColor: '#334155',
-        borderRadius: 8,
+        backgroundColor: colors.surfaceSubtle,
+        borderRadius: 10,
         width: 44,
         height: 44,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 12,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
-    calDateText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-    calMonthText: { color: '#94a3b8', fontSize: 9, fontWeight: '700' },
-    calInfoCol: { flex: 1 },
-    calName: { fontSize: 14, fontWeight: 'bold', color: '#fff' },
-    calMeta: { fontSize: 12, color: '#94a3b8' },
-    calDuration: { fontSize: 11, color: '#64748b', marginTop: 2 },
-    toolsGrid: { flexDirection: 'row', gap: 12 },
+    calDateText: {
+        color: colors.textPrimary,
+        fontSize: 16,
+        fontWeight: '800',
+    },
+    calMonthText: {
+        color: colors.textMuted,
+        fontSize: 9,
+        fontWeight: '700',
+    },
+    calInfoCol: {
+        flex: 1,
+    },
+    calName: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    calMeta: {
+        fontSize: 12,
+        color: colors.textSecondary,
+    },
+    calDuration: {
+        fontSize: 11,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    statusBadge: {
+        backgroundColor: colors.surfaceSubtle,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    statusBadgeText: {
+        color: colors.textPrimary,
+        fontSize: 10,
+        fontWeight: '700',
+    },
+    toolsGrid: {
+        flexDirection: 'row',
+        gap: 12,
+    },
     toolTile: {
         flex: 1,
-        backgroundColor: '#1e293b',
-        borderRadius: 12,
+        backgroundColor: colors.surfaceSubtle,
+        borderRadius: 14,
         padding: 16,
         borderWidth: 1,
-        borderColor: '#334155',
+        borderColor: colors.border,
     },
-    toolIcon: { fontSize: 24, marginBottom: 8 },
-    toolTitle: { fontSize: 15, fontWeight: 'bold', color: '#fff' },
-    toolSub: { fontSize: 12, color: '#94a3b8', marginTop: 4 },
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 20 },
-    modalContent: { backgroundColor: '#1e293b', borderRadius: 16, padding: 20, borderWidth: 1, borderColor: '#334155' },
-    modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#fff', marginBottom: 16 },
-    fieldLabel: { fontSize: 12, color: '#94a3b8', marginBottom: 4, fontWeight: '600' },
-    modalInput: {
-        backgroundColor: '#0f172a',
+    toolIcon: {
+        fontSize: 24,
+        marginBottom: 8,
+    },
+    toolTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    toolSub: {
+        fontSize: 11,
+        color: colors.textMuted,
+        marginTop: 4,
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        padding: 24,
+    },
+    modalContent: {
+        backgroundColor: colors.surface,
+        borderRadius: 18,
+        padding: 22,
         borderWidth: 1,
-        borderColor: '#334155',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        color: '#fff',
-        marginBottom: 12,
+        borderColor: colors.border,
     },
-    modalBtnRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
-    modalBtn: { flex: 1, paddingVertical: 12, borderRadius: 8, alignItems: 'center' },
+    modalTitle: {
+        fontSize: 17,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        marginBottom: 16,
+    },
+    fieldLabel: {
+        fontSize: 11,
+        color: colors.textSecondary,
+        marginBottom: 6,
+        fontWeight: '700',
+        letterSpacing: 0.5,
+    },
+    modalInput: {
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        color: colors.textPrimary,
+        marginBottom: 14,
+        fontSize: 13,
+    },
+    modalBtnRow: {
+        flexDirection: 'row',
+        gap: 10,
+        marginTop: 10,
+    },
+    modalBtn: {
+        flex: 1,
+        paddingVertical: 12,
+        borderRadius: 10,
+        alignItems: 'center',
+    },
 });

@@ -7,7 +7,7 @@ import { LeaveBalance } from './entities/leave-balance.entity';
 import { LeaveRequest } from './entities/leave-request.entity';
 import { User } from '../auth-rbac/entities/user.entity';
 import { ApplyLeaveDto } from './dto/apply-leave.dto';
-import { AdjustBalanceDto, AdminApplyLeaveDto } from '../leave/dto/amin-leave.dto';
+import { AdjustBalanceDto, AdminApplyLeaveDto } from './dto/admin-leave.dto';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { CompOffRequest } from './entities/comp-off-request.entity';
 import { LeaveLedger } from './entities/leave-ledger.entity';

@@ -45,6 +45,12 @@ export class TasksController {
         return this.tasksService.getProjects();
     }
 
+    @Get('assignees')
+    @ApiOperation({ summary: 'List all active team members available for task assignment' })
+    getAssignees() {
+        return this.tasksService.getAssignees();
+    }
+
     @Post('projects')
     @UseGuards(RolesGuard)
     @Roles(UserRole.PROJECT_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)

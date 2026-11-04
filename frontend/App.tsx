@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 
@@ -10,13 +10,27 @@ import AdminDashboard from './src/screens/AdminDashboard';
 import TeamLeaveCalendarScreen from './src/screens/TeamLeaveCalendarScreen';
 import CompanyCalendarScreen from './src/screens/CompanyCalendarScreen';
 import LeaveDetailScreen from './src/screens/LeaveDetailScreen';
+import KanbanBoardScreen from './src/screens/KanbanBoardScreen';
 
 const Stack = createNativeStackNavigator();
 
+const appTheme = {
+    ...DefaultTheme,
+    colors: {
+        ...DefaultTheme.colors,
+        primary: '#09090b',
+        background: '#ffffff',
+        card: '#ffffff',
+        text: '#09090b',
+        border: '#e4e4e7',
+        notification: '#09090b',
+    },
+};
+
 export default function App() {
     return (
-        <NavigationContainer>
-            <StatusBar style="light" />
+        <NavigationContainer theme={appTheme}>
+            <StatusBar style="dark" />
             <Stack.Navigator
                 initialRouteName="Login"
                 screenOptions={{
@@ -33,6 +47,11 @@ export default function App() {
                 <Stack.Screen
                     name="LeaveDetail"
                     component={LeaveDetailScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="KanbanBoard"
+                    component={KanbanBoardScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>

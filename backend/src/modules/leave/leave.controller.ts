@@ -9,7 +9,7 @@ import { User } from '../auth-rbac/entities/user.entity';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/constants/roles.enum';
-import { AdjustBalanceDto, AdminApplyLeaveDto } from '../leave/dto/amin-leave.dto';
+import { AdjustBalanceDto, AdminApplyLeaveDto } from './dto/admin-leave.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';

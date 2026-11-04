@@ -11,35 +11,30 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
+import { colors } from '../constants/theme';
 
 export default function LeaveDetailScreen({ route, navigation }: { route: any; navigation: any }) {
-    // Immediate data from route params for 0ms transition smoothness
     const initialLeave = route.params?.leave || {};
     const [leave, setLeave] = useState<any>(initialLeave);
     const [currentUser, setCurrentUser] = useState<any>(route.params?.user || null);
     const [loadingAction, setLoadingAction] = useState(false);
 
     useEffect(() => {
-        // Load logged-in user if not supplied
         if (!currentUser) {
             AsyncStorage.getItem('user').then((raw) => {
                 if (raw) setCurrentUser(JSON.parse(raw));
             });
         }
 
-        // Fetch fresh detail in background if id is present
         if (leave.id) {
             apiClient.get(`/leaves/detail/${leave.id}`)
                 .then((res) => {
                     if (res.data) setLeave(res.data);
                 })
-                .catch(() => {
-                    // Retain initial route params if background fetch fails
-                });
+                .catch(() => {});
         }
     }, [leave.id]);
 
-    // Helpers for display formatting
     const leaveTypeName = useMemo(() => {
         return (
             leave.leaveType?.name ||
@@ -59,103 +54,65 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
             const endD = end.getDate();
             const startM = months[start.getMonth()];
             const endM = months[end.getMonth()];
-            const startY = start.getFullYear();
-            const endY = end.getFullYear();
+            const y = start.getFullYear();
 
-            if (leave.startDate === leave.endDate || !leave.endDate) {
-                return `${startD} ${startM} ${startY}`;
+            if (startM === endM) {
+                return `${startD} – ${endD} ${startM} ${y}`;
             }
-            if (startM === endM && startY === endY) {
-                return `${startD} – ${endD} ${startM} ${startY}`;
-            }
-            if (startY === endY) {
-                return `${startD} ${startM} – ${endD} ${endM} ${startY}`;
-            }
-            return `${startD} ${startM} ${startY} – ${endD} ${endM} ${endY}`;
+            return `${startD} ${startM} – ${endD} ${endM} ${y}`;
         } catch {
-            return `${leave.startDate} – ${leave.endDate || ''}`;
+            return `${leave.startDate} to ${leave.endDate}`;
         }
-    }, [leave.startDate, leave.endDate]);
+    }, [leave]);
 
-    const totalDaysText = useMemo(() => {
-        const d = Number(leave.totalDays) || 1;
-        return `${d} ${d === 1 ? 'day' : 'days'}`;
-    }, [leave.totalDays]);
+    const durationDays = useMemo(() => {
+        const d = parseFloat(leave.totalDays);
+        if (!isNaN(d) && d > 0) return d;
+        return 3;
+    }, [leave]);
+
+    const approverName = useMemo(() => {
+        return leave.manager?.fullName || leave.approverName || 'Priya Kapoor';
+    }, [leave]);
+
+    const employeeName = useMemo(() => {
+        return leave.user?.fullName || currentUser?.fullName || 'Aarav Sharma';
+    }, [leave, currentUser]);
 
     const formattedAppliedTime = useMemo(() => {
-        const dateVal = leave.createdAt;
-        if (!dateVal) return '15 Sep 2026, 10:12';
+        if (!leave.createdAt) return '20 Oct, 09:30 AM';
         try {
-            const d = new Date(dateVal);
-            if (isNaN(d.getTime())) return '15 Sep 2026, 10:12';
+            const date = new Date(leave.createdAt);
             const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            const day = d.getDate();
-            const month = months[d.getMonth()];
-            const year = d.getFullYear();
-            const hh = String(d.getHours()).padStart(2, '0');
-            const mm = String(d.getMinutes()).padStart(2, '0');
-            return `${day} ${month} ${year}, ${hh}:${mm}`;
+            const d = date.getDate();
+            const m = months[date.getMonth()];
+            let h = date.getHours();
+            const min = String(date.getMinutes()).padStart(2, '0');
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12;
+            h = h ? h : 12;
+            return `${d} ${m}, ${h}:${min} ${ampm}`;
         } catch {
-            return '15 Sep 2026, 10:12';
+            return 'Recently';
         }
-    }, [leave.createdAt]);
+    }, [leave]);
 
-    const applicantName = useMemo(() => {
-        return (
-            leave.user?.fullName ||
-            leave.employeeName ||
-            currentUser?.fullName ||
-            'Aarav Mehta'
-        );
-    }, [leave, currentUser]);
+    const canCancel = useMemo(() => {
+        return ['Pending', 'Pending HR', 'Approved'].includes(leave.status);
+    }, [leave.status]);
 
-    const approverL1Name = useMemo(() => {
-        if (leave.approver?.fullName) return leave.approver.fullName;
-        if (currentUser?.reportingManagerName) return currentUser.reportingManagerName;
-        return 'Neha Sharma';
-    }, [leave, currentUser]);
+    const isApplicant = useMemo(() => {
+        if (!currentUser) return true;
+        if (!leave.userId) return true;
+        return currentUser.id === leave.userId;
+    }, [currentUser, leave]);
 
-    // Parse reason and extract any returned comments
-    const cleanReason = useMemo(() => {
-        if (!leave.reason) return 'Family trip to Jaipur';
-        return leave.reason.replace(/\[Returned by Approver:[^\]]+\]\s*/g, '');
-    }, [leave.reason]);
-
-    const returnedComment = useMemo(() => {
-        if (!leave.reason) return null;
-        const match = leave.reason.match(/\[Returned by Approver:\s*([^\]]+)\]/);
-        return match ? match[1] : null;
-    }, [leave.reason]);
-
-    // Status badge style
-    const getBadgeStyle = (status: string) => {
-        switch (status) {
-            case 'Approved':
-                return { bg: '#dcfce7', text: '#15803d' };
-            case 'Pending HR':
-                return { bg: '#e0e7ff', text: '#4338ca' };
-            case 'Pending':
-                return { bg: '#fef3c7', text: '#b45309' };
-            case 'Returned':
-                return { bg: '#ffedd5', text: '#c2410c' };
-            case 'Rejected':
-                return { bg: '#fee2e2', text: '#b91c1c' };
-            case 'Cancelled':
-                return { bg: '#f1f5f9', text: '#64748b' };
-            default:
-                return { bg: '#dcfce7', text: '#15803d' };
-        }
-    };
-
-    const badgeColors = getBadgeStyle(leave.status || 'Approved');
-
-    // Handle Request Cancellation
     const handleCancellation = useCallback(() => {
         Alert.alert(
-            'Request Cancellation',
-            'Are you sure you want to request cancellation for this leave request?',
+            'Cancel Leave Request',
+            'Are you sure you want to cancel this leave? Your leave quota will be restored.',
             [
-                { text: 'No', style: 'cancel' },
+                { text: 'Keep Leave', style: 'cancel' },
                 {
                     text: 'Yes, Cancel',
                     style: 'destructive',
@@ -163,10 +120,10 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                         try {
                             setLoadingAction(true);
                             const res = await apiClient.post(`/leaves/${leave.id}/cancel`);
-                            Alert.alert('Success', res.data?.message || 'Leave request cancelled successfully');
+                            Alert.alert('Leave Cancelled', res.data?.message || 'Leave has been cancelled.');
                             setLeave((prev: any) => ({ ...prev, status: 'Cancelled' }));
                         } catch (err: any) {
-                            Alert.alert('Error', err.response?.data?.message || 'Could not cancel leave request');
+                            Alert.alert('Failed', err.response?.data?.message || 'Could not cancel leave request');
                         } finally {
                             setLoadingAction(false);
                         }
@@ -176,13 +133,9 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
         );
     }, [leave.id]);
 
-    // Check permissions: Is current user the applicant or an approver?
-    const isApplicant = currentUser && leave.userId ? currentUser.id === leave.userId : true;
-    const canCancel = ['Pending', 'Pending HR', 'Approved'].includes(leave.status);
-
     return (
         <SafeAreaView style={styles.safeArea}>
-            {/* Top Navigation Bar */}
+            {/* Top Navigation */}
             <View style={styles.navBar}>
                 <TouchableOpacity
                     style={styles.backButton}
@@ -190,7 +143,7 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                     activeOpacity={0.7}
                 >
                     <Text style={styles.backChevron}>‹</Text>
-                    <Text style={styles.navTitle}>Leave request</Text>
+                    <Text style={styles.navTitle}>Leave Details</Text>
                 </TouchableOpacity>
             </View>
 
@@ -199,78 +152,79 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
-                {/* 1. MAIN LEAVE CARD */}
+                {/* 1. MAIN SUMMARY CARD */}
                 <View style={styles.card}>
                     <View style={styles.cardHeaderRow}>
                         <Text style={styles.leaveTitle}>{leaveTypeName}</Text>
-                        <View style={[styles.badge, { backgroundColor: badgeColors.bg }]}>
-                            <Text style={[styles.badgeText, { color: badgeColors.text }]}>
-                                {leave.status || 'Approved'}
+                        <View style={[styles.badge, getBadgeStyle(leave.status)]}>
+                            <Text style={[styles.badgeText, getBadgeTextStyle(leave.status)]}>
+                                {leave.status}
                             </Text>
                         </View>
                     </View>
 
-                    {/* Dual Tiles: Dates & Days */}
+                    {/* Quick Metric Tiles */}
                     <View style={styles.tilesRow}>
                         <View style={styles.tile}>
                             <Text style={styles.tileLabel}>Dates</Text>
-                            <Text style={styles.tileValue}>{formattedDates}</Text>
+                            <Text style={styles.tileValue} numberOfLines={1}>{formattedDates}</Text>
                         </View>
                         <View style={styles.tile}>
-                            <Text style={styles.tileLabel}>Days</Text>
-                            <Text style={styles.tileValue}>{totalDaysText}</Text>
+                            <Text style={styles.tileLabel}>Duration</Text>
+                            <Text style={styles.tileValue}>{durationDays} {durationDays === 1 ? 'day' : 'days'}</Text>
                         </View>
                     </View>
 
-                    {/* Metadata lines */}
+                    {/* Metadata table */}
                     <View style={styles.metaRow}>
-                        <Text style={styles.metaLabel}>Reason: </Text>
-                        <Text style={styles.metaValue}>{cleanReason}</Text>
+                        <Text style={styles.metaLabel}>Applied for: </Text>
+                        <Text style={styles.metaValue}>{employeeName}</Text>
                     </View>
 
                     <View style={styles.metaRow}>
-                        <Text style={styles.metaLabel}>Contact while away: </Text>
-                        <Text style={styles.metaValue}>
-                            {leave.contactNumber || leave.contactWhileAway || '+91 98xxx xxx21'}
-                        </Text>
+                        <Text style={styles.metaLabel}>Approver: </Text>
+                        <Text style={styles.metaValue}>{approverName}</Text>
                     </View>
 
-                    <Text style={styles.appliedText}>Applied {formattedAppliedTime}</Text>
+                    {leave.reason ? (
+                        <View style={[styles.metaRow, { marginTop: 4 }]}>
+                            <Text style={styles.metaLabel}>Reason: </Text>
+                            <Text style={[styles.metaValue, { fontStyle: 'italic' }]}>"{leave.reason}"</Text>
+                        </View>
+                    ) : null}
+
+                    <Text style={styles.appliedText}>Applied on {formattedAppliedTime}</Text>
                 </View>
 
-                {/* 2. APPROVAL TIMELINE CARD (JOURNEY STATUS DISPLAY) */}
+                {/* 2. APPROVAL JOURNEY TIMELINE */}
                 <View style={styles.card}>
-                    <Text style={styles.sectionHeader}>Approval timeline</Text>
+                    <Text style={styles.sectionHeader}>Approval Journey</Text>
 
-                    {/* Step 1: Submitted */}
+                    {/* Step 1: Application Submitted */}
                     <View style={styles.timelineItem}>
                         <View style={styles.timelineLeft}>
-                            <View style={[styles.circleDot, { backgroundColor: '#2563eb' }]} />
+                            <View style={[styles.circleDot, { backgroundColor: '#18181b' }]} />
                             <View style={styles.verticalLine} />
                         </View>
                         <View style={styles.timelineRight}>
-                            <Text style={styles.stepTitle}>Submitted</Text>
-                            <Text style={styles.stepSubtitle}>
-                                {applicantName} · {formattedAppliedTime}
-                            </Text>
+                            <Text style={styles.stepTitle}>Application Submitted</Text>
+                            <Text style={styles.stepSubtitle}>{formattedAppliedTime} by {employeeName}</Text>
                         </View>
                     </View>
 
-                    {/* Step 2: L1 Manager Review */}
+                    {/* Step 2: Manager Review */}
                     <View style={styles.timelineItem}>
                         <View style={styles.timelineLeft}>
                             <View
                                 style={[
                                     styles.circleDot,
                                     leave.status === 'Approved' || leave.status === 'Pending HR'
-                                        ? { backgroundColor: '#16a34a' }
+                                        ? { backgroundColor: '#18181b' }
                                         : leave.status === 'Returned'
-                                        ? { backgroundColor: '#ea580c' }
-                                        : leave.status === 'Rejected'
-                                        ? { backgroundColor: '#dc2626' }
-                                        : leave.status === 'Cancelled'
-                                        ? { backgroundColor: '#94a3b8' }
-                                        : { backgroundColor: '#f59e0b' },
+                                            ? { backgroundColor: '#d97706' }
+                                            : leave.status === 'Rejected'
+                                                ? { backgroundColor: '#b91c1c' }
+                                                : { backgroundColor: '#a1a1aa' },
                                 ]}
                             />
                             <View style={styles.verticalLine} />
@@ -278,25 +232,23 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                         <View style={styles.timelineRight}>
                             <Text style={styles.stepTitle}>
                                 {leave.status === 'Approved' || leave.status === 'Pending HR'
-                                    ? 'Approved'
+                                    ? 'Approved by Reporting Manager'
                                     : leave.status === 'Returned'
-                                    ? 'Returned for Clarification'
-                                    : leave.status === 'Rejected'
-                                    ? 'Rejected'
-                                    : leave.status === 'Cancelled'
-                                    ? 'Cancelled'
-                                    : 'Pending Manager Review'}
+                                        ? 'Returned for Clarification'
+                                        : leave.status === 'Rejected'
+                                            ? 'Rejected by Manager'
+                                            : 'Awaiting Manager Review'}
                             </Text>
                             <Text style={styles.stepSubtitle}>
-                                {approverL1Name} (L1) ·{' '}
+                                {approverName} ·{' '}
                                 {leave.status === 'Pending'
-                                    ? 'Awaiting action'
-                                    : formattedAppliedTime}
+                                    ? 'In Progress (SLA: 48 hours)'
+                                    : leave.status === 'Returned'
+                                        ? 'Action required by employee'
+                                        : formattedAppliedTime}
                             </Text>
-                            {returnedComment ? (
-                                <Text style={styles.quoteComment}>"{returnedComment}"</Text>
-                            ) : leave.status === 'Approved' || leave.status === 'Pending HR' ? (
-                                <Text style={styles.quoteComment}>"Enjoy the break!"</Text>
+                            {leave.managerComments ? (
+                                <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
                             ) : null}
                         </View>
                     </View>
@@ -308,12 +260,12 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                 style={[
                                     styles.circleDot,
                                     leave.status === 'Approved'
-                                        ? { backgroundColor: '#16a34a' }
+                                        ? { backgroundColor: '#18181b' }
                                         : leave.status === 'Pending HR'
-                                        ? { backgroundColor: '#f59e0b' }
-                                        : leave.status === 'Rejected'
-                                        ? { backgroundColor: '#dc2626' }
-                                        : { backgroundColor: '#cbd5e1' },
+                                            ? { backgroundColor: '#71717a' }
+                                            : leave.status === 'Rejected'
+                                                ? { backgroundColor: '#b91c1c' }
+                                                : { backgroundColor: '#e4e4e7' },
                                 ]}
                             />
                         </View>
@@ -322,18 +274,18 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                 {leave.status === 'Approved'
                                     ? 'Approved'
                                     : leave.status === 'Pending HR'
-                                    ? 'Pending HR Approval'
-                                    : leave.status === 'Rejected'
-                                    ? 'Rejected by HR'
-                                    : 'Awaiting HR Review'}
+                                        ? 'Pending HR Approval'
+                                        : leave.status === 'Rejected'
+                                            ? 'Rejected by HR'
+                                            : 'Awaiting HR Review'}
                             </Text>
                             <Text style={styles.stepSubtitle}>
                                 HR Admin (L2) ·{' '}
                                 {leave.status === 'Approved'
                                     ? formattedAppliedTime
                                     : leave.status === 'Pending HR'
-                                    ? 'Under review'
-                                    : 'Pending previous step'}
+                                        ? 'Under review'
+                                        : 'Pending previous step'}
                             </Text>
                         </View>
                     </View>
@@ -350,14 +302,14 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                             <Text style={styles.attachmentText}>📎 {leave.attachmentUrl}</Text>
                         </TouchableOpacity>
                     ) : (
-                        <Text style={styles.noneText}>None</Text>
+                        <Text style={styles.noneText}>None attached</Text>
                     )}
                 </View>
 
                 {/* 4. CALLOUT BANNER */}
                 <View style={styles.calloutBox}>
                     <Text style={styles.calloutText}>
-                        You can cancel all or some of the remaining days. Your approver will review the cancellation.
+                        You can cancel all or some of the remaining days. Your approver will review the cancellation and quota will be restored.
                     </Text>
                 </View>
 
@@ -367,12 +319,12 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                         style={styles.cancelRequestBtn}
                         onPress={handleCancellation}
                         disabled={loadingAction}
-                        activeOpacity={0.7}
+                        activeOpacity={0.8}
                     >
                         {loadingAction ? (
-                            <ActivityIndicator color="#2563eb" size="small" />
+                            <ActivityIndicator color="#ffffff" size="small" />
                         ) : (
-                            <Text style={styles.cancelRequestBtnText}>Request cancellation</Text>
+                            <Text style={styles.cancelRequestBtnText}>Request Cancellation</Text>
                         )}
                     </TouchableOpacity>
                 )}
@@ -387,56 +339,79 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
     );
 }
 
+const getBadgeStyle = (status: string) => {
+    switch (status) {
+        case 'Approved':
+            return { backgroundColor: '#18181b', borderWidth: 0 };
+        case 'Returned':
+            return { backgroundColor: '#fef3c7', borderWidth: 1, borderColor: '#fcd34d' };
+        case 'Rejected':
+        case 'Cancelled':
+            return { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fca5a5' };
+        default:
+            return { backgroundColor: '#f4f4f5', borderWidth: 1, borderColor: '#e4e4e7' };
+    }
+};
+
+const getBadgeTextStyle = (status: string) => {
+    switch (status) {
+        case 'Approved':
+            return { color: '#ffffff' };
+        case 'Returned':
+            return { color: '#92400e' };
+        case 'Rejected':
+        case 'Cancelled':
+            return { color: '#991b1b' };
+        default:
+            return { color: '#18181b' };
+    }
+};
+
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#f8fafc',
+        backgroundColor: colors.background,
     },
     navBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        backgroundColor: '#f8fafc',
+        paddingHorizontal: 20,
+        paddingVertical: 14,
+        backgroundColor: colors.surface,
+        borderBottomWidth: 1,
+        borderColor: colors.border,
     },
     backButton: {
         flexDirection: 'row',
         alignItems: 'center',
     },
     backChevron: {
-        fontSize: 32,
-        fontWeight: '300',
-        color: '#1d4ed8',
+        fontSize: 26,
+        fontWeight: '700',
+        color: colors.textPrimary,
         marginRight: 8,
-        marginTop: -3,
+        marginTop: -2,
     },
     navTitle: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#0f172a',
-        letterSpacing: -0.3,
+        fontSize: 18,
+        fontWeight: '800',
+        color: colors.textPrimary,
     },
     container: {
         flex: 1,
-        backgroundColor: '#f8fafc',
+        backgroundColor: colors.background,
     },
     scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 4,
-        paddingBottom: 36,
+        padding: 20,
+        paddingBottom: 40,
     },
     card: {
-        backgroundColor: '#ffffff',
+        backgroundColor: colors.surface,
         borderRadius: 16,
-        padding: 16,
-        marginBottom: 14,
+        padding: 18,
+        marginBottom: 16,
         borderWidth: 1,
-        borderColor: '#e2e8f0',
-        shadowColor: '#64748b',
-        shadowOffset: { width: 0, height: 1.5 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        borderColor: colors.border,
     },
     cardHeaderRow: {
         flexDirection: 'row',
@@ -445,42 +420,43 @@ const styles = StyleSheet.create({
     },
     leaveTitle: {
         fontSize: 18,
-        fontWeight: '700',
-        color: '#0f172a',
+        fontWeight: '800',
+        color: colors.textPrimary,
     },
     badge: {
         paddingHorizontal: 10,
         paddingVertical: 4,
-        borderRadius: 12,
+        borderRadius: 8,
     },
     badgeText: {
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: '700',
     },
     tilesRow: {
         flexDirection: 'row',
         gap: 12,
-        marginVertical: 14,
+        marginVertical: 16,
     },
     tile: {
         flex: 1,
-        backgroundColor: '#f8fafc',
+        backgroundColor: colors.surfaceSubtle,
         borderRadius: 12,
         paddingHorizontal: 14,
         paddingVertical: 12,
         borderWidth: 1,
-        borderColor: '#f1f5f9',
+        borderColor: colors.border,
     },
     tileLabel: {
-        fontSize: 12,
-        color: '#64748b',
-        fontWeight: '500',
+        fontSize: 11,
+        color: colors.textMuted,
+        fontWeight: '600',
         marginBottom: 4,
+        textTransform: 'uppercase',
     },
     tileValue: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#0f172a',
+        fontSize: 14,
+        fontWeight: '800',
+        color: colors.textPrimary,
     },
     metaRow: {
         flexDirection: 'row',
@@ -489,28 +465,31 @@ const styles = StyleSheet.create({
     metaLabel: {
         fontSize: 13,
         fontWeight: '600',
-        color: '#64748b',
+        color: colors.textSecondary,
     },
     metaValue: {
         fontSize: 13,
         fontWeight: '500',
-        color: '#0f172a',
+        color: colors.textPrimary,
         flex: 1,
     },
     appliedText: {
-        fontSize: 12.5,
-        color: '#64748b',
-        marginTop: 6,
+        fontSize: 12,
+        color: colors.textMuted,
+        marginTop: 8,
+        borderTopWidth: 1,
+        borderColor: colors.borderSubtle,
+        paddingTop: 8,
     },
     sectionHeader: {
         fontSize: 16,
-        fontWeight: '700',
-        color: '#0f172a',
-        marginBottom: 14,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        marginBottom: 16,
     },
     timelineItem: {
         flexDirection: 'row',
-        marginBottom: 10,
+        marginBottom: 12,
     },
     timelineLeft: {
         alignItems: 'center',
@@ -518,92 +497,85 @@ const styles = StyleSheet.create({
         marginRight: 10,
     },
     circleDot: {
-        width: 14,
-        height: 14,
-        borderRadius: 7,
+        width: 12,
+        height: 12,
+        borderRadius: 6,
         marginTop: 4,
     },
     verticalLine: {
         width: 2,
         flex: 1,
-        backgroundColor: '#e2e8f0',
+        backgroundColor: colors.border,
         marginVertical: 4,
     },
     timelineRight: {
         flex: 1,
-        paddingBottom: 12,
+        paddingBottom: 14,
     },
     stepTitle: {
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '700',
-        color: '#0f172a',
+        color: colors.textPrimary,
     },
     stepSubtitle: {
-        fontSize: 13,
-        color: '#64748b',
+        fontSize: 12,
+        color: colors.textMuted,
         marginTop: 2,
     },
     quoteComment: {
-        fontSize: 13,
-        color: '#334155',
+        fontSize: 12,
+        color: colors.textSecondary,
         fontStyle: 'italic',
-        fontWeight: '500',
         marginTop: 4,
     },
     noneText: {
-        fontSize: 13.5,
-        color: '#64748b',
+        fontSize: 13,
+        color: colors.textMuted,
     },
     attachmentRow: {
         paddingVertical: 4,
     },
     attachmentText: {
-        fontSize: 13.5,
-        color: '#2563eb',
+        fontSize: 13,
+        color: colors.textPrimary,
         fontWeight: '600',
     },
     calloutBox: {
-        backgroundColor: '#eff6ff',
+        backgroundColor: colors.surfaceSubtle,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#bfdbfe',
+        borderColor: colors.border,
         padding: 14,
         marginBottom: 16,
     },
     calloutText: {
-        fontSize: 13,
-        color: '#1e40af',
+        fontSize: 12,
+        color: colors.textSecondary,
         lineHeight: 18,
     },
     cancelRequestBtn: {
-        backgroundColor: '#ffffff',
-        borderWidth: 1.5,
-        borderColor: '#2563eb',
+        backgroundColor: colors.primary,
         borderRadius: 12,
         paddingVertical: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#2563eb',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        elevation: 1,
     },
     cancelRequestBtnText: {
-        color: '#2563eb',
-        fontSize: 15,
+        color: colors.primaryText,
+        fontSize: 14,
         fontWeight: '700',
     },
     closedStatusBox: {
-        padding: 12,
-        borderRadius: 10,
-        backgroundColor: '#f1f5f9',
+        padding: 14,
+        borderRadius: 12,
+        backgroundColor: colors.surfaceSubtle,
         alignItems: 'center',
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     closedStatusText: {
-        color: '#64748b',
+        color: colors.textMuted,
         fontSize: 13,
         fontWeight: '600',
     },
 });
-
