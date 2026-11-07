@@ -15,6 +15,7 @@ import { User } from '../auth-rbac/entities/user.entity';
 import { LeaveRequest } from '../leave/entities/leave-request.entity';
 import { Holiday } from '../calendar/entities/holiday.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { CreateSubtaskDto } from './dto/create-subtask.dto';
 import { UserRole } from '../../common/constants/roles.enum';
@@ -296,6 +297,115 @@ export class TasksService implements OnModuleInit {
             message: 'Task created successfully',
             task: fullTask,
             warning,
+        };
+    }
+
+    // UPDATE TASK (PM & MANAGEMENT ONLY)
+    async updateTask(currentUser: User, taskId: string, dto: UpdateTaskDto) {
+        const allowedRoles = [
+            UserRole.PROJECT_MANAGER,
+            UserRole.REPORTING_MANAGER,
+            UserRole.MANAGEMENT,
+            UserRole.HR_ADMIN,
+            UserRole.SUPER_ADMIN,
+        ];
+        if (!allowedRoles.includes(currentUser.role)) {
+            throw new ForbiddenException(
+                'Only Project Managers, Managers, and Admins can edit task details.',
+            );
+        }
+
+        const task = await this.taskRepo.findOne({
+            where: { id: taskId },
+            relations: ['assignees', 'watchers'],
+        });
+        if (!task) throw new NotFoundException('Task not found');
+
+        const targetDueDate = dto.dueDate !== undefined ? dto.dueDate : task.dueDate;
+
+        // 1. If assignees are updated
+        if (dto.assigneeIds !== undefined) {
+            const assigneeIds = Array.from(new Set(dto.assigneeIds));
+            if (assigneeIds.length > 10) {
+                throw new BadRequestException('A task can have a maximum of 10 assignees.');
+            }
+            if (assigneeIds.length === 0) {
+                throw new BadRequestException('A task must have at least one assignee.');
+            }
+
+            // Verify assignee availability on targetDueDate
+            if (targetDueDate) {
+                const conflictingLeaves = await this.leaveRepo.createQueryBuilder('lr')
+                    .leftJoinAndSelect('lr.user', 'user')
+                    .leftJoinAndSelect('lr.leaveType', 'leaveType')
+                    .where('lr.userId IN (:...assigneeIds)', { assigneeIds })
+                    .andWhere('lr.status IN (:...statuses)', { statuses: ['Approved', 'Pending', 'Pending HR'] })
+                    .andWhere('lr.startDate <= :targetDueDate AND lr.endDate >= :targetDueDate', { targetDueDate })
+                    .getMany();
+
+                if (conflictingLeaves.length > 0) {
+                    const conflictDetails = conflictingLeaves.map(
+                        (l) => `${l.user?.fullName || 'User'} (${l.leaveType?.name || 'Leave'}: ${l.startDate} to ${l.endDate})`
+                    ).join(', ');
+                    throw new BadRequestException(
+                        `Assignee(s) must be free on the due date (${targetDueDate}). Active leave: ${conflictDetails}`,
+                    );
+                }
+            }
+
+            const assigneeEntities = await this.userRepo.findBy({ id: In(assigneeIds) });
+            task.assignees = assigneeEntities;
+            task.assigneeId = assigneeIds[0];
+        } else if (dto.dueDate && dto.dueDate !== task.dueDate && task.assignees?.length > 0) {
+            // Due date changed, verify existing assignees on new due date
+            const currentAssigneeIds = task.assignees.map((a) => a.id);
+            const conflictingLeaves = await this.leaveRepo.createQueryBuilder('lr')
+                .leftJoinAndSelect('lr.user', 'user')
+                .leftJoinAndSelect('lr.leaveType', 'leaveType')
+                .where('lr.userId IN (:...currentAssigneeIds)', { currentAssigneeIds })
+                .andWhere('lr.status IN (:...statuses)', { statuses: ['Approved', 'Pending', 'Pending HR'] })
+                .andWhere('lr.startDate <= :newDue AND lr.endDate >= :newDue', { newDue: dto.dueDate })
+                .getMany();
+
+            if (conflictingLeaves.length > 0) {
+                const conflictDetails = conflictingLeaves.map(
+                    (l) => `${l.user?.fullName || 'User'} (${l.leaveType?.name || 'Leave'}: ${l.startDate} to ${l.endDate})`
+                ).join(', ');
+                throw new BadRequestException(
+                    `Assignee(s) must be free on the due date (${dto.dueDate}). Active leave: ${conflictDetails}`,
+                );
+            }
+        }
+
+        // 2. If watchers are updated
+        if (dto.watcherIds !== undefined) {
+            const watcherIds = Array.from(new Set(dto.watcherIds));
+            if (watcherIds.length > 10) {
+                throw new BadRequestException('A task can have a maximum of 10 watchers.');
+            }
+            if (watcherIds.length > 0) {
+                task.watchers = await this.userRepo.findBy({ id: In(watcherIds) });
+            } else {
+                task.watchers = [];
+            }
+        }
+
+        // 3. Other metadata
+        if (dto.title !== undefined) task.title = dto.title.trim();
+        if (dto.description !== undefined) task.description = dto.description?.trim() || null;
+        if (dto.priority !== undefined) task.priority = dto.priority;
+        if (dto.status !== undefined) task.status = dto.status;
+        if (dto.projectId !== undefined) task.projectId = dto.projectId || null;
+        if (dto.dueDate !== undefined) task.dueDate = dto.dueDate;
+        if (dto.estimatedHours !== undefined) task.estimatedHours = dto.estimatedHours;
+        if (dto.blockedReason !== undefined) task.blockedReason = dto.blockedReason;
+
+        await this.taskRepo.save(task);
+
+        const updated = await this.getTaskDetail(task.id);
+        return {
+            message: 'Task updated successfully',
+            task: updated,
         };
     }
 

@@ -70,7 +70,7 @@
   |           Task Created (TK-XXX) & Rendered on Kanban       |
   |  - Card shows avatar stack (up to 3 + "+N" more)          |
   |  - Card shows watchers indicator (👁️ count)              |
-  |  - Task detail displays all 10 assignees & watchers       |
+  |  - Clicking card opens dedicated TaskDetailScreen         |
   +-----------------------------------------------------------+
 
 
@@ -119,5 +119,49 @@
             v                                  v
   [ Active Watchers ]                 [ Task Notifications ]
 
-================================================================================
 
+4. DEDICATED TASK DETAIL SCREEN NAVIGATION (LIKE LEAVEDETAILSCREEN)
+--------------------------------------------------------------------------------
+
+     [ KanbanBoardScreen: Tap Task Card ]
+                    |
+                    | navigation.navigate('TaskDetail', { task, user })
+                    v
+    +--------------------------------------------------+
+    |               TaskDetailScreen                   |
+    |  - Slide-from-right native transition            |
+    |  - Dedicated full-screen navigation with < Back  |
+    |  - Fetches latest deep task details via API      |
+    +--------------------------------------------------+
+                    |
+                    v
+     [ Role Evaluation: isManagerOrAdmin? ]
+                    |
+         +----------+----------+
+         |                     |
+   YES (PM/Admin)        NO (Assignee/Watcher)
+         |                     |
+         v                     v
+  +--------------------+  +--------------------+
+  | ✏️ PM EDIT MODE    |  | 👁️ READ-ONLY VIEW  |
+  |                    |  |                    |
+  | - Title input      |  | - Formatted title  |
+  | - Desc input       |  | - Formatted desc   |
+  | - Status chips     |  | - Static badges    |
+  | - Priority chips   |  | - Metric tiles     |
+  | - Due date picker  |  | - Assignee list    |
+  | - Assignees (<=10) |  | - Watchers list    |
+  | - Watchers (<=10)  |  | - Subtask checklist|
+  | - Checklist editor |  | - Lock info banner |
+  | - [Save Changes]   |  |                    |
+  +--------------------+  +--------------------+
+         |
+         | (PATCH /api/v1/tasks/:id)
+         v
+  [ Server verifies availability & updates ]
+         |
+         | (navigation.goBack())
+         v
+  [ KanbanBoardScreen auto-refreshes onFocus ]
+
+================================================================================

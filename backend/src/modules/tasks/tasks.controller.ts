@@ -19,6 +19,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/constants/roles.enum';
 import { CreateTaskDto } from './dto/create-task.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { CreateSubtaskDto } from './dto/create-subtask.dto';
 
@@ -96,6 +97,24 @@ export class TasksController {
     @ApiOperation({ summary: 'Get deep task detail with all assignees, watchers, subtasks (SCR-TK-03)' })
     getTaskDetail(@Param('id') id: string) {
         return this.tasksService.getTaskDetail(id);
+    }
+
+    @Patch(':id')
+    @UseGuards(RolesGuard)
+    @Roles(
+        UserRole.PROJECT_MANAGER,
+        UserRole.REPORTING_MANAGER,
+        UserRole.MANAGEMENT,
+        UserRole.HR_ADMIN,
+        UserRole.SUPER_ADMIN,
+    )
+    @ApiOperation({ summary: 'Update full task details (PM & Management only)' })
+    updateTask(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+        @Body() dto: UpdateTaskDto,
+    ) {
+        return this.tasksService.updateTask(user, id, dto);
     }
 
     @Patch(':id/status')
