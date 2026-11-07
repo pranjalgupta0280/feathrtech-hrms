@@ -1,0 +1,880 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+    StyleSheet,
+    Text,
+    View,
+    ScrollView,
+    TouchableOpacity,
+    ActivityIndicator,
+    Alert,
+    RefreshControl,
+    Modal,
+    TextInput,
+    Switch,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as DocumentPicker from 'expo-document-picker';
+import apiClient, { uploadLeaveAttachment } from '../api/client';
+import { colors } from '../constants/theme';
+
+type LeaveFilter = 'All' | 'Pending' | 'Approved' | 'Rejected';
+
+export default function LeaveScreen({ navigation }: { navigation?: any }) {
+    const [user, setUser] = useState<any>(null);
+    const [loading, setLoading] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
+
+    // Data from Backend
+    const [balances, setBalances] = useState<any[]>([]);
+    const [requests, setRequests] = useState<any[]>([]);
+    const [leaveTypes, setLeaveTypes] = useState<any[]>([]);
+    const [teamRequests, setTeamRequests] = useState<any[]>([]);
+
+    // View filter
+    const [filter, setFilter] = useState<LeaveFilter>('All');
+    const [viewMode, setViewMode] = useState<'my' | 'team'>('my');
+
+    // Apply Leave Modal State
+    const [applyModalVisible, setApplyModalVisible] = useState(false);
+    const [selectedTypeId, setSelectedTypeId] = useState('');
+    const [startDate, setStartDate] = useState('2026-11-10');
+    const [endDate, setEndDate] = useState('2026-11-12');
+    const [totalDays, setTotalDays] = useState('3');
+    const [reason, setReason] = useState('');
+    const [isUnpaid, setIsUnpaid] = useState(false);
+    const [attachment, setAttachment] = useState<any>(null);
+    const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        loadUser();
+        fetchLeaveData();
+    }, []);
+
+    const loadUser = async () => {
+        try {
+            const raw = await AsyncStorage.getItem('user');
+            if (raw) setUser(JSON.parse(raw));
+        } catch {
+            // retain
+        }
+    };
+
+    const isManagerOrAdmin = useMemo(() => {
+        if (!user) return false;
+        return ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user.role);
+    }, [user]);
+
+    const fetchLeaveData = async () => {
+        try {
+            setLoading(true);
+            const [balRes, reqRes, typesRes] = await Promise.all([
+                apiClient.get('/leaves/balances').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/requests').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/types').catch(() => ({ data: [] })),
+            ]);
+
+            setBalances(Array.isArray(balRes.data) ? balRes.data : []);
+            setRequests(Array.isArray(reqRes.data) ? reqRes.data : []);
+            const types = Array.isArray(typesRes.data) ? typesRes.data : [];
+            setLeaveTypes(types);
+            if (types.length > 0 && !selectedTypeId) setSelectedTypeId(types[0].id);
+
+            // If manager or admin, also fetch team leave records
+            if (isManagerOrAdmin) {
+                apiClient.get('/leaves/team-requests')
+                    .then((tRes) => {
+                        if (Array.isArray(tRes.data)) setTeamRequests(tRes.data);
+                    })
+                    .catch(() => {});
+            }
+        } catch (err: any) {
+            Alert.alert('Error', err.response?.data?.message || 'Could not load leave records');
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    };
+
+    // Pick Attachment
+    const handlePickDocument = async () => {
+        try {
+            const result = await DocumentPicker.getDocumentAsync({
+                type: ['application/pdf', 'image/*'],
+                copyToCacheDirectory: true,
+            });
+            if (!result.canceled && result.assets && result.assets.length > 0) {
+                setAttachment(result.assets[0]);
+            }
+        } catch {
+            Alert.alert('Error', 'Failed to pick document');
+        }
+    };
+
+    // Submit Leave Application
+    const handleApplyLeave = async () => {
+        if (!selectedTypeId) {
+            Alert.alert('Missing Field', 'Please select a leave type.');
+            return;
+        }
+        if (!reason.trim()) {
+            Alert.alert('Missing Field', 'Please provide a reason for the leave application.');
+            return;
+        }
+
+        try {
+            setSubmitting(true);
+            let attachmentUrl: string | undefined = undefined;
+            if (attachment) {
+                attachmentUrl = await uploadLeaveAttachment(attachment);
+            }
+
+            const payload = {
+                leaveTypeId: selectedTypeId,
+                startDate,
+                endDate,
+                totalDays: parseFloat(totalDays) || 1,
+                sessionType: 'Full Day',
+                reason: reason.trim(),
+                isUnpaid,
+                attachmentUrl,
+            };
+
+            const res = await apiClient.post('/leaves/apply', payload);
+            Alert.alert('Success', res.data?.message || 'Leave applied successfully');
+            setApplyModalVisible(false);
+            setReason('');
+            setAttachment(null);
+            fetchLeaveData();
+        } catch (err: any) {
+            Alert.alert('Application Failed', err.response?.data?.message || 'Failed to submit leave');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    // Cancel Pending Leave Request
+    const handleCancelRequest = (requestId: string) => {
+        Alert.alert('Cancel Leave', 'Are you sure you want to cancel this leave request? Balance will be restored.', [
+            { text: 'Keep Leave', style: 'cancel' },
+            {
+                text: 'Yes, Cancel',
+                style: 'destructive',
+                onPress: async () => {
+                    try {
+                        const res = await apiClient.post(`/leaves/${requestId}/cancel`);
+                        Alert.alert('Cancelled', res.data?.message || 'Leave request cancelled.');
+                        fetchLeaveData();
+                    } catch (err: any) {
+                        Alert.alert('Failed', err.response?.data?.message || 'Could not cancel request');
+                    }
+                },
+            },
+        ]);
+    };
+
+    // Filtered records
+    const displayList = useMemo(() => {
+        const pool = viewMode === 'team' ? teamRequests : requests;
+        if (filter === 'All') return pool;
+        if (filter === 'Pending') return pool.filter((r) => r.status === 'Pending' || r.status === 'Pending HR');
+        if (filter === 'Approved') return pool.filter((r) => r.status === 'Approved');
+        if (filter === 'Rejected') return pool.filter((r) => r.status === 'Rejected');
+        return pool;
+    }, [viewMode, teamRequests, requests, filter]);
+
+    const getStatusStyle = (s: string) => {
+        switch (s) {
+            case 'Approved': return { bg: '#dcfce7', text: '#15803d' };
+            case 'Pending':
+            case 'Pending HR': return { bg: '#fef3c7', text: '#b45309' };
+            case 'Rejected': return { bg: '#fee2e2', text: '#b91c1c' };
+            case 'Cancelled': return { bg: '#f4f4f5', text: '#71717a' };
+            default: return { bg: '#f4f4f5', text: '#71717a' };
+        }
+    };
+
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            {/* Top Bar */}
+            <View style={styles.topBar}>
+                <View>
+                    <Text style={styles.topTitle}>Leave Management</Text>
+                    <Text style={styles.topSub}>Balances, Quotas & History</Text>
+                </View>
+
+                <TouchableOpacity
+                    style={styles.applyBtn}
+                    onPress={() => setApplyModalVisible(true)}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.applyBtnText}>+ Apply Leave</Text>
+                </TouchableOpacity>
+            </View>
+
+            <ScrollView
+                style={styles.container}
+                contentContainerStyle={styles.scrollContent}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => {
+                            setRefreshing(true);
+                            fetchLeaveData();
+                        }}
+                        tintColor="#09090b"
+                    />
+                }
+                showsVerticalScrollIndicator={false}
+            >
+                {/* 1. LEAVE BALANCES HORIZONTAL SCROLL */}
+                <View>
+                    <Text style={styles.sectionHeader}>ANNUAL LEAVE BALANCES</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.balanceScroll}>
+                        {balances.map((b) => {
+                            const avail = parseFloat(b.remainingDays ?? b.availableDays ?? 0);
+                            return (
+                                <View key={b.id || b.leaveTypeId} style={styles.balanceCard}>
+                                    <Text style={styles.balanceType}>{b.leaveType?.name || 'Leave'}</Text>
+                                    <Text style={styles.balanceNumber}>{avail}</Text>
+                                    <Text style={styles.balanceSub}>
+                                        Total: {b.quotaDays || 0}d · Used: {b.usedDays || 0}d
+                                    </Text>
+                                </View>
+                            );
+                        })}
+                    </ScrollView>
+                </View>
+
+                {/* 2. MANAGER/ADMIN TOGGLE (MY LEAVES VS TEAM LEAVES) */}
+                {isManagerOrAdmin && (
+                    <View style={styles.viewToggleBar}>
+                        <TouchableOpacity
+                            style={[styles.toggleBtn, viewMode === 'my' && styles.toggleBtnActive]}
+                            onPress={() => setViewMode('my')}
+                        >
+                            <Text style={[styles.toggleBtnText, viewMode === 'my' && styles.toggleBtnTextActive]}>
+                                My Leaves ({requests.length})
+                            </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.toggleBtn, viewMode === 'team' && styles.toggleBtnActive]}
+                            onPress={() => setViewMode('team')}
+                        >
+                            <Text style={[styles.toggleBtnText, viewMode === 'team' && styles.toggleBtnTextActive]}>
+                                Team Leaves ({teamRequests.length})
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+                {/* 3. FILTER TABS */}
+                <View style={styles.filterRow}>
+                    {(['All', 'Pending', 'Approved', 'Rejected'] as LeaveFilter[]).map((f) => {
+                        const isSelected = filter === f;
+                        return (
+                            <TouchableOpacity
+                                key={f}
+                                style={[styles.filterChip, isSelected && styles.filterChipActive]}
+                                onPress={() => setFilter(f)}
+                            >
+                                <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
+                                    {f}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
+
+                {/* 4. LEAVE RECORDS LIST */}
+                <View style={styles.recordsSection}>
+                    <Text style={styles.sectionHeader}>
+                        {viewMode === 'team' ? 'TEAM LEAVE RECORDS' : 'MY LEAVE RECORDS'} ({displayList.length})
+                    </Text>
+
+                    {loading && !refreshing ? (
+                        <ActivityIndicator size="large" color="#09090b" style={{ marginVertical: 30 }} />
+                    ) : displayList.length === 0 ? (
+                        <View style={styles.emptyCard}>
+                            <Text style={styles.emptyEmoji}>📋</Text>
+                            <Text style={styles.emptyTitle}>No {filter.toLowerCase()} leave records</Text>
+                            <Text style={styles.emptySub}>Apply for a leave using the button above.</Text>
+                        </View>
+                    ) : (
+                        displayList.map((rec) => {
+                            const statusSt = getStatusStyle(rec.status);
+                            const isPending = rec.status === 'Pending' || rec.status === 'Pending HR';
+                            return (
+                                <TouchableOpacity
+                                    key={rec.id}
+                                    style={styles.recordCard}
+                                    onPress={() => {
+                                        if (navigation) {
+                                            navigation.navigate('LeaveDetail', { leave: rec, user });
+                                        }
+                                    }}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={styles.recordTopRow}>
+                                        <View>
+                                            <Text style={styles.recordType}>
+                                                {rec.leaveType?.name || rec.leaveTypeName || 'Leave Request'}
+                                            </Text>
+                                            {rec.user && rec.user.fullName !== user?.fullName && (
+                                                <Text style={styles.applicantName}>Applicant: {rec.user.fullName}</Text>
+                                            )}
+                                        </View>
+                                        <View style={[styles.statusBadge, { backgroundColor: statusSt.bg }]}>
+                                            <Text style={[styles.statusBadgeText, { color: statusSt.text }]}>
+                                                {rec.status}
+                                            </Text>
+                                        </View>
+                                    </View>
+
+                                    {/* Dates & duration */}
+                                    <View style={styles.recordDateRow}>
+                                        <Text style={styles.recordDates}>
+                                            📅 {rec.startDate} to {rec.endDate}
+                                        </Text>
+                                        <Text style={styles.recordDuration}>
+                                            {rec.totalDays} {rec.totalDays === 1 ? 'day' : 'days'}
+                                        </Text>
+                                    </View>
+
+                                    {/* Reason */}
+                                    {rec.reason ? (
+                                        <Text style={styles.recordReason} numberOfLines={2}>
+                                            "{rec.reason}"
+                                        </Text>
+                                    ) : null}
+
+                                    {/* Footer / Cancel option */}
+                                    <View style={styles.recordFooter}>
+                                        <Text style={styles.recordApplied}>
+                                            Applied on {rec.createdAt ? rec.createdAt.slice(0, 10) : 'Recently'}
+                                        </Text>
+                                        {isPending && viewMode === 'my' && (
+                                            <TouchableOpacity
+                                                style={styles.cancelLinkBtn}
+                                                onPress={() => handleCancelRequest(rec.id)}
+                                            >
+                                                <Text style={styles.cancelLinkText}>Cancel</Text>
+                                            </TouchableOpacity>
+                                        )}
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })
+                    )}
+                </View>
+            </ScrollView>
+
+            {/* APPLY LEAVE MODAL */}
+            <Modal
+                visible={applyModalVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setApplyModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalBox}>
+                        <View style={styles.modalHeaderRow}>
+                            <Text style={styles.modalTitle}>Apply For Leave</Text>
+                            <TouchableOpacity onPress={() => setApplyModalVisible(false)}>
+                                <Text style={styles.closeIcon}>✕</Text>
+                            </TouchableOpacity>
+                        </View>
+                        <Text style={styles.modalSub}>Request time off with manager approval</Text>
+
+                        <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
+                            {/* Leave Type Chips */}
+                            <Text style={styles.fieldLabel}>LEAVE TYPE *</Text>
+                            <View style={styles.chipRow}>
+                                {leaveTypes.map((lt) => (
+                                    <TouchableOpacity
+                                        key={lt.id}
+                                        style={[styles.chip, selectedTypeId === lt.id && styles.chipActive]}
+                                        onPress={() => setSelectedTypeId(lt.id)}
+                                    >
+                                        <Text style={[styles.chipText, selectedTypeId === lt.id && styles.chipTextActive]}>
+                                            {lt.name}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+
+                            {/* Dates */}
+                            <View style={styles.row}>
+                                <View style={styles.flex1}>
+                                    <Text style={styles.fieldLabel}>START DATE</Text>
+                                    <TextInput
+                                        style={styles.input}
+                                        value={startDate}
+                                        onChangeText={setStartDate}
+                                        placeholder="YYYY-MM-DD"
+                                    />
+                                </View>
+                                <View style={styles.flex1}>
+                                    <Text style={styles.fieldLabel}>END DATE</Text>
+                                    <TextInput
+                                        style={styles.input}
+                                        value={endDate}
+                                        onChangeText={setEndDate}
+                                        placeholder="YYYY-MM-DD"
+                                    />
+                                </View>
+                            </View>
+
+                            {/* Total Days */}
+                            <Text style={styles.fieldLabel}>TOTAL WORKING DAYS</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={totalDays}
+                                onChangeText={setTotalDays}
+                                keyboardType="numeric"
+                            />
+
+                            {/* Reason */}
+                            <Text style={styles.fieldLabel}>REASON *</Text>
+                            <TextInput
+                                style={[styles.input, { height: 60 }]}
+                                value={reason}
+                                onChangeText={setReason}
+                                placeholder="Explain reason for time off..."
+                                multiline
+                            />
+
+                            {/* Unpaid / Loss of Pay Toggle */}
+                            <View style={styles.switchRow}>
+                                <Text style={styles.switchLabel}>Apply as Loss of Pay (Unpaid Leave)</Text>
+                                <Switch
+                                    value={isUnpaid}
+                                    onValueChange={setIsUnpaid}
+                                    trackColor={{ false: '#e4e4e7', true: '#09090b' }}
+                                />
+                            </View>
+
+                            {/* Attachment Document */}
+                            <Text style={styles.fieldLabel}>ATTACHMENT (OPTIONAL)</Text>
+                            <TouchableOpacity style={styles.attachBtn} onPress={handlePickDocument}>
+                                <Text style={styles.attachBtnText}>
+                                    {attachment ? `📎 ${attachment.name}` : '📁 Upload Certificate / Document'}
+                                </Text>
+                            </TouchableOpacity>
+                        </ScrollView>
+
+                        <View style={styles.modalActionRow}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setApplyModalVisible(false)}
+                                disabled={submitting}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.modalSubmitBtn}
+                                onPress={handleApplyLeave}
+                                disabled={submitting}
+                            >
+                                {submitting ? (
+                                    <ActivityIndicator color="#ffffff" size="small" />
+                                ) : (
+                                    <Text style={styles.modalSubmitText}>Submit Request</Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
+    topBar: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        backgroundColor: colors.surface,
+        borderBottomWidth: 1,
+        borderColor: colors.border,
+    },
+    topTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: colors.textPrimary,
+    },
+    topSub: {
+        fontSize: 12,
+        color: colors.textMuted,
+    },
+    applyBtn: {
+        backgroundColor: colors.primary,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    applyBtnText: {
+        color: colors.primaryText,
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    container: {
+        flex: 1,
+    },
+    scrollContent: {
+        padding: 16,
+        gap: 14,
+        paddingBottom: 30,
+    },
+    sectionHeader: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: colors.textSecondary,
+        letterSpacing: 0.5,
+        marginBottom: 8,
+    },
+    balanceScroll: {
+        gap: 10,
+    },
+    balanceCard: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 14,
+        padding: 14,
+        minWidth: 130,
+    },
+    balanceType: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: colors.textMuted,
+    },
+    balanceNumber: {
+        fontSize: 24,
+        fontWeight: '800',
+        color: '#16a34a',
+        marginVertical: 4,
+    },
+    balanceSub: {
+        fontSize: 10,
+        color: colors.textMuted,
+    },
+    viewToggleBar: {
+        flexDirection: 'row',
+        backgroundColor: colors.surfaceSubtle,
+        borderRadius: 10,
+        padding: 4,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    toggleBtn: {
+        flex: 1,
+        paddingVertical: 8,
+        alignItems: 'center',
+        borderRadius: 8,
+    },
+    toggleBtnActive: {
+        backgroundColor: colors.primary,
+    },
+    toggleBtnText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textSecondary,
+    },
+    toggleBtnTextActive: {
+        color: colors.primaryText,
+        fontWeight: '700',
+    },
+    filterRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    filterChip: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 20,
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    filterChipActive: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
+    },
+    filterChipText: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        fontWeight: '600',
+    },
+    filterChipTextActive: {
+        color: colors.primaryText,
+        fontWeight: '700',
+    },
+    recordsSection: {
+        gap: 10,
+    },
+    emptyCard: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 40,
+        backgroundColor: colors.surface,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderStyle: 'dashed',
+    },
+    emptyEmoji: {
+        fontSize: 32,
+        marginBottom: 6,
+    },
+    emptyTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    emptySub: {
+        fontSize: 12,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    recordCard: {
+        backgroundColor: colors.surface,
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: colors.border,
+        gap: 6,
+    },
+    recordTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+    },
+    recordType: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: colors.textPrimary,
+    },
+    applicantName: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: colors.textMuted,
+        marginTop: 1,
+    },
+    statusBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    statusBadgeText: {
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    recordDateRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginTop: 2,
+    },
+    recordDates: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        fontWeight: '600',
+    },
+    recordDuration: {
+        fontSize: 12,
+        color: colors.textPrimary,
+        fontWeight: '700',
+    },
+    recordReason: {
+        fontSize: 12,
+        color: colors.textMuted,
+        fontStyle: 'italic',
+        marginTop: 2,
+    },
+    recordFooter: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingTop: 6,
+        borderTopWidth: 1,
+        borderColor: colors.borderSubtle,
+        marginTop: 4,
+    },
+    recordApplied: {
+        fontSize: 10,
+        color: colors.textMuted,
+    },
+    cancelLinkBtn: {
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+    },
+    cancelLinkText: {
+        color: '#b91c1c',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 16,
+    },
+    modalBox: {
+        width: '100%',
+        maxWidth: 440,
+        backgroundColor: colors.surface,
+        borderRadius: 18,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    modalHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+    },
+    modalTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: colors.textPrimary,
+    },
+    modalSub: {
+        fontSize: 12,
+        color: colors.textMuted,
+        marginTop: 2,
+        marginBottom: 10,
+    },
+    closeIcon: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: colors.textMuted,
+        padding: 4,
+    },
+    fieldLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: colors.textSecondary,
+        marginBottom: 6,
+        marginTop: 10,
+        letterSpacing: 0.5,
+    },
+    input: {
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        fontSize: 13,
+        color: colors.textPrimary,
+    },
+    chipRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 4,
+    },
+    chip: {
+        backgroundColor: colors.surfaceSubtle,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    chipActive: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
+    },
+    chipText: {
+        fontSize: 11,
+        color: colors.textSecondary,
+        fontWeight: '600',
+    },
+    chipTextActive: {
+        color: '#ffffff',
+        fontWeight: '700',
+    },
+    row: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    flex1: {
+        flex: 1,
+    },
+    switchRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginVertical: 10,
+        backgroundColor: colors.surfaceSubtle,
+        padding: 10,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    switchLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textPrimary,
+        flex: 1,
+    },
+    attachBtn: {
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderStyle: 'dashed',
+        borderRadius: 10,
+        padding: 12,
+        alignItems: 'center',
+        marginBottom: 10,
+    },
+    attachBtnText: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        fontWeight: '600',
+    },
+    modalActionRow: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        gap: 10,
+        marginTop: 14,
+    },
+    modalCancelBtn: {
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 10,
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    modalCancelText: {
+        fontSize: 13,
+        color: colors.textPrimary,
+        fontWeight: '600',
+    },
+    modalSubmitBtn: {
+        backgroundColor: colors.primary,
+        paddingHorizontal: 18,
+        paddingVertical: 10,
+        borderRadius: 10,
+        minWidth: 110,
+        alignItems: 'center',
+    },
+    modalSubmitText: {
+        color: colors.primaryText,
+        fontSize: 13,
+        fontWeight: '700',
+    },
+});
+

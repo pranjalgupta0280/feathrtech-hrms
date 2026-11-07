@@ -1,0 +1,277 @@
+import React, { useState, useEffect } from 'react';
+import {
+    StyleSheet,
+    Text,
+    View,
+    ScrollView,
+    TouchableOpacity,
+    Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { colors } from '../constants/theme';
+
+export default function MoreScreen({ navigation }: { navigation?: any }) {
+    const [user, setUser] = useState<any>(null);
+
+    useEffect(() => {
+        AsyncStorage.getItem('user').then((raw) => {
+            if (raw) setUser(JSON.parse(raw));
+        });
+    }, []);
+
+    const isManagerOrAdmin = ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(
+        user?.role
+    );
+
+    const handleLogout = () => {
+        Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+                text: 'Sign Out',
+                style: 'destructive',
+                onPress: async () => {
+                    await AsyncStorage.removeItem('token');
+                    await AsyncStorage.removeItem('user');
+                    if (navigation) navigation.replace('Login');
+                },
+            },
+        ]);
+    };
+
+    const userInitials = user?.fullName
+        ? user.fullName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()
+        : 'U';
+
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            <View style={styles.topBar}>
+                <Text style={styles.topTitle}>More & Settings</Text>
+            </View>
+
+            <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+                {/* Profile Card */}
+                <View style={styles.profileCard}>
+                    <View style={styles.avatar}>
+                        <Text style={styles.avatarText}>{userInitials}</Text>
+                    </View>
+                    <View style={styles.profileTextCol}>
+                        <Text style={styles.userName}>{user?.fullName || 'User Profile'}</Text>
+                        <Text style={styles.userRole}>{user?.role || 'Employee'} · {user?.department || 'Engineering'}</Text>
+                        <Text style={styles.userEmail}>{user?.email || 'user@feathrtech.internal'}</Text>
+                    </View>
+                </View>
+
+                {/* Manager / Admin shortcuts */}
+                {isManagerOrAdmin && (
+                    <View style={styles.sectionCard}>
+                        <Text style={styles.sectionHeading}>MANAGEMENT CONSOLE</Text>
+
+                        <TouchableOpacity
+                            style={styles.itemRow}
+                            onPress={() => navigation?.navigate('AdminDashboard')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.itemEmoji}>🛡️</Text>
+                            <View style={styles.itemTextCol}>
+                                <Text style={styles.itemTitle}>Admin Console & Approvals</Text>
+                                <Text style={styles.itemSub}>Review leave requests & balance ledger</Text>
+                            </View>
+                            <Text style={styles.itemChevron}>›</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.itemRow, styles.itemRowBorder]}
+                            onPress={() => navigation?.navigate('TeamLeaveCalendar')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.itemEmoji}>👥</Text>
+                            <View style={styles.itemTextCol}>
+                                <Text style={styles.itemTitle}>Team Leave Calendar</Text>
+                                <Text style={styles.itemSub}>View department schedule & overlaps</Text>
+                            </View>
+                            <Text style={styles.itemChevron}>›</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+                {/* General Features */}
+                <View style={styles.sectionCard}>
+                    <Text style={styles.sectionHeading}>ORGANIZATION</Text>
+
+                    <TouchableOpacity
+                        style={styles.itemRow}
+                        onPress={() => navigation?.navigate('CompanyCalendar')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.itemEmoji}>📅</Text>
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Company Holiday Calendar</Text>
+                            <Text style={styles.itemSub}>Official holidays and optional leaves</Text>
+                        </View>
+                        <Text style={styles.itemChevron}>›</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.itemRow, styles.itemRowBorder]}
+                        onPress={() => navigation?.navigate('KanbanBoard')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.itemEmoji}>⚡</Text>
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Full Kanban Board</Text>
+                            <Text style={styles.itemSub}>Sprint tasks, workload, and backlog</Text>
+                        </View>
+                        <Text style={styles.itemChevron}>›</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* App Information */}
+                <View style={styles.sectionCard}>
+                    <Text style={styles.sectionHeading}>SYSTEM</Text>
+                    <View style={styles.itemRow}>
+                        <Text style={styles.itemEmoji}>ℹ️</Text>
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Feathr PMS Mobile</Text>
+                            <Text style={styles.itemSub}>Version 3.2.0 · Enterprise Platform</Text>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Logout Button */}
+                <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
+                    <Text style={styles.logoutBtnText}>Sign Out</Text>
+                </TouchableOpacity>
+            </ScrollView>
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
+    topBar: {
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        backgroundColor: colors.surface,
+        borderBottomWidth: 1,
+        borderColor: colors.border,
+    },
+    topTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: colors.textPrimary,
+    },
+    container: {
+        flex: 1,
+    },
+    scrollContent: {
+        padding: 16,
+        gap: 14,
+        paddingBottom: 40,
+    },
+    profileCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.surface,
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: colors.border,
+        gap: 14,
+    },
+    avatar: {
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: colors.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarText: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: colors.primaryText,
+    },
+    profileTextCol: {
+        flex: 1,
+    },
+    userName: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: colors.textPrimary,
+    },
+    userRole: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        fontWeight: '600',
+        marginTop: 2,
+    },
+    userEmail: {
+        fontSize: 11,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    sectionCard: {
+        backgroundColor: colors.surface,
+        borderRadius: 16,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    sectionHeading: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: colors.textSecondary,
+        letterSpacing: 0.5,
+        marginBottom: 10,
+    },
+    itemRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 10,
+        gap: 12,
+    },
+    itemRowBorder: {
+        borderTopWidth: 1,
+        borderColor: colors.borderSubtle,
+    },
+    itemEmoji: {
+        fontSize: 20,
+    },
+    itemTextCol: {
+        flex: 1,
+    },
+    itemTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    itemSub: {
+        fontSize: 11,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    itemChevron: {
+        fontSize: 20,
+        color: colors.textMuted,
+        fontWeight: 'bold',
+    },
+    logoutBtn: {
+        backgroundColor: '#fee2e2',
+        borderWidth: 1,
+        borderColor: '#fca5a5',
+        borderRadius: 12,
+        paddingVertical: 14,
+        alignItems: 'center',
+        marginTop: 6,
+    },
+    logoutBtnText: {
+        color: '#991b1b',
+        fontSize: 14,
+        fontWeight: '700',
+    },
+});
+

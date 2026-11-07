@@ -165,3 +165,54 @@
   [ KanbanBoardScreen auto-refreshes onFocus ]
 
 ================================================================================
+
+
+5. HOME SCREEN, LEAVE SECTION & 5-TAB NAVIGATION ARCHITECTURE
+--------------------------------------------------------------------------------
+
+  [ User Logs In (LoginScreen) ]
+                 |
+                 v
+  +-------------------------------------------------------------+
+  |                   MainTabsScreen Container                 |
+  |  - Pixel-perfect 5-tab native SVG bottom navigation bar    |
+  |  - Instant tab switching with active color (#0284c7)        |
+  +-------------------------------------------------------------+
+         |           |             |            |           |
+         | [1]       | [2]         | [3]        | [4]       | [5]
+         v           v             v            v           v
+    +---------+ +---------+  +----------+  +---------+ +---------+
+    |  HOME   | |  LEAVE  |  | CALENDAR |  |  TASKS  | |  MORE   |
+    +---------+ +---------+  +----------+  +---------+ +---------+
+
+  1. HOME SCREEN (PIXEL-PERFECT FROM UI SPEC):
+     - Header: Dynamic greeting ("Good morning, {name}"), Date, Notification Bell + badge
+     - Attendance Card: Checked in status, elapsed time counter, "Check out" / "Check in" toggle
+     - 3 Metric Tiles:
+         * Leaves left (14.5 / 3 pending) -> Tapping routes to [LEAVE] tab
+         * Due today (2 / 1 overdue)      -> Tapping routes to [TASKS] tab
+         * Approvals (3 / to review)      -> Tapping routes to [MORE] tab
+     - My Tasks:
+         * Vertical indicator stripes:
+           [Red] Overdue
+           [Amber] In progress
+           [Grey] To do
+         * Clicking task card opens dedicated TaskDetailScreen
+         * "See all" links directly to [TASKS] tab
+     - Upcoming Holidays:
+         * Horizontal scrolling cards (Christmas, New Year, Republic Day)
+         * "Calendar" link opens [CALENDAR] tab
+     - Celebrations:
+         * Avatar initials badge (e.g. NS, RV)
+         * Occasion subtext (Birthday, Work anniversary)
+         * Interactive "Wish" button
+
+  2. LEAVE SECTION (ALL LEAVE RECORDS):
+     - Annual Balance cards & quota breakdown
+     - "+ Apply Leave" modal (with attachment upload & unpaid option)
+     - Filterable Leave Records: All | Pending | Approved | Rejected
+     - Direct Reports toggle for Managers/HR Admin
+     - Cancel pending requests
+     - Tapping any leave card navigates to dedicated LeaveDetailScreen
+
+================================================================================

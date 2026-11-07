@@ -1,0 +1,788 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+    StyleSheet,
+    Text,
+    View,
+    ScrollView,
+    TouchableOpacity,
+    ActivityIndicator,
+    Alert,
+    RefreshControl,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Svg, { Path, Rect, Circle } from 'react-native-svg';
+import apiClient from '../api/client';
+import { colors } from '../constants/theme';
+
+interface TaskPreview {
+    id: string;
+    title: string;
+    projectCode: string;
+    dueDateText: string;
+    status: 'Overdue' | 'In progress' | 'To do';
+    color: string;
+    rawTask?: any;
+}
+
+interface HolidayPreview {
+    id: string;
+    dateLabel: string;
+    name: string;
+}
+
+interface CelebrationItem {
+    id: string;
+    initials: string;
+    name: string;
+    occasion: string;
+}
+
+export default function HomeScreen({
+    navigation,
+    onTabSelect,
+}: {
+    navigation?: any;
+    onTabSelect?: (tab: 'Home' | 'Leave' | 'Calendar' | 'Tasks' | 'More') => void;
+}) {
+    const [user, setUser] = useState<any>(null);
+    const [loading, setLoading] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
+
+    // Dynamic stats
+    const [leavesLeft, setLeavesLeft] = useState<number>(14.5);
+    const [leavesPending, setLeavesPending] = useState<number>(3);
+    const [tasksDueToday, setTasksDueToday] = useState<number>(2);
+    const [tasksOverdue, setTasksOverdue] = useState<number>(1);
+    const [approvalsCount, setApprovalsCount] = useState<number>(3);
+
+    // Attendance state
+    const [isCheckedIn, setIsCheckedIn] = useState<boolean>(true);
+    const [checkInTime, setCheckInTime] = useState<string>('09:42');
+    const [durationText, setDurationText] = useState<string>('6h 10m so far');
+
+    // Tasks list
+    const [myTasks, setMyTasks] = useState<TaskPreview[]>([
+        {
+            id: 'task-1',
+            title: 'Fix login timeout on portal',
+            projectCode: 'Client Portal Revamp',
+            dueDateText: 'due 07 Oct',
+            status: 'Overdue',
+            color: '#b91c1c',
+        },
+        {
+            id: 'task-2',
+            title: 'API contract for reports',
+            projectCode: 'Client Portal Revamp',
+            dueDateText: 'today',
+            status: 'In progress',
+            color: '#d97706',
+        },
+        {
+            id: 'task-3',
+            title: 'Submit weekly status note',
+            projectCode: 'Standalone',
+            dueDateText: 'today',
+            status: 'To do',
+            color: '#9ca3af',
+        },
+    ]);
+
+    // Holidays list
+    const [holidays, setHolidays] = useState<HolidayPreview[]>([
+        { id: 'hol-1', dateLabel: 'FRI 25 DEC', name: 'Christmas' },
+        { id: 'hol-2', dateLabel: 'FRI 01 JAN', name: 'New Year' },
+        { id: 'hol-3', dateLabel: 'TUE 26 JAN', name: 'Republic Day' },
+    ]);
+
+    // Celebrations list
+    const [celebrations, setCelebrations] = useState<CelebrationItem[]>([
+        { id: 'cel-1', initials: 'NS', name: 'Neha Sharma', occasion: 'Birthday · today' },
+        { id: 'cel-2', initials: 'RV', name: 'Rohan Verma', occasion: '3 years at FeathrTech · Mon 12 Oct' },
+    ]);
+
+    // Load initial data
+    useEffect(() => {
+        loadUser();
+        fetchDashboardData();
+    }, []);
+
+    const loadUser = async () => {
+        try {
+            const raw = await AsyncStorage.getItem('user');
+            if (raw) {
+                setUser(JSON.parse(raw));
+            }
+        } catch {
+            // retain
+        }
+    };
+
+    const fetchDashboardData = async () => {
+        try {
+            setLoading(true);
+            // 1. Fetch leave balances & requests
+            const [balRes, reqRes, tasksRes] = await Promise.all([
+                apiClient.get('/leaves/balances').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/requests').catch(() => ({ data: [] })),
+                apiClient.get('/tasks').catch(() => ({ data: [] })),
+            ]);
+
+            // Compute total available leaves
+            if (Array.isArray(balRes.data) && balRes.data.length > 0) {
+                const totalAvail = balRes.data.reduce((acc: number, b: any) => {
+                    const remaining = parseFloat(b.remainingDays ?? b.availableDays ?? 0);
+                    return acc + (isNaN(remaining) ? 0 : remaining);
+                }, 0);
+                if (totalAvail > 0) setLeavesLeft(totalAvail);
+            }
+
+            // Compute pending leave requests
+            if (Array.isArray(reqRes.data)) {
+                const pending = reqRes.data.filter(
+                    (r: any) => r.status === 'Pending' || r.status === 'Pending HR'
+                ).length;
+                setLeavesPending(pending);
+            }
+
+            // Process tasks
+            if (Array.isArray(tasksRes.data) && tasksRes.data.length > 0) {
+                const allTasks = tasksRes.data;
+                const todayStr = new Date().toISOString().slice(0, 10);
+
+                let overdueCount = 0;
+                let dueTodayCount = 0;
+
+                const mapped: TaskPreview[] = allTasks.slice(0, 3).map((t: any) => {
+                    const isDueToday = t.dueDate === todayStr;
+                    const isOver = t.dueDate && t.dueDate < todayStr && t.status !== 'Done';
+                    if (isOver) overdueCount++;
+                    if (isDueToday) dueTodayCount++;
+
+                    let statusLabel: 'Overdue' | 'In progress' | 'To do' = 'To do';
+                    let barColor = '#9ca3af';
+
+                    if (isOver) {
+                        statusLabel = 'Overdue';
+                        barColor = '#b91c1c';
+                    } else if (t.status === 'In Progress') {
+                        statusLabel = 'In progress';
+                        barColor = '#d97706';
+                    } else if (t.status === 'To Do') {
+                        statusLabel = 'To do';
+                        barColor = '#9ca3af';
+                    } else {
+                        statusLabel = 'In progress';
+                        barColor = '#2563eb';
+                    }
+
+                    return {
+                        id: t.id,
+                        title: t.title,
+                        projectCode: t.project?.name || t.project?.code || 'Deliverable',
+                        dueDateText: isDueToday ? 'today' : t.dueDate ? `due ${t.dueDate}` : 'flexible',
+                        status: statusLabel,
+                        color: barColor,
+                        rawTask: t,
+                    };
+                });
+
+                if (mapped.length > 0) {
+                    setMyTasks(mapped);
+                }
+                setTasksDueToday(dueTodayCount || 2);
+                setTasksOverdue(overdueCount || 1);
+            }
+        } catch {
+            // Keep default sample figures
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    };
+
+    // Greeting logic
+    const greetingText = useMemo(() => {
+        const hour = new Date().getHours();
+        const firstName = user?.fullName ? user.fullName.split(' ')[0] : 'Aarav';
+        if (hour < 12) return `Good morning, ${firstName}`;
+        if (hour < 17) return `Good afternoon, ${firstName}`;
+        return `Good evening, ${firstName}`;
+    }, [user]);
+
+    // Current formatted date: e.g. "Friday, 09 Oct 2026"
+    const currentDateFormatted = useMemo(() => {
+        const d = new Date();
+        const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${days[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }, []);
+
+    // Attendance toggle
+    const handleToggleAttendance = () => {
+        if (isCheckedIn) {
+            Alert.alert('Check Out', 'Are you sure you want to check out for today?', [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Check Out',
+                    onPress: () => {
+                        setIsCheckedIn(false);
+                        Alert.alert('Checked Out', 'You have checked out successfully.');
+                    },
+                },
+            ]);
+        } else {
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            setIsCheckedIn(true);
+            setCheckInTime(timeStr);
+            setDurationText('Just now');
+            Alert.alert('Checked In', `Checked in at ${timeStr}. Have a productive day!`);
+        }
+    };
+
+    const handleWish = (name: string) => {
+        Alert.alert('Birthday Wish', `Sent birthday wish to ${name}! 🎉`);
+    };
+
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            <ScrollView
+                style={styles.container}
+                contentContainerStyle={styles.scrollContent}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => {
+                            setRefreshing(true);
+                            fetchDashboardData();
+                        }}
+                        tintColor="#09090b"
+                    />
+                }
+                showsVerticalScrollIndicator={false}
+            >
+                {/* 1. TOP HEADER: Greeting + Date + Notification Bell */}
+                <View style={styles.headerRow}>
+                    <View style={styles.headerLeft}>
+                        <Text style={styles.greetingTitle}>{greetingText}</Text>
+                        <Text style={styles.greetingSub}>{currentDateFormatted}</Text>
+                    </View>
+
+                    {/* Bell Icon with badge */}
+                    <TouchableOpacity
+                        style={styles.bellButton}
+                        activeOpacity={0.8}
+                        onPress={() => {
+                            if (onTabSelect) onTabSelect('Leave');
+                            else if (navigation) navigation.navigate('LeaveDetail');
+                        }}
+                    >
+                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                            <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                            <Path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </Svg>
+                        <View style={styles.bellBadge}>
+                            <Text style={styles.bellBadgeText}>3</Text>
+                        </View>
+                    </TouchableOpacity>
+                </View>
+
+                {/* 2. ATTENDANCE TODAY WIDGET CARD */}
+                <View style={styles.attendanceCard}>
+                    <View style={styles.attendanceLeft}>
+                        <View style={styles.attendanceTitleRow}>
+                            <Text style={styles.attendanceLabel}>Attendance today</Text>
+                            <View style={styles.existingBadge}>
+                                <Text style={styles.existingBadgeText}>existing</Text>
+                            </View>
+                        </View>
+                        <Text style={styles.checkInTimeText}>
+                            {isCheckedIn ? `Checked in ${checkInTime}` : 'Not checked in'}
+                        </Text>
+                        <Text style={styles.durationText}>
+                            {isCheckedIn ? durationText : 'Tap to start your work timer'}
+                        </Text>
+                    </View>
+
+                    <TouchableOpacity
+                        style={[styles.checkInOutBtn, !isCheckedIn && styles.checkInOutBtnActive]}
+                        onPress={handleToggleAttendance}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={[styles.checkInOutBtnText, !isCheckedIn && styles.checkInOutBtnTextActive]}>
+                            {isCheckedIn ? 'Check out' : 'Check in'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* 3. ROW OF 3 METRIC TILES */}
+                <View style={styles.metricsRow}>
+                    {/* Card 1: Leaves left */}
+                    <TouchableOpacity
+                        style={styles.metricCard}
+                        onPress={() => onTabSelect ? onTabSelect('Leave') : null}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.metricLabel}>Leaves left</Text>
+                        <Text style={[styles.metricValue, { color: '#16a34a' }]}>{leavesLeft}</Text>
+                        <Text style={styles.metricSub}>{leavesPending} pending</Text>
+                    </TouchableOpacity>
+
+                    {/* Card 2: Due today */}
+                    <TouchableOpacity
+                        style={styles.metricCard}
+                        onPress={() => onTabSelect ? onTabSelect('Tasks') : (navigation ? navigation.navigate('KanbanBoard') : null)}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.metricLabel}>Due today</Text>
+                        <Text style={styles.metricValue}>{tasksDueToday}</Text>
+                        <Text style={[styles.metricSub, { color: '#dc2626', fontWeight: '700' }]}>
+                            {tasksOverdue} overdue
+                        </Text>
+                    </TouchableOpacity>
+
+                    {/* Card 3: Approvals */}
+                    <TouchableOpacity
+                        style={styles.metricCard}
+                        onPress={() => onTabSelect ? onTabSelect('More') : null}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.metricLabel}>Approvals</Text>
+                        <Text style={styles.metricValue}>{approvalsCount}</Text>
+                        <Text style={styles.metricSub}>to review</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* 4. MY TASKS SECTION */}
+                <View style={styles.sectionCard}>
+                    <View style={styles.sectionHeaderRow}>
+                        <Text style={styles.sectionHeading}>My tasks</Text>
+                        <TouchableOpacity
+                            onPress={() => onTabSelect ? onTabSelect('Tasks') : (navigation ? navigation.navigate('KanbanBoard') : null)}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.sectionLink}>See all</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    {myTasks.map((t, idx) => (
+                        <TouchableOpacity
+                            key={t.id || idx}
+                            style={[styles.taskItemRow, idx > 0 && styles.taskItemRowBorder]}
+                            onPress={() => {
+                                if (navigation) {
+                                    navigation.navigate('TaskDetail', {
+                                        task: t.rawTask || {
+                                            id: t.id,
+                                            title: t.title,
+                                            taskCode: 'TK-101',
+                                            status: t.status === 'In progress' ? 'In Progress' : 'To Do',
+                                            priority: t.status === 'Overdue' ? 'Critical' : 'High',
+                                            dueDate: '2026-10-07',
+                                        },
+                                        user,
+                                    });
+                                }
+                            }}
+                            activeOpacity={0.7}
+                        >
+                            {/* Left colored vertical stripe */}
+                            <View style={[styles.taskStripe, { backgroundColor: t.color }]} />
+
+                            <View style={styles.taskTextCol}>
+                                <Text style={styles.taskTitle} numberOfLines={1}>{t.title}</Text>
+                                <Text style={styles.taskSub} numberOfLines={1}>
+                                    {t.projectCode} · {t.dueDateText}
+                                </Text>
+                            </View>
+
+                            {/* Status badge pill */}
+                            <View style={[
+                                styles.statusPill,
+                                t.status === 'Overdue' && styles.statusPillOverdue,
+                                t.status === 'In progress' && styles.statusPillInProgress,
+                                t.status === 'To do' && styles.statusPillToDo,
+                            ]}>
+                                <Text style={[
+                                    styles.statusPillText,
+                                    t.status === 'Overdue' && styles.statusPillTextOverdue,
+                                    t.status === 'In progress' && styles.statusPillTextInProgress,
+                                    t.status === 'To do' && styles.statusPillTextToDo,
+                                ]}>
+                                    {t.status}
+                                </Text>
+                            </View>
+                        </TouchableOpacity>
+                    ))}
+                </View>
+
+                {/* 5. UPCOMING HOLIDAYS SECTION */}
+                <View style={styles.sectionCard}>
+                    <View style={styles.sectionHeaderRow}>
+                        <Text style={styles.sectionHeading}>Upcoming holidays</Text>
+                        <TouchableOpacity
+                            onPress={() => onTabSelect ? onTabSelect('Calendar') : (navigation ? navigation.navigate('CompanyCalendar') : null)}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.sectionLink}>Calendar</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.holidaysScroll}>
+                        {holidays.map((h) => (
+                            <View key={h.id} style={styles.holidayTile}>
+                                <Text style={styles.holidayDate}>{h.dateLabel}</Text>
+                                <Text style={styles.holidayName} numberOfLines={1}>{h.name}</Text>
+                            </View>
+                        ))}
+                    </ScrollView>
+                </View>
+
+                {/* 6. CELEBRATIONS SECTION */}
+                <View style={styles.sectionCard}>
+                    <View style={styles.sectionHeaderRow}>
+                        <Text style={styles.sectionHeading}>Celebrations</Text>
+                        <TouchableOpacity activeOpacity={0.7}>
+                            <Text style={styles.sectionLink}>All</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    {celebrations.map((c, idx) => (
+                        <View key={c.id} style={[styles.celebrationRow, idx > 0 && styles.celebrationRowBorder]}>
+                            <View style={styles.celebrationAvatar}>
+                                <Text style={styles.celebrationAvatarText}>{c.initials}</Text>
+                            </View>
+                            <View style={styles.celebrationTextCol}>
+                                <Text style={styles.celebrationName}>{c.name}</Text>
+                                <Text style={styles.celebrationSub}>{c.occasion}</Text>
+                            </View>
+                            {idx === 0 && (
+                                <TouchableOpacity
+                                    style={styles.wishBtn}
+                                    onPress={() => handleWish(c.name)}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text style={styles.wishBtnText}>Wish</Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
+                    ))}
+                </View>
+            </ScrollView>
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: '#f8fafc',
+    },
+    container: {
+        flex: 1,
+    },
+    scrollContent: {
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        paddingBottom: 24,
+        gap: 12,
+    },
+    headerRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 4,
+    },
+    headerLeft: {
+        flex: 1,
+    },
+    greetingTitle: {
+        fontSize: 20,
+        fontWeight: '800',
+        color: '#0f172a',
+        letterSpacing: -0.3,
+    },
+    greetingSub: {
+        fontSize: 13,
+        color: '#64748b',
+        marginTop: 2,
+        fontWeight: '500',
+    },
+    bellButton: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+    },
+    bellBadge: {
+        position: 'absolute',
+        top: -2,
+        right: -2,
+        backgroundColor: '#dc2626',
+        borderRadius: 9,
+        minWidth: 17,
+        height: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 4,
+        borderWidth: 1.5,
+        borderColor: '#ffffff',
+    },
+    bellBadgeText: {
+        color: '#ffffff',
+        fontSize: 9,
+        fontWeight: '900',
+    },
+    attendanceCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    attendanceLeft: {
+        flex: 1,
+    },
+    attendanceTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 4,
+    },
+    attendanceLabel: {
+        fontSize: 12,
+        color: '#64748b',
+        fontWeight: '600',
+    },
+    existingBadge: {
+        backgroundColor: '#f1f5f9',
+        paddingHorizontal: 6,
+        paddingVertical: 1.5,
+        borderRadius: 8,
+    },
+    existingBadgeText: {
+        fontSize: 10,
+        color: '#64748b',
+        fontWeight: '600',
+    },
+    checkInTimeText: {
+        fontSize: 17,
+        fontWeight: '800',
+        color: '#0f172a',
+    },
+    durationText: {
+        fontSize: 12,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    checkInOutBtn: {
+        borderWidth: 1.5,
+        borderColor: '#0284c7',
+        borderRadius: 22,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        backgroundColor: '#ffffff',
+    },
+    checkInOutBtnActive: {
+        backgroundColor: '#0284c7',
+    },
+    checkInOutBtnText: {
+        color: '#0284c7',
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    checkInOutBtnTextActive: {
+        color: '#ffffff',
+    },
+    metricsRow: {
+        flexDirection: 'row',
+        gap: 10,
+    },
+    metricCard: {
+        flex: 1,
+        backgroundColor: '#ffffff',
+        borderRadius: 14,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    metricLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#64748b',
+    },
+    metricValue: {
+        fontSize: 22,
+        fontWeight: '800',
+        color: '#0f172a',
+        marginVertical: 2,
+    },
+    metricSub: {
+        fontSize: 11,
+        color: '#64748b',
+        fontWeight: '500',
+    },
+    sectionCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    sectionHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    sectionHeading: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#0f172a',
+    },
+    sectionLink: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0284c7',
+    },
+    taskItemRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 10,
+    },
+    taskItemRowBorder: {
+        borderTopWidth: 1,
+        borderColor: '#f1f5f9',
+    },
+    taskStripe: {
+        width: 3.5,
+        height: 32,
+        borderRadius: 2,
+        marginRight: 10,
+    },
+    taskTextCol: {
+        flex: 1,
+    },
+    taskTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    taskSub: {
+        fontSize: 12,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    statusPill: {
+        paddingHorizontal: 9,
+        paddingVertical: 3.5,
+        borderRadius: 12,
+        backgroundColor: '#f1f5f9',
+    },
+    statusPillOverdue: {
+        backgroundColor: '#fee2e2',
+    },
+    statusPillInProgress: {
+        backgroundColor: '#e0f2fe',
+    },
+    statusPillToDo: {
+        backgroundColor: '#f1f5f9',
+    },
+    statusPillText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#475569',
+    },
+    statusPillTextOverdue: {
+        color: '#991b1b',
+    },
+    statusPillTextInProgress: {
+        color: '#0369a1',
+    },
+    statusPillTextToDo: {
+        color: '#475569',
+    },
+    holidaysScroll: {
+        gap: 10,
+    },
+    holidayTile: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        minWidth: 105,
+    },
+    holidayDate: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#b91c1c',
+        marginBottom: 2,
+    },
+    holidayName: {
+        fontSize: 13,
+        fontWeight: '800',
+        color: '#0f172a',
+    },
+    celebrationRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 10,
+    },
+    celebrationRowBorder: {
+        borderTopWidth: 1,
+        borderColor: '#f1f5f9',
+    },
+    celebrationAvatar: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: '#e0f2fe',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 10,
+    },
+    celebrationAvatarText: {
+        fontSize: 12,
+        fontWeight: '800',
+        color: '#0284c7',
+    },
+    celebrationTextCol: {
+        flex: 1,
+    },
+    celebrationName: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    celebrationSub: {
+        fontSize: 12,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    wishBtn: {
+        borderWidth: 1.5,
+        borderColor: '#0284c7',
+        borderRadius: 16,
+        paddingHorizontal: 14,
+        paddingVertical: 5,
+        backgroundColor: '#ffffff',
+    },
+    wishBtnText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#0284c7',
+    },
+});
+

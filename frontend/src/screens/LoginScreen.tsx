@@ -42,14 +42,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
                 await AsyncStorage.setItem('token', token);
                 await AsyncStorage.setItem('user', JSON.stringify(user));
 
-                const role = user.role;
-                if (['HR Admin', 'Super Admin', 'Management'].includes(role)) {
-                    navigation.replace('AdminDashboard');
-                } else if (role === 'Reporting Manager' || role === 'Project Manager') {
-                    navigation.replace('ManagerDashboard');
-                } else {
-                    navigation.replace('EmployeeDashboard');
-                }
+                navigation.replace('MainTabs');
             } else {
                 setError('Login failed: Token or user profile missing in response');
             }

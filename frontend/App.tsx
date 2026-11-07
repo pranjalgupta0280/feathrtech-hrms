@@ -12,6 +12,7 @@ import CompanyCalendarScreen from './src/screens/CompanyCalendarScreen';
 import LeaveDetailScreen from './src/screens/LeaveDetailScreen';
 import KanbanBoardScreen from './src/screens/KanbanBoardScreen';
 import TaskDetailScreen from './src/screens/TaskDetailScreen';
+import MainTabsScreen from './src/screens/MainTabsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -40,6 +41,7 @@ export default function App() {
                 }}
             >
                 <Stack.Screen name="Login" component={LoginScreen} />
+                <Stack.Screen name="MainTabs" component={MainTabsScreen} />
                 <Stack.Screen name="EmployeeDashboard" component={EmployeeDashboard} />
                 <Stack.Screen name="ManagerDashboard" component={ManagerDashboard} />
                 <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
