@@ -1,10 +1,17 @@
 // backend/src/modules/approvals/dto/review-leave.dto.ts
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+    IsEnum,
+    IsNotEmpty,
+    IsOptional,
+    IsString,
+    ValidateIf,
+} from 'class-validator';
 
 export enum ApprovalAction {
     APPROVED = 'Approved',
     REJECTED = 'Rejected',
+    RETURNED = 'Returned',
 }
 
 export class ReviewLeaveDto {
@@ -24,4 +31,9 @@ export class ReviewLeaveDto {
     @IsOptional()
     @IsString()
     comments?: string;
+
+    @ValidateIf((dto) => dto.action === ApprovalAction.RETURNED)
+    @IsString()
+    @IsNotEmpty()
+    remarks?: string;
 }

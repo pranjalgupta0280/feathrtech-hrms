@@ -56,7 +56,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
         try {
             const [inboxRes, calRes, typesRes] = await Promise.all([
                 apiClient.get('/leaves/manager/inbox').catch(() => ({ data: [] })),
-                apiClient.get('/leaves/team-calendar').catch(() => ({ data: [] })),
+                apiClient.get('/calendar/team-leave-calendar?startDate=2026-11-01&endDate=2026-11-30').catch(() => ({ data: [] })),
                 apiClient.get('/leaves/types').catch(() => ({ data: [] })),
             ]);
             setInbox(Array.isArray(inboxRes.data) ? inboxRes.data : []);

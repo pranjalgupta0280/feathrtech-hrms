@@ -1,5 +1,18 @@
 // backend/src/modules/leave/leave.controller.ts
-import { Controller, Get, Post, Body, Param, UseGuards, HttpCode, Query, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    Post,
+    Patch,
+    Body,
+    Param,
+    UseGuards,
+    HttpCode,
+    Query,
+    UseInterceptors,
+    UploadedFile,
+    BadRequestException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiQuery } from '@nestjs/swagger';
 import { LeaveService } from './leave.service';
 import { ApplyLeaveDto } from './dto/apply-leave.dto';
@@ -13,6 +26,7 @@ import { AdjustBalanceDto, AdminApplyLeaveDto } from './dto/admin-leave.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
+
 @ApiTags('03. Leave Management')
 @Controller('api/v1/leaves')
 @UseGuards(JwtAuthGuard)
@@ -53,6 +67,22 @@ export class LeaveController {
         return this.leaveService.getTeamOrAllRequests(user);
     }
 
+    @Get('all-records')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Get all company leave records across the organization for Management & HR' })
+    getAllLeaveRecords(@CurrentUser() user: User) {
+        return this.leaveService.getTeamOrAllRequests(user);
+    }
+
+    @Get('admin/records')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Get all company leave records for Admin/Management view' })
+    getAdminLeaveRecords(@CurrentUser() user: User) {
+        return this.leaveService.getTeamOrAllRequests(user);
+    }
+
     @Post('admin/adjust-balance')
     @UseGuards(RolesGuard)
     @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
@@ -68,11 +98,13 @@ export class LeaveController {
     adminApplyLeave(@CurrentUser() user: User, @Body() dto: AdminApplyLeaveDto) {
         return this.leaveService.adminApplyLeave(user.id, dto);
     }
+
     @Get('types')
     @ApiOperation({ summary: 'Get all active leave types and their true IDs' })
     getLeaveTypes() {
         return this.leaveService.getLeaveTypes();
     }
+
     @Get('escalated-inbox')
     @UseGuards(RolesGuard)
     @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
@@ -80,12 +112,37 @@ export class LeaveController {
     getEscalatedInbox() {
         return this.leaveService.getEscalatedRequests();
     }
+
+    @Get('admin/escalations')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
+    @ApiOperation({ summary: 'Get 48h escalated requests (alias for HR/Admin)' })
+    getAdminEscalations() {
+        return this.leaveService.getEscalatedRequests();
+    }
+
     @Get('hr-inbox')
     @UseGuards(RolesGuard)
     @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
     @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval' })
     getHRInbox() {
         return this.leaveService.getHRPendingInbox();
+    }
+
+    @Get('admin/inbox')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
+    @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval (alias for HR/Admin)' })
+    getAdminInbox() {
+        return this.leaveService.getHRPendingInbox();
+    }
+
+    @Get('manager/inbox')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Get manager direct report pending approvals' })
+    getManagerInbox(@CurrentUser() user: User) {
+        return this.leaveService.getManagerPendingInbox(user.id);
     }
 
     @Post(':id/hr-review')
@@ -99,6 +156,7 @@ export class LeaveController {
     ) {
         return this.leaveService.hrReviewRequest(user.id, requestId, dto.action, dto.comments);
     }
+
     @Post(':id/manager-review')
     @UseGuards(RolesGuard)
     @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
@@ -110,6 +168,7 @@ export class LeaveController {
     ) {
         return this.leaveService.managerReviewRequest(user.id, requestId, dto.action, dto.comments);
     }
+
     @Post(':id/return')
     @UseGuards(RolesGuard)
     @Roles(UserRole.REPORTING_MANAGER, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
@@ -131,12 +190,14 @@ export class LeaveController {
     ) {
         return this.leaveService.editAndResubmit(user.id, requestId, dto);
     }
+
     @Get('ledger')
     @ApiOperation({ summary: 'Get full credit/debit audit trail and running balance ledger (Section 4.4)' })
     @ApiQuery({ name: 'leaveTypeId', required: false })
     getLedger(@CurrentUser() user: User, @Query('leaveTypeId') leaveTypeId?: string) {
         return this.leaveService.getEmployeeLedger(user.id, leaveTypeId);
     }
+
     @Get('pending')
     @ApiOperation({ summary: 'Get all pending leave requests for the current user or their team' })
     getPendingRequests(@CurrentUser() user: User) {
@@ -148,6 +209,7 @@ export class LeaveController {
     getLeaveDetail(@Param('id') id: string) {
         return this.leaveService.getLeaveDetail(id);
     }
+
     @Post('upload-attachment')
     @UseInterceptors(
         FileInterceptor('file', {
@@ -176,5 +238,14 @@ export class LeaveController {
             filename: file.originalname,
             size: file.size,
         };
+    }
+    @Patch(':id/resubmit')
+    @ApiOperation({ summary: 'Edit and resubmit a returned leave request' })
+    resubmitReturnedLeave(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+        @Body() dto: ApplyLeaveDto,
+    ) {
+        return this.leaveService.editAndResubmit(user.id, id, dto);
     }
 }

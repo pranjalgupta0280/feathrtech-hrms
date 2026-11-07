@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
     StyleSheet,
     Text,
@@ -16,16 +16,23 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import { colors } from '../constants/theme';
 
+type AdminTab = 'records' | 'approvals' | 'escalations' | 'calendar' | 'tools';
+
 export default function AdminDashboard({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
-    const [activeTab, setActiveTab] = useState<'approvals' | 'escalations' | 'calendar' | 'tools'>('approvals');
+    const [activeTab, setActiveTab] = useState<AdminTab>('records');
 
     // Data states
+    const [allRecords, setAllRecords] = useState<any[]>([]);
     const [hrInbox, setHrInbox] = useState<any[]>([]);
     const [escalatedList, setEscalatedList] = useState<any[]>([]);
     const [calendarLeaves, setCalendarLeaves] = useState<any[]>([]);
+
+    // Leave Records Filter & Search
+    const [statusFilter, setStatusFilter] = useState<string>('All');
+    const [searchQuery, setSearchQuery] = useState<string>('');
 
     // Adjust Balance Modal State
     const [adjustModalVisible, setAdjustModalVisible] = useState(false);
@@ -47,12 +54,14 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [hrRes, escRes, calRes] = await Promise.all([
+            const [recordsRes, hrRes, escRes, calRes] = await Promise.all([
+                apiClient.get('/leaves/all-records').catch(() => ({ data: [] })),
                 apiClient.get('/leaves/admin/inbox').catch(() => ({ data: [] })),
                 apiClient.get('/leaves/admin/escalations').catch(() => ({ data: [] })),
-                apiClient.get('/leaves/team-calendar').catch(() => ({ data: [] })),
+                apiClient.get('/calendar/team-leave-calendar?startDate=2026-11-01&endDate=2026-11-30').catch(() => ({ data: [] })),
             ]);
 
+            setAllRecords(Array.isArray(recordsRes.data) ? recordsRes.data : []);
             setHrInbox(Array.isArray(hrRes.data) ? hrRes.data : []);
             setEscalatedList(Array.isArray(escRes.data) ? escRes.data : []);
             setCalendarLeaves(Array.isArray(calRes.data) ? calRes.data : []);
@@ -111,13 +120,39 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
         navigation.replace('Login');
     };
 
+    // Filtered Leave Records
+    const filteredRecords = useMemo(() => {
+        return allRecords.filter((rec) => {
+            // Status match
+            const matchesStatus =
+                statusFilter === 'All' ? true : rec.status === statusFilter;
+
+            // Search query match
+            const q = searchQuery.toLowerCase().trim();
+            const matchesSearch =
+                !q ||
+                (rec.user?.fullName && rec.user.fullName.toLowerCase().includes(q)) ||
+                (rec.user?.department && rec.user.department.toLowerCase().includes(q)) ||
+                (rec.user?.employeeCode && rec.user.employeeCode.toLowerCase().includes(q)) ||
+                (rec.leaveType?.name && rec.leaveType.name.toLowerCase().includes(q));
+
+            return matchesStatus && matchesSearch;
+        });
+    }, [allRecords, statusFilter, searchQuery]);
+
+    const portalTitle = useMemo(() => {
+        if (user?.role === 'Management') return 'MANAGEMENT PORTAL';
+        if (user?.role === 'Super Admin') return 'SUPER ADMIN PORTAL';
+        return 'HR & ADMIN PORTAL';
+    }, [user]);
+
     return (
         <SafeAreaView style={styles.safeArea}>
             {/* CLEAN UNCLUTTERED HEADER */}
             <View style={styles.header}>
                 <View>
-                    <Text style={styles.roleTag}>HR / SUPER ADMIN</Text>
-                    <Text style={styles.adminName}>{user?.fullName || 'Admin User'}</Text>
+                    <Text style={styles.roleTag}>{portalTitle}</Text>
+                    <Text style={styles.adminName}>{user?.fullName || 'Administrator'}</Text>
                 </View>
                 <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
                     <Text style={styles.logoutText}>Sign Out</Text>
@@ -161,45 +196,57 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
 
             {/* Segmented Top Bar */}
             <View style={styles.tabBar}>
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'approvals' && styles.tabItemActive]}
-                    onPress={() => setActiveTab('approvals')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.tabText, activeTab === 'approvals' && styles.tabTextActive]}>
-                        HR Inbox ({hrInbox.length})
-                    </Text>
-                </TouchableOpacity>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabContent}>
+                    <TouchableOpacity
+                        style={[styles.tabItem, activeTab === 'records' && styles.tabItemActive]}
+                        onPress={() => setActiveTab('records')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.tabText, activeTab === 'records' && styles.tabTextActive]}>
+                            Leave Records ({allRecords.length})
+                        </Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'escalations' && styles.tabItemActive]}
-                    onPress={() => setActiveTab('escalations')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.tabText, activeTab === 'escalations' && styles.tabTextActive]}>
-                        Escalated ({escalatedList.length})
-                    </Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.tabItem, activeTab === 'approvals' && styles.tabItemActive]}
+                        onPress={() => setActiveTab('approvals')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.tabText, activeTab === 'approvals' && styles.tabTextActive]}>
+                            HR Inbox ({hrInbox.length})
+                        </Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'calendar' && styles.tabItemActive]}
-                    onPress={() => setActiveTab('calendar')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.tabText, activeTab === 'calendar' && styles.tabTextActive]}>
-                        All Calendar
-                    </Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.tabItem, activeTab === 'escalations' && styles.tabItemActive]}
+                        onPress={() => setActiveTab('escalations')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.tabText, activeTab === 'escalations' && styles.tabTextActive]}>
+                            Escalated ({escalatedList.length})
+                        </Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'tools' && styles.tabItemActive]}
-                    onPress={() => setActiveTab('tools')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.tabText, activeTab === 'tools' && styles.tabTextActive]}>
-                        Admin Tools
-                    </Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.tabItem, activeTab === 'calendar' && styles.tabItemActive]}
+                        onPress={() => setActiveTab('calendar')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.tabText, activeTab === 'calendar' && styles.tabTextActive]}>
+                            Calendar
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.tabItem, activeTab === 'tools' && styles.tabItemActive]}
+                        onPress={() => setActiveTab('tools')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.tabText, activeTab === 'tools' && styles.tabTextActive]}>
+                            Admin Tools
+                        </Text>
+                    </TouchableOpacity>
+                </ScrollView>
             </View>
 
             <ScrollView
@@ -209,15 +256,114 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                 showsVerticalScrollIndicator={false}
             >
                 {loading && !refreshing ? (
-                    <ActivityIndicator size="large" color="#09090b" style={{ marginTop: 40 }} />
+                    <ActivityIndicator size="large" color="#09090b" style={{ marginVertical: 30 }} />
                 ) : null}
 
-                {/* TAB 1: HR APPROVALS INBOX (L2) */}
+                {/* TAB 1: ALL LEAVE RECORDS (Management & HR View) */}
+                {activeTab === 'records' && (
+                    <View>
+                        <Text style={styles.sectionTitle}>Company Leave Records</Text>
+
+                        {/* Search Input */}
+                        <TextInput
+                            style={styles.searchInput}
+                            placeholder="🔍 Search by employee name, code or department..."
+                            placeholderTextColor="#a1a1aa"
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                        />
+
+                        {/* Status Filter Chips */}
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipRow}>
+                            {['All', 'Approved', 'Pending', 'Pending HR', 'Returned', 'Rejected', 'Cancelled'].map((st) => {
+                                const isSel = statusFilter === st;
+                                return (
+                                    <TouchableOpacity
+                                        key={st}
+                                        style={[styles.chip, isSel && styles.chipActive]}
+                                        onPress={() => setStatusFilter(st)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text style={[styles.chipText, isSel && styles.chipTextActive]}>
+                                            {st}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+
+                        {/* Records List */}
+                        {filteredRecords.length === 0 ? (
+                            <View style={styles.emptyCard}>
+                                <Text style={styles.emptyIcon}>📋</Text>
+                                <Text style={styles.emptyTitle}>No leave records found</Text>
+                                <Text style={styles.emptyText}>
+                                    No records match the current search query or status filter.
+                                </Text>
+                            </View>
+                        ) : (
+                            filteredRecords.map((rec) => {
+                                const badge = getRecordBadgeStyle(rec.status);
+
+                                return (
+                                    <TouchableOpacity
+                                        key={rec.id}
+                                        style={styles.card}
+                                        activeOpacity={0.8}
+                                        onPress={() => navigation.navigate('LeaveDetail', { leave: rec, user })}
+                                    >
+                                        <View style={styles.cardHeader}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.userName}>{rec.user?.fullName || 'Employee'}</Text>
+                                                <Text style={styles.userMeta}>
+                                                    {rec.user?.employeeCode ? `${rec.user.employeeCode} • ` : ''}
+                                                    {rec.user?.department || 'General'} • {rec.user?.designation || 'Staff'}
+                                                </Text>
+                                            </View>
+                                            <View style={[styles.statusBadge, { backgroundColor: badge.bg, borderColor: badge.border, borderWidth: 1 }]}>
+                                                <Text style={[styles.statusBadgeText, { color: badge.text }]}>
+                                                    {rec.status}
+                                                </Text>
+                                            </View>
+                                        </View>
+
+                                        <View style={styles.recordDetailsRow}>
+                                            <Text style={styles.detailLabel}>
+                                                Type: <Text style={styles.detailValue}>{rec.leaveType?.name || rec.leaveTypeName || 'Leave'}</Text>
+                                            </Text>
+                                            <Text style={styles.detailLabel}>
+                                                Days: <Text style={styles.detailValue}>{rec.totalDays} day{rec.totalDays > 1 ? 's' : ''}</Text>
+                                            </Text>
+                                        </View>
+
+                                        <Text style={styles.detailDates}>
+                                            📅 {rec.startDate} → {rec.endDate} ({rec.sessionType || 'Full Day'})
+                                        </Text>
+
+                                        {rec.reason ? (
+                                            <Text style={styles.reasonText}>"{rec.reason}"</Text>
+                                        ) : null}
+
+                                        <View style={styles.cardFooterLink}>
+                                            <Text style={styles.cardFooterLinkText}>
+                                                View journey & approval trail →
+                                            </Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            })
+                        )}
+                    </View>
+                )}
+
+                {/* TAB 2: HR APPROVALS INBOX (L2) */}
                 {activeTab === 'approvals' && (
                     <View>
                         <Text style={styles.sectionTitle}>Pending Final HR Sign-Off</Text>
                         {hrInbox.length === 0 ? (
                             <View style={styles.emptyCard}>
+                                <Text style={styles.emptyIcon}>✓</Text>
+                                <Text style={styles.emptyTitle}>HR Inbox Clear</Text>
                                 <Text style={styles.emptyText}>No requests awaiting second-layer HR approval.</Text>
                             </View>
                         ) : (
@@ -276,12 +422,14 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                     </View>
                 )}
 
-                {/* TAB 2: 48H ESCALATIONS */}
+                {/* TAB 3: 48H ESCALATIONS */}
                 {activeTab === 'escalations' && (
                     <View>
                         <Text style={styles.sectionTitle}>48-Hour Escalated Requests</Text>
                         {escalatedList.length === 0 ? (
                             <View style={styles.emptyCard}>
+                                <Text style={styles.emptyIcon}>✓</Text>
+                                <Text style={styles.emptyTitle}>No Escalations</Text>
                                 <Text style={styles.emptyText}>Zero overdue requests. Approvers are on schedule!</Text>
                             </View>
                         ) : (
@@ -316,7 +464,7 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                     </View>
                 )}
 
-                {/* TAB 3: ALL LEAVE CALENDAR */}
+                {/* TAB 4: ALL LEAVE CALENDAR */}
                 {activeTab === 'calendar' && (
                     <View>
                         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
@@ -340,7 +488,7 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                             </TouchableOpacity>
                         </View>
 
-                        <Text style={styles.sectionTitle}>Company Schedule (Current Month)</Text>
+                        <Text style={styles.sectionTitle}>Company Schedule (November 2026)</Text>
                         {calendarLeaves.length === 0 ? (
                             <View style={styles.emptyCard}>
                                 <Text style={styles.emptyText}>No scheduled leaves found for this period.</Text>
@@ -349,13 +497,13 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                             calendarLeaves.map((item, idx) => (
                                 <View key={item.id || idx} style={styles.calCard}>
                                     <View style={styles.calDateCol}>
-                                        <Text style={styles.calDateText}>{item.startDate.slice(8, 10)}</Text>
+                                        <Text style={styles.calDateText}>{item.startDate?.slice(8, 10) || '01'}</Text>
                                         <Text style={styles.calMonthText}>DAY</Text>
                                     </View>
                                     <View style={styles.calInfoCol}>
                                         <Text style={styles.calName}>{item.employeeName}</Text>
                                         <Text style={styles.calMeta}>
-                                            {item.department} • {item.leaveTypeName} ({item.sessionType})
+                                            {item.department} • {item.leaveTypeName} ({item.sessionType || 'Full Day'})
                                         </Text>
                                         <Text style={styles.calDuration}>
                                             {item.startDate} to {item.endDate}
@@ -370,7 +518,7 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                     </View>
                 )}
 
-                {/* TAB 4: ADMIN TOOLS */}
+                {/* TAB 5: ADMIN TOOLS */}
                 {activeTab === 'tools' && (
                     <View>
                         <Text style={styles.sectionTitle}>Administrative Functions</Text>
@@ -464,6 +612,24 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
     );
 }
 
+const getRecordBadgeStyle = (status: string) => {
+    switch (status) {
+        case 'Approved':
+            return { bg: '#18181b', text: '#ffffff', border: '#18181b' };
+        case 'Pending HR':
+            return { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe' };
+        case 'Pending':
+            return { bg: '#f4f4f5', text: '#18181b', border: '#e4e4e7' };
+        case 'Returned':
+            return { bg: '#fef3c7', text: '#92400e', border: '#fcd34d' };
+        case 'Rejected':
+        case 'Cancelled':
+            return { bg: '#fef2f2', text: '#991b1b', border: '#fca5a5' };
+        default:
+            return { bg: '#f4f4f5', text: '#18181b', border: '#e4e4e7' };
+    }
+};
+
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
@@ -538,15 +704,17 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     tabBar: {
-        flexDirection: 'row',
         backgroundColor: colors.surface,
         borderBottomWidth: 1,
         borderColor: colors.border,
-        paddingHorizontal: 8,
+    },
+    tabContent: {
+        paddingHorizontal: 16,
+        gap: 8,
     },
     tabItem: {
-        flex: 1,
         paddingVertical: 14,
+        paddingHorizontal: 8,
         alignItems: 'center',
     },
     tabItemActive: {
@@ -554,7 +722,7 @@ const styles = StyleSheet.create({
         borderColor: colors.primary,
     },
     tabText: {
-        fontSize: 12,
+        fontSize: 12.5,
         color: colors.textMuted,
         fontWeight: '600',
     },
@@ -577,6 +745,42 @@ const styles = StyleSheet.create({
         marginBottom: 12,
         letterSpacing: -0.2,
     },
+    searchInput: {
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        color: colors.textPrimary,
+        fontSize: 13,
+        marginBottom: 12,
+    },
+    filterChipRow: {
+        gap: 6,
+        marginBottom: 16,
+    },
+    chip: {
+        backgroundColor: colors.surfaceSubtle,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    chipActive: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
+    },
+    chipText: {
+        fontSize: 11,
+        color: colors.textSecondary,
+        fontWeight: '600',
+    },
+    chipTextActive: {
+        color: '#ffffff',
+        fontWeight: '700',
+    },
     emptyCard: {
         backgroundColor: colors.surfaceSubtle,
         borderRadius: 14,
@@ -584,10 +788,22 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderWidth: 1,
         borderColor: colors.border,
+        marginTop: 10,
+    },
+    emptyIcon: {
+        fontSize: 26,
+        marginBottom: 8,
+    },
+    emptyTitle: {
+        color: colors.textPrimary,
+        fontSize: 15,
+        fontWeight: '700',
+        marginBottom: 4,
     },
     emptyText: {
         color: colors.textMuted,
-        fontSize: 13,
+        fontSize: 12,
+        textAlign: 'center',
     },
     card: {
         backgroundColor: colors.surface,
@@ -612,6 +828,15 @@ const styles = StyleSheet.create({
         color: colors.textMuted,
         marginTop: 2,
     },
+    statusBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+    },
+    statusBadgeText: {
+        fontSize: 10.5,
+        fontWeight: '700',
+    },
     badgePending: {
         backgroundColor: colors.surfaceSubtle,
         paddingHorizontal: 8,
@@ -624,6 +849,11 @@ const styles = StyleSheet.create({
         color: colors.textPrimary,
         fontSize: 11,
         fontWeight: '700',
+    },
+    recordDetailsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginTop: 10,
     },
     detailsRow: {
         flexDirection: 'row',
@@ -648,6 +878,19 @@ const styles = StyleSheet.create({
         color: colors.textSecondary,
         fontStyle: 'italic',
         marginVertical: 8,
+    },
+    cardFooterLink: {
+        borderTopWidth: 1,
+        borderColor: colors.borderSubtle,
+        paddingTop: 10,
+        marginTop: 4,
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+    },
+    cardFooterLinkText: {
+        fontSize: 11.5,
+        color: colors.textPrimary,
+        fontWeight: '600',
     },
     actionRow: {
         flexDirection: 'row',
@@ -747,19 +990,6 @@ const styles = StyleSheet.create({
         fontSize: 11,
         color: colors.textMuted,
         marginTop: 2,
-    },
-    statusBadge: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    statusBadgeText: {
-        color: colors.textPrimary,
-        fontSize: 10,
-        fontWeight: '700',
     },
     toolsGrid: {
         flexDirection: 'row',

@@ -214,7 +214,7 @@ export class LeaveService implements OnModuleInit {
     }
 
     async getTeamOrAllRequests(currentUser: User) {
-        if (['HR Admin', 'Super Admin'].includes(currentUser.role)) {
+        if (['HR Admin', 'Super Admin', 'Management'].includes(currentUser.role)) {
             return this.leaveRequestRepo.find({
                 relations: ['user', 'leaveType'],
                 order: { createdAt: 'DESC' },
@@ -233,6 +233,22 @@ export class LeaveService implements OnModuleInit {
             where: reportIds.map((id) => ({ userId: id })),
             relations: ['user', 'leaveType'],
             order: { createdAt: 'DESC' },
+        });
+    }
+
+    async getManagerPendingInbox(managerId: string) {
+        const directReports = await this.userRepo.find({
+            where: { reportingManagerId: managerId },
+            select: ['id'],
+        });
+
+        const reportIds = directReports.map((r) => r.id);
+        if (reportIds.length === 0) return [];
+
+        return this.leaveRequestRepo.find({
+            where: reportIds.map((id) => ({ userId: id, status: 'Pending' })),
+            relations: ['user', 'leaveType'],
+            order: { createdAt: 'ASC' },
         });
     }
 
@@ -448,42 +464,105 @@ export class LeaveService implements OnModuleInit {
             status: req.status,
         };
     }
-    async editAndResubmit(userId: string, requestId: string, dto: ApplyLeaveDto & { isUnpaid?: boolean }) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId, userId } });
-        if (!req) throw new NotFoundException('Leave request not found');
+    async editAndResubmit(
+        userId: string,
+        requestId: string,
+        dto: ApplyLeaveDto,
+    ) {
+        const req = await this.leaveRequestRepo.findOne({
+            where: {
+                id: requestId,
+                userId,
+            },
+        });
 
-        if (req.status !== 'Returned') {
-            throw new BadRequestException('Only returned requests can be edited and resubmitted.');
+        if (!req) {
+            throw new NotFoundException('Leave request not found');
         }
 
-        const leaveType = await this.leaveTypeRepo.findOne({ where: { id: dto.leaveTypeId } });
-        if (!leaveType) throw new NotFoundException('Leave type not found');
+        if (req.status !== 'Returned') {
+            throw new BadRequestException(
+                'Only returned requests can be edited and resubmitted.',
+            );
+        }
+
+        // Validate the edited details.
+        if (dto.startDate > dto.endDate) {
+            throw new BadRequestException(
+                'Start date cannot be after the end date.',
+            );
+        }
+
+        if (!Number.isFinite(dto.totalDays) || dto.totalDays <= 0) {
+            throw new BadRequestException(
+                'Total leave days must be greater than zero.',
+            );
+        }
+
+        const leaveType = await this.leaveTypeRepo.findOne({
+            where: { id: dto.leaveTypeId },
+        });
+
+        if (!leaveType) {
+            throw new NotFoundException('Leave type not found');
+        }
 
         const isUnpaid = dto.isUnpaid === true;
+        const leaveYear = Number(dto.startDate.slice(0, 4));
 
-        // Check balance if paid
+        // Validate the balance using the NEW leave type and NEW duration.
         if (!isUnpaid) {
             const balances = await this.getBalances(userId);
-            const balance = balances.find((b) => b.leaveTypeCode === leaveType.code);
-            if (!balance || balance.available < dto.totalDays) {
-                throw new BadRequestException(`Insufficient ${leaveType.name} balance available.`);
+
+            const balance = balances.find(
+                (b) => b.leaveTypeCode === leaveType.code,
+            );
+
+            if (!balance || Number(balance.available) < dto.totalDays) {
+                throw new BadRequestException(
+                    `Insufficient ${leaveType.name} balance available.`,
+                );
             }
         }
 
-        // Update request details and route back to Pending (L1 Manager)
+        // Validate attachment requirements again after editing.
+        if (
+            leaveType.requiresAttachment &&
+            dto.totalDays > 2 &&
+            !dto.attachmentUrl &&
+            !req.attachmentUrl
+        ) {
+            throw new BadRequestException(
+                'An attachment is required for this leave request.',
+            );
+        }
+
+        // Update the existing request rather than creating a new one.
         req.leaveTypeId = leaveType.id;
         req.startDate = dto.startDate;
         req.endDate = dto.endDate;
         req.totalDays = dto.totalDays;
         req.sessionType = dto.sessionType;
-        req.reason = isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason;
+        req.reason = dto.reason.trim();
+        req.attachmentUrl = dto.attachmentUrl ?? req.attachmentUrl;
+        req.isUnpaid = isUnpaid;
+
+        // Send it back to the approval inbox.
         req.status = 'Pending';
+
+        // Keep the existing approverId so it returns to the same approver.
+        // Do not create a second LeaveRequest.
+
         await this.leaveRequestRepo.save(req);
 
-        // Re-lock pending balance
+        // Re-lock the UPDATED amount only for paid leave.
         if (!isUnpaid) {
             await this.leaveBalanceRepo.increment(
-                { userId, leaveTypeId: leaveType.id, year: 2026 },
+                {
+                    userId,
+                    leaveTypeId: leaveType.id,
+                    year: leaveYear,
+                },
                 'pending',
                 dto.totalDays,
             );
@@ -492,7 +571,8 @@ export class LeaveService implements OnModuleInit {
         return {
             message: 'Leave request successfully updated and resubmitted for approval',
             requestId: req.id,
-            status: 'Pending',
+            status: req.status,
+            approverId: req.approverId,
         };
     }
     async requestCompOff(userId: string, dto: { workedDate: string; days: number; reason: string }) {

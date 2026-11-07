@@ -30,7 +30,11 @@ export class ApprovalsService {
         });
     }
 
-    async reviewLeaveRequest(currentUser: User, requestId: string, dto: ReviewLeaveDto) {
+    async reviewLeaveRequest(
+        currentUser: User,
+        requestId: string,
+        dto: ReviewLeaveDto,
+    ) {
         const request = await this.leaveRequestRepo.findOne({
             where: { id: requestId },
             relations: ['user', 'leaveType'],
@@ -41,44 +45,88 @@ export class ApprovalsService {
         }
 
         if (request.status !== 'Pending') {
-            throw new BadRequestException(`This leave request has already been ${request.status.toLowerCase()}.`);
+            throw new BadRequestException(
+                `This leave request has already been ${request.status.toLowerCase()}.`,
+            );
         }
 
-        const isGlobalAdmin = ['HR Admin', 'Super Admin'].includes(currentUser.role);
+        const isGlobalAdmin = ['HR Admin', 'Super Admin'].includes(
+            currentUser.role,
+        );
+
         if (!isGlobalAdmin && request.approverId !== currentUser.id) {
-            throw new ForbiddenException('You are not authorized to review this leave request.');
+            throw new ForbiddenException(
+                'You are not authorized to review this leave request.',
+            );
         }
 
-        // Find employee balance ledger
-        const balance = await this.leaveBalanceRepo.findOne({
-            where: { userId: request.userId, leaveTypeId: request.leaveTypeId, year: 2026 },
-        });
+        const action = dto.action;
 
-        if (!balance) {
-            throw new NotFoundException('Leave balance ledger not found for employee');
+        if (
+            ![
+                ApprovalAction.APPROVED,
+                ApprovalAction.REJECTED,
+                ApprovalAction.RETURNED,
+            ].includes(action)
+        ) {
+            throw new BadRequestException('Invalid approval action.');
         }
 
-        // Process Action
-        if (dto.action === ApprovalAction.APPROVED) {
+        // Paid leave has a pending balance reservation.
+        // Unpaid/LOP leave does not.
+        if (!request.isUnpaid) {
+            const leaveYear = Number(request.startDate.slice(0, 4));
+
+            const balance = await this.leaveBalanceRepo.findOne({
+                where: {
+                    userId: request.userId,
+                    leaveTypeId: request.leaveTypeId,
+                    year: leaveYear,
+                },
+            });
+
+            if (!balance) {
+                throw new NotFoundException(
+                    'Leave balance ledger not found for employee',
+                );
+            }
+
+            const pending = Number(balance.pending);
+            const days = Number(request.totalDays);
+
+            if (pending < days) {
+                throw new BadRequestException(
+                    'The pending leave balance is inconsistent. Please contact HR.',
+                );
+            }
+
+            // Every final approval action releases the pending reservation.
+            balance.pending = pending - days;
+
+            if (action === ApprovalAction.APPROVED) {
+                balance.consumed =
+                    Number(balance.consumed) + days;
+            }
+
+            await this.leaveBalanceRepo.save(balance);
+        }
+
+        if (action === ApprovalAction.APPROVED) {
             request.status = 'Approved';
-
-            // Move days from pending to consumed
-            balance.pending = Math.max(0, Number(balance.pending) - Number(request.totalDays));
-            balance.consumed = Number(balance.consumed) + Number(request.totalDays);
-        } else {
+        } else if (action === ApprovalAction.REJECTED) {
             request.status = 'Rejected';
-
-            // Release pending days back to available balance
-            balance.pending = Math.max(0, Number(balance.pending) - Number(request.totalDays));
+        } else {
+            request.status = 'Returned';
+            request.returnRemarks = dto.remarks?.trim() ?? null;
         }
 
-        await this.leaveBalanceRepo.save(balance);
         await this.leaveRequestRepo.save(request);
 
         return {
             message: `Leave request successfully ${request.status.toLowerCase()}`,
             requestId: request.id,
             status: request.status,
+            returnRemarks: request.returnRemarks,
         };
     }
 }

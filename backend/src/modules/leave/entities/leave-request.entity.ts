@@ -39,13 +39,21 @@ export class LeaveRequest {
 
     @Column({ length: 32, default: 'Pending' }) // 'Pending', 'Approved', 'Rejected', 'Cancelled'
     status: string;
+
     @Column({ name: 'is_escalated', default: false })
     isEscalated: boolean;
+
     @Column({ name: 'approver_id', type: 'uuid', nullable: true })
     approverId: string | null;
 
     @Column({ name: 'attachment_url', type: 'text', nullable: true })
     attachmentUrl: string | null;
+
+    @Column({ name: 'is_unpaid', default: false })
+    isUnpaid: boolean;
+
+    @Column({ name: 'return_remarks', type: 'text', nullable: true })
+    returnRemarks: string | null;
 
     @CreateDateColumn({ name: 'created_at' })
     createdAt: Date;
