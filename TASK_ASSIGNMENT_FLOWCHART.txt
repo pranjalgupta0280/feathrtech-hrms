@@ -1,0 +1,123 @@
+================================================================================
+   FEATHR PMS v3: MULTIPLE ASSIGNEES, WATCHERS & DUE DATE AVAILABILITY FLOW
+================================================================================
+
+1. END-TO-END FLOW: TASK CREATION WITH PRE-SELECTED DUE DATE & AVAILABILITY
+--------------------------------------------------------------------------------
+
+  +-------------------------------+
+  |  User opens "+ New Task" modal|
+  +-------------------------------+
+                 |
+                 v
+  +-------------------------------+
+  |   Step 1: Enter Task Title    |
+  |      Project & Priority       |
+  +-------------------------------+
+                 |
+                 v
+  +-----------------------------------------------------------+
+  |               Step 2: SELECT DUE DATE FIRST               |
+  |  (Quick date buttons: Today / Tomorrow / +3d / +7d / Text)|
+  +-----------------------------------------------------------+
+                 |
+                 | (Trigger GET /api/v1/tasks/assignees?date=YYYY-MM-DD)
+                 v
+  +-----------------------------------------------------------+
+  |            Backend Checks Leave Records on Due Date       |
+  |  - Scans active leaves: Approved, Pending, Pending HR     |
+  |  - Flag each user: isFree = true/false                    |
+  |  - If false: include leave type & date range              |
+  +-----------------------------------------------------------+
+                 |
+                 v
+  +-----------------------------------------------------------+
+  |           Step 3: MULTIPLE ASSIGNEES DROPDOWN             |
+  |  - Locked if Due Date not selected yet                    |
+  |  - Shows availability badge:                              |
+  |      🟢 Free on Due Date (selectable)                     |
+  |      🔴 On Leave (disabled, cannot be assigned)          |
+  |  - Multi-select up to 10 assignees                        |
+  |  - Selected chips displayed with 'x' remove               |
+  +-----------------------------------------------------------+
+                 |
+                 v
+  +-----------------------------------------------------------+
+  |             Step 4: WATCHERS DROPDOWN                     |
+  |  - Multi-select active team members (up to 10)            |
+  |  - Selected chips displayed with 'x' remove               |
+  +-----------------------------------------------------------+
+                 |
+                 v
+  +-----------------------------------------------------------+
+  |        Step 5: Estimated Hours & Checklist Items          |
+  +-----------------------------------------------------------+
+                 |
+                 v
+  +-----------------------------------------------------------+
+  |              Step 6: SUBMIT & BACKEND VALIDATION          |
+  |  - Checks dueDate is present                              |
+  |  - Validates all assigneeIds <= 10                        |
+  |  - Validates all watcherIds <= 10                         |
+  |  - Validates NO assignee is on leave on dueDate           |
+  |  - Saves to database with Many-to-Many relations:         |
+  |      task_assignees (join table)                          |
+  |      task_watchers (join table)                           |
+  +-----------------------------------------------------------+
+                 |
+                 v
+  +-----------------------------------------------------------+
+  |           Task Created (TK-XXX) & Rendered on Kanban       |
+  |  - Card shows avatar stack (up to 3 + "+N" more)          |
+  |  - Card shows watchers indicator (👁️ count)              |
+  |  - Task detail displays all 10 assignees & watchers       |
+  +-----------------------------------------------------------+
+
+
+2. DUE DATE AVAILABILITY LOGIC
+--------------------------------------------------------------------------------
+
+                [ User changes Due Date ]
+                           |
+                           v
+          [ Query: leave_requests for that date ]
+                           |
+            +--------------+--------------+
+            |                             |
+      (No overlap)                  (Active leave)
+            |                             |
+            v                             v
+     [ isFree = true ]            [ isFree = false ]
+     🟢 Green Indicator          🔴 Red Badge & Disabled
+     Can assign to task          Cannot assign (Conflict notice)
+
+
+3. DATABASE RELATIONSHIP DIAGRAM
+--------------------------------------------------------------------------------
+
+  +-------------------+              +-------------------+
+  |       users       |              |       tasks       |
+  +-------------------+              +-------------------+
+  | id (PK)           |              | id (PK)           |
+  | full_name         |<----+  +---->| task_code         |
+  | role              |     |  |     | due_date          |
+  | department        |     |  |     | assignee_id (FK)  |
+  +-------------------+     |  |     +-------------------+
+            ^               |  |               ^
+            |               |  |               |
+            |     +---------------------+      |
+            |     |   task_assignees    |      |
+            +-----| user_id (FK)        |------+
+                  | task_id (FK)        |
+                  +---------------------+ (Up to 10)
+                            |
+                  +---------------------+
+                  |    task_watchers    |
+            +-----| user_id (FK)        |------+
+            |     | task_id (FK)        |      |
+            |     +---------------------+ (Up to 10)
+            v                                  v
+  [ Active Watchers ]                 [ Task Notifications ]
+
+================================================================================
+

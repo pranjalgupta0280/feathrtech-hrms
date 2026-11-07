@@ -26,6 +26,22 @@ interface Subtask {
     dueDate?: string;
 }
 
+interface UserBrief {
+    id: string;
+    fullName: string;
+    email?: string;
+    role?: string;
+    department?: string;
+    designation?: string;
+    isFree?: boolean;
+    leaveInfo?: {
+        type: string;
+        startDate: string;
+        endDate: string;
+        status: string;
+    } | null;
+}
+
 interface TaskItem {
     id: string;
     taskCode: string;
@@ -36,7 +52,9 @@ interface TaskItem {
     projectId?: string;
     project?: { id: string; name: string; code: string };
     assigneeId: string;
-    assignee?: { id: string; fullName: string; designation?: string; department?: string };
+    assignee?: UserBrief;
+    assignees?: UserBrief[];
+    watchers?: UserBrief[];
     reporterId: string;
     dueDate?: string;
     estimatedHours?: number;
@@ -54,15 +72,16 @@ interface ProjectItem {
     code: string;
 }
 
-interface AssigneeItem {
-    id: string;
-    fullName: string;
-    email: string;
-    role: string;
-    department?: string;
-}
-
 const COLUMNS: KanbanColumn[] = ['To Do', 'In Progress', 'In Review', 'Done', 'Blocked'];
+
+const getFormattedDate = (daysAhead: number = 0) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
 
 export default function KanbanBoardScreen({ navigation }: { navigation?: any }) {
     const [currentUser, setCurrentUser] = useState<any>(null);
@@ -77,7 +96,6 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
 
     // Data from Backend
     const [projects, setProjects] = useState<ProjectItem[]>([]);
-    const [assignees, setAssignees] = useState<AssigneeItem[]>([]);
     const [columnsData, setColumnsData] = useState<Record<string, TaskItem[]>>({
         'To Do': [],
         'In Progress': [],
@@ -87,16 +105,30 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
     });
     const [counts, setCounts] = useState<Record<string, number>>({});
 
-    // Phase 3: Create Task Modal State
+    // Task Creation Form State
     const [createModalVisible, setCreateModalVisible] = useState(false);
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [taskProjectId, setTaskProjectId] = useState('');
     const [priority, setPriority] = useState('Medium');
-    const [assigneeId, setAssigneeId] = useState('');
-    const [dueDate, setDueDate] = useState('2026-11-08');
     const [estimatedHours, setEstimatedHours] = useState('8');
     const [creatingTask, setCreatingTask] = useState(false);
+
+    // Due Date Selection (Must be selected BEFORE assignees)
+    const [dueDate, setDueDate] = useState<string>(getFormattedDate(3));
+    const [loadingAvailability, setLoadingAvailability] = useState(false);
+
+    // Team Availability & Multi-Select (Up to 10)
+    const [assigneeList, setAssigneeList] = useState<UserBrief[]>([]);
+    const [selectedAssignees, setSelectedAssignees] = useState<UserBrief[]>([]);
+    const [assigneeDropdownOpen, setAssigneeDropdownOpen] = useState(false);
+    const [assigneeSearchQuery, setAssigneeSearchQuery] = useState('');
+
+    // Watchers Multi-Select (Up to 10)
+    const [watcherList, setWatcherList] = useState<UserBrief[]>([]);
+    const [selectedWatchers, setSelectedWatchers] = useState<UserBrief[]>([]);
+    const [watcherDropdownOpen, setWatcherDropdownOpen] = useState(false);
+    const [watcherSearchQuery, setWatcherSearchQuery] = useState('');
 
     // Inline checklist creation draft
     const [newSubtasks, setNewSubtasks] = useState<Array<{ title: string; assigneeId?: string }>>([]);
@@ -107,7 +139,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
     const [blockingTaskId, setBlockingTaskId] = useState<string | null>(null);
     const [blockReasonInput, setBlockReasonInput] = useState('');
 
-    // Detailed Task Modal State (Phase 4)
+    // Detailed Task Modal State
     const [detailModalVisible, setDetailModalVisible] = useState(false);
     const [activeTask, setActiveTask] = useState<TaskItem | null>(null);
     const [inlineSubtaskTitle, setInlineSubtaskTitle] = useState('');
@@ -119,13 +151,19 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
             if (raw) {
                 const u = JSON.parse(raw);
                 setCurrentUser(u);
-                setAssigneeId(u.id); // default self-assignment
             }
         });
         fetchProjects();
-        fetchAssignees();
+        fetchWatchers();
         fetchKanbanBoard();
     }, []);
+
+    // When dueDate changes or modal opens, re-evaluate assignee availability for that due date
+    useEffect(() => {
+        if (createModalVisible && dueDate) {
+            fetchAssigneeAvailability(dueDate);
+        }
+    }, [createModalVisible, dueDate]);
 
     const isManagerOrAdmin = useMemo(() => {
         if (!currentUser) return false;
@@ -143,12 +181,38 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
         }
     };
 
-    const fetchAssignees = async () => {
+    const fetchWatchers = async () => {
         try {
-            const res = await apiClient.get('/tasks/assignees');
-            setAssignees(Array.isArray(res.data) ? res.data : []);
+            const res = await apiClient.get('/tasks/watchers');
+            setWatcherList(Array.isArray(res.data) ? res.data : []);
         } catch {
             // retain empty
+        }
+    };
+
+    const fetchAssigneeAvailability = async (targetDate: string) => {
+        if (!targetDate) return;
+        try {
+            setLoadingAvailability(true);
+            const res = await apiClient.get(`/tasks/assignees?date=${targetDate}`);
+            const data: UserBrief[] = Array.isArray(res.data) ? res.data : [];
+            setAssigneeList(data);
+
+            // Re-validate already selected assignees on the new date
+            setSelectedAssignees((prev) => {
+                const updated: UserBrief[] = [];
+                prev.forEach((p) => {
+                    const fresh = data.find((d) => d.id === p.id);
+                    if (fresh && fresh.isFree) {
+                        updated.push(fresh);
+                    }
+                });
+                return updated;
+            });
+        } catch {
+            // retain existing
+        } finally {
+            setLoadingAvailability(false);
         }
     };
 
@@ -241,10 +305,120 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
         }
     };
 
-    // Phase 3: Submit New Task Creation
+    // Toggle Assignee Selection (Up to 10)
+    const handleToggleAssignee = (user: UserBrief) => {
+        if (!dueDate) {
+            Alert.alert('Due Date Required', 'Please select a Due Date first to evaluate team member availability.');
+            return;
+        }
+
+        const isSelected = selectedAssignees.some((a) => a.id === user.id);
+        if (isSelected) {
+            setSelectedAssignees((prev) => prev.filter((a) => a.id !== user.id));
+            return;
+        }
+
+        // Check if assignee is free on the due date
+        if (user.isFree === false) {
+            const leaveDesc = user.leaveInfo
+                ? `${user.leaveInfo.type} from ${user.leaveInfo.startDate} to ${user.leaveInfo.endDate}`
+                : 'an active leave';
+            Alert.alert(
+                'Assignee Unavailable',
+                `${user.fullName} is not free on ${dueDate} (${leaveDesc}). Assignees must be available on the selected due date.`
+            );
+            return;
+        }
+
+        // Check max 10 assignees
+        if (selectedAssignees.length >= 10) {
+            Alert.alert('Limit Reached', 'You can select up to 10 assignees per task.');
+            return;
+        }
+
+        // Regular employee RBAC check
+        if (!isManagerOrAdmin && user.id !== currentUser?.id) {
+            Alert.alert(
+                'Permission Restricted',
+                'Regular employees can only assign tasks to themselves. Managers and Admins can assign other team members.'
+            );
+            return;
+        }
+
+        setSelectedAssignees((prev) => [...prev, user]);
+    };
+
+    // Toggle Watcher Selection (Up to 10)
+    const handleToggleWatcher = (user: UserBrief) => {
+        const isSelected = selectedWatchers.some((w) => w.id === user.id);
+        if (isSelected) {
+            setSelectedWatchers((prev) => prev.filter((w) => w.id !== user.id));
+            return;
+        }
+
+        if (selectedWatchers.length >= 10) {
+            Alert.alert('Limit Reached', 'You can select up to 10 watchers per task.');
+            return;
+        }
+
+        setSelectedWatchers((prev) => [...prev, user]);
+    };
+
+    // Open Modal and reset state
+    const handleOpenCreateModal = () => {
+        const defaultDue = getFormattedDate(3);
+        setDueDate(defaultDue);
+        setTitle('');
+        setDescription('');
+        setNewSubtasks([]);
+        setAssigneeDropdownOpen(false);
+        setWatcherDropdownOpen(false);
+        setAssigneeSearchQuery('');
+        setWatcherSearchQuery('');
+
+        // Default self as assignee if available
+        if (currentUser) {
+            setSelectedAssignees([
+                {
+                    id: currentUser.id,
+                    fullName: currentUser.fullName,
+                    role: currentUser.role,
+                    department: currentUser.department,
+                    isFree: true,
+                },
+            ]);
+        } else {
+            setSelectedAssignees([]);
+        }
+        setSelectedWatchers([]);
+        setCreateModalVisible(true);
+        fetchAssigneeAvailability(defaultDue);
+    };
+
+    // Submit New Task Creation
     const handleCreateTask = async () => {
         if (!title.trim()) {
-            Alert.alert('Missing Field', 'Please provide a title for the task');
+            Alert.alert('Missing Title', 'Please enter a title for the task.');
+            return;
+        }
+
+        if (!dueDate.trim()) {
+            Alert.alert('Missing Due Date', 'Please select a due date before assigning team members.');
+            return;
+        }
+
+        if (selectedAssignees.length === 0) {
+            Alert.alert('No Assignees', 'Please select at least 1 assignee who is free on the due date.');
+            return;
+        }
+
+        if (selectedAssignees.length > 10) {
+            Alert.alert('Too Many Assignees', 'A task can have a maximum of 10 assignees.');
+            return;
+        }
+
+        if (selectedWatchers.length > 10) {
+            Alert.alert('Too Many Watchers', 'A task can have a maximum of 10 watchers.');
             return;
         }
 
@@ -254,12 +428,13 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                 title: title.trim(),
                 description: description.trim() || undefined,
                 priority,
-                assigneeId: assigneeId || currentUser?.id,
-                dueDate: dueDate || undefined,
+                dueDate: dueDate.trim(),
+                assigneeIds: selectedAssignees.map((a) => a.id),
+                watcherIds: selectedWatchers.map((w) => w.id),
                 estimatedHours: estimatedHours ? parseFloat(estimatedHours) : undefined,
-                subtasks: newSubtasks.map(s => ({
+                subtasks: newSubtasks.map((s) => ({
                     title: s.title,
-                    assigneeId: s.assigneeId || assigneeId || currentUser?.id,
+                    assigneeId: s.assigneeId || selectedAssignees[0]?.id || currentUser?.id,
                 })),
             };
 
@@ -270,18 +445,15 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
             const res = await apiClient.post('/tasks', payload);
 
             if (res.data?.warning) {
-                Alert.alert('Created with Notice', res.data.warning);
+                Alert.alert('Notice', res.data.warning);
             } else {
-                Alert.alert('Task Created', `Task ${res.data?.taskCode || ''} added to ${res.data?.status || 'To Do'}`);
+                Alert.alert('Task Created', `Task ${res.data?.task?.taskCode || ''} created with ${selectedAssignees.length} assignee(s) & ${selectedWatchers.length} watcher(s).`);
             }
 
             setCreateModalVisible(false);
-            setTitle('');
-            setDescription('');
-            setNewSubtasks([]);
             fetchKanbanBoard();
         } catch (err: any) {
-            Alert.alert('Create Failed', err.response?.data?.message || 'Error creating task');
+            Alert.alert('Creation Failed', err.response?.data?.message || 'Failed to create task.');
         } finally {
             setCreatingTask(false);
         }
@@ -307,6 +479,29 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
         }
     };
 
+    const filteredAssignees = useMemo(() => {
+        if (!assigneeSearchQuery.trim()) return assigneeList;
+        const q = assigneeSearchQuery.toLowerCase();
+        return assigneeList.filter(
+            (u) =>
+                u.fullName.toLowerCase().includes(q) ||
+                (u.department && u.department.toLowerCase().includes(q)) ||
+                (u.designation && u.designation.toLowerCase().includes(q))
+        );
+    }, [assigneeList, assigneeSearchQuery]);
+
+    const filteredWatchers = useMemo(() => {
+        const pool = watcherList.length > 0 ? watcherList : assigneeList;
+        if (!watcherSearchQuery.trim()) return pool;
+        const q = watcherSearchQuery.toLowerCase();
+        return pool.filter(
+            (u) =>
+                u.fullName.toLowerCase().includes(q) ||
+                (u.department && u.department.toLowerCase().includes(q)) ||
+                (u.designation && u.designation.toLowerCase().includes(q))
+        );
+    }, [watcherList, assigneeList, watcherSearchQuery]);
+
     const currentCards = columnsData[selectedColumn] || [];
 
     return (
@@ -328,7 +523,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                 {/* + New Task Button */}
                 <TouchableOpacity
                     style={styles.newTaskBtn}
-                    onPress={() => setCreateModalVisible(true)}
+                    onPress={handleOpenCreateModal}
                     activeOpacity={0.8}
                 >
                     <Text style={styles.newTaskBtnText}>+ New Task</Text>
@@ -424,6 +619,10 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                         const totalSt = task.totalSubtasks || (task.subtasks?.length || 0);
                         const completedSt = task.completedSubtasks || (task.subtasks?.filter(s => s.isCompleted).length || 0);
                         const progressPercent = totalSt > 0 ? (completedSt / totalSt) * 100 : 0;
+                        const taskAssignees = task.assignees && task.assignees.length > 0
+                            ? task.assignees
+                            : (task.assignee ? [task.assignee] : []);
+                        const taskWatchers = task.watchers || [];
 
                         return (
                             <TouchableOpacity
@@ -485,24 +684,50 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                     </View>
                                 )}
 
-                                {/* Card Footer: Assignee & Due Date */}
+                                {/* Card Footer: Multiple Assignees, Watchers & Due Date */}
                                 <View style={styles.cardFooterRow}>
-                                    <View style={styles.assigneeBox}>
-                                        <View style={styles.avatarCircle}>
-                                            <Text style={styles.avatarText}>
-                                                {task.assignee?.fullName
-                                                    ? task.assignee.fullName.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()
-                                                    : 'U'}
-                                            </Text>
-                                        </View>
-                                        <Text style={styles.assigneeName} numberOfLines={1}>
-                                            {task.assignee?.fullName || 'Assigned'}
+                                    <View style={styles.assigneesRow}>
+                                        {taskAssignees.slice(0, 3).map((a, i) => (
+                                            <View
+                                                key={a.id || i}
+                                                style={[
+                                                    styles.avatarCircle,
+                                                    { marginLeft: i > 0 ? -8 : 0, zIndex: 10 - i },
+                                                ]}
+                                            >
+                                                <Text style={styles.avatarText}>
+                                                    {a.fullName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()}
+                                                </Text>
+                                            </View>
+                                        ))}
+                                        {taskAssignees.length > 3 && (
+                                            <View
+                                                style={[
+                                                    styles.avatarCircle,
+                                                    styles.avatarMoreCircle,
+                                                    { marginLeft: -8, zIndex: 5 },
+                                                ]}
+                                            >
+                                                <Text style={styles.avatarMoreText}>+{taskAssignees.length - 3}</Text>
+                                            </View>
+                                        )}
+                                        <Text style={styles.assigneeSummaryText} numberOfLines={1}>
+                                            {taskAssignees.length === 1
+                                                ? taskAssignees[0].fullName
+                                                : `${taskAssignees.length} assignees`}
                                         </Text>
                                     </View>
 
-                                    {task.dueDate && (
-                                        <Text style={styles.dueDateText}>📅 {task.dueDate}</Text>
-                                    )}
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                        {taskWatchers.length > 0 && (
+                                            <View style={styles.watchersBadge}>
+                                                <Text style={styles.watchersBadgeText}>👁️ {taskWatchers.length}</Text>
+                                            </View>
+                                        )}
+                                        {task.dueDate && (
+                                            <Text style={styles.dueDateText}>📅 {task.dueDate}</Text>
+                                        )}
+                                    </View>
                                 </View>
 
                                 {/* Quick Action State Advancement Buttons */}
@@ -583,7 +808,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                 )}
             </ScrollView>
 
-            {/* CREATE TASK & SUBTASK MODAL */}
+            {/* CREATE TASK MODAL (DUE DATE SELECTED BEFORE + MULTIPLE ASSIGNEES & WATCHERS UP TO 10) */}
             <Modal
                 visible={createModalVisible}
                 transparent
@@ -598,10 +823,10 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                 <Text style={styles.closeIcon}>✕</Text>
                             </TouchableOpacity>
                         </View>
-                        <Text style={styles.modalHeaderSub}>Assign project task with checklist items</Text>
+                        <Text style={styles.modalHeaderSub}>Assign team members and track delivery</Text>
 
-                        <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
-                            {/* Title */}
+                        <ScrollView style={{ maxHeight: 500 }} showsVerticalScrollIndicator={false}>
+                            {/* 1. Title */}
                             <Text style={styles.fieldLabel}>TASK TITLE *</Text>
                             <TextInput
                                 style={styles.input}
@@ -611,10 +836,10 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                 onChangeText={setTitle}
                             />
 
-                            {/* Description */}
+                            {/* 2. Description */}
                             <Text style={styles.fieldLabel}>DESCRIPTION (OPTIONAL)</Text>
                             <TextInput
-                                style={[styles.input, { height: 55 }]}
+                                style={[styles.input, { height: 50 }]}
                                 placeholder="Task scope and deliverables..."
                                 placeholderTextColor="#a1a1aa"
                                 value={description}
@@ -622,7 +847,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                 multiline
                             />
 
-                            {/* Project Picker */}
+                            {/* 3. Project Picker */}
                             <Text style={styles.fieldLabel}>PROJECT</Text>
                             <View style={styles.chipRow}>
                                 <TouchableOpacity
@@ -642,7 +867,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                 ))}
                             </View>
 
-                            {/* Priority */}
+                            {/* 4. Priority */}
                             <Text style={styles.fieldLabel}>PRIORITY</Text>
                             <View style={styles.chipRow}>
                                 {['Low', 'Medium', 'High', 'Critical'].map((p) => (
@@ -656,48 +881,255 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                 ))}
                             </View>
 
-                            {/* Assignee Selection */}
-                            <Text style={styles.fieldLabel}>
-                                ASSIGNEE {isManagerOrAdmin ? '(MANAGERS CAN ASSIGN TEAM)' : '(DEFAULTS TO SELF)'}
-                            </Text>
-                            {isManagerOrAdmin && assignees.length > 0 ? (
-                                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
-                                    <View style={{ flexDirection: 'row', gap: 6 }}>
-                                        {assignees.map((a) => (
+                            {/* 5. DUE DATE SELECTION (MUST BE SELECTED BEFORE ASSIGNEES) */}
+                            <View style={styles.stepHighlightBox}>
+                                <View style={styles.stepTitleRow}>
+                                    <Text style={styles.stepBadge}>STEP 1</Text>
+                                    <Text style={styles.stepTitle}>SELECT TARGET DUE DATE *</Text>
+                                </View>
+                                <Text style={styles.stepExplainer}>
+                                    Assignee availability is evaluated against this due date to ensure assignees are free.
+                                </Text>
+
+                                {/* Quick Date Buttons for smoothness & speed */}
+                                <View style={styles.quickDateRow}>
+                                    {[
+                                        { label: 'Today', days: 0 },
+                                        { label: 'Tomorrow', days: 1 },
+                                        { label: '+3 Days', days: 3 },
+                                        { label: '+1 Week', days: 7 },
+                                    ].map((btn) => {
+                                        const calculated = getFormattedDate(btn.days);
+                                        const isSelected = dueDate === calculated;
+                                        return (
                                             <TouchableOpacity
-                                                key={a.id}
-                                                style={[styles.chip, assigneeId === a.id && styles.chipActive]}
-                                                onPress={() => setAssigneeId(a.id)}
+                                                key={btn.label}
+                                                style={[styles.quickDateBtn, isSelected && styles.quickDateBtnActive]}
+                                                onPress={() => setDueDate(calculated)}
                                             >
-                                                <Text style={[styles.chipText, assigneeId === a.id && styles.chipTextActive]}>
-                                                    {a.fullName}
+                                                <Text style={[styles.quickDateText, isSelected && styles.quickDateTextActive]}>
+                                                    {btn.label}
                                                 </Text>
                                             </TouchableOpacity>
-                                        ))}
-                                    </View>
-                                </ScrollView>
-                            ) : (
-                                <View style={styles.readOnlyAssigneeBox}>
-                                    <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: '600' }}>
-                                        👤 {currentUser?.fullName || 'Self'} (Self Assignment)
-                                    </Text>
+                                        );
+                                    })}
                                 </View>
-                            )}
 
-                            {/* Due Date & Estimate Hours */}
-                            <View style={styles.row}>
-                                <View style={styles.flex1}>
-                                    <Text style={styles.fieldLabel}>DUE DATE (YYYY-MM-DD)</Text>
-                                    <TextInput style={styles.input} value={dueDate} onChangeText={setDueDate} placeholderTextColor="#a1a1aa" />
-                                </View>
-                                <View style={{ width: 110 }}>
-                                    <Text style={styles.fieldLabel}>EST. HOURS</Text>
-                                    <TextInput style={styles.input} value={estimatedHours} onChangeText={setEstimatedHours} keyboardType="numeric" placeholderTextColor="#a1a1aa" />
-                                </View>
+                                <TextInput
+                                    style={styles.input}
+                                    value={dueDate}
+                                    onChangeText={setDueDate}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor="#a1a1aa"
+                                />
+
+                                {loadingAvailability && (
+                                    <View style={styles.loadingRow}>
+                                        <ActivityIndicator size="small" color="#09090b" />
+                                        <Text style={styles.loadingText}>Checking team availability for {dueDate}...</Text>
+                                    </View>
+                                )}
                             </View>
 
-                            {/* Inline Subtasks Adder */}
-                            <Text style={[styles.fieldLabel, { marginTop: 12 }]}>CHECKLIST ITEMS ({newSubtasks.length})</Text>
+                            {/* 6. ASSIGNEES DROPDOWN (UP TO 10, EVALUATED ON DUE DATE) */}
+                            <View style={[styles.stepHighlightBox, { marginTop: 12 }]}>
+                                <View style={styles.stepTitleRow}>
+                                    <Text style={styles.stepBadge}>STEP 2</Text>
+                                    <Text style={styles.stepTitle}>
+                                        ASSIGNEES ({selectedAssignees.length}/10 SELECTED) *
+                                    </Text>
+                                </View>
+
+                                {!dueDate ? (
+                                    <View style={styles.lockedNotice}>
+                                        <Text style={styles.lockedNoticeText}>
+                                            🔒 Please select a Due Date above first to check assignee availability.
+                                        </Text>
+                                    </View>
+                                ) : (
+                                    <>
+                                        {/* Dropdown Toggle Button */}
+                                        <TouchableOpacity
+                                            style={styles.dropdownToggleBtn}
+                                            onPress={() => setAssigneeDropdownOpen(!assigneeDropdownOpen)}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={styles.dropdownToggleText}>
+                                                👤 {selectedAssignees.length > 0
+                                                    ? `${selectedAssignees.length} Assignee(s) Selected (Max 10)`
+                                                    : 'Choose Assignees (Must be Free on Due Date)'}
+                                            </Text>
+                                            <Text style={styles.dropdownArrow}>
+                                                {assigneeDropdownOpen ? '▲ Close' : '▼ Select'}
+                                            </Text>
+                                        </TouchableOpacity>
+
+                                        {/* Dropdown Open List */}
+                                        {assigneeDropdownOpen && (
+                                            <View style={styles.dropdownListContainer}>
+                                                <TextInput
+                                                    style={styles.dropdownSearchInput}
+                                                    placeholder="Search team member..."
+                                                    placeholderTextColor="#a1a1aa"
+                                                    value={assigneeSearchQuery}
+                                                    onChangeText={setAssigneeSearchQuery}
+                                                />
+                                                <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
+                                                    {filteredAssignees.map((u) => {
+                                                        const isSelected = selectedAssignees.some((a) => a.id === u.id);
+                                                        const isFree = u.isFree !== false;
+                                                        return (
+                                                            <TouchableOpacity
+                                                                key={u.id}
+                                                                style={[
+                                                                    styles.dropdownItemRow,
+                                                                    !isFree && styles.dropdownItemDisabled,
+                                                                    isSelected && styles.dropdownItemSelected,
+                                                                ]}
+                                                                onPress={() => handleToggleAssignee(u)}
+                                                                activeOpacity={0.7}
+                                                            >
+                                                                <View style={styles.dropdownItemLeft}>
+                                                                    <View
+                                                                        style={[
+                                                                            styles.statusDot,
+                                                                            isFree ? styles.statusDotGreen : styles.statusDotRed,
+                                                                        ]}
+                                                                    />
+                                                                    <View>
+                                                                        <Text style={styles.memberName}>{u.fullName}</Text>
+                                                                        <Text style={styles.memberSub}>
+                                                                            {u.designation || u.department || 'Team Member'}
+                                                                            {isFree
+                                                                                ? ' • 🟢 Free'
+                                                                                : ` • 🔴 On Leave (${u.leaveInfo?.type || 'Leave'})`}
+                                                                        </Text>
+                                                                    </View>
+                                                                </View>
+                                                                <Text style={styles.checkIconText}>
+                                                                    {isSelected ? '☑️' : (isFree ? '⬜' : '🚫')}
+                                                                </Text>
+                                                            </TouchableOpacity>
+                                                        );
+                                                    })}
+                                                </ScrollView>
+                                            </View>
+                                        )}
+
+                                        {/* Selected Assignees Chips */}
+                                        {selectedAssignees.length > 0 && (
+                                            <View style={styles.selectedTagsContainer}>
+                                                {selectedAssignees.map((a) => (
+                                                    <View key={a.id} style={styles.selectedTag}>
+                                                        <Text style={styles.selectedTagText}>👤 {a.fullName}</Text>
+                                                        <TouchableOpacity onPress={() => handleToggleAssignee(a)}>
+                                                            <Text style={styles.selectedTagRemove}>✕</Text>
+                                                        </TouchableOpacity>
+                                                    </View>
+                                                ))}
+                                            </View>
+                                        )}
+                                    </>
+                                )}
+                            </View>
+
+                            {/* 7. WATCHERS DROPDOWN (UP TO 10) */}
+                            <View style={[styles.stepHighlightBox, { marginTop: 12 }]}>
+                                <View style={styles.stepTitleRow}>
+                                    <Text style={[styles.stepBadge, { backgroundColor: '#3f3f46' }]}>WATCHERS</Text>
+                                    <Text style={styles.stepTitle}>
+                                        WATCHERS ({selectedWatchers.length}/10 SELECTED)
+                                    </Text>
+                                </View>
+
+                                {/* Dropdown Toggle Button */}
+                                <TouchableOpacity
+                                    style={styles.dropdownToggleBtn}
+                                    onPress={() => setWatcherDropdownOpen(!watcherDropdownOpen)}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text style={styles.dropdownToggleText}>
+                                        👁️ {selectedWatchers.length > 0
+                                            ? `${selectedWatchers.length} Watcher(s) Selected (Max 10)`
+                                            : 'Add Watchers (Optional, Max 10)'}
+                                    </Text>
+                                    <Text style={styles.dropdownArrow}>
+                                        {watcherDropdownOpen ? '▲ Close' : '▼ Select'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {/* Dropdown Open List */}
+                                {watcherDropdownOpen && (
+                                    <View style={styles.dropdownListContainer}>
+                                        <TextInput
+                                            style={styles.dropdownSearchInput}
+                                            placeholder="Search watchers..."
+                                            placeholderTextColor="#a1a1aa"
+                                            value={watcherSearchQuery}
+                                            onChangeText={setWatcherSearchQuery}
+                                        />
+                                        <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
+                                            {filteredWatchers.map((u) => {
+                                                const isSelected = selectedWatchers.some((w) => w.id === u.id);
+                                                return (
+                                                    <TouchableOpacity
+                                                        key={u.id}
+                                                        style={[
+                                                            styles.dropdownItemRow,
+                                                            isSelected && styles.dropdownItemSelected,
+                                                        ]}
+                                                        onPress={() => handleToggleWatcher(u)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <View style={styles.dropdownItemLeft}>
+                                                            <Text style={{ fontSize: 13 }}>👁️</Text>
+                                                            <View>
+                                                                <Text style={styles.memberName}>{u.fullName}</Text>
+                                                                <Text style={styles.memberSub}>
+                                                                    {u.designation || u.department || 'Team Member'}
+                                                                </Text>
+                                                            </View>
+                                                        </View>
+                                                        <Text style={styles.checkIconText}>
+                                                            {isSelected ? '☑️' : '⬜'}
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </ScrollView>
+                                    </View>
+                                )}
+
+                                {/* Selected Watchers Chips */}
+                                {selectedWatchers.length > 0 && (
+                                    <View style={styles.selectedTagsContainer}>
+                                        {selectedWatchers.map((w) => (
+                                            <View key={w.id} style={styles.selectedTag}>
+                                                <Text style={styles.selectedTagText}>👁️ {w.fullName}</Text>
+                                                <TouchableOpacity onPress={() => handleToggleWatcher(w)}>
+                                                    <Text style={styles.selectedTagRemove}>✕</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        ))}
+                                    </View>
+                                )}
+                            </View>
+
+                            {/* 8. Est. Hours */}
+                            <Text style={styles.fieldLabel}>ESTIMATED HOURS</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={estimatedHours}
+                                onChangeText={setEstimatedHours}
+                                keyboardType="numeric"
+                                placeholder="8"
+                                placeholderTextColor="#a1a1aa"
+                            />
+
+                            {/* 9. Inline Subtasks Checklist */}
+                            <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
+                                CHECKLIST ITEMS ({newSubtasks.length})
+                            </Text>
                             <View style={styles.row}>
                                 <TextInput
                                     style={[styles.input, styles.flex1]}
@@ -711,7 +1143,6 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                 </TouchableOpacity>
                             </View>
 
-                            {/* Subtask draft list */}
                             {newSubtasks.map((st, idx) => (
                                 <View key={idx} style={styles.subtaskDraftItem}>
                                     <Text style={styles.subtaskDraftText}>☑️ {st.title}</Text>
@@ -769,7 +1200,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                     </TouchableOpacity>
                                 </View>
 
-                                <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+                                <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
                                     {activeTask.description ? (
                                         <Text style={styles.detailModalDesc}>{activeTask.description}</Text>
                                     ) : null}
@@ -790,6 +1221,49 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                             </View>
                                         )}
                                     </View>
+
+                                    {/* Detailed Multiple Assignees Section (up to 10) */}
+                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
+                                        ASSIGNEES ({activeTask.assignees?.length || (activeTask.assignee ? 1 : 0)})
+                                    </Text>
+                                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                        {(activeTask.assignees && activeTask.assignees.length > 0
+                                            ? activeTask.assignees
+                                            : (activeTask.assignee ? [activeTask.assignee] : [])
+                                        ).map((a) => (
+                                            <View key={a.id} style={styles.detailUserPill}>
+                                                <View style={styles.miniAvatar}>
+                                                    <Text style={styles.miniAvatarText}>
+                                                        {a.fullName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()}
+                                                    </Text>
+                                                </View>
+                                                <View>
+                                                    <Text style={styles.detailUserName}>{a.fullName}</Text>
+                                                    <Text style={styles.detailUserSub}>{a.designation || a.department || 'Assignee'}</Text>
+                                                </View>
+                                            </View>
+                                        ))}
+                                    </View>
+
+                                    {/* Detailed Watchers Section (up to 10) */}
+                                    {activeTask.watchers && activeTask.watchers.length > 0 && (
+                                        <>
+                                            <Text style={[styles.fieldLabel, { marginTop: 8 }]}>
+                                                WATCHERS ({activeTask.watchers.length})
+                                            </Text>
+                                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                                {activeTask.watchers.map((w) => (
+                                                    <View key={w.id} style={styles.detailUserPill}>
+                                                        <Text style={{ fontSize: 12 }}>👁️</Text>
+                                                        <View>
+                                                            <Text style={styles.detailUserName}>{w.fullName}</Text>
+                                                            <Text style={styles.detailUserSub}>{w.department || 'Watcher'}</Text>
+                                                        </View>
+                                                    </View>
+                                                ))}
+                                            </View>
+                                        </>
+                                    )}
 
                                     {/* Subtasks Interactive Checklist */}
                                     <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
@@ -859,38 +1333,36 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalBoxSmall}>
-                        <Text style={styles.modalHeaderTitle}>Mark Task Blocked</Text>
-                        <Text style={styles.modalHeaderSub}>Provide reason for blocking this deliverable</Text>
-
+                        <Text style={styles.modalHeaderTitle}>Mark Task as Blocked</Text>
+                        <Text style={styles.modalHeaderSub}>Specify the dependency or reason blocking this deliverable</Text>
                         <TextInput
-                            style={[styles.input, { height: 65, marginTop: 10 }]}
-                            placeholder="e.g. Waiting on third-party webhook API credentials..."
+                            style={[styles.input, { height: 60 }]}
+                            placeholder="e.g. Waiting on third-party API keys..."
                             placeholderTextColor="#a1a1aa"
                             value={blockReasonInput}
                             onChangeText={setBlockReasonInput}
                             multiline
                         />
-
                         <View style={styles.modalActionRow}>
                             <TouchableOpacity
                                 style={styles.modalCancelBtn}
-                                onPress={() => setBlockModalVisible(false)}
+                                onPress={() => {
+                                    setBlockModalVisible(false);
+                                    setBlockingTaskId(null);
+                                    setBlockReasonInput('');
+                                }}
                             >
                                 <Text style={styles.modalCancelText}>Cancel</Text>
                             </TouchableOpacity>
-
                             <TouchableOpacity
-                                style={[styles.modalSubmitBtn, { backgroundColor: '#b91c1c' }]}
+                                style={[styles.modalSubmitBtn, { backgroundColor: '#dc2626' }]}
                                 onPress={() => {
-                                    if (!blockReasonInput.trim()) {
-                                        Alert.alert('Required', 'Please enter a reason for blocking');
-                                        return;
-                                    }
                                     if (blockingTaskId) {
-                                        handleTransitionStatus(blockingTaskId, 'Blocked', blockReasonInput.trim());
+                                        handleTransitionStatus(blockingTaskId, 'Blocked', blockReasonInput);
+                                        setBlockModalVisible(false);
+                                        setBlockingTaskId(null);
+                                        setBlockReasonInput('');
                                     }
-                                    setBlockModalVisible(false);
-                                    setBlockReasonInput('');
                                 }}
                             >
                                 <Text style={styles.modalSubmitText}>Block Task</Text>
@@ -910,10 +1382,10 @@ const styles = StyleSheet.create({
     },
     header: {
         flexDirection: 'row',
-        alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingVertical: 16,
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
         backgroundColor: colors.surface,
         borderBottomWidth: 1,
         borderColor: colors.border,
@@ -921,30 +1393,25 @@ const styles = StyleSheet.create({
     headerLeft: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: 10,
     },
     backBtn: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
     },
     backBtnText: {
         color: colors.textPrimary,
-        fontSize: 13,
-        fontWeight: '700',
+        fontSize: 16,
+        fontWeight: 'bold',
     },
     headerTitle: {
-        color: colors.textPrimary,
         fontSize: 18,
         fontWeight: '800',
+        color: colors.textPrimary,
     },
     headerSub: {
+        fontSize: 12,
         color: colors.textMuted,
-        fontSize: 11,
-        marginTop: 1,
     },
     newTaskBtn: {
         backgroundColor: colors.primary,
@@ -959,19 +1426,19 @@ const styles = StyleSheet.create({
     },
     projectFilterBar: {
         backgroundColor: colors.surface,
-        paddingVertical: 8,
         borderBottomWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.borderSubtle,
+        paddingVertical: 8,
     },
     projectFilterContent: {
         paddingHorizontal: 16,
         gap: 8,
     },
     projChip: {
-        backgroundColor: colors.surfaceSubtle,
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: 14,
+        borderRadius: 20,
+        backgroundColor: colors.surfaceSubtle,
         borderWidth: 1,
         borderColor: colors.border,
     },
@@ -980,156 +1447,153 @@ const styles = StyleSheet.create({
         borderColor: colors.primary,
     },
     projChipText: {
-        color: colors.textSecondary,
         fontSize: 12,
+        color: colors.textSecondary,
         fontWeight: '600',
     },
     projChipTextActive: {
-        color: '#ffffff',
+        color: colors.primaryText,
         fontWeight: '700',
     },
     columnsTabBar: {
         backgroundColor: colors.surface,
         borderBottomWidth: 1,
         borderColor: colors.border,
+        paddingVertical: 8,
     },
     columnsTabContent: {
         paddingHorizontal: 16,
-        gap: 12,
+        gap: 8,
     },
     colTab: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        paddingVertical: 12,
-        paddingHorizontal: 4,
-    },
-    colTabActive: {
-        borderBottomWidth: 2,
-        borderColor: colors.primary,
-    },
-    colTabText: {
-        color: colors.textMuted,
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    colTabTextActive: {
-        color: colors.textPrimary,
-        fontWeight: '800',
-    },
-    countBadge: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
         borderRadius: 8,
         backgroundColor: colors.surfaceSubtle,
         borderWidth: 1,
         borderColor: colors.border,
     },
-    countBadgeActive: {
+    colTabActive: {
         backgroundColor: colors.primary,
         borderColor: colors.primary,
     },
-    countBadgeText: {
-        color: colors.textPrimary,
-        fontSize: 10,
+    colTabText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: colors.textSecondary,
+    },
+    colTabTextActive: {
+        color: colors.primaryText,
         fontWeight: '700',
+    },
+    countBadge: {
+        backgroundColor: colors.border,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 10,
+    },
+    countBadgeActive: {
+        backgroundColor: '#27272a',
+    },
+    countBadgeText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: colors.textPrimary,
     },
     countBadgeTextActive: {
         color: '#ffffff',
     },
     container: {
         flex: 1,
-        backgroundColor: colors.background,
     },
     scrollContent: {
         padding: 16,
-        paddingBottom: 40,
+        gap: 12,
     },
     emptyCard: {
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 32,
-        backgroundColor: colors.surfaceSubtle,
-        borderRadius: 14,
-        marginTop: 20,
+        paddingVertical: 50,
+        backgroundColor: colors.surface,
+        borderRadius: 12,
         borderWidth: 1,
         borderColor: colors.border,
+        borderStyle: 'dashed',
     },
     emptyEmoji: {
-        fontSize: 28,
+        fontSize: 36,
         marginBottom: 8,
     },
     emptyTitle: {
-        color: colors.textPrimary,
         fontSize: 15,
         fontWeight: '700',
+        color: colors.textPrimary,
     },
     emptySub: {
-        color: colors.textMuted,
         fontSize: 12,
+        color: colors.textMuted,
         marginTop: 4,
     },
     taskCard: {
         backgroundColor: colors.surface,
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 12,
+        borderRadius: 12,
+        padding: 14,
         borderWidth: 1,
         borderColor: colors.border,
+        gap: 10,
     },
     cardTopRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 8,
     },
     taskCodeText: {
-        color: colors.textPrimary,
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: '800',
+        color: colors.textMuted,
         letterSpacing: 0.5,
     },
     prioBadge: {
         paddingHorizontal: 8,
         paddingVertical: 2,
-        borderRadius: 6,
+        borderRadius: 4,
     },
     prioText: {
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: '700',
     },
     projectTag: {
         backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 8,
+        paddingHorizontal: 6,
         paddingVertical: 2,
-        borderRadius: 6,
+        borderRadius: 4,
         borderWidth: 1,
         borderColor: colors.border,
     },
     projectTagText: {
-        color: colors.textSecondary,
         fontSize: 10,
         fontWeight: '700',
+        color: colors.textSecondary,
     },
     taskTitle: {
-        color: colors.textPrimary,
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '700',
-        marginBottom: 4,
+        color: colors.textPrimary,
     },
     taskDesc: {
-        color: colors.textSecondary,
         fontSize: 12,
+        color: colors.textSecondary,
         lineHeight: 16,
-        marginBottom: 8,
     },
     blockedAlertBox: {
         backgroundColor: '#fef2f2',
-        padding: 8,
         borderRadius: 6,
+        padding: 8,
         borderWidth: 1,
         borderColor: '#fca5a5',
-        marginBottom: 8,
     },
     blockedAlertText: {
         color: '#991b1b',
@@ -1137,72 +1601,89 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     subtaskProgressContainer: {
-        backgroundColor: colors.surfaceSubtle,
-        padding: 10,
-        borderRadius: 8,
-        marginBottom: 10,
-        borderWidth: 1,
-        borderColor: colors.borderSubtle,
+        gap: 4,
     },
     subtaskProgressHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        marginBottom: 4,
     },
     subtaskProgressLabel: {
-        color: colors.textSecondary,
         fontSize: 11,
+        color: colors.textMuted,
         fontWeight: '600',
     },
     subtaskProgressPercent: {
-        color: colors.textPrimary,
         fontSize: 11,
+        color: colors.textSecondary,
         fontWeight: '700',
     },
     progressBarTrack: {
-        height: 4,
-        backgroundColor: colors.border,
-        borderRadius: 2,
+        height: 5,
+        backgroundColor: colors.borderSubtle,
+        borderRadius: 3,
         overflow: 'hidden',
     },
     progressBarFill: {
         height: '100%',
         backgroundColor: colors.primary,
+        borderRadius: 3,
     },
     cardFooterRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingTop: 10,
+        paddingTop: 4,
         borderTopWidth: 1,
         borderColor: colors.borderSubtle,
-        marginBottom: 8,
     },
-    assigneeBox: {
+    assigneesRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
         flex: 1,
     },
     avatarCircle: {
         width: 24,
         height: 24,
         borderRadius: 12,
+        backgroundColor: '#18181b',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1.5,
+        borderColor: '#ffffff',
+    },
+    avatarMoreCircle: {
+        backgroundColor: colors.surfaceSubtle,
+        borderColor: colors.border,
+    },
+    avatarText: {
+        color: '#ffffff',
+        fontSize: 9,
+        fontWeight: '700',
+    },
+    avatarMoreText: {
+        color: colors.textPrimary,
+        fontSize: 9,
+        fontWeight: '800',
+    },
+    assigneeSummaryText: {
+        color: colors.textPrimary,
+        fontSize: 11,
+        fontWeight: '600',
+        marginLeft: 6,
+        flex: 1,
+    },
+    watchersBadge: {
         backgroundColor: colors.surfaceSubtle,
         borderWidth: 1,
         borderColor: colors.border,
-        alignItems: 'center',
-        justifyContent: 'center',
+        borderRadius: 12,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
     },
-    avatarText: {
-        color: colors.textPrimary,
-        fontSize: 10,
-        fontWeight: '700',
-    },
-    assigneeName: {
-        color: colors.textPrimary,
-        fontSize: 12,
+    watchersBadgeText: {
+        fontSize: 11,
         fontWeight: '600',
+        color: colors.textSecondary,
     },
     dueDateText: {
         color: colors.textMuted,
@@ -1255,7 +1736,7 @@ const styles = StyleSheet.create({
     },
     createModalBox: {
         width: '100%',
-        maxWidth: 440,
+        maxWidth: 460,
         backgroundColor: colors.surface,
         borderRadius: 18,
         padding: 20,
@@ -1338,13 +1819,202 @@ const styles = StyleSheet.create({
         color: '#ffffff',
         fontWeight: '700',
     },
-    readOnlyAssigneeBox: {
+    stepHighlightBox: {
         backgroundColor: colors.surfaceSubtle,
-        padding: 10,
-        borderRadius: 8,
         borderWidth: 1,
         borderColor: colors.border,
+        borderRadius: 12,
+        padding: 12,
+        marginTop: 10,
+    },
+    stepTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
         marginBottom: 4,
+    },
+    stepBadge: {
+        backgroundColor: colors.primary,
+        color: '#ffffff',
+        fontSize: 10,
+        fontWeight: '800',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    stepTitle: {
+        fontSize: 12,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        letterSpacing: 0.5,
+    },
+    stepExplainer: {
+        fontSize: 11,
+        color: colors.textMuted,
+        marginBottom: 8,
+    },
+    quickDateRow: {
+        flexDirection: 'row',
+        gap: 6,
+        marginBottom: 8,
+    },
+    quickDateBtn: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+    },
+    quickDateBtnActive: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
+    },
+    quickDateText: {
+        fontSize: 11,
+        color: colors.textSecondary,
+        fontWeight: '600',
+    },
+    quickDateTextActive: {
+        color: '#ffffff',
+        fontWeight: '700',
+    },
+    loadingRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginTop: 6,
+    },
+    loadingText: {
+        fontSize: 11,
+        color: colors.textMuted,
+    },
+    lockedNotice: {
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fca5a5',
+        borderRadius: 8,
+        padding: 8,
+        marginTop: 4,
+    },
+    lockedNoticeText: {
+        fontSize: 11,
+        color: '#991b1b',
+        fontWeight: '600',
+    },
+    dropdownToggleBtn: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginTop: 4,
+    },
+    dropdownToggleText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textPrimary,
+    },
+    dropdownArrow: {
+        fontSize: 11,
+        color: colors.textSecondary,
+        fontWeight: '700',
+    },
+    dropdownListContainer: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        marginTop: 6,
+        padding: 6,
+    },
+    dropdownSearchInput: {
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        fontSize: 12,
+        color: colors.textPrimary,
+        marginBottom: 6,
+    },
+    dropdownItemRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 7,
+        paddingHorizontal: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f4f4f5',
+    },
+    dropdownItemSelected: {
+        backgroundColor: '#f4f4f5',
+    },
+    dropdownItemDisabled: {
+        opacity: 0.5,
+    },
+    dropdownItemLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        flex: 1,
+    },
+    statusDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+    },
+    statusDotGreen: {
+        backgroundColor: '#16a34a',
+    },
+    statusDotRed: {
+        backgroundColor: '#dc2626',
+    },
+    memberName: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    memberSub: {
+        fontSize: 10,
+        color: colors.textMuted,
+        marginTop: 1,
+    },
+    checkIconText: {
+        fontSize: 14,
+    },
+    selectedTagsContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginTop: 8,
+    },
+    selectedTag: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 16,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        gap: 6,
+    },
+    selectedTagText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: colors.textPrimary,
+    },
+    selectedTagRemove: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#b91c1c',
+        marginLeft: 2,
     },
     row: {
         flexDirection: 'row',
@@ -1418,6 +2088,39 @@ const styles = StyleSheet.create({
         fontSize: 13,
         lineHeight: 18,
         marginBottom: 10,
+    },
+    detailUserPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+    },
+    miniAvatar: {
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        backgroundColor: colors.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    miniAvatarText: {
+        color: '#ffffff',
+        fontSize: 9,
+        fontWeight: '800',
+    },
+    detailUserName: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    detailUserSub: {
+        fontSize: 9,
+        color: colors.textMuted,
     },
     subtaskCheckRow: {
         flexDirection: 'row',

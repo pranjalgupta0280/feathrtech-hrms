@@ -46,9 +46,16 @@ export class TasksController {
     }
 
     @Get('assignees')
-    @ApiOperation({ summary: 'List all active team members available for task assignment' })
-    getAssignees() {
-        return this.tasksService.getAssignees();
+    @ApiOperation({ summary: 'List all active team members available for task assignment with date availability' })
+    @ApiQuery({ name: 'date', required: false, description: 'Target due date to evaluate availability' })
+    getAssignees(@Query('date') date?: string) {
+        return this.tasksService.getAssignees(date);
+    }
+
+    @Get('watchers')
+    @ApiOperation({ summary: 'List all active team members available to be watchers' })
+    getWatchers() {
+        return this.tasksService.getWatchers();
     }
 
     @Post('projects')
@@ -80,13 +87,13 @@ export class TasksController {
     }
 
     @Post()
-    @ApiOperation({ summary: 'Create a new task with inline subtasks & availability warning (FRD 7.5)' })
+    @ApiOperation({ summary: 'Create a new task with multiple assignees, watchers & availability validation' })
     createTask(@CurrentUser() user: User, @Body() dto: CreateTaskDto) {
         return this.tasksService.createTask(user, dto);
     }
 
     @Get(':id')
-    @ApiOperation({ summary: 'Get deep task detail with all subtasks and assignees (SCR-TK-03)' })
+    @ApiOperation({ summary: 'Get deep task detail with all assignees, watchers, subtasks (SCR-TK-03)' })
     getTaskDetail(@Param('id') id: string) {
         return this.tasksService.getTaskDetail(id);
     }
@@ -123,4 +130,3 @@ export class TasksController {
         return this.tasksService.deleteSubtask(id);
     }
 }
-

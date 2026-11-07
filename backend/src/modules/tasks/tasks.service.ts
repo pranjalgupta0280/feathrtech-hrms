@@ -7,7 +7,7 @@ import {
     OnModuleInit,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, Like } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Task } from './entities/task.entity';
 import { Subtask } from './entities/subtask.entity';
 import { Project } from './entities/project.entity';
@@ -69,6 +69,8 @@ export class TasksService implements OnModuleInit {
                     priority: 'High',
                     projectId: hrmsProject?.id || null,
                     assigneeId: firstUser.id,
+                    assignees: [firstUser],
+                    watchers: [],
                     reporterId: firstUser.id,
                     startDate: '2026-11-03',
                     dueDate: '2026-11-10',
@@ -88,6 +90,8 @@ export class TasksService implements OnModuleInit {
                     priority: 'Medium',
                     projectId: hrmsProject?.id || null,
                     assigneeId: firstUser.id,
+                    assignees: [firstUser],
+                    watchers: [],
                     reporterId: firstUser.id,
                     startDate: '2026-11-02',
                     dueDate: '2026-11-06',
@@ -108,6 +112,8 @@ export class TasksService implements OnModuleInit {
                     priority: 'High',
                     projectId: pmsProject?.id || null,
                     assigneeId: firstUser.id,
+                    assignees: [firstUser],
+                    watchers: [],
                     reporterId: firstUser.id,
                     startDate: '2026-11-01',
                     dueDate: '2026-11-04',
@@ -127,6 +133,8 @@ export class TasksService implements OnModuleInit {
                     priority: 'Critical',
                     projectId: hrmsProject?.id || null,
                     assigneeId: firstUser.id,
+                    assignees: [firstUser],
+                    watchers: [],
                     reporterId: firstUser.id,
                     startDate: '2026-10-28',
                     dueDate: '2026-11-02',
@@ -143,12 +151,43 @@ export class TasksService implements OnModuleInit {
         }
     }
 
-    // CREATE TASK WITH AVAILABILITY CONFLICT CHECK & RBAC ASSIGNMENT
+    // CREATE TASK WITH MULTIPLE ASSIGNEES (UP TO 10), WATCHERS (UP TO 10), & DUE DATE AVAILABILITY
     async createTask(currentUser: User, dto: CreateTaskDto) {
-        let assigneeId = dto.assigneeId || currentUser.id;
+        // 1. Mandatory Due Date validation
+        if (!dto.dueDate) {
+            throw new BadRequestException('Due date must be selected before assigning tasks to evaluate team availability.');
+        }
 
-        // RBAC: Check if assigning to someone else
-        if (assigneeId !== currentUser.id) {
+        // 2. Resolve multiple assignees (up to 10)
+        let assigneeIds: string[] = [];
+        if (dto.assigneeIds && dto.assigneeIds.length > 0) {
+            assigneeIds = dto.assigneeIds;
+        } else if (dto.assigneeId) {
+            assigneeIds = [dto.assigneeId];
+        } else {
+            assigneeIds = [currentUser.id];
+        }
+
+        // Deduplicate
+        assigneeIds = Array.from(new Set(assigneeIds));
+
+        if (assigneeIds.length > 10) {
+            throw new BadRequestException('A task can have a maximum of 10 assignees.');
+        }
+
+        // 3. Resolve watchers (up to 10)
+        let watcherIds: string[] = [];
+        if (dto.watcherIds && dto.watcherIds.length > 0) {
+            watcherIds = Array.from(new Set(dto.watcherIds));
+        }
+
+        if (watcherIds.length > 10) {
+            throw new BadRequestException('A task can have a maximum of 10 watchers.');
+        }
+
+        // 4. RBAC: Check if assigning to others
+        const hasOtherAssignees = assigneeIds.some((id) => id !== currentUser.id);
+        if (hasOtherAssignees) {
             const allowedRoles = [
                 UserRole.REPORTING_MANAGER,
                 UserRole.PROJECT_MANAGER,
@@ -163,39 +202,47 @@ export class TasksService implements OnModuleInit {
             }
         }
 
-        // Verify assignee user exists
-        const assigneeUser = await this.userRepo.findOne({ where: { id: assigneeId } });
-        if (!assigneeUser) throw new NotFoundException('Assignee user not found');
+        // 5. Verify all assignees exist
+        const assigneeEntities = await this.userRepo.findBy({ id: In(assigneeIds) });
+        if (assigneeEntities.length !== assigneeIds.length) {
+            throw new NotFoundException('One or more assignee users could not be found.');
+        }
 
-        // Check Availability Warning (FRD Section 7.5)
-        let warning: string | null = null;
-        if (dto.dueDate) {
-            // 1. Check if assignee is on leave on due date
-            const conflictLeave = await this.leaveRepo.findOne({
-                where: {
-                    userId: assigneeId,
-                    status: In(['Approved', 'Pending', 'Pending HR']),
-                },
-            });
-
-            if (conflictLeave) {
-                const leaveStart = new Date(conflictLeave.startDate);
-                const leaveEnd = new Date(conflictLeave.endDate);
-                const due = new Date(dto.dueDate);
-                if (due >= leaveStart && due <= leaveEnd) {
-                    warning = `⚠️ Note: ${assigneeUser.fullName} has an active leave (${conflictLeave.startDate} to ${conflictLeave.endDate}) covering this due date.`;
-                }
-            }
-
-            // 2. Check if due date falls on a company holiday
-            const holiday = await this.holidayRepo.findOne({ where: { date: dto.dueDate } });
-            if (holiday) {
-                const holNote = `⚠️ Note: Due date ${dto.dueDate} falls on company ${holiday.type.toLowerCase()} '${holiday.name}'.`;
-                warning = warning ? `${warning} ${holNote}` : holNote;
+        // 6. Verify all watchers exist
+        let watcherEntities: User[] = [];
+        if (watcherIds.length > 0) {
+            watcherEntities = await this.userRepo.findBy({ id: In(watcherIds) });
+            if (watcherEntities.length !== watcherIds.length) {
+                throw new NotFoundException('One or more watcher users could not be found.');
             }
         }
 
-        // Generate next sequential task code: TK-101, TK-102...
+        // 7. STRICT DUE DATE AVAILABILITY CHECK: Assignees must be free on the chosen due date!
+        const conflictingLeaves = await this.leaveRepo.createQueryBuilder('lr')
+            .leftJoinAndSelect('lr.user', 'user')
+            .leftJoinAndSelect('lr.leaveType', 'leaveType')
+            .where('lr.userId IN (:...assigneeIds)', { assigneeIds })
+            .andWhere('lr.status IN (:...statuses)', { statuses: ['Approved', 'Pending', 'Pending HR'] })
+            .andWhere('lr.startDate <= :dueDate AND lr.endDate >= :dueDate', { dueDate: dto.dueDate })
+            .getMany();
+
+        if (conflictingLeaves.length > 0) {
+            const conflictDetails = conflictingLeaves.map(
+                (l) => `${l.user?.fullName || 'User'} (${l.leaveType?.name || 'Leave'}: ${l.startDate} to ${l.endDate})`
+            ).join(', ');
+            throw new BadRequestException(
+                `Assignee(s) must be free on the due date (${dto.dueDate}). The following assignee(s) have active leaves: ${conflictDetails}`,
+            );
+        }
+
+        // Company Holiday notification
+        let warning: string | null = null;
+        const holiday = await this.holidayRepo.findOne({ where: { date: dto.dueDate } });
+        if (holiday) {
+            warning = `⚠️ Note: Due date ${dto.dueDate} falls on company ${holiday.type?.toLowerCase() || 'holiday'} '${holiday.name}'.`;
+        }
+
+        // 8. Generate next sequential task code: TK-101, TK-102...
         const lastTask = await this.taskRepo.find({
             order: { createdAt: 'DESC' },
             take: 1,
@@ -208,6 +255,8 @@ export class TasksService implements OnModuleInit {
         }
         const taskCode = `TK-${nextNum}`;
 
+        const primaryAssigneeId = assigneeIds[0] || currentUser.id;
+
         const task = this.taskRepo.create({
             taskCode,
             title: dto.title.trim(),
@@ -215,25 +264,27 @@ export class TasksService implements OnModuleInit {
             status: 'To Do',
             priority: dto.priority || 'Medium',
             projectId: dto.projectId || null,
-            assigneeId,
+            assigneeId: primaryAssigneeId,
+            assignees: assigneeEntities,
+            watchers: watcherEntities,
             reporterId: currentUser.id,
             startDate: dto.startDate || null,
-            dueDate: dto.dueDate || null,
+            dueDate: dto.dueDate,
             estimatedHours: dto.estimatedHours || null,
             loggedHours: 0,
         });
 
         const savedTask = await this.taskRepo.save(task);
 
-        // Add inline subtasks if provided
+        // 9. Add inline subtasks if provided
         if (dto.subtasks && dto.subtasks.length > 0) {
             const subtaskEntities = dto.subtasks.map((st) =>
                 this.subtaskRepo.create({
                     taskId: savedTask.id,
                     title: st.title.trim(),
                     isCompleted: false,
-                    assigneeId: st.assigneeId || assigneeId,
-                    dueDate: st.dueDate || dto.dueDate || null,
+                    assigneeId: st.assigneeId || primaryAssigneeId,
+                    dueDate: st.dueDate || dto.dueDate,
                 }),
             );
             await this.subtaskRepo.save(subtaskEntities);
@@ -248,7 +299,7 @@ export class TasksService implements OnModuleInit {
         };
     }
 
-    // GET TASKS WITH SUBTASK PROGRESS AGGREGATION
+    // GET TASKS WITH ASSIGNEES, WATCHERS & SUBTASK PROGRESS
     async getTasks(
         currentUser: User,
         filters: { projectId?: string; status?: string; assigneeId?: string; priority?: string; search?: string },
@@ -256,6 +307,8 @@ export class TasksService implements OnModuleInit {
         const query = this.taskRepo.createQueryBuilder('task')
             .leftJoinAndSelect('task.project', 'project')
             .leftJoinAndSelect('task.assignee', 'assignee')
+            .leftJoinAndSelect('task.assignees', 'assignees')
+            .leftJoinAndSelect('task.watchers', 'watchers')
             .leftJoinAndSelect('task.reporter', 'reporter')
             .leftJoinAndSelect('task.subtasks', 'subtask')
             .orderBy('task.createdAt', 'DESC');
@@ -267,7 +320,9 @@ export class TasksService implements OnModuleInit {
             query.andWhere('task.status = :status', { status: filters.status });
         }
         if (filters.assigneeId) {
-            query.andWhere('task.assigneeId = :assigneeId', { assigneeId: filters.assigneeId });
+            query.andWhere('(task.assigneeId = :assigneeId OR assignees.id = :assigneeId)', {
+                assigneeId: filters.assigneeId,
+            });
         }
         if (filters.priority) {
             query.andWhere('task.priority = :priority', { priority: filters.priority });
@@ -329,7 +384,15 @@ export class TasksService implements OnModuleInit {
     async getTaskDetail(taskId: string) {
         const task = await this.taskRepo.findOne({
             where: { id: taskId },
-            relations: ['project', 'assignee', 'reporter', 'subtasks', 'subtasks.assignee'],
+            relations: [
+                'project',
+                'assignee',
+                'assignees',
+                'watchers',
+                'reporter',
+                'subtasks',
+                'subtasks.assignee',
+            ],
         });
 
         if (!task) throw new NotFoundException('Task not found');
@@ -434,8 +497,50 @@ export class TasksService implements OnModuleInit {
         return this.projectRepo.find({ order: { name: 'ASC' } });
     }
 
-    // GET ASSIGNEES (TEAM MEMBERS FOR TASK ASSIGNMENT)
-    async getAssignees() {
+    // GET ASSIGNEES (TEAM MEMBERS WITH AVAILABILITY ON A TARGET DUE DATE)
+    async getAssignees(date?: string) {
+        const users = await this.userRepo.find({
+            where: { isActive: true },
+            select: ['id', 'fullName', 'designation', 'department', 'role', 'email'],
+            order: { fullName: 'ASC' },
+        });
+
+        if (!date) {
+            return users.map((u) => ({
+                ...u,
+                isFree: true,
+                leaveInfo: null,
+            }));
+        }
+
+        const leaves = await this.leaveRepo.createQueryBuilder('lr')
+            .leftJoinAndSelect('lr.leaveType', 'leaveType')
+            .where('lr.status IN (:...statuses)', { statuses: ['Approved', 'Pending', 'Pending HR'] })
+            .andWhere('lr.startDate <= :date AND lr.endDate >= :date', { date })
+            .getMany();
+
+        const leaveMap = new Map<string, any>();
+        for (const l of leaves) {
+            leaveMap.set(l.userId, {
+                type: l.leaveType?.name || 'Leave',
+                startDate: l.startDate,
+                endDate: l.endDate,
+                status: l.status,
+            });
+        }
+
+        return users.map((u) => {
+            const leaveInfo = leaveMap.get(u.id) || null;
+            return {
+                ...u,
+                isFree: !leaveInfo,
+                leaveInfo,
+            };
+        });
+    }
+
+    // GET WATCHERS (ACTIVE TEAM MEMBERS)
+    async getWatchers() {
         return this.userRepo.find({
             where: { isActive: true },
             select: ['id', 'fullName', 'designation', 'department', 'role', 'email'],
@@ -456,4 +561,3 @@ export class TasksService implements OnModuleInit {
         return this.projectRepo.save(proj);
     }
 }
-
