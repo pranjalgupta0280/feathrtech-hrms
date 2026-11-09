@@ -19,6 +19,7 @@ import PortfolioScreen from './src/screens/PortfolioScreen';
 import ProjectDetailScreen from './src/screens/ProjectDetailScreen';
 import EditLeaveTypeScreen from './src/screens/EditLeaveTypeScreen';
 import ManageCalendarEventsScreen from './src/screens/ManageCalendarEventsScreen';
+import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -96,6 +97,11 @@ export default function App() {
                 <Stack.Screen
                     name="ManageCalendarEvents"
                     component={ManageCalendarEventsScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="NotificationCenter"
+                    component={NotificationCenterScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>

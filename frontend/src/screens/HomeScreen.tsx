@@ -55,6 +55,7 @@ export default function HomeScreen({
     const [tasksDueToday, setTasksDueToday] = useState<number>(2);
     const [tasksOverdue, setTasksOverdue] = useState<number>(1);
     const [approvalsCount, setApprovalsCount] = useState<number>(3);
+    const [unreadNotificationCount, setUnreadNotificationCount] = useState<number>(3);
 
     // Attendance state
     const [isCheckedIn, setIsCheckedIn] = useState<boolean>(true);
@@ -123,11 +124,16 @@ export default function HomeScreen({
         try {
             setLoading(true);
             // 1. Fetch leave balances & requests
-            const [balRes, reqRes, tasksRes] = await Promise.all([
+            const [balRes, reqRes, tasksRes, notifRes] = await Promise.all([
                 apiClient.get('/leaves/balances').catch(() => ({ data: [] })),
                 apiClient.get('/leaves/requests').catch(() => ({ data: [] })),
                 apiClient.get('/tasks').catch(() => ({ data: [] })),
+                apiClient.get('/notifications/unread-count').catch(() => ({ data: { unreadCount: 3 } })),
             ]);
+
+            if (typeof notifRes.data?.unreadCount === 'number') {
+                setUnreadNotificationCount(notifRes.data.unreadCount);
+            }
 
             // Compute total available leaves
             if (Array.isArray(balRes.data) && balRes.data.length > 0) {
@@ -275,17 +281,24 @@ export default function HomeScreen({
                         style={styles.bellButton}
                         activeOpacity={0.8}
                         onPress={() => {
-                            if (onTabSelect) onTabSelect('Leave');
-                            else if (navigation) navigation.navigate('LeaveDetail');
+                            if (navigation) {
+                                navigation.navigate('NotificationCenter', {
+                                    onUnreadChange: (newCount: number) => setUnreadNotificationCount(newCount),
+                                });
+                            }
                         }}
                     >
                         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                             <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                             <Path d="M13.73 21a2 2 0 0 1-3.46 0" />
                         </Svg>
-                        <View style={styles.bellBadge}>
-                            <Text style={styles.bellBadgeText}>3</Text>
-                        </View>
+                        {unreadNotificationCount > 0 && (
+                            <View style={styles.bellBadge}>
+                                <Text style={styles.bellBadgeText}>
+                                    {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                                </Text>
+                            </View>
+                        )}
                     </TouchableOpacity>
                 </View>
 

@@ -12,6 +12,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CompOffRequest } from './entities/comp-off-request.entity';
 import { LeaveLedger } from './entities/leave-ledger.entity';
 import { UserRole } from '../../common/constants/roles.enum';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class LeaveService implements OnModuleInit {
@@ -20,6 +21,7 @@ export class LeaveService implements OnModuleInit {
         @InjectRepository(LeaveBalance) private leaveBalanceRepo: Repository<LeaveBalance>,
         @InjectRepository(LeaveRequest) private leaveRequestRepo: Repository<LeaveRequest>,
         @InjectRepository(User) private userRepo: Repository<User>,
+        private readonly notificationsService: NotificationsService,
     ) { }
 
     async onModuleInit() {
@@ -154,6 +156,33 @@ export class LeaveService implements OnModuleInit {
         });
 
         const savedRequest = await this.leaveRequestRepo.save(leaveRequest);
+
+        // Targeted Notification (Table 14)
+        if (leaveRequest.approverId) {
+            this.notificationsService.createNotification({
+                userId: leaveRequest.approverId,
+                actorId: userId,
+                type: 'NEW_LEAVE_REQUEST',
+                title: 'New Leave Request: ' + user.fullName,
+                body: leaveType.name + ' (' + dto.totalDays + 'd) submitted for your review.',
+                targetScreen: 'LeaveDetail',
+                targetParams: { leaveId: savedRequest.id, mode: 'review' },
+            }).catch(() => {});
+        } else if (isManager) {
+            this.userRepo.find({ where: { role: UserRole.HR_ADMIN, isActive: true } }).then((hrs) => {
+                for (const hr of hrs) {
+                    this.notificationsService.createNotification({
+                        userId: hr.id,
+                        actorId: userId,
+                        type: 'NEW_LEAVE_REQUEST',
+                        title: 'Manager Leave Request: ' + user.fullName,
+                        body: leaveType.name + ' (' + dto.totalDays + 'd) submitted for HR review.',
+                        targetScreen: 'AdminDashboard',
+                        targetParams: { tab: 'approvals' },
+                    }).catch(() => {});
+                }
+            }).catch(() => {});
+        }
 
         // ONLY increment pending balance if it is NOT an unpaid request
         if (!isUnpaid) {
@@ -410,6 +439,16 @@ export class LeaveService implements OnModuleInit {
                 );
             }
         }
+
+        this.notificationsService.createNotification({
+            userId: req.userId,
+            actorId: hrId,
+            type: 'LEAVE_DECIDED',
+            title: 'Leave ' + action + ' by HR',
+            body: 'Your leave request for ' + req.startDate + ' was ' + action.toLowerCase() + ' by HR Admin.',
+            targetScreen: 'LeaveDetail',
+            targetParams: { leaveId: req.id },
+        }).catch(() => {});
 
         return {
             message: `Leave request ${action.toLowerCase()} by HR successfully`,

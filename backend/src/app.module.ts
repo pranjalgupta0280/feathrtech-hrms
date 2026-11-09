@@ -14,6 +14,7 @@ import { TasksModule } from './modules/tasks/tasks.module';
 import { TimesheetModule } from './modules/timesheet/timesheet.module';
 import { TeamMonitoringModule } from './modules/team-monitoring/team-monitoring.module';
 import { ProjectsModule } from './modules/projects/projects.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
     imports: [
@@ -42,6 +43,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
         TimesheetModule,
         TeamMonitoringModule,
         ProjectsModule,
+        NotificationsModule,
     ],
     controllers: [HealthController],
 })

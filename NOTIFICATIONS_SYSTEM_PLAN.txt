@@ -1,0 +1,172 @@
+================================================================================
+          FEATHRTECH PMS - NOTIFICATIONS SYSTEM PLAN & ARCHITECTURE
+              Based on FRD Section 10 (Table 14: Push Notifications)
+================================================================================
+
+1. CORE OBJECTIVES & SCOPING RULES
+--------------------------------------------------------------------------------
+1. Targeted Delivery (Strict Recipient Scoping):
+   - Notifications must ONLY be sent to the recipient defined by Table 14.
+   - Example 1: When an employee submits a leave request, ONLY their designated
+     Approver (Reporting Manager) receives "New leave request". Regular employees
+     and HR Admins do NOT receive it at this stage.
+   - Example 2: When an approval escalates after 48h or reaches 2nd-level signoff,
+     ONLY HR Admin receives the escalated review notification. The applicant and
+     first-level approver do NOT receive this admin action.
+   - Example 3: When a leave is decided, ONLY the applicant employee receives
+     "Leave decided".
+   - Example 4: When a task is assigned, ONLY the assignee receives "Task assigned".
+
+2. Bell Icon & Badge:
+   - Displays live unread count badge on the Bell Icon in HomeScreen (and app headers).
+   - Tapping the Bell opens the Notification Center.
+
+3. Card State & Read Tracking:
+   - Each notification card shows: Type icon, title, description, timestamp, unread dot.
+   - Unread cards have a distinct highlight (subtle tint + blue unread dot).
+   - When a card is pressed / viewed:
+     * Unread highlight disappears instantly.
+     * Card remains in the list (history preserved).
+     * Bell icon unread badge decrements immediately.
+     * User is redirected to the corresponding screen with target entity context.
+
+
+2. NOTIFICATION ROUTING & TARGET REDIRECTION MATRIX (Table 14)
+--------------------------------------------------------------------------------
+Event / Trigger               Recipient Account          Target App Screen & Params
+--------------------------------------------------------------------------------
+1.  New leave request         Approver (RM)              LeaveDetail { leaveId, mode: 'review' }
+2.  Approval reminder         Approver (RM)              LeaveDetail { leaveId, mode: 'review' }
+3.  Approval escalated        Next Approver / HR Admin   LeaveDetail { leaveId, mode: 'review' }
+4.  Leave decided             Applicant Employee         LeaveDetail { leaveId, mode: 'view' }
+5.  Cancellation decided      Applicant Employee         LeaveDetail { leaveId }
+6.  Comp-off decided          Applicant Employee         LeaveDetail { leaveId }
+7.  Comp-off expiring (7d)    Applicant Employee         LeaveScreen
+8.  Leave lapsing (60/15d)    Employee                   LeaveScreen
+9.  Balance adjusted          Employee                   LeaveScreen / Ledger
+10. Unapproved absence        Employee & Manager         LeaveScreen (Apply Leave)
+11. Holidays published        Employees at location      CompanyCalendar
+12. Upcoming holiday (2d)     Employees at location      CompanyCalendar
+13. Birthday / Anniversary    Colleagues & Employee      HomeScreen (Celebrations)
+14. Event published/reminder  Event audience             CompanyCalendar
+15. Task assigned             Assignee                   TaskDetail { taskId }
+16. Task @mentioned           Mentioned user             TaskDetail { taskId }
+17. Task due / overdue        Assignee (and Reporter)    TaskDetail { taskId }
+18. Task marked Blocked       Reporter, Manager & PM     TaskDetail { taskId }
+19. Review requested          Reporter / Reviewer        TaskDetail { taskId }
+20. Time log reminder         Employee                   Timesheet
+21. Milestone due / missed    PM & Milestone Owner       ProjectDetail { projectId, tab: 'timeline' }
+22. Project health changed    PM & Management            ProjectDetail { projectId, tab: 'overview' }
+23. Status update due         PM                         ProjectDetail { projectId, tab: 'updates' }
+24. Weekly team summary (Mon) Managers & PMs             TeamMonitoring
+25. Admin job finished        Triggering Admin           AdminDashboard
+--------------------------------------------------------------------------------
+
+
+3. SYSTEM ARCHITECTURE & DATA FLOW
+--------------------------------------------------------------------------------
+
++------------------------------------------------------------------------------+
+|                          BACKEND TRIGGER SYSTEM                              |
+|   (LeaveService, TaskService, ApprovalsService, TeamMonitoringService)       |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                          NOTIFICATIONS SERVICE                               |
+|                                                                              |
+|   notifyUser(recipientUserId, {                                              |
+|       type: 'NEW_LEAVE_REQUEST',                                             |
+|       title: 'New leave request from Rohan Verma',                           |
+|       body: 'Earned Leave (3 days) awaiting your approval',                  |
+|       targetScreen: 'LeaveDetail',                                           |
+|       targetParams: { leaveId: '...' }                                       |
+|   })                                                                         |
+|                                                                              |
+|   * Enforces recipient matching: userId MUST equal recipient's UUID.         |
+|   * No broadcast to unintended roles.                                        |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                     DATABASE TABLE: `notifications`                          |
+|                                                                              |
+|   id           UUID PRIMARY KEY                                              |
+|   user_id      UUID NOT NULL (Recipient user foreign key)                    |
+|   actor_id     UUID NULL     (Who triggered the event)                       |
+|   type         VARCHAR(64)   (Table 14 notification type)                    |
+|   title        VARCHAR(180)                                                  |
+|   body         TEXT                                                          |
+|   target_screen VARCHAR(64)  (Destination route name)                        |
+|   target_params JSONB / TEXT (ID payloads for deep linking)                  |
+|   is_read      BOOLEAN DEFAULT FALSE                                         |
+|   read_at      TIMESTAMP NULL                                                |
+|   created_at   TIMESTAMP DEFAULT NOW()                                       |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                             REST API LAYER                                   |
+|                                                                              |
+|  GET   /api/v1/notifications              -> Fetch user's notification list  |
+|  GET   /api/v1/notifications/unread-count -> Real-time unread badge count    |
+|  PATCH /api/v1/notifications/:id/read     -> Mark single item as read        |
+|  PATCH /api/v1/notifications/read-all     -> Mark all as read                |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                         FRONTEND NOTIFICATION CENTER                         |
++------------------------------------------------------------------------------+
+|                                                                              |
+|  1. Top Bar:                                                                 |
+|     - Bell Icon with Badge Count [3]                                         |
+|     - Tapping Bell opens `NotificationCenterScreen`                          |
+|                                                                              |
+|  2. Card Rendering:                                                          |
+|     - Unread: Subtle light-blue tint, bold text, blue indicator dot          |
+|     - Read: Normal neutral surface, regular text                             |
+|                                                                              |
+|  3. Interaction (Pressing a Card):                                            |
+|     [ Card Pressed ]                                                         |
+|            |                                                                 |
+|            +---> 1. Update State: isRead = true (Highlight removed)          |
+|            +---> 2. Decrement Bell Badge count (-1)                          |
+|            +---> 3. Keep card in the list (Does NOT delete card)             |
+|            +---> 4. Call PATCH /api/v1/notifications/:id/read in background  |
+|            +---> 5. navigation.navigate(targetScreen, targetParams)          |
+|                     (Redirects to exact screen with entity context)          |
++------------------------------------------------------------------------------+
+
+
+4. IMPLEMENTATION MODULES
+--------------------------------------------------------------------------------
+Phase 1: Backend Architecture
+  - Entity: `backend/src/modules/notifications/entities/notification.entity.ts`
+  - Service: `backend/src/modules/notifications/notifications.service.ts`
+  - Controller: `backend/src/modules/notifications/notifications.controller.ts`
+  - Module: `backend/src/modules/notifications/notifications.module.ts`
+  - Integration: Call `notificationsService.send(...)` in:
+    * Leave creation -> Approver
+    * Leave decision -> Applicant
+    * Task creation/reassignment -> Assignee
+    * Task blocked -> Reporter & Manager
+    * Escalated approval -> HR Admin only
+
+Phase 2: Frontend Notification Center
+  - Screen: `frontend/src/screens/NotificationCenterScreen.tsx`
+  - Dynamic Bell in `HomeScreen.tsx` (and `App.tsx` navigation header)
+  - Deep Link routing router in `NotificationCenterScreen` to redirect to:
+    * `LeaveDetail`
+    * `TaskDetail`
+    * `Timesheet`
+    * `TeamMonitoring`
+    * `ProjectDetail`
+    * `CompanyCalendar`
+    * `AdminDashboard`
+
+Phase 3: Verification
+  - Switch personas (Employee, Approver, HR Admin) to verify notification isolation.
+  - Test tap-to-read highlight removal, bell count decrement, and deep-link redirect.
+================================================================================
+
