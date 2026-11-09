@@ -63,14 +63,6 @@ export default function CompanyCalendarScreen({ navigation }: { navigation?: any
     // Filter chip state (SCR-CA-01)
     const [activeFilter, setActiveFilter] = useState<FilterType>('all');
 
-    // Admin Add Off Modal state
-    const [addOffModalVisible, setAddOffModalVisible] = useState(false);
-    const [newOffTitle, setNewOffTitle] = useState('');
-    const [newOffType, setNewOffType] = useState<'Holiday' | 'Optional Holiday' | 'Event'>('Holiday');
-    const [newOffDate, setNewOffDate] = useState(selectedDateStr);
-    const [newOffDesc, setNewOffDesc] = useState('');
-    const [submittingOff, setSubmittingOff] = useState(false);
-
     // Fetch company offs, holidays, and celebrations
     const fetchCompanyCalendar = useCallback(async (year: number, month: number) => {
         try {
@@ -105,10 +97,6 @@ export default function CompanyCalendarScreen({ navigation }: { navigation?: any
         });
         fetchCompanyCalendar(currentYear, currentMonth);
     }, [currentYear, currentMonth, fetchCompanyCalendar]);
-
-    useEffect(() => {
-        setNewOffDate(selectedDateStr);
-    }, [selectedDateStr]);
 
     const isAdmin = ['HR Admin', 'Super Admin'].includes(userRole);
 
@@ -182,38 +170,6 @@ export default function CompanyCalendarScreen({ navigation }: { navigation?: any
         setCurrentYear(y);
         setCurrentMonth(m);
         setSelectedDateStr(`${y}-${String(m + 1).padStart(2, '0')}-${d}`);
-    };
-
-    // Admin-Only: Declare Company Off with Title
-    const handleCreateOff = async () => {
-        if (!newOffTitle.trim()) {
-            Alert.alert('Required', 'Please enter a title for the off / holiday');
-            return;
-        }
-        if (!newOffDate) {
-            Alert.alert('Required', 'Please enter a valid date (YYYY-MM-DD)');
-            return;
-        }
-
-        try {
-            setSubmittingOff(true);
-            const res = await apiClient.post('/calendar/holidays', {
-                name: newOffTitle.trim(),
-                date: newOffDate,
-                type: newOffType,
-                description: newOffDesc.trim() || undefined,
-            });
-
-            Alert.alert('Success', res.data?.message || 'Company off declared successfully');
-            setAddOffModalVisible(false);
-            setNewOffTitle('');
-            setNewOffDesc('');
-            fetchCompanyCalendar(currentYear, currentMonth);
-        } catch (err: any) {
-            Alert.alert('Error', err.response?.data?.message || 'Failed to declare company off');
-        } finally {
-            setSubmittingOff(false);
-        }
     };
 
     // Admin-Only: Delete Off
@@ -297,16 +253,6 @@ export default function CompanyCalendarScreen({ navigation }: { navigation?: any
                 </View>
 
                 <View style={styles.headerRight}>
-                    {isAdmin && (
-                        <TouchableOpacity
-                            style={styles.addOffBtn}
-                            onPress={() => setAddOffModalVisible(true)}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={styles.addOffBtnText}>+ Add Off</Text>
-                        </TouchableOpacity>
-                    )}
-
                     <TouchableOpacity style={styles.todayBtn} onPress={handleToday} activeOpacity={0.7}>
                         <Text style={styles.todayBtnText}>Today</Text>
                     </TouchableOpacity>
@@ -532,106 +478,6 @@ export default function CompanyCalendarScreen({ navigation }: { navigation?: any
                     )}
                 </View>
             </ScrollView>
-
-            {/* ADMIN ONLY: DECLARE OFF / HOLIDAY MODAL */}
-            <Modal
-                visible={addOffModalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setAddOffModalVisible(false)}
-            >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalBox}>
-                        <Text style={styles.modalHeader}>Declare Company Off</Text>
-                        <Text style={styles.modalSub}>Administrative off declaration with custom title</Text>
-
-                        {/* Title input */}
-                        <Text style={styles.inputLabel}>OFF / HOLIDAY TITLE *</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="e.g. Diwali Holiday, Founders Day Off"
-                            placeholderTextColor="#a1a1aa"
-                            value={newOffTitle}
-                            onChangeText={setNewOffTitle}
-                        />
-
-                        {/* Type chips */}
-                        <Text style={styles.inputLabel}>TYPE</Text>
-                        <View style={styles.typeRow}>
-                            <TouchableOpacity
-                                style={[styles.typeChip, newOffType === 'Holiday' && styles.typeChipActive]}
-                                onPress={() => setNewOffType('Holiday')}
-                            >
-                                <Text style={[styles.typeChipText, newOffType === 'Holiday' && styles.typeChipTextActive]}>
-                                    Holiday
-                                </Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[styles.typeChip, newOffType === 'Optional Holiday' && styles.typeChipActive]}
-                                onPress={() => setNewOffType('Optional Holiday')}
-                            >
-                                <Text style={[styles.typeChipText, newOffType === 'Optional Holiday' && styles.typeChipTextActive]}>
-                                    Optional
-                                </Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[styles.typeChip, newOffType === 'Event' && styles.typeChipActive]}
-                                onPress={() => setNewOffType('Event')}
-                            >
-                                <Text style={[styles.typeChipText, newOffType === 'Event' && styles.typeChipTextActive]}>
-                                    Event
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        {/* Date input */}
-                        <Text style={styles.inputLabel}>DATE (YYYY-MM-DD) *</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="2026-11-04"
-                            placeholderTextColor="#a1a1aa"
-                            value={newOffDate}
-                            onChangeText={setNewOffDate}
-                        />
-
-                        {/* Description */}
-                        <Text style={styles.inputLabel}>DESCRIPTION / NOTE</Text>
-                        <TextInput
-                            style={[styles.modalInput, { height: 60 }]}
-                            placeholder="Optional notes or details for employees"
-                            placeholderTextColor="#a1a1aa"
-                            value={newOffDesc}
-                            onChangeText={setNewOffDesc}
-                            multiline
-                        />
-
-                        {/* Modal Action Buttons */}
-                        <View style={styles.modalActions}>
-                            <TouchableOpacity
-                                style={styles.modalCancelBtn}
-                                onPress={() => setAddOffModalVisible(false)}
-                                disabled={submittingOff}
-                            >
-                                <Text style={styles.modalCancelText}>Cancel</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.modalSaveBtn}
-                                onPress={handleCreateOff}
-                                disabled={submittingOff}
-                            >
-                                {submittingOff ? (
-                                    <ActivityIndicator color="#ffffff" size="small" />
-                                ) : (
-                                    <Text style={styles.modalSaveText}>Declare Off</Text>
-                                )}
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                </View>
-            </Modal>
         </SafeAreaView>
     );
 }

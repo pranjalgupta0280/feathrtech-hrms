@@ -24,6 +24,8 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
         user?.role
     );
 
+    const isSuperOrHrAdmin = ['HR Admin', 'Super Admin'].includes(user?.role);
+
     const handleLogout = () => {
         Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
             { text: 'Cancel', style: 'cancel' },
@@ -119,18 +121,35 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             <Text style={styles.itemChevron}>›</Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity
-                            style={[styles.itemRow, styles.itemRowBorder]}
-                            onPress={() => navigation?.navigate('EditLeaveType', { leaveTypeId: 'EL' })}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={styles.itemEmoji}>⚙️</Text>
-                            <View style={styles.itemTextCol}>
-                                <Text style={styles.itemTitle}>Leave Types & Policy Rules (SCR-AD-02)</Text>
-                                <Text style={styles.itemSub}>Edit quotas, accrual, carry-forward & workflow</Text>
-                            </View>
-                            <Text style={styles.itemChevron}>›</Text>
-                        </TouchableOpacity>
+                        {isSuperOrHrAdmin && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('EditLeaveType', { leaveTypeId: 'EL' })}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.itemEmoji}>⚙️</Text>
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Leave Types & Policy Rules (SCR-AD-02)</Text>
+                                    <Text style={styles.itemSub}>Edit quotas, accrual, carry-forward & workflow</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {isSuperOrHrAdmin && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('ManageCalendarEvents')}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.itemEmoji}>🎉</Text>
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Manage Offs & Celebrations</Text>
+                                    <Text style={styles.itemSub}>Declare company offs, holidays, birthdays & celebrations</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                 )}
 

@@ -552,6 +552,16 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                                 <Text style={styles.toolTitle}>Edit Leave Type</Text>
                                 <Text style={styles.toolSub}>Configure rules, accruals & quotas</Text>
                             </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.toolTile}
+                                onPress={() => navigation.navigate('ManageCalendarEvents')}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.toolIcon}>🎉</Text>
+                                <Text style={styles.toolTitle}>Offs & Celebrations</Text>
+                                <Text style={styles.toolSub}>Declare holidays, offs & birthdays</Text>
+                            </TouchableOpacity>
                         </View>
                     </View>
                 )}
