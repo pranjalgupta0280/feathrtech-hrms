@@ -11,6 +11,8 @@ import { LeaveModule } from './modules/leave/leave.module';
 import { ApprovalsModule } from './modules/approvals/approval.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { TasksModule } from './modules/tasks/tasks.module';
+import { TimesheetModule } from './modules/timesheet/timesheet.module';
+import { TeamMonitoringModule } from './modules/team-monitoring/team-monitoring.module';
 
 @Module({
     imports: [
@@ -36,6 +38,8 @@ import { TasksModule } from './modules/tasks/tasks.module';
         ApprovalsModule,
         CalendarModule,
         TasksModule,
+        TimesheetModule,
+        TeamMonitoringModule,
     ],
     controllers: [HealthController],
 })

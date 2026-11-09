@@ -92,8 +92,39 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             </View>
                             <Text style={styles.itemChevron}>›</Text>
                         </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.itemRow, styles.itemRowBorder]}
+                            onPress={() => navigation?.navigate('TeamMonitoring')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.itemEmoji}>📊</Text>
+                            <View style={styles.itemTextCol}>
+                                <Text style={styles.itemTitle}>Team Monitoring (SCR-TK-07)</Text>
+                                <Text style={styles.itemSub}>Workload %, Utilisation %, Overdue & Capacity</Text>
+                            </View>
+                            <Text style={styles.itemChevron}>›</Text>
+                        </TouchableOpacity>
                     </View>
                 )}
+
+                {/* Time & Timesheet (SCR-TK-06) */}
+                <View style={styles.sectionCard}>
+                    <Text style={styles.sectionHeading}>TIME & WORKLOAD</Text>
+
+                    <TouchableOpacity
+                        style={styles.itemRow}
+                        onPress={() => navigation?.navigate('Timesheet')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.itemEmoji}>⏱️</Text>
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Timesheet & Time Logging</Text>
+                            <Text style={styles.itemSub}>Weekly logged hours, attended hours & log task time</Text>
+                        </View>
+                        <Text style={styles.itemChevron}>›</Text>
+                    </TouchableOpacity>
+                </View>
 
                 {/* General Features */}
                 <View style={styles.sectionCard}>

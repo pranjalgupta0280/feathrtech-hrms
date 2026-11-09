@@ -18,6 +18,9 @@ export class Project {
     @Column({ length: 32, default: 'Active' }) // 'Active', 'Completed', 'On Hold'
     status: string;
 
+    @Column({ name: 'requires_estimate', default: true })
+    requiresEstimate: boolean;
+
     @Column({ name: 'pm_id', type: 'uuid', nullable: true })
     pmId: string | null;
 

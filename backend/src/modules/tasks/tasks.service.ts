@@ -159,6 +159,16 @@ export class TasksService implements OnModuleInit {
             throw new BadRequestException('Due date must be selected before assigning tasks to evaluate team availability.');
         }
 
+        // Project-level estimate requirement validation
+        if (dto.projectId) {
+            const project = await this.projectRepo.findOne({ where: { id: dto.projectId } });
+            if (project && project.requiresEstimate && (!dto.estimatedHours || dto.estimatedHours <= 0)) {
+                throw new BadRequestException(
+                    `Estimated hours is mandatory for project tasks (${project.name}). Standalone tasks can leave estimate optional.`
+                );
+            }
+        }
+
         // 2. Resolve multiple assignees (up to 10)
         let assigneeIds: string[] = [];
         if (dto.assigneeIds && dto.assigneeIds.length > 0) {

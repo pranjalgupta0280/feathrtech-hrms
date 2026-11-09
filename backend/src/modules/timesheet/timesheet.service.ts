@@ -1,0 +1,515 @@
+// backend/src/modules/timesheet/timesheet.service.ts
+import { Injectable, OnModuleInit, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, Between, In } from 'typeorm';
+import { TimeLog } from './entities/time-log.entity';
+import { AttendanceRecord } from './entities/attendance-record.entity';
+import { User } from '../auth-rbac/entities/user.entity';
+import { Task } from '../tasks/entities/task.entity';
+import { LogTimeDto } from './dto/log-time.dto';
+import { Holiday } from '../calendar/entities/holiday.entity';
+import { LeaveRequest } from '../leave/entities/leave-request.entity';
+
+@Injectable()
+export class TimesheetService implements OnModuleInit {
+    constructor(
+        @InjectRepository(TimeLog)
+        private readonly timeLogRepo: Repository<TimeLog>,
+        @InjectRepository(AttendanceRecord)
+        private readonly attendanceRepo: Repository<AttendanceRecord>,
+        @InjectRepository(User)
+        private readonly userRepo: Repository<User>,
+        @InjectRepository(Task)
+        private readonly taskRepo: Repository<Task>,
+        @InjectRepository(Holiday)
+        private readonly holidayRepo: Repository<Holiday>,
+        @InjectRepository(LeaveRequest)
+        private readonly leaveRepo: Repository<LeaveRequest>,
+    ) { }
+
+    async onModuleInit() {
+        await this.seedSampleTimesheetData();
+    }
+
+    /**
+     * Seeds initial mock data corresponding to Section 7.6 (SCR-TK-06 Figure 12)
+     * Week: 05 - 11 Oct 2026
+     */
+    async seedSampleTimesheetData() {
+        const count = await this.timeLogRepo.count();
+        if (count > 0) return;
+
+        const allUsers = await this.userRepo.find();
+        if (allUsers.length === 0) return;
+
+        const primaryUser = allUsers[0]; // e.g. Aarav Mehta / employee.01
+
+        // 1. Ensure sample tasks exist matching the screenshot
+        let task1 = await this.taskRepo.findOne({ where: { taskCode: 'PRJ014-29' } });
+        if (!task1) {
+            task1 = await this.taskRepo.save({
+                taskCode: 'PRJ014-29',
+                title: 'API contract',
+                description: 'API contract definition for external client portal integration.',
+                status: 'In Progress',
+                priority: 'High',
+                assigneeId: primaryUser.id,
+                assignees: [primaryUser],
+                watchers: [],
+                reporterId: primaryUser.id,
+                dueDate: '2026-10-15',
+                estimatedHours: 20,
+                loggedHours: 14.5,
+            });
+        }
+
+        let task2 = await this.taskRepo.findOne({ where: { taskCode: 'PRJ014-27' } });
+        if (!task2) {
+            task2 = await this.taskRepo.save({
+                taskCode: 'PRJ014-27',
+                title: 'Payment retry',
+                description: 'Implement exponential backoff retry logic for failed payment webhooks.',
+                status: 'In Progress',
+                priority: 'Critical',
+                assigneeId: primaryUser.id,
+                assignees: [primaryUser],
+                watchers: [],
+                reporterId: primaryUser.id,
+                dueDate: '2026-10-18',
+                estimatedHours: 15,
+                loggedHours: 9,
+            });
+        }
+
+        let task3 = await this.taskRepo.findOne({ where: { taskCode: 'HR-12' } });
+        if (!task3) {
+            task3 = await this.taskRepo.save({
+                taskCode: 'HR-12',
+                title: 'Onboarding list',
+                description: 'Prepare checklist and asset provisioning for incoming engineering cohort.',
+                status: 'To Do',
+                priority: 'Medium',
+                assigneeId: primaryUser.id,
+                assignees: [primaryUser],
+                watchers: [],
+                reporterId: primaryUser.id,
+                dueDate: '2026-10-22',
+                estimatedHours: 8,
+                loggedHours: 3.5,
+            });
+        }
+
+        // 2. Seed Attendance records for the week 2026-10-05 to 2026-10-11
+        // Mon 05: 8.5, Tue 06: 8.0, Wed 07: 8.5, Thu 08: 8.0, Fri 09: 5.5
+        const attendanceData = [
+            { date: '2026-10-05', attendedHours: 8.5, checkIn: '09:00', checkOut: '17:30' },
+            { date: '2026-10-06', attendedHours: 8.0, checkIn: '09:15', checkOut: '17:15' },
+            { date: '2026-10-07', attendedHours: 8.5, checkIn: '09:00', checkOut: '17:30' },
+            { date: '2026-10-08', attendedHours: 8.0, checkIn: '09:30', checkOut: '17:30' },
+            { date: '2026-10-09', attendedHours: 5.5, checkIn: '10:00', checkOut: '15:30' },
+        ];
+
+        for (const att of attendanceData) {
+            const exists = await this.attendanceRepo.findOne({
+                where: { userId: primaryUser.id, date: att.date },
+            });
+            if (!exists) {
+                await this.attendanceRepo.save({
+                    userId: primaryUser.id,
+                    date: att.date,
+                    attendedHours: att.attendedHours,
+                    checkInTime: att.checkIn,
+                    checkOutTime: att.checkOut,
+                    status: 'Present',
+                });
+            }
+        }
+
+        // 3. Seed exact TimeLog matrix from SCR-TK-06 Figure 12
+        // PRJ014-29: Mon 3, Tue 2.5, Wed 4, Thu 3, Fri 2
+        // PRJ014-27: Mon 2, Tue 3, Thu 2.5, Fri 1.5
+        // HR-12: Tue 1, Wed 1, Fri 1.5
+        // Meetings: Mon 1.5, Tue 1, Wed 1.5, Thu 1, Fri 1.5
+        // Training: Wed 1, Thu 1
+        const sampleLogs: { taskId?: string; category: string; date: string; hours: number }[] = [
+            // PRJ014-29 API contract
+            { taskId: task1.id, category: 'Task', date: '2026-10-05', hours: 3 },
+            { taskId: task1.id, category: 'Task', date: '2026-10-06', hours: 2.5 },
+            { taskId: task1.id, category: 'Task', date: '2026-10-07', hours: 4 },
+            { taskId: task1.id, category: 'Task', date: '2026-10-08', hours: 3 },
+            { taskId: task1.id, category: 'Task', date: '2026-10-09', hours: 2 },
+
+            // PRJ014-27 Payment retry
+            { taskId: task2.id, category: 'Task', date: '2026-10-05', hours: 2 },
+            { taskId: task2.id, category: 'Task', date: '2026-10-06', hours: 3 },
+            { taskId: task2.id, category: 'Task', date: '2026-10-08', hours: 2.5 },
+            { taskId: task2.id, category: 'Task', date: '2026-10-09', hours: 1.5 },
+
+            // HR-12 Onboarding list
+            { taskId: task3.id, category: 'Task', date: '2026-10-06', hours: 1 },
+            { taskId: task3.id, category: 'Task', date: '2026-10-07', hours: 1 },
+            { taskId: task3.id, category: 'Task', date: '2026-10-09', hours: 1.5 },
+
+            // Meetings
+            { category: 'Meetings', date: '2026-10-05', hours: 1.5 },
+            { category: 'Meetings', date: '2026-10-06', hours: 1 },
+            { category: 'Meetings', date: '2026-10-07', hours: 1.5 },
+            { category: 'Meetings', date: '2026-10-08', hours: 1 },
+            { category: 'Meetings', date: '2026-10-09', hours: 1.5 },
+
+            // Training
+            { category: 'Training', date: '2026-10-07', hours: 1 },
+            { category: 'Training', date: '2026-10-08', hours: 1 },
+        ];
+
+        for (const log of sampleLogs) {
+            await this.timeLogRepo.save({
+                userId: primaryUser.id,
+                taskId: log.taskId || null,
+                category: log.category,
+                date: log.date,
+                hours: log.hours,
+                notes: 'Seeded timesheet log',
+            });
+        }
+
+        console.log('✅ Seeded default Timesheet data (SCR-TK-06 Figure 12)');
+    }
+
+    /**
+     * Get start of week (Monday) for a given date
+     */
+    private getMonday(d: Date): Date {
+        const date = new Date(d);
+        const day = date.getDay();
+        const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+        return new Date(date.setDate(diff));
+    }
+
+    /**
+     * Format Date to YYYY-MM-DD
+     */
+    private formatDate(d: Date): string {
+        return d.toISOString().slice(0, 10);
+    }
+
+    /**
+     * Returns the full weekly timesheet matrix for the logged-in user
+     */
+    async getWeeklyTimesheet(user: User, targetWeekDate?: string) {
+        // Default to target week or fallback to mock week '2026-10-05' if currently outside
+        let baseDate = targetWeekDate ? new Date(targetWeekDate) : new Date('2026-10-05');
+        if (isNaN(baseDate.getTime())) {
+            baseDate = new Date('2026-10-05');
+        }
+
+        const monday = this.getMonday(baseDate);
+        const days: { date: string; dayShort: string; dayNumber: string; fullDay: string }[] = [];
+        const dayNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+        const fullDayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+        for (let i = 0; i < 7; i++) {
+            const cur = new Date(monday);
+            cur.setDate(monday.getDate() + i);
+            const dateStr = this.formatDate(cur);
+            const dayNum = String(cur.getDate()).padStart(2, '0');
+            days.push({
+                date: dateStr,
+                dayShort: dayNames[i],
+                dayNumber: dayNum,
+                fullDay: fullDayNames[i],
+            });
+        }
+
+        const startDateStr = days[0].date;
+        const endDateStr = days[6].date;
+
+        // Calculate following Monday (Week locks date)
+        const nextMonday = new Date(monday);
+        nextMonday.setDate(monday.getDate() + 7);
+        const nextMondayDate = nextMonday.getDate();
+        const weekLocksLabel = `Mon ${String(nextMondayDate).padStart(2, '0')}`;
+
+        // Check if locked: week is locked if current date is strictly after following Monday 23:59:59
+        const now = new Date();
+        const lockDeadline = new Date(nextMonday);
+        lockDeadline.setHours(23, 59, 59, 999);
+        const isLocked = now > lockDeadline;
+
+        // 1. Fetch time logs for user in date range
+        const logs = await this.timeLogRepo.find({
+            where: {
+                userId: user.id,
+                date: Between(startDateStr, endDateStr),
+            },
+            relations: ['task'],
+        });
+
+        // 2. Fetch attendance records for this user in date range
+        const attendanceRecords = await this.attendanceRepo.find({
+            where: {
+                userId: user.id,
+                date: Between(startDateStr, endDateStr),
+            },
+        });
+
+        // 3. Fetch leaves & holidays for conflict detection
+        const userLeaves = await this.leaveRepo.find({
+            where: {
+                userId: user.id,
+                status: In(['Approved', 'Pending', 'Pending HR']),
+            },
+        });
+        const holidays = await this.holidayRepo.find();
+
+        // Map daily attendance
+        const attendanceMap = new Map<string, number>();
+        for (const att of attendanceRecords) {
+            attendanceMap.set(att.date, Number(att.attendedHours));
+        }
+
+        // Group logs by item: tasks and non-task categories
+        const taskMap = new Map<string, { id: string; code: string; title: string; hours: number[] }>();
+        const categoryMap = new Map<string, { category: string; hours: number[] }>();
+
+        // Ensure default categories Meetings and Training are present in list
+        categoryMap.set('Meetings', { category: 'Meetings', hours: [0, 0, 0, 0, 0, 0, 0] });
+        categoryMap.set('Training', { category: 'Training', hours: [0, 0, 0, 0, 0, 0, 0] });
+
+        // Also fetch user's active/pending tasks so user can log directly
+        const activeTasks = await this.getActiveTasksForUser(user);
+        for (const t of activeTasks) {
+            taskMap.set(t.id, {
+                id: t.id,
+                code: t.taskCode,
+                title: t.title,
+                hours: [0, 0, 0, 0, 0, 0, 0],
+            });
+        }
+
+        // Fill recorded hours into matrix
+        for (const log of logs) {
+            const dayIndex = days.findIndex((d) => d.date === log.date);
+            if (dayIndex === -1) continue;
+            const hrs = Number(log.hours);
+
+            if (log.taskId && log.task) {
+                if (!taskMap.has(log.taskId)) {
+                    taskMap.set(log.taskId, {
+                        id: log.taskId,
+                        code: log.task.taskCode,
+                        title: log.task.title,
+                        hours: [0, 0, 0, 0, 0, 0, 0],
+                    });
+                }
+                const entry = taskMap.get(log.taskId)!;
+                entry.hours[dayIndex] += hrs;
+            } else {
+                const cat = log.category || 'Meetings';
+                if (!categoryMap.has(cat)) {
+                    categoryMap.set(cat, { category: cat, hours: [0, 0, 0, 0, 0, 0, 0] });
+                }
+                const entry = categoryMap.get(cat)!;
+                entry.hours[dayIndex] += hrs;
+            }
+        }
+
+        // Compute daily totals & warnings
+        const dailyLoggedTotals = [0, 0, 0, 0, 0, 0, 0];
+        const dailyAttendedTotals = [0, 0, 0, 0, 0, 0, 0];
+        const dayWarnings: string[] = [];
+        const dayFlags: {
+            date: string;
+            isOverAttended: boolean;
+            isOnLeave: boolean;
+            isHoliday: boolean;
+        }[] = [];
+
+        for (let i = 0; i < 7; i++) {
+            const dateStr = days[i].date;
+            // Sum logged hours for day i
+            for (const t of taskMap.values()) {
+                dailyLoggedTotals[i] += t.hours[i];
+            }
+            for (const c of categoryMap.values()) {
+                dailyLoggedTotals[i] += c.hours[i];
+            }
+
+            // Attended hours (default standard 8.0 on weekdays if not recorded, 0 on weekends)
+            const attendedHrs = attendanceMap.has(dateStr)
+                ? attendanceMap.get(dateStr)!
+                : (i < 5 ? 8.0 : 0);
+            dailyAttendedTotals[i] = attendedHrs;
+
+            // Check if on leave
+            const onLeave = userLeaves.some((l) => l.startDate <= dateStr && l.endDate >= dateStr);
+            // Check if holiday
+            const isHol = holidays.some((h) => h.date === dateStr);
+
+            const isOverAttended = dailyLoggedTotals[i] > dailyAttendedTotals[i] && dailyAttendedTotals[i] > 0;
+
+            dayFlags.push({
+                date: dateStr,
+                isOverAttended,
+                isOnLeave: onLeave,
+                isHoliday: isHol,
+            });
+
+            if (isOverAttended) {
+                dayWarnings.push(
+                    `${days[i].fullDay} ${days[i].dayNumber}: ${dailyLoggedTotals[i]} h logged but only ${dailyAttendedTotals[i]} h attended. Please review.`
+                );
+            }
+            if (dailyLoggedTotals[i] > 0 && onLeave) {
+                dayWarnings.push(
+                    `${days[i].fullDay} ${days[i].dayNumber}: Hours logged on an approved leave day.`
+                );
+            }
+            if (dailyLoggedTotals[i] > 0 && isHol) {
+                dayWarnings.push(
+                    `${days[i].fullDay} ${days[i].dayNumber}: Hours logged on a company holiday.`
+                );
+            }
+        }
+
+        const totalLogged = dailyLoggedTotals.reduce((a, b) => a + b, 0);
+        const totalAttended = dailyAttendedTotals.reduce((a, b) => a + b, 0);
+
+        // Filter task rows that have hours or are active
+        const taskRows = Array.from(taskMap.values()).filter(
+            (t) => t.hours.some((h) => h > 0) || activeTasks.some((at) => at.id === t.id)
+        );
+
+        const categoryRows = Array.from(categoryMap.values());
+
+        // Header label e.g. "05 - 11 Oct 2026"
+        const startMonthName = monday.toLocaleString('en-US', { month: 'short' });
+        const startYear = monday.getFullYear();
+        const weekLabel = `${days[0].dayNumber} - ${days[6].dayNumber} ${startMonthName} ${startYear}`;
+
+        return {
+            weekLabel,
+            isCurrentWeek: this.formatDate(monday) === this.formatDate(this.getMonday(new Date())),
+            weekStartDate: startDateStr,
+            weekEndDate: endDateStr,
+            weekLocksLabel,
+            isLocked,
+            totalLogged,
+            totalAttended,
+            days: days.map((d, idx) => ({
+                ...d,
+                logged: dailyLoggedTotals[idx],
+                attended: dailyAttendedTotals[idx],
+                isOverAttended: dayFlags[idx].isOverAttended,
+                isOnLeave: dayFlags[idx].isOnLeave,
+                isHoliday: dayFlags[idx].isHoliday,
+            })),
+            taskRows,
+            categoryRows,
+            dailyLoggedTotals,
+            dailyAttendedTotals,
+            warnings: dayWarnings,
+        };
+    }
+
+    /**
+     * Retrieve active & pending tasks available for an employee to log time against
+     */
+    async getActiveTasksForUser(user: User): Promise<Task[]> {
+        const tasks = await this.taskRepo
+            .createQueryBuilder('task')
+            .leftJoinAndSelect('task.assignees', 'assignees')
+            .leftJoinAndSelect('task.project', 'project')
+            .where('task.status IN (:...statuses)', { statuses: ['To Do', 'In Progress', 'In Review'] })
+            .andWhere('(task.assigneeId = :userId OR assignees.id = :userId)', { userId: user.id })
+            .orderBy('task.updatedAt', 'DESC')
+            .getMany();
+
+        return tasks;
+    }
+
+    /**
+     * Log time spent on an active or pending task or non-task category
+     */
+    async logTime(user: User, dto: LogTimeDto): Promise<TimeLog> {
+        // 1. Validate quarter-hour increment (0.25, 0.5, 0.75, 1.0, etc.)
+        const remainder = Math.round((dto.hours % 0.25) * 100) / 100;
+        if (remainder !== 0 && remainder !== 0.25) {
+            throw new BadRequestException('Logged hours must be in quarter-hour increments (e.g. 0.25, 0.5, 1.25, 2.0)');
+        }
+
+        // 2. Validate week lock (locks following Monday 23:59:59)
+        const logDate = new Date(dto.date);
+        if (isNaN(logDate.getTime())) {
+            throw new BadRequestException('Invalid date provided');
+        }
+        const monday = this.getMonday(logDate);
+        const lockDeadline = new Date(monday);
+        lockDeadline.setDate(monday.getDate() + 7);
+        lockDeadline.setHours(23, 59, 59, 999);
+
+        const now = new Date();
+        // If current date is past the lock deadline, modifications are locked
+        if (now > lockDeadline) {
+            throw new ForbiddenException(
+                `Timesheet for the week of ${this.formatDate(monday)} locked on Mon ${String(lockDeadline.getDate()).padStart(2, '0')}. Contact HR Admin for adjustments.`
+            );
+        }
+
+        let targetTask: Task | null = null;
+        if (dto.taskId) {
+            targetTask = await this.taskRepo.findOne({
+                where: { id: dto.taskId },
+                relations: ['assignees'],
+            });
+            if (!targetTask) {
+                throw new NotFoundException('Selected task not found');
+            }
+        }
+
+        // 3. Save TimeLog
+        const timeLog = this.timeLogRepo.create({
+            userId: user.id,
+            taskId: targetTask?.id || null,
+            category: targetTask ? 'Task' : (dto.category || 'Meetings'),
+            date: dto.date,
+            hours: dto.hours,
+            notes: dto.notes || null,
+        });
+
+        const saved = await this.timeLogRepo.save(timeLog);
+
+        // 4. Increment task logged_hours if logged against a task
+        if (targetTask) {
+            const currentLogged = Number(targetTask.loggedHours) || 0;
+            targetTask.loggedHours = currentLogged + Number(dto.hours);
+            await this.taskRepo.save(targetTask);
+        }
+
+        return saved;
+    }
+
+    /**
+     * Delete a time log entry and recalculate task logged_hours
+     */
+    async deleteTimeLog(user: User, logId: string) {
+        const log = await this.timeLogRepo.findOne({
+            where: { id: logId, userId: user.id },
+            relations: ['task'],
+        });
+
+        if (!log) {
+            throw new NotFoundException('Time log entry not found or unauthorized');
+        }
+
+        if (log.task) {
+            const current = Number(log.task.loggedHours) || 0;
+            log.task.loggedHours = Math.max(0, current - Number(log.hours));
+            await this.taskRepo.save(log.task);
+        }
+
+        await this.timeLogRepo.remove(log);
+        return { message: 'Time log deleted successfully' };
+    }
+}
+

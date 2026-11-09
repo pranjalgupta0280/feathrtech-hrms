@@ -13,6 +13,8 @@ import LeaveDetailScreen from './src/screens/LeaveDetailScreen';
 import KanbanBoardScreen from './src/screens/KanbanBoardScreen';
 import TaskDetailScreen from './src/screens/TaskDetailScreen';
 import MainTabsScreen from './src/screens/MainTabsScreen';
+import TimesheetScreen from './src/screens/TimesheetScreen';
+import TeamMonitoringScreen from './src/screens/TeamMonitoringScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -60,6 +62,16 @@ export default function App() {
                 <Stack.Screen
                     name="TaskDetail"
                     component={TaskDetailScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="Timesheet"
+                    component={TimesheetScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="TeamMonitoring"
+                    component={TeamMonitoringScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>
