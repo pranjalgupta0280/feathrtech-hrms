@@ -69,6 +69,29 @@ export class LeaveService implements OnModuleInit {
         return this.leaveTypeRepo.find({ where: { isActive: true } });
     }
 
+    async getLeaveTypeById(id: string) {
+        let lt = await this.leaveTypeRepo.findOne({ where: { id } });
+        if (!lt) {
+            lt = await this.leaveTypeRepo.findOne({ where: { code: id } });
+        }
+        if (!lt) {
+            throw new NotFoundException('Leave type not found');
+        }
+        return lt;
+    }
+
+    async updateLeaveType(id: string, dto: any) {
+        const lt = await this.getLeaveTypeById(id);
+        Object.assign(lt, dto);
+        if (dto.entitlement !== undefined) {
+            lt.defaultQuota = dto.entitlement;
+        }
+        if (dto.documentRequired !== undefined) {
+            lt.requiresAttachment = dto.documentRequired;
+        }
+        return this.leaveTypeRepo.save(lt);
+    }
+
     async applyLeave(userId: string, dto: ApplyLeaveDto & { isUnpaid?: boolean }) {
         const user = await this.userRepo.findOne({ where: { id: userId } });
         if (!user) throw new NotFoundException('User not found');

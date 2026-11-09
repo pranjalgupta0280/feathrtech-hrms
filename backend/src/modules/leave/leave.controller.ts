@@ -23,6 +23,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/constants/roles.enum';
 import { AdjustBalanceDto, AdminApplyLeaveDto } from './dto/admin-leave.dto';
+import { UpdateLeaveTypeDto } from './dto/update-leave-type.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
@@ -103,6 +104,20 @@ export class LeaveController {
     @ApiOperation({ summary: 'Get all active leave types and their true IDs' })
     getLeaveTypes() {
         return this.leaveService.getLeaveTypes();
+    }
+
+    @Get('types/:id')
+    @ApiOperation({ summary: 'Get details and rule settings for a specific leave type (SCR-AD-02)' })
+    getLeaveTypeById(@Param('id') id: string) {
+        return this.leaveService.getLeaveTypeById(id);
+    }
+
+    @Patch('types/:id')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Update leave type settings and policy rules (SCR-AD-02 / Table 13)' })
+    updateLeaveType(@Param('id') id: string, @Body() dto: UpdateLeaveTypeDto) {
+        return this.leaveService.updateLeaveType(id, dto);
     }
 
     @Get('escalated-inbox')

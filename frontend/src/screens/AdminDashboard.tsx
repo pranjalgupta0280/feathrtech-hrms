@@ -542,6 +542,16 @@ export default function AdminDashboard({ navigation }: { navigation: any }) {
                                 <Text style={styles.toolTitle}>Apply on Behalf</Text>
                                 <Text style={styles.toolSub}>Submit direct offline application</Text>
                             </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.toolTile}
+                                onPress={() => navigation.navigate('EditLeaveType', { leaveTypeId: 'EL' })}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.toolIcon}>⚙️</Text>
+                                <Text style={styles.toolTitle}>Edit Leave Type</Text>
+                                <Text style={styles.toolSub}>Configure rules, accruals & quotas</Text>
+                            </TouchableOpacity>
                         </View>
                     </View>
                 )}

@@ -118,6 +118,19 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             </View>
                             <Text style={styles.itemChevron}>›</Text>
                         </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.itemRow, styles.itemRowBorder]}
+                            onPress={() => navigation?.navigate('EditLeaveType', { leaveTypeId: 'EL' })}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.itemEmoji}>⚙️</Text>
+                            <View style={styles.itemTextCol}>
+                                <Text style={styles.itemTitle}>Leave Types & Policy Rules (SCR-AD-02)</Text>
+                                <Text style={styles.itemSub}>Edit quotas, accrual, carry-forward & workflow</Text>
+                            </View>
+                            <Text style={styles.itemChevron}>›</Text>
+                        </TouchableOpacity>
                     </View>
                 )}
 

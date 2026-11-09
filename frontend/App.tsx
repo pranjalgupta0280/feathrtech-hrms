@@ -17,6 +17,7 @@ import TimesheetScreen from './src/screens/TimesheetScreen';
 import TeamMonitoringScreen from './src/screens/TeamMonitoringScreen';
 import PortfolioScreen from './src/screens/PortfolioScreen';
 import ProjectDetailScreen from './src/screens/ProjectDetailScreen';
+import EditLeaveTypeScreen from './src/screens/EditLeaveTypeScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -84,6 +85,11 @@ export default function App() {
                 <Stack.Screen
                     name="ProjectDetail"
                     component={ProjectDetailScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="EditLeaveType"
+                    component={EditLeaveTypeScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>
