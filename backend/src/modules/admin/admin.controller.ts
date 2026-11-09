@@ -1,0 +1,124 @@
+import { Controller, Get, Post, Patch, Body, Param, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { AdminService } from './admin.service';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../auth-rbac/entities/user.entity';
+import { UserRole } from '../../common/constants/roles.enum';
+
+@ApiTags('09. Admin Hub & Settings')
+@Controller('api/v1/admin')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+@ApiBearerAuth('jwt-auth')
+export class AdminController {
+    constructor(private readonly adminService: AdminService) {}
+
+    // 1. Leave Policies
+    @Get('leave-policies')
+    @ApiOperation({ summary: 'Get all configured leave policies and assignments (Table 12)' })
+    getLeavePolicies() {
+        return this.adminService.getLeavePolicies();
+    }
+
+    @Post('leave-policies')
+    @ApiOperation({ summary: 'Create or update leave policy' })
+    saveLeavePolicy(@CurrentUser() actor: User, @Body() policy: any) {
+        return this.adminService.saveLeavePolicy(actor, policy);
+    }
+
+    // 2. Approval Workflows
+    @Get('approval-workflows')
+    @ApiOperation({ summary: 'Get multi-level approval workflows (Table 12)' })
+    getApprovalWorkflows() {
+        return this.adminService.getApprovalWorkflows();
+    }
+
+    @Post('approval-workflows')
+    @ApiOperation({ summary: 'Save approval workflow levels and escalation timers' })
+    saveApprovalWorkflow(@CurrentUser() actor: User, @Body() workflow: any) {
+        return this.adminService.saveApprovalWorkflow(actor, workflow);
+    }
+
+    // 3. Weekly Offs
+    @Get('weekly-offs')
+    @ApiOperation({ summary: 'Get weekly-off patterns per location (Table 12)' })
+    getWeeklyOffs() {
+        return this.adminService.getWeeklyOffs();
+    }
+
+    @Post('weekly-offs')
+    @ApiOperation({ summary: 'Save weekly-off pattern for location' })
+    saveWeeklyOff(@CurrentUser() actor: User, @Body() weeklyOff: any) {
+        return this.adminService.saveWeeklyOff(actor, weeklyOff);
+    }
+
+    // 4. Employee HR Profiles
+    @Get('employees')
+    @ApiOperation({ summary: 'List all employee HR records for profile management' })
+    getEmployees() {
+        return this.adminService.getEmployees();
+    }
+
+    @Patch('employees/:id')
+    @ApiOperation({ summary: 'Update employee HR profile (joining date, DOB, manager, status)' })
+    updateEmployeeProfile(@CurrentUser() actor: User, @Param('id') id: string, @Body() dto: any) {
+        return this.adminService.updateEmployeeProfile(actor, id, dto);
+    }
+
+    // 5. Year-End Processing
+    @Get('year-end/preview')
+    @ApiOperation({ summary: 'Preview year-end carry forward, lapse and encashment' })
+    previewYearEnd() {
+        return this.adminService.previewYearEnd();
+    }
+
+    @Post('year-end/execute')
+    @ApiOperation({ summary: 'Execute year-end processing and roll over to 2027' })
+    executeYearEnd(@CurrentUser() actor: User) {
+        return this.adminService.executeYearEnd(actor);
+    }
+
+    // 6. Bulk Data Imports
+    @Post('import/:type')
+    @ApiOperation({ summary: 'Process bulk spreadsheet import for employees/balances/holidays/tasks' })
+    processImport(@CurrentUser() actor: User, @Param('type') type: string, @Body() body: { rows: any[] }) {
+        return this.adminService.processBulkImport(actor, type, body.rows);
+    }
+
+    // 7. Work Settings
+    @Get('work-settings')
+    @ApiOperation({ summary: 'Get system work settings, timesheet lock days and thresholds' })
+    getWorkSettings() {
+        return this.adminService.getWorkSettings();
+    }
+
+    @Patch('work-settings')
+    @ApiOperation({ summary: 'Update work settings' })
+    saveWorkSettings(@CurrentUser() actor: User, @Body() settings: any) {
+        return this.adminService.saveWorkSettings(actor, settings);
+    }
+
+    // 8. Notification Templates
+    @Get('notification-templates')
+    @ApiOperation({ summary: 'Get notification templates from Table 14' })
+    getNotificationTemplates() {
+        return this.adminService.getNotificationTemplates();
+    }
+
+    @Post('notification-templates')
+    @ApiOperation({ summary: 'Save notification template toggle and message' })
+    saveNotificationTemplate(@CurrentUser() actor: User, @Body() template: any) {
+        return this.adminService.saveNotificationTemplate(actor, template);
+    }
+
+    // 9. Audit Logs
+    @Get('audit-logs')
+    @ApiOperation({ summary: 'Get system audit trail with before/after changes' })
+    getAuditLogs() {
+        return this.adminService.getAuditLogs();
+    }
+}
+

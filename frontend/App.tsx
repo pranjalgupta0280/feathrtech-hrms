@@ -20,6 +20,7 @@ import ProjectDetailScreen from './src/screens/ProjectDetailScreen';
 import EditLeaveTypeScreen from './src/screens/EditLeaveTypeScreen';
 import ManageCalendarEventsScreen from './src/screens/ManageCalendarEventsScreen';
 import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
+import AdminHubScreen from './src/screens/AdminHubScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -102,6 +103,11 @@ export default function App() {
                 <Stack.Screen
                     name="NotificationCenter"
                     component={NotificationCenterScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="AdminHub"
+                    component={AdminHubScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>

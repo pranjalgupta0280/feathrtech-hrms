@@ -150,6 +150,66 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 <Text style={styles.itemChevron}>›</Text>
                             </TouchableOpacity>
                         )}
+
+                        {isSuperOrHrAdmin && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('AdminHub')}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.itemEmoji}>🏛️</Text>
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Admin Hub & Governance (SCR-AD-01)</Text>
+                                    <Text style={styles.itemSub}>Policies, workflows, HR profiles, year-end, imports & audit</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {isSuperOrHrAdmin && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('AdminHub', { initialTab: 'directory' })}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.itemEmoji}>👤</Text>
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Employee HR Profiles (Table 12)</Text>
+                                    <Text style={styles.itemSub}>Edit joining date, DOB, department, manager & active status</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {isSuperOrHrAdmin && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('AdminHub', { initialTab: 'operations' })}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.itemEmoji}>🔄</Text>
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Year-End Processing & Imports</Text>
+                                    <Text style={styles.itemSub}>Preview carry-forward, lapse, encashment & spreadsheet imports</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {isSuperOrHrAdmin && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('AdminHub', { initialTab: 'settings' })}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.itemEmoji}>📜</Text>
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Work Settings, Templates & Audit Log</Text>
+                                    <Text style={styles.itemSub}>Timesheet lock day, notification templates & change history</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                 )}
 
