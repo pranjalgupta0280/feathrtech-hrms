@@ -105,6 +105,19 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             </View>
                             <Text style={styles.itemChevron}>›</Text>
                         </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.itemRow, styles.itemRowBorder]}
+                            onPress={() => navigation?.navigate('Portfolio')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.itemEmoji}>📁</Text>
+                            <View style={styles.itemTextCol}>
+                                <Text style={styles.itemTitle}>Portfolio & Project Timeline</Text>
+                                <Text style={styles.itemSub}>Gantt charts, milestones & health (SCR-PJ-08 / 03)</Text>
+                            </View>
+                            <Text style={styles.itemChevron}>›</Text>
+                        </TouchableOpacity>
                     </View>
                 )}
 
@@ -152,6 +165,19 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                         <View style={styles.itemTextCol}>
                             <Text style={styles.itemTitle}>Full Kanban Board</Text>
                             <Text style={styles.itemSub}>Sprint tasks, workload, and backlog</Text>
+                        </View>
+                        <Text style={styles.itemChevron}>›</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.itemRow, styles.itemRowBorder]}
+                        onPress={() => navigation?.navigate('Portfolio')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.itemEmoji}>🗂️</Text>
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Project Portfolio & Gantt Timeline</Text>
+                            <Text style={styles.itemSub}>Track milestones, project health, and schedules</Text>
                         </View>
                         <Text style={styles.itemChevron}>›</Text>
                     </TouchableOpacity>

@@ -13,6 +13,7 @@ import { CalendarModule } from './modules/calendar/calendar.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { TimesheetModule } from './modules/timesheet/timesheet.module';
 import { TeamMonitoringModule } from './modules/team-monitoring/team-monitoring.module';
+import { ProjectsModule } from './modules/projects/projects.module';
 
 @Module({
     imports: [
@@ -40,6 +41,7 @@ import { TeamMonitoringModule } from './modules/team-monitoring/team-monitoring.
         TasksModule,
         TimesheetModule,
         TeamMonitoringModule,
+        ProjectsModule,
     ],
     controllers: [HealthController],
 })
