@@ -22,7 +22,6 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
     const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
-    const [activeTab, setActiveTab] = useState<AdminTab>('records');
     const [activeTab, setActiveTab] = useState<AdminTab>(route?.params?.tab || 'records');
 
     // Data states

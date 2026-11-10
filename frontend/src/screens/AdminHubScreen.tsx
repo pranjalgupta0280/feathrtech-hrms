@@ -402,6 +402,22 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         {/* TAB 2: HR DIRECTORY & PROFILES */}
                         {activeTab === 'directory' && (
                             <View>
+                                {/* Shortcut to Create Account */}
+                                <TouchableOpacity
+                                    style={styles.actionHeroCard}
+                                    onPress={() => navigation.navigate('CreateUserAccount')}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={styles.actionHeroLeft}>
+                                        <Text style={styles.actionHeroEmoji}>➕</Text>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.actionHeroTitle}>Create User Account (Super Admin)</Text>
+                                            <Text style={styles.actionHeroSub}>Provision new account with temporary password & approver</Text>
+                                        </View>
+                                    </View>
+                                    <Text style={styles.actionHeroArrow}>›</Text>
+                                </TouchableOpacity>
+
                                 <Text style={styles.sectionHeading}>EMPLOYEE HR PROFILES & GOVERNANCE</Text>
                                 <TextInput
                                     style={styles.searchInput}

@@ -1,0 +1,109 @@
+================================================================================
+       FEATHRTECH PMS - SUPER ADMIN ACCOUNT PROVISIONING & APPROVER ROUTING
+================================================================================
+
+1. OVERVIEW & ACCESS RULES
+--------------------------------------------------------------------------------
+1. Creator Authorization:
+   - Creator Role: Super Admin ONLY.
+   - Enforced by: @Roles(UserRole.SUPER_ADMIN) and UI role gating.
+
+2. Role-Based Approver Rule:
+   - When Role = 'Employee':
+     * An approver MUST be selected from the existing active approvers dropdown
+       (users with role 'Reporting Manager' or 'Management').
+     * All leave requests, comp-off approvals and task escalations route to this approver.
+   - When Role != 'Employee' (Manager, PM, HR Admin, Management, Super Admin):
+     * Approver selection is NOT required ("other post dont need one").
+     * The dropdown is hidden and reportingManagerId is set to NULL.
+
+3. Credentials & Password Lifecycle:
+   - An Employee ID / Code is assigned (e.g., FT-EMP-06, FT-MGR-06).
+   - A Temporary Password (min 6 chars, e.g., 'TempPass@2026' or random) is provisioned.
+   - Initial 2026 leave balances (CL, SL, EL, COMP) are automatically generated.
+   - The account holder logs in with their email and temporary password.
+   - The account holder can change their temporary password anytime from
+     More -> Account & Security -> [Change Password].
+
+
+2. ARCHITECTURAL FLOWCHART
+--------------------------------------------------------------------------------
+
++------------------------------------------------------------------------------+
+|                         SUPER ADMIN LOGGED IN                                |
+|   (Admin Hub -> HR Directory -> [+ Create Account] or More -> Management)    |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                SCR-AD-03: CREATE USER ACCOUNT SCREEN                         |
+|                                                                              |
+|  1. Select Role: [Employee] | [Reporting Manager] | [PM] | [HR Admin] ...    |
++------------------------------------------------------------------------------+
+                                       |
+                     +-----------------+-----------------+
+                     | Role == 'Employee'                | Role != 'Employee'
+                     v                                   v
++-----------------------------------------+   +--------------------------------+
+|     SHOW MANDATORY APPROVER DROPDOWN    |   |     HIDE APPROVER DROPDOWN     |
+| - Queries GET /api/v1/admin/approvers   |   | "Approver selection is not     |
+| - Lists active Reporting Managers       |   |  required for management post" |
+| - Approver ID is saved to user record   |   | - reportingManagerId = NULL    |
++-----------------------------------------+   +--------------------------------+
+                     |                                   |
+                     +-----------------+-----------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                        CREDENTIALS & HR DETAILS                              |
+|                                                                              |
+|  - Full Name *                                                               |
+|  - Email (Login ID) * (Checks uniqueness)                                    |
+|  - Employee ID (FT-EMP-06 / FT-MGR-06 / custom)                              |
+|  - Temporary Password * [ 🎲 Generate Random ]                                |
+|  - Department, Designation, Location, Joining Date                           |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
+                        [ Tap 'Create Account' ]
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                   BACKEND PROVISIONING (POST /admin/create-user)             |
+|                                                                              |
+|  1. Verify Super Admin authorization (@Roles(UserRole.SUPER_ADMIN))          |
+|  2. Check email uniqueness in `users` table                                  |
+|  3. Validate mandatory approver if role === 'Employee'                       |
+|  4. Hash & store temporary password                                          |
+|  5. Automatically initialize 2026 default LeaveBalance ledger (CL, SL, EL)   |
+|  6. Write entry to `audit_logs` table (CREATE_USER_ACCOUNT)                   |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                         SUCCESS CREDENTIAL CARD                              |
+|                                                                              |
+|  - Displays Employee ID, Full Name, Email, Temp Password & Assigned Approver |
+|  - Super Admin can copy or share with new staff member                       |
++------------------------------------------------------------------------------+
+                                       |
+                                       v
++------------------------------------------------------------------------------+
+|                  ACCOUNT HOLDER FIRST LOGIN & CHANGE PASSWORD                |
+|                                                                              |
+|  1. User logs in with email + temporary password                             |
+|  2. Navigates to More -> Account & Security -> [Change Password]             |
+|  3. POST /api/v1/auth/change-password { currentPassword, newPassword }       |
+|  4. Temporary password replaced with user's private password                 |
++------------------------------------------------------------------------------+
+
+
+3. REST API ENDPOINTS
+--------------------------------------------------------------------------------
+Route                          Method  Role Access    Description
+--------------------------------------------------------------------------------
+/api/v1/admin/approvers        GET     HR / SuperAdmin List active approvers for dropdown
+/api/v1/admin/create-user      POST    Super Admin    Provision new user account
+/api/v1/auth/change-password   POST    Authenticated  Account holder change password
+================================================================================
+

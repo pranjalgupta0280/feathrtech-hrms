@@ -6,6 +6,7 @@ import { AdminConfig } from './entities/admin-config.entity';
 import { User } from '../auth-rbac/entities/user.entity';
 import { LeaveBalance } from '../leave/entities/leave-balance.entity';
 import { LeaveType } from '../leave/entities/leave-type.entity';
+import { UserRole } from '../../common/constants/roles.enum';
 
 @Injectable()
 export class AdminService implements OnModuleInit {
@@ -533,5 +534,134 @@ export class AdminService implements OnModuleInit {
             take: 100,
         });
     }
-}
 
+    // --- Available Approvers for Employee Assignment ---
+    async getAvailableApprovers() {
+        return this.userRepo.find({
+            where: [
+                { role: UserRole.REPORTING_MANAGER, isActive: true },
+                { role: UserRole.MANAGEMENT, isActive: true },
+                { role: UserRole.HR_ADMIN, isActive: true },
+            ],
+            select: ['id', 'employeeCode', 'fullName', 'email', 'role', 'department', 'designation'],
+            order: { fullName: 'ASC' },
+        });
+    }
+
+    // --- Super Admin Create User Account (Conditional Approver) ---
+    async createUserAccount(actor: User, dto: any) {
+        if (!dto.fullName || !dto.fullName.trim()) {
+            throw new BadRequestException('Full name is mandatory');
+        }
+        if (!dto.email || !dto.email.trim()) {
+            throw new BadRequestException('Email address is mandatory');
+        }
+
+        const normalizedEmail = dto.email.trim().toLowerCase();
+        const existingEmail = await this.userRepo.findOne({ where: { email: normalizedEmail } });
+        if (existingEmail) {
+            throw new BadRequestException(`An account with email '${normalizedEmail}' already exists`);
+        }
+
+        // CONDITIONAL APPROVER RULE:
+        // For employee, selecting an approver is mandatory. Other roles do not need one.
+        let assignedApproverId: string | null = null;
+        if (dto.role === UserRole.EMPLOYEE) {
+            if (!dto.reportingManagerId) {
+                throw new BadRequestException('Please select an approver for employee account from the existing approver list');
+            }
+            const approver = await this.userRepo.findOne({ where: { id: dto.reportingManagerId } });
+            if (!approver) {
+                throw new BadRequestException('The selected approver does not exist');
+            }
+            assignedApproverId = approver.id;
+        } else {
+            // "other post dont need one"
+            assignedApproverId = null;
+        }
+
+        // Auto-generate employeeCode if not provided
+        let code = dto.employeeCode?.trim();
+        if (!code) {
+            const rolePrefixMap: Record<string, string> = {
+                [UserRole.EMPLOYEE]: 'FT-EMP',
+                [UserRole.REPORTING_MANAGER]: 'FT-MGR',
+                [UserRole.PROJECT_MANAGER]: 'FT-PM',
+                [UserRole.HR_ADMIN]: 'FT-HR',
+                [UserRole.MANAGEMENT]: 'FT-MGMT',
+                [UserRole.SUPER_ADMIN]: 'FT-SUP',
+            };
+            const prefix = rolePrefixMap[dto.role] || 'FT-USER';
+            const count = await this.userRepo.count({ where: { role: dto.role } });
+            code = `${prefix}-${String(count + 1).padStart(2, '0')}`;
+        }
+
+        const existingCode = await this.userRepo.findOne({ where: { employeeCode: code } });
+        if (existingCode) {
+            code = `${code}-${Math.floor(100 + Math.random() * 900)}`;
+        }
+
+        const temporaryPassword = (dto.temporaryPassword || 'TempPass@2026').trim();
+
+        const newUser = this.userRepo.create({
+            employeeCode: code,
+            fullName: dto.fullName.trim(),
+            email: normalizedEmail,
+            passwordHash: temporaryPassword,
+            role: dto.role || UserRole.EMPLOYEE,
+            reportingManagerId: assignedApproverId,
+            department: dto.department?.trim() || (dto.role === UserRole.HR_ADMIN ? 'Human Resources' : 'Engineering'),
+            designation: dto.designation?.trim() || (dto.role === UserRole.EMPLOYEE ? 'Software Engineer' : dto.role),
+            location: dto.location?.trim() || 'Noida',
+            joiningDate: dto.joiningDate || new Date().toISOString().split('T')[0],
+            dateOfBirth: dto.dateOfBirth || null,
+            gender: dto.gender || 'Not Specified',
+            employmentType: dto.employmentType || 'Full-Time',
+            isActive: true,
+        });
+
+        const savedUser = await this.userRepo.save(newUser);
+
+        // Initialize 2026 default leave balances for this user
+        const leaveTypes = await this.leaveTypeRepo.find({ where: { isActive: true } });
+        if (leaveTypes.length > 0) {
+            const initialBalances = leaveTypes.map(lt =>
+                this.balanceRepo.create({
+                    userId: savedUser.id,
+                    leaveTypeId: lt.id,
+                    year: 2026,
+                    allocated: lt.defaultQuota,
+                    consumed: 0,
+                    pending: 0,
+                })
+            );
+            await this.balanceRepo.save(initialBalances).catch(() => {});
+        }
+
+        await this.logAudit(
+            actor,
+            'CREATE_USER_ACCOUNT',
+            'User',
+            savedUser.id,
+            'None',
+            JSON.stringify({ code: savedUser.employeeCode, email: savedUser.email, role: savedUser.role, approver: assignedApproverId }),
+            `Super Admin created ${savedUser.role} account for ${savedUser.fullName} (${savedUser.employeeCode})`
+        );
+
+        return {
+            message: `Account created successfully for ${savedUser.fullName}`,
+            user: {
+                id: savedUser.id,
+                employeeCode: savedUser.employeeCode,
+                fullName: savedUser.fullName,
+                email: savedUser.email,
+                role: savedUser.role,
+                department: savedUser.department,
+                designation: savedUser.designation,
+                location: savedUser.location,
+                reportingManagerId: savedUser.reportingManagerId,
+            },
+            temporaryPassword,
+        };
+    }
+}

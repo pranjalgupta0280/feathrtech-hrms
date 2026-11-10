@@ -67,4 +67,15 @@ export class AuthController {
     ) {
         return this.authService.generateBiometricToken(userId, dto);
     }
+
+    @Post('change-password')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth('jwt-auth')
+    @ApiOperation({ summary: 'Change user account password' })
+    async changePassword(
+        @CurrentUser('id') userId: string,
+        @Body() dto: { currentPassword?: string; newPassword: string },
+    ) {
+        return this.authService.changePassword(userId, dto.currentPassword || '', dto.newPassword);
+    }
 }

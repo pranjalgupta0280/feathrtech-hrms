@@ -120,5 +120,19 @@ export class AdminController {
     getAuditLogs() {
         return this.adminService.getAuditLogs();
     }
+
+    // 10. Approvers & Super Admin Account Creation
+    @Get('approvers')
+    @ApiOperation({ summary: 'Get list of available approvers for employee assignment' })
+    getAvailableApprovers() {
+        return this.adminService.getAvailableApprovers();
+    }
+
+    @Post('create-user')
+    @Roles(UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Create user account by Super Admin (Conditional Approver for Employee)' })
+    createUserAccount(@CurrentUser() actor: User, @Body() dto: any) {
+        return this.adminService.createUserAccount(actor, dto);
+    }
 }
 

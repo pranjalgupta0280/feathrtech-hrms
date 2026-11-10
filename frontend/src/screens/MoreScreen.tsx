@@ -6,9 +6,13 @@ import {
     ScrollView,
     TouchableOpacity,
     Alert,
+    Modal,
+    TextInput,
+    ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiClient from '../api/client';
 import { colors } from '../constants/theme';
 
 export default function MoreScreen({ navigation }: { navigation?: any }) {
@@ -25,6 +29,41 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
     );
 
     const isSuperOrHrAdmin = ['HR Admin', 'Super Admin'].includes(user?.role);
+    const isSuperAdmin = user?.role === 'Super Admin';
+
+    // Change Password State
+    const [changePasswordVisible, setChangePasswordVisible] = useState(false);
+    const [currentPass, setCurrentPass] = useState('');
+    const [newPass, setNewPass] = useState('');
+    const [confirmPass, setConfirmPass] = useState('');
+    const [changingPassword, setChangingPassword] = useState(false);
+
+    const handleChangePassword = async () => {
+        if (!newPass || newPass.trim().length < 6) {
+            Alert.alert('Invalid Password', 'New password must be at least 6 characters');
+            return;
+        }
+        if (newPass !== confirmPass) {
+            Alert.alert('Mismatch', 'New password and confirmation do not match');
+            return;
+        }
+        try {
+            setChangingPassword(true);
+            const res = await apiClient.post('/auth/change-password', {
+                currentPassword: currentPass,
+                newPassword: newPass.trim(),
+            });
+            Alert.alert('Success', res.data?.message || 'Password changed successfully');
+            setChangePasswordVisible(false);
+            setCurrentPass('');
+            setNewPass('');
+            setConfirmPass('');
+        } catch (err: any) {
+            Alert.alert('Failed', err.response?.data?.message || 'Failed to update password');
+        } finally {
+            setChangingPassword(false);
+        }
+    };
 
     const handleLogout = () => {
         Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -210,6 +249,21 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 <Text style={styles.itemChevron}>›</Text>
                             </TouchableOpacity>
                         )}
+
+                        {isSuperAdmin && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('CreateUserAccount')}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.itemEmoji}>👤➕</Text>
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Create User Account (Super Admin)</Text>
+                                    <Text style={styles.itemSub}>Provision accounts, assign approvers & set temp passwords</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                 )}
 
@@ -275,6 +329,24 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                     </TouchableOpacity>
                 </View>
 
+                {/* Account & Security */}
+                <View style={styles.sectionCard}>
+                    <Text style={styles.sectionHeading}>ACCOUNT & SECURITY</Text>
+
+                    <TouchableOpacity
+                        style={styles.itemRow}
+                        onPress={() => setChangePasswordVisible(true)}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.itemEmoji}>🔑</Text>
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Change Password</Text>
+                            <Text style={styles.itemSub}>Update temporary password or set a new one</Text>
+                        </View>
+                        <Text style={styles.itemChevron}>›</Text>
+                    </TouchableOpacity>
+                </View>
+
                 {/* App Information */}
                 <View style={styles.sectionCard}>
                     <Text style={styles.sectionHeading}>SYSTEM</Text>
@@ -292,6 +364,78 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                     <Text style={styles.logoutBtnText}>Sign Out</Text>
                 </TouchableOpacity>
             </ScrollView>
+
+            {/* CHANGE PASSWORD MODAL */}
+            <Modal
+                visible={changePasswordVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setChangePasswordVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalBox}>
+                        <Text style={styles.modalHeader}>Change Password</Text>
+                        <Text style={styles.modalSub}>
+                            Account: {user?.email || 'User'}. Replace your temporary password with a secure new password.
+                        </Text>
+
+                        <Text style={styles.modalInputLabel}>CURRENT / TEMP PASSWORD</Text>
+                        <TextInput
+                            style={styles.modalInput}
+                            placeholder="Enter current or temporary password"
+                            placeholderTextColor="#9ca3af"
+                            value={currentPass}
+                            onChangeText={setCurrentPass}
+                            secureTextEntry
+                            autoCapitalize="none"
+                        />
+
+                        <Text style={styles.modalInputLabel}>NEW PASSWORD (MIN 6 CHARS) *</Text>
+                        <TextInput
+                            style={styles.modalInput}
+                            placeholder="Enter new password"
+                            placeholderTextColor="#9ca3af"
+                            value={newPass}
+                            onChangeText={setNewPass}
+                            secureTextEntry
+                            autoCapitalize="none"
+                        />
+
+                        <Text style={styles.modalInputLabel}>CONFIRM NEW PASSWORD *</Text>
+                        <TextInput
+                            style={styles.modalInput}
+                            placeholder="Re-enter new password"
+                            placeholderTextColor="#9ca3af"
+                            value={confirmPass}
+                            onChangeText={setConfirmPass}
+                            secureTextEntry
+                            autoCapitalize="none"
+                        />
+
+                        <View style={styles.modalActions}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setChangePasswordVisible(false)}
+                                disabled={changingPassword}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.modalSaveBtn}
+                                onPress={handleChangePassword}
+                                disabled={changingPassword}
+                            >
+                                {changingPassword ? (
+                                    <ActivityIndicator color="#ffffff" size="small" />
+                                ) : (
+                                    <Text style={styles.modalSaveText}>Update Password</Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }
@@ -421,6 +565,77 @@ const styles = StyleSheet.create({
         color: '#991b1b',
         fontSize: 14,
         fontWeight: '700',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 16,
+    },
+    modalBox: {
+        width: '100%',
+        maxWidth: 420,
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
+        padding: 18,
+    },
+    modalHeader: {
+        fontSize: 17,
+        fontWeight: '700',
+        color: '#09090b',
+    },
+    modalSub: {
+        fontSize: 12,
+        color: '#71717a',
+        marginTop: 2,
+        marginBottom: 12,
+        lineHeight: 16,
+    },
+    modalInputLabel: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#52525b',
+        marginBottom: 4,
+        marginTop: 8,
+    },
+    modalInput: {
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        fontSize: 14,
+        color: '#09090b',
+        backgroundColor: '#fafafa',
+    },
+    modalActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        gap: 10,
+        marginTop: 18,
+    },
+    modalCancelBtn: {
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+        borderRadius: 8,
+        backgroundColor: '#f4f4f5',
+    },
+    modalCancelText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#52525b',
+    },
+    modalSaveBtn: {
+        paddingHorizontal: 16,
+        paddingVertical: 9,
+        borderRadius: 8,
+        backgroundColor: '#2563eb',
+    },
+    modalSaveText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#ffffff',
     },
 });
 

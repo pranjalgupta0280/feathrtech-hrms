@@ -21,6 +21,7 @@ import EditLeaveTypeScreen from './src/screens/EditLeaveTypeScreen';
 import ManageCalendarEventsScreen from './src/screens/ManageCalendarEventsScreen';
 import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
 import AdminHubScreen from './src/screens/AdminHubScreen';
+import CreateUserAccountScreen from './src/screens/CreateUserAccountScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -108,6 +109,11 @@ export default function App() {
                 <Stack.Screen
                     name="AdminHub"
                     component={AdminHubScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="CreateUserAccount"
+                    component={CreateUserAccountScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>
