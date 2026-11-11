@@ -28,7 +28,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 
-@ApiTags('03. Leave Management')
+@ApiTags('02. Leave Management')
 @Controller('api/v1/leaves')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth('jwt-auth')

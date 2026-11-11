@@ -8,7 +8,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 import { UserRole } from '../../common/constants/roles.enum';
 
-@ApiTags('09. Admin Hub & Settings')
+@ApiTags('10. Admin Hub & Settings')
 @Controller('api/v1/admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)

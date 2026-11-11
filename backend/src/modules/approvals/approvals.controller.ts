@@ -10,7 +10,7 @@ import { UserRole } from '../../common/constants/roles.enum';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 
-@ApiTags('04. Approvals Inbox')
+@ApiTags('03. Approvals Inbox')
 @Controller('api/v1/approvals')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(

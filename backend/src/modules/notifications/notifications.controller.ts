@@ -5,7 +5,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 
-@ApiTags('08. Notifications')
+@ApiTags('09. Notifications')
 @Controller('api/v1/notifications')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth('jwt-auth')

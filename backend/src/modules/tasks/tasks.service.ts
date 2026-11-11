@@ -253,18 +253,27 @@ export class TasksService implements OnModuleInit {
             warning = `⚠️ Note: Due date ${dto.dueDate} falls on company ${holiday.type?.toLowerCase() || 'holiday'} '${holiday.name}'.`;
         }
 
-        // 8. Generate next sequential task code: TK-101, TK-102...
-        const lastTask = await this.taskRepo.find({
-            order: { createdAt: 'DESC' },
-            take: 1,
-        });
+        // 8. Generate next sequential unique task code: TK-101, TK-102...
+        const allTkTasks = await this.taskRepo
+            .createQueryBuilder('task')
+            .select(['task.id', 'task.taskCode'])
+            .where("task.taskCode LIKE 'TK-%'")
+            .getMany();
 
-        let nextNum = 101;
-        if (lastTask.length > 0 && lastTask[0].taskCode) {
-            const match = lastTask[0].taskCode.match(/TK-(\d+)/);
-            if (match) nextNum = parseInt(match[1], 10) + 1;
+        let maxNum = 100;
+        for (const t of allTkTasks) {
+            const match = t.taskCode?.match(/TK-(\d+)/);
+            if (match) {
+                const num = parseInt(match[1], 10);
+                if (num > maxNum) maxNum = num;
+            }
         }
-        const taskCode = `TK-${nextNum}`;
+        let nextNum = maxNum + 1;
+        let taskCode = `TK-${nextNum}`;
+        while (await this.taskRepo.findOne({ where: { taskCode } })) {
+            nextNum++;
+            taskCode = `TK-${nextNum}`;
+        }
 
         const primaryAssigneeId = assigneeIds[0] || currentUser.id;
 
