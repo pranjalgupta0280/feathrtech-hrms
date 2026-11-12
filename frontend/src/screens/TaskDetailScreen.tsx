@@ -108,6 +108,38 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
         );
     }, [currentUser]);
 
+    // Check if user is a Watcher in view-only mode
+    const isWatcherOnly = useMemo(() => {
+        if (!currentUser) return false;
+        const inWatchers = watchers.some((w) => w.id === currentUser.id);
+        const isPM = ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(currentUser.role) ||
+                     (task.project && task.project.pmId === currentUser.id);
+        const inAssignees = assignees.some((a) => a.id === currentUser.id) || task.assigneeId === currentUser.id;
+        return inWatchers && !isPM && !inAssignees;
+    }, [currentUser, watchers, assignees, task]);
+
+    // Check if current user can check/uncheck this specific subtask
+    const canUserToggleSubtask = (st: Subtask): boolean => {
+        if (!currentUser) return false;
+        // 1. PM, Project Manager, or Super Admin can check/uncheck ANY subtask
+        const isPM = ['Super Admin', 'Project Manager'].includes(currentUser.role) ||
+                     (task.project && task.project.pmId === currentUser.id) ||
+                     task.reporterId === currentUser.id;
+        if (isPM) return true;
+
+        // 2. Watchers can only watch not change
+        const inWatchers = watchers.some((w) => w.id === currentUser.id);
+        if (inWatchers && st.assigneeId !== currentUser.id) return false;
+
+        // 3. Respective assignee can check/uncheck their own subtask
+        if (st.assigneeId && st.assigneeId === currentUser.id) return true;
+
+        // 4. If subtask has no specific assignee, primary task assignee can toggle it
+        if (!st.assigneeId && (task.assigneeId === currentUser.id || assignees.some((a) => a.id === currentUser.id))) return true;
+
+        return false;
+    };
+
     // Load fresh deep details and user
     useEffect(() => {
         if (!currentUser) {
@@ -283,13 +315,23 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
         }
     };
 
-    // Subtask Toggle (Both PM and Assignee can check items)
-    const handleToggleSubtask = async (subtaskId: string) => {
+    // Subtask Toggle (PM: any subtask; Respective Assignee: own subtask only; Watchers: view-only)
+    const handleToggleSubtask = async (st: Subtask) => {
+        if (!canUserToggleSubtask(st)) {
+            const inWatchers = watchers.some((w) => w.id === currentUser?.id);
+            if (inWatchers) {
+                Alert.alert('Read-Only Access', 'Watchers have view-only access and cannot check or uncheck subtasks.');
+            } else {
+                Alert.alert('Permission Denied', 'Only the Project Manager or the respective assigned member can check or uncheck this subtask.');
+            }
+            return;
+        }
+
         try {
-            const res = await apiClient.patch(`/tasks/subtasks/${subtaskId}/toggle`);
-            if (res.data) {
+            const res = await apiClient.patch(`/tasks/subtasks/${st.id}/toggle`);
+            if (res.data?.subtask) {
                 setSubtasks((prev) =>
-                    prev.map((s) => (s.id === subtaskId ? { ...s, isCompleted: res.data.isCompleted } : s))
+                    prev.map((s) => (s.id === st.id ? { ...s, isCompleted: res.data.subtask.isCompleted } : s))
                 );
             }
         } catch (err: any) {
@@ -381,9 +423,15 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                 </TouchableOpacity>
 
                 {/* Role Mode Pill */}
-                <View style={[styles.modeBadge, isManagerOrAdmin ? styles.modeBadgePm : styles.modeBadgeReadOnly]}>
-                    <Text style={[styles.modeBadgeText, isManagerOrAdmin ? styles.modeBadgeTextPm : styles.modeBadgeTextReadOnly]}>
-                        {isManagerOrAdmin ? '✏️ PM Edit Mode' : '👁️ Read Only'}
+                <View style={[
+                    styles.modeBadge,
+                    isWatcherOnly ? styles.modeBadgeWatcher : (isManagerOrAdmin ? styles.modeBadgePm : styles.modeBadgeReadOnly)
+                ]}>
+                    <Text style={[
+                        styles.modeBadgeText,
+                        isWatcherOnly ? styles.modeBadgeTextWatcher : (isManagerOrAdmin ? styles.modeBadgeTextPm : styles.modeBadgeTextReadOnly)
+                    ]}>
+                        {isWatcherOnly ? '👁️ Watcher (View Only)' : (isManagerOrAdmin ? '✏️ PM Edit Mode' : '👤 Assignee View')}
                     </Text>
                 </View>
             </View>
@@ -818,38 +866,57 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                     {subtasks.length === 0 ? (
                         <Text style={styles.emptyChecklistText}>No checklist items added for this task.</Text>
                     ) : (
-                        subtasks.map((st) => (
-                            <View key={st.id} style={styles.subtaskCheckRow}>
-                                <TouchableOpacity
-                                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}
-                                    onPress={() => handleToggleSubtask(st.id)}
-                                    activeOpacity={0.7}
-                                >
-                                    <Text style={styles.checkboxIcon}>
-                                        {st.isCompleted ? '☑️' : '⬜'}
-                                    </Text>
-                                    <Text
-                                        style={[
-                                            styles.subtaskCheckText,
-                                            st.isCompleted && styles.subtaskCheckTextDone,
-                                        ]}
+                        subtasks.map((st) => {
+                            const canToggle = canUserToggleSubtask(st);
+                            const assigneeObj = assignees.find((a) => a.id === st.assigneeId);
+                            const isMySubtask = st.assigneeId === currentUser?.id;
+                            return (
+                                <View key={st.id} style={styles.subtaskCheckRow}>
+                                    <TouchableOpacity
+                                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}
+                                        onPress={() => handleToggleSubtask(st)}
+                                        activeOpacity={canToggle ? 0.7 : 0.9}
                                     >
-                                        {st.title}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {/* PM can delete subtask */}
-                                {isManagerOrAdmin && (
-                                    <TouchableOpacity onPress={() => handleDeleteSubtask(st.id)}>
-                                        <Text style={styles.deleteSubtaskBtn}>✕</Text>
+                                        <Text style={[styles.checkboxIcon, !canToggle && { opacity: 0.5 }]}>
+                                            {st.isCompleted ? '☑️' : '⬜'}
+                                        </Text>
+                                        <Text
+                                            style={[
+                                                styles.subtaskCheckText,
+                                                st.isCompleted && styles.subtaskCheckTextDone,
+                                                !canToggle && { color: '#71717a' },
+                                            ]}
+                                        >
+                                            {st.title}
+                                        </Text>
+                                        {st.assigneeId && (
+                                            <View style={[
+                                                styles.subtaskOwnerBadge,
+                                                isMySubtask ? styles.subtaskOwnerBadgeYou : styles.subtaskOwnerBadgeOther
+                                            ]}>
+                                                <Text style={[
+                                                    styles.subtaskOwnerText,
+                                                    isMySubtask ? styles.subtaskOwnerTextYou : styles.subtaskOwnerTextOther
+                                                ]}>
+                                                    {isMySubtask ? '👤 Your Subtask' : (assigneeObj ? `🔒 ${assigneeObj.fullName.split(' ')[0]}` : '🔒 Assigned')}
+                                                </Text>
+                                            </View>
+                                        )}
                                     </TouchableOpacity>
-                                )}
-                            </View>
-                        ))
+
+                                    {/* PM can delete subtask */}
+                                    {isManagerOrAdmin && !isWatcherOnly && (
+                                        <TouchableOpacity onPress={() => handleDeleteSubtask(st.id)}>
+                                            <Text style={styles.deleteSubtaskBtn}>✕</Text>
+                                        </TouchableOpacity>
+                                    )}
+                                </View>
+                            );
+                        })
                     )}
 
                     {/* PM Add Subtask */}
-                    {isManagerOrAdmin && (
+                    {isManagerOrAdmin && !isWatcherOnly && (
                         <View style={[styles.row, { marginTop: 14 }]}>
                             <TextInput
                                 style={[styles.input, styles.flex1]}
@@ -870,7 +937,7 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                 </View>
 
                 {/* Bottom Action Bar for PM */}
-                {isManagerOrAdmin && (
+                {isManagerOrAdmin && !isWatcherOnly && (
                     <View style={styles.bottomBar}>
                         <TouchableOpacity
                             style={styles.saveBtn}
@@ -1407,6 +1474,34 @@ const styles = StyleSheet.create({
         color: colors.primaryText,
         fontSize: 14,
         fontWeight: '700',
+    },
+    subtaskOwnerBadge: {
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    subtaskOwnerBadgeYou: {
+        backgroundColor: '#dbeafe',
+    },
+    subtaskOwnerBadgeOther: {
+        backgroundColor: '#f4f4f5',
+    },
+    subtaskOwnerText: {
+        fontSize: 10,
+        fontWeight: '600',
+    },
+    subtaskOwnerTextYou: {
+        color: '#1d4ed8',
+    },
+    subtaskOwnerTextOther: {
+        color: '#71717a',
+    },
+    modeBadgeWatcher: {
+        backgroundColor: '#fef3c7',
+        borderColor: '#fde68a',
+    },
+    modeBadgeTextWatcher: {
+        color: '#92400e',
     },
 });
 

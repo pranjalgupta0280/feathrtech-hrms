@@ -30,7 +30,48 @@ export class TasksService implements OnModuleInit {
         @InjectRepository(LeaveRequest) private leaveRepo: Repository<LeaveRequest>,
         @InjectRepository(Holiday) private holidayRepo: Repository<Holiday>,
     ) { }
+    private isProjectManager(task: Task, userId: string): boolean {
+        return task.project?.pmId === userId;
+    }
 
+    private isTaskAssignee(task: Task, userId: string): boolean {
+        return (
+            task.assigneeId === userId ||
+            task.assignees?.some((assignee) => assignee.id === userId) === true
+        );
+    }
+
+    private isTaskWatcher(task: Task, userId: string): boolean {
+        return (
+            task.watchers?.some((watcher) => watcher.id === userId) === true
+        );
+    }
+
+    private canViewTask(task: Task, userId: string): boolean {
+        return (
+            this.isProjectManager(task, userId) ||
+            this.isTaskAssignee(task, userId) ||
+            this.isTaskWatcher(task, userId)
+        );
+    }
+
+    private assertCanViewTask(task: Task, user: User): void {
+        if (!this.canViewTask(task, user.id)) {
+            // Return 404 so unrelated users cannot discover task IDs.
+            throw new NotFoundException('Task not found');
+        }
+    }
+
+    private assertCanManageTask(task: Task, user: User): void {
+        const isManager = this.isProjectManager(task, user.id);
+        const isAssignee = this.isTaskAssignee(task, user.id);
+
+        if (!isManager && !isAssignee) {
+            throw new ForbiddenException(
+                'Only the project manager or assigned task members can modify this task. Watchers have read-only access.',
+            );
+        }
+    }
     async onModuleInit() {
         // Seed default projects if none exist
         const projectCount = await this.projectRepo.count();
@@ -431,50 +472,86 @@ export class TasksService implements OnModuleInit {
     // GET TASKS WITH ASSIGNEES, WATCHERS & SUBTASK PROGRESS
     async getTasks(
         currentUser: User,
-        filters: { projectId?: string; status?: string; assigneeId?: string; priority?: string; search?: string },
-    ) {
-        const query = this.taskRepo.createQueryBuilder('task')
+        filters: {
+            projectId?: string;
+            status?: string;
+            assigneeId?: string;
+            priority?: string;
+            search?: string;
+        },) {
+        const query = this.taskRepo
+            .createQueryBuilder('task')
             .leftJoinAndSelect('task.project', 'project')
             .leftJoinAndSelect('task.assignee', 'assignee')
             .leftJoinAndSelect('task.assignees', 'assignees')
             .leftJoinAndSelect('task.watchers', 'watchers')
             .leftJoinAndSelect('task.reporter', 'reporter')
             .leftJoinAndSelect('task.subtasks', 'subtask')
+            .distinct(true)
+            .where(
+                `(
+                task.assigneeId = :userId
+                OR assignees.id = :userId
+                OR watchers.id = :userId
+                OR project.pmId = :userId
+                OR task.reporterId = :userId
+            )`,
+                { userId: currentUser.id },
+            )
             .orderBy('task.createdAt', 'DESC');
 
         if (filters.projectId) {
-            query.andWhere('task.projectId = :projectId', { projectId: filters.projectId });
+            query.andWhere('task.projectId = :projectId', {
+                projectId: filters.projectId,
+            });
         }
+
         if (filters.status) {
-            query.andWhere('task.status = :status', { status: filters.status });
+            query.andWhere('task.status = :status', {
+                status: filters.status,
+            });
         }
+
         if (filters.assigneeId) {
-            query.andWhere('(task.assigneeId = :assigneeId OR assignees.id = :assigneeId)', {
-                assigneeId: filters.assigneeId,
-            });
+            query.andWhere(
+                '(task.assigneeId = :assigneeId OR assignees.id = :assigneeId)',
+                { assigneeId: filters.assigneeId },
+            );
         }
+
         if (filters.priority) {
-            query.andWhere('task.priority = :priority', { priority: filters.priority });
-        }
-        if (filters.search) {
-            query.andWhere('(task.title ILIKE :search OR task.taskCode ILIKE :search)', {
-                search: `%${filters.search}%`,
+            query.andWhere('task.priority = :priority', {
+                priority: filters.priority,
             });
+        }
+
+        if (filters.search) {
+            query.andWhere(
+                '(task.title ILIKE :search OR task.taskCode ILIKE :search)',
+                { search: `%${filters.search}%` },
+            );
         }
 
         const tasks = await query.getMany();
 
-        return tasks.map((t) => {
-            const totalSubtasks = t.subtasks?.length || 0;
-            const completedSubtasks = t.subtasks?.filter((s) => s.isCompleted).length || 0;
+        return tasks.map((task) => {
+            const totalSubtasks = task.subtasks?.length || 0;
+            const completedSubtasks =
+                task.subtasks?.filter((subtask) => subtask.isCompleted).length || 0;
+
             return {
-                ...t,
+                ...task,
                 totalSubtasks,
                 completedSubtasks,
-                subtaskProgress: totalSubtasks > 0 ? `${completedSubtasks}/${totalSubtasks}` : null,
+                subtaskProgress:
+                    totalSubtasks > 0
+                        ? `${completedSubtasks}/${totalSubtasks}`
+                        : null,
             };
         });
     }
+
+
 
     // KANBAN BOARD AGGREGATION (SCR-TK-02)
     async getKanbanBoard(currentUser: User, projectId?: string) {
@@ -509,8 +586,8 @@ export class TasksService implements OnModuleInit {
         };
     }
 
-    // GET DEEP TASK DETAIL
-    async getTaskDetail(taskId: string) {
+    // GET DEEP TASK DETAIL (WITH RBAC ACCESS CHECK)
+    async getTaskDetail(taskId: string, currentUser?: User) {
         const task = await this.taskRepo.findOne({
             where: { id: taskId },
             relations: [
@@ -526,6 +603,21 @@ export class TasksService implements OnModuleInit {
 
         if (!task) throw new NotFoundException('Task not found');
 
+        // Access Control: Only assignees, watchers, PM, and Admins can view details
+        if (currentUser) {
+            const isSuperAdminOrMgmt = [UserRole.SUPER_ADMIN, UserRole.MANAGEMENT, UserRole.HR_ADMIN].includes(currentUser.role);
+            const isPM = (task.project && task.project.pmId === currentUser.id) || 
+                         task.reporterId === currentUser.id || 
+                         currentUser.role === UserRole.PROJECT_MANAGER;
+            const isAssignee = task.assigneeId === currentUser.id || 
+                               task.assignees?.some((a) => a.id === currentUser.id);
+            const isWatcher = task.watchers?.some((w) => w.id === currentUser.id);
+
+            if (!isSuperAdminOrMgmt && !isPM && !isAssignee && !isWatcher) {
+                throw new ForbiddenException('Access denied. Only task assignees, watchers, or the project manager can view this task.');
+            }
+        }
+
         const totalSubtasks = task.subtasks?.length || 0;
         const completedSubtasks = task.subtasks?.filter((s) => s.isCompleted).length || 0;
 
@@ -539,8 +631,28 @@ export class TasksService implements OnModuleInit {
 
     // STATUS TRANSITION STATE MACHINE (FRD Section 7.1 Table 7)
     async updateTaskStatus(currentUser: User, taskId: string, dto: UpdateTaskStatusDto) {
-        const task = await this.taskRepo.findOne({ where: { id: taskId } });
+        const task = await this.taskRepo.findOne({
+            where: { id: taskId },
+            relations: ['project', 'assignees', 'watchers'],
+        });
         if (!task) throw new NotFoundException('Task not found');
+
+        const isSuperAdmin = [UserRole.SUPER_ADMIN, UserRole.MANAGEMENT].includes(currentUser.role);
+        const isPM = (task.project && task.project.pmId === currentUser.id) || 
+                     task.reporterId === currentUser.id || 
+                     currentUser.role === UserRole.PROJECT_MANAGER;
+        const isAssignee = task.assigneeId === currentUser.id || 
+                           task.assignees?.some((a) => a.id === currentUser.id);
+        const isWatcher = task.watchers?.some((w) => w.id === currentUser.id);
+
+        // Watchers can only watch not change
+        if (isWatcher && !isPM && !isSuperAdmin && !isAssignee) {
+            throw new ForbiddenException('Watchers have view-only access and cannot change task status.');
+        }
+
+        if (!isSuperAdmin && !isPM && !isAssignee) {
+            throw new ForbiddenException('Only assignees, the Project Manager, or Admins can transition task status.');
+        }
 
         const currentStatus = task.status;
         const targetStatus = dto.status;
@@ -572,14 +684,31 @@ export class TasksService implements OnModuleInit {
 
         return {
             message: `Task status updated to '${targetStatus}'`,
-            task: await this.getTaskDetail(task.id),
+            task: await this.getTaskDetail(task.id, currentUser),
         };
     }
 
-    // ADD SUBTASK
+    // ADD SUBTASK (PM / SUPER ADMIN ONLY; WATCHERS BLOCKED)
     async createSubtask(currentUser: User, taskId: string, dto: CreateSubtaskDto) {
-        const task = await this.taskRepo.findOne({ where: { id: taskId } });
+        const task = await this.taskRepo.findOne({
+            where: { id: taskId },
+            relations: ['project', 'assignees', 'watchers'],
+        });
         if (!task) throw new NotFoundException('Parent task not found');
+
+        const isSuperAdmin = currentUser.role === UserRole.SUPER_ADMIN;
+        const isPM = (task.project && task.project.pmId === currentUser.id) || 
+                     task.reporterId === currentUser.id || 
+                     currentUser.role === UserRole.PROJECT_MANAGER;
+        const isWatcher = task.watchers?.some((w) => w.id === currentUser.id);
+
+        if (isWatcher && !isPM && !isSuperAdmin) {
+            throw new ForbiddenException('Watchers have view-only access and cannot add subtasks.');
+        }
+
+        if (!isPM && !isSuperAdmin) {
+            throw new ForbiddenException('Only the Project Manager can add subtasks to this task.');
+        }
 
         const subtask = this.subtaskRepo.create({
             taskId,
@@ -596,26 +725,59 @@ export class TasksService implements OnModuleInit {
         };
     }
 
-    // TOGGLE SUBTASK CHECKBOX
-    async toggleSubtask(subtaskId: string) {
-        const subtask = await this.subtaskRepo.findOne({ where: { id: subtaskId } });
+    // TOGGLE SUBTASK CHECKBOX (PM: ANY SUBTASK; RESPECTIVE ASSIGNEE: OWN SUBTASK ONLY; WATCHERS: BLOCKED)
+    async toggleSubtask(currentUser: User, subtaskId: string) {
+        const subtask = await this.subtaskRepo.findOne({
+            where: { id: subtaskId },
+            relations: ['task', 'task.project', 'task.assignees', 'task.watchers'],
+        });
         if (!subtask) throw new NotFoundException('Subtask not found');
+
+        const task = subtask.task;
+        const isSuperAdmin = currentUser.role === UserRole.SUPER_ADMIN;
+        const isPM = (task?.project && task.project.pmId === currentUser.id) || 
+                     task?.reporterId === currentUser.id || 
+                     currentUser.role === UserRole.PROJECT_MANAGER;
+        const isRespectiveAssignee = subtask.assigneeId === currentUser.id || (!subtask.assigneeId && task?.assigneeId === currentUser.id);
+        const isWatcher = task?.watchers?.some((w) => w.id === currentUser.id);
+
+        // 1. Watchers: can only watch not change
+        if (isWatcher && !isPM && !isSuperAdmin && !isRespectiveAssignee) {
+            throw new ForbiddenException('Watchers have view-only access and cannot check or uncheck subtasks.');
+        }
+
+        // 2. Only PM and respective assignees can check their subtasks
+        if (!isPM && !isSuperAdmin && !isRespectiveAssignee) {
+            throw new ForbiddenException('Only the Project Manager or the respective assignee can check or uncheck this subtask.');
+        }
 
         subtask.isCompleted = !subtask.isCompleted;
         subtask.completedAt = subtask.isCompleted ? new Date() : null;
 
-        await this.subtaskRepo.save(subtask);
+        const saved = await this.subtaskRepo.save(subtask);
 
         return {
-            message: subtask.isCompleted ? 'Subtask marked completed' : 'Subtask marked pending',
-            subtask,
+            message: saved.isCompleted ? 'Subtask marked completed' : 'Subtask marked pending',
+            subtask: saved,
         };
     }
 
-    // DELETE SUBTASK
-    async deleteSubtask(subtaskId: string) {
-        const subtask = await this.subtaskRepo.findOne({ where: { id: subtaskId } });
+    // DELETE SUBTASK (PM / SUPER ADMIN ONLY; WATCHERS BLOCKED)
+    async deleteSubtask(currentUser: User, subtaskId: string) {
+        const subtask = await this.subtaskRepo.findOne({
+            where: { id: subtaskId },
+            relations: ['task', 'task.project', 'task.watchers'],
+        });
         if (!subtask) throw new NotFoundException('Subtask not found');
+
+        const isSuperAdmin = currentUser.role === UserRole.SUPER_ADMIN;
+        const isPM = (subtask.task?.project && subtask.task.project.pmId === currentUser.id) || 
+                     subtask.task?.reporterId === currentUser.id || 
+                     currentUser.role === UserRole.PROJECT_MANAGER;
+
+        if (!isPM && !isSuperAdmin) {
+            throw new ForbiddenException('Only the Project Manager can delete subtasks.');
+        }
 
         await this.subtaskRepo.delete(subtaskId);
         return { message: 'Subtask removed successfully' };

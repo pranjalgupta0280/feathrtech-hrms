@@ -181,9 +181,10 @@ export class TasksController {
             'Get deep task detail with all assignees, watchers, subtasks (SCR-TK-03)',
     })
     getTaskDetail(
+        @CurrentUser() user: User,
         @Param('id') id: string,
     ) {
-        return this.tasksService.getTaskDetail(id);
+        return this.tasksService.getTaskDetail(id, user);
     }
 
     // --------------------------------------------------
@@ -249,12 +250,13 @@ export class TasksController {
 
     @Patch('subtasks/:id/toggle')
     @ApiOperation({
-        summary: 'Toggle subtask completion status',
+        summary: 'Toggle subtask completion status (PM or respective assignee only; watchers read-only)',
     })
     toggleSubtask(
+        @CurrentUser() user: User,
         @Param('id') id: string,
     ) {
-        return this.tasksService.toggleSubtask(id);
+        return this.tasksService.toggleSubtask(user, id);
     }
 
     // --------------------------------------------------
@@ -263,11 +265,12 @@ export class TasksController {
 
     @Delete('subtasks/:id')
     @ApiOperation({
-        summary: 'Remove a subtask',
+        summary: 'Remove a subtask (PM or Super Admin only)',
     })
     deleteSubtask(
+        @CurrentUser() user: User,
         @Param('id') id: string,
     ) {
-        return this.tasksService.deleteSubtask(id);
+        return this.tasksService.deleteSubtask(user, id);
     }
 }

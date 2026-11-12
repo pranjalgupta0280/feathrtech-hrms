@@ -42,8 +42,8 @@ export class ProjectsController {
 
     @Get(':id/timeline')
     @ApiOperation({ summary: 'Get Project Timeline Gantt chart with Day/Week/Month, baselines & team leave (SCR-PJ-03)' })
-    getProjectTimeline(@Param('id') id: string) {
-        return this.projectsService.getProjectTimeline(id);
+    getProjectTimeline(@CurrentUser() user: User, @Param('id') id: string) {
+        return this.projectsService.getProjectTimeline(id, user);
     }
 
     @Post()

@@ -326,6 +326,34 @@ export class ProjectsService implements OnModuleInit {
             query.andWhere('project.pmId = :pmId', { pmId: filters.pmId });
         }
 
+        // Access Control: Non-admins only see projects they are PM, member, or task assignee/watcher of (or Everyone visibility)
+        const isSuperAdminOrMgmt = [UserRole.SUPER_ADMIN, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.PROJECT_MANAGER].includes(currentUser.role);
+        if (!isSuperAdminOrMgmt) {
+            const memberProjects = await this.memberRepo.find({ where: { userId: currentUser.id } });
+            const memberProjIds = memberProjects.map(m => m.projectId);
+
+            const userTasks = await this.taskRepo.createQueryBuilder('task')
+                .leftJoin('task.assignees', 'assignees')
+                .leftJoin('task.watchers', 'watchers')
+                .where('(task.assigneeId = :uid OR assignees.id = :uid OR watchers.id = :uid)', { uid: currentUser.id })
+                .andWhere('task.projectId IS NOT NULL')
+                .select('task.projectId', 'projectId')
+                .distinct(true)
+                .getRawMany();
+            
+            const taskProjIds = userTasks.map(t => t.projectId);
+            const accessibleProjectIds = Array.from(new Set([...memberProjIds, ...taskProjIds]));
+
+            if (accessibleProjectIds.length > 0) {
+                query.andWhere('(project.visibility = :everyone OR project.id IN (:...projIds))', {
+                    everyone: 'Everyone',
+                    projIds: accessibleProjectIds,
+                });
+            } else {
+                query.andWhere('project.visibility = :everyone', { everyone: 'Everyone' });
+            }
+        }
+
         const allProjects = await query.orderBy('project.createdAt', 'DESC').getMany();
 
         // Count overall health tallies
@@ -466,9 +494,27 @@ export class ProjectsService implements OnModuleInit {
     /**
      * Get Project Timeline & Gantt Chart data (SCR-PJ-03 Figure 13)
      */
-    async getProjectTimeline(projectId: string) {
+    async getProjectTimeline(projectId: string, currentUser?: User) {
         const project = await this.projectRepo.findOne({ where: { id: projectId } });
         if (!project) throw new NotFoundException('Project not found');
+
+        // Access Control: Non-admins can only view timeline if PM, member, or task assignee/watcher
+        if (currentUser) {
+            const isSuperAdminOrMgmt = [UserRole.SUPER_ADMIN, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.PROJECT_MANAGER].includes(currentUser.role);
+            if (!isSuperAdminOrMgmt && project.visibility !== 'Everyone') {
+                const isMember = await this.memberRepo.findOne({ where: { projectId, userId: currentUser.id } });
+                const isTaskParticipant = await this.taskRepo.createQueryBuilder('task')
+                    .leftJoin('task.assignees', 'assignees')
+                    .leftJoin('task.watchers', 'watchers')
+                    .where('task.projectId = :pid', { pid: projectId })
+                    .andWhere('(task.assigneeId = :uid OR assignees.id = :uid OR watchers.id = :uid)', { uid: currentUser.id })
+                    .getCount();
+
+                if (!isMember && isTaskParticipant === 0 && project.pmId !== currentUser.id) {
+                    throw new ForbiddenException('Access denied. You do not have permission to view details of this project.');
+                }
+            }
+        }
 
         const pmUser = project.pmId ? await this.userRepo.findOne({ where: { id: project.pmId } }) : null;
         const milestones = await this.milestoneRepo.find({
