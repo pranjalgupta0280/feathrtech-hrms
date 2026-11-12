@@ -20,7 +20,7 @@ export class ApprovalsService {
         const isGlobalAdmin = ['HR Admin', 'Super Admin'].includes(currentUser.role);
 
         const whereClause = isGlobalAdmin
-            ? { status: 'Pending' }
+            ? [{ status: 'Pending' }, { status: 'Pending HR' }]
             : { approverId: currentUser.id, status: 'Pending' };
 
         return this.leaveRequestRepo.find({
@@ -44,7 +44,7 @@ export class ApprovalsService {
             throw new NotFoundException('Leave request not found');
         }
 
-        if (request.status !== 'Pending') {
+        if (!['Pending', 'Pending HR'].includes(request.status)) {
             throw new BadRequestException(
                 `This leave request has already been ${request.status.toLowerCase()}.`,
             );

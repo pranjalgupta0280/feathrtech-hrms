@@ -1,7 +1,7 @@
 // backend/src/modules/leave/leave.service.ts
 import { Injectable, BadRequestException, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, IsNull } from 'typeorm';
 import { LeaveType } from './entities/leave-type.entity';
 import { LeaveBalance } from './entities/leave-balance.entity';
 import { LeaveRequest } from './entities/leave-request.entity';
@@ -134,11 +134,11 @@ export class LeaveService implements OnModuleInit {
             }
         }
 
-        const isManager = [
+        const isDirectToHr = [
             UserRole.REPORTING_MANAGER,
             UserRole.PROJECT_MANAGER,
             UserRole.MANAGEMENT,
-        ].includes(user.role);
+        ].includes(user.role) || !user.reportingManagerId;
 
         const leaveRequest = this.leaveRequestRepo.create({
             userId,
@@ -149,8 +149,8 @@ export class LeaveService implements OnModuleInit {
             sessionType: dto.sessionType,
             // Optionally tag the reason if unpaid
             reason: isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason,
-            status: isManager ? 'Pending HR' : 'Pending',
-            approverId: isManager ? null : user.reportingManagerId,
+            status: isDirectToHr ? 'Pending HR' : 'Pending',
+            approverId: isDirectToHr ? null : user.reportingManagerId,
             attachmentUrl: dto.attachmentUrl || null,
             isEscalated: false,
         });
@@ -167,21 +167,21 @@ export class LeaveService implements OnModuleInit {
                 body: leaveType.name + ' (' + dto.totalDays + 'd) submitted for your review.',
                 targetScreen: 'LeaveDetail',
                 targetParams: { leaveId: savedRequest.id, mode: 'review' },
-            }).catch(() => {});
-        } else if (isManager) {
+            }).catch(() => { });
+        } else if (isDirectToHr) {
             this.userRepo.find({ where: { role: UserRole.HR_ADMIN, isActive: true } }).then((hrs) => {
                 for (const hr of hrs) {
                     this.notificationsService.createNotification({
                         userId: hr.id,
                         actorId: userId,
                         type: 'NEW_LEAVE_REQUEST',
-                        title: 'Manager Leave Request: ' + user.fullName,
-                        body: leaveType.name + ' (' + dto.totalDays + 'd) submitted for HR review.',
+                        title: `Direct HR Approval: ${user.fullName} (${user.role})`,
+                        body: `${leaveType.name} (${dto.totalDays}d) submitted directly to HR for approval (no middle review).`,
                         targetScreen: 'AdminDashboard',
                         targetParams: { tab: 'approvals' },
-                    }).catch(() => {});
+                    }).catch(() => { });
                 }
-            }).catch(() => {});
+            }).catch(() => { });
         }
 
         // ONLY increment pending balance if it is NOT an unpaid request
@@ -194,13 +194,13 @@ export class LeaveService implements OnModuleInit {
         }
 
         return {
-            message: isManager
-                ? 'Leave application submitted directly to Admin for approval'
+            message: isDirectToHr
+                ? 'Leave application submitted directly to HR for approval (no middle review state)'
                 : (isUnpaid ? 'Unpaid leave application submitted successfully' : 'Leave application submitted successfully'),
             requestId: savedRequest.id,
-            approverId: isManager ? null : user.reportingManagerId,
+            approverId: isDirectToHr ? null : user.reportingManagerId,
             isUnpaid,
-            status: isManager ? 'Pending HR' : 'Pending',
+            status: isDirectToHr ? 'Pending HR' : 'Pending',
         };
     }
 
@@ -393,17 +393,20 @@ export class LeaveService implements OnModuleInit {
     }
     async getHRPendingInbox() {
         return this.leaveRequestRepo.find({
-            where: { status: 'Pending HR' },
+            where: [
+                { status: 'Pending HR' },
+                { status: 'Pending', approverId: IsNull() },
+            ],
             relations: ['user', 'leaveType'],
             order: { createdAt: 'ASC' },
         });
     }
 
     async hrReviewRequest(hrId: string, requestId: string, action: 'Approved' | 'Rejected', comments?: string) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
+        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user', 'leaveType'] });
         if (!req) throw new NotFoundException('Leave request not found');
 
-        if (req.status !== 'Pending HR') {
+        if (!['Pending HR', 'Pending'].includes(req.status)) {
             throw new BadRequestException('This request is not pending HR review.');
         }
 
@@ -448,7 +451,7 @@ export class LeaveService implements OnModuleInit {
             body: 'Your leave request for ' + req.startDate + ' was ' + action.toLowerCase() + ' by HR Admin.',
             targetScreen: 'LeaveDetail',
             targetParams: { leaveId: req.id },
-        }).catch(() => {});
+        }).catch(() => { });
 
         return {
             message: `Leave request ${action.toLowerCase()} by HR successfully`,
@@ -457,8 +460,18 @@ export class LeaveService implements OnModuleInit {
         };
     }
     async managerReviewRequest(managerId: string, requestId: string, action: 'Approved' | 'Rejected', comments?: string) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
+        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user'] });
         if (!req) throw new NotFoundException('Leave request not found');
+
+        const isApplicantDirectToHr = [
+            UserRole.REPORTING_MANAGER,
+            UserRole.PROJECT_MANAGER,
+            UserRole.MANAGEMENT,
+        ].includes(req.user?.role) || !req.user?.reportingManagerId;
+
+        if (isApplicantDirectToHr) {
+            throw new BadRequestException('This leave request is from a manager/approver and goes directly to HR for approval. Middle manager review is not applicable.');
+        }
 
         if (req.status !== 'Pending') {
             throw new BadRequestException('This request is not pending manager review.');
