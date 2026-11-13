@@ -118,6 +118,44 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
         return inWatchers && !isPM && !inAssignees;
     }, [currentUser, watchers, assignees, task]);
 
+    // Check if user is the Task Creator (or Super Admin)
+    const isTaskCreator = useMemo(() => {
+        if (!currentUser || !task) return false;
+        const reporterId = task.reporterId || task.reporter?.id;
+        const isSuperAdmin = currentUser.role === 'Super Admin';
+        return (reporterId && reporterId === currentUser.id) || isSuperAdmin;
+    }, [currentUser, task]);
+
+    const [deletingTask, setDeletingTask] = useState(false);
+
+    const handleDeleteTask = () => {
+        Alert.alert(
+            'Delete Task',
+            `Are you sure you want to permanently delete task "${task.taskCode || task.title}"? This cannot be undone.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            setDeletingTask(true);
+                            await apiClient.delete(`/tasks/${task.id}`);
+                            Alert.alert('Task Deleted', 'The task was successfully deleted.', [
+                                { text: 'OK', onPress: () => navigation.goBack() },
+                            ]);
+                        } catch (err: any) {
+                            const msg = err.response?.data?.message || err.message || 'Failed to delete task.';
+                            Alert.alert('Error', Array.isArray(msg) ? msg.join(', ') : msg);
+                        } finally {
+                            setDeletingTask(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     // Check if current user can check/uncheck this specific subtask
     const canUserToggleSubtask = (st: Subtask): boolean => {
         if (!currentUser) return false;
@@ -953,6 +991,24 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                         </TouchableOpacity>
                     </View>
                 )}
+
+                {/* Creator Only: Delete Task Action */}
+                {isTaskCreator && (
+                    <View style={styles.bottomBar}>
+                        <TouchableOpacity
+                            style={styles.deleteTaskBtn}
+                            onPress={handleDeleteTask}
+                            disabled={deletingTask}
+                            activeOpacity={0.8}
+                        >
+                            {deletingTask ? (
+                                <ActivityIndicator color="#dc2626" size="small" />
+                            ) : (
+                                <Text style={styles.deleteTaskBtnText}>🗑️ Delete Task (Creator Only)</Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                )}
             </ScrollView>
         </SafeAreaView>
     );
@@ -1502,6 +1558,20 @@ const styles = StyleSheet.create({
     },
     modeBadgeTextWatcher: {
         color: '#92400e',
+    },
+    deleteTaskBtn: {
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fecaca',
+        paddingVertical: 13,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    deleteTaskBtnText: {
+        color: '#dc2626',
+        fontSize: 14,
+        fontWeight: '700',
     },
 });
 

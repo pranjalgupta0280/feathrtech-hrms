@@ -273,4 +273,19 @@ export class TasksController {
     ) {
         return this.tasksService.deleteSubtask(user, id);
     }
+
+    // --------------------------------------------------
+    // DELETE TASK
+    // --------------------------------------------------
+
+    @Delete(':id')
+    @ApiOperation({
+        summary: 'Delete a task (Creator/Reporter or Super Admin only)',
+    })
+    deleteTask(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+    ) {
+        return this.tasksService.deleteTask(user, id);
+    }
 }

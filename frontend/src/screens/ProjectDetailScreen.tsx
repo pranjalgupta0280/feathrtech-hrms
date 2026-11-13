@@ -1,5 +1,5 @@
 // frontend/src/screens/ProjectDetailScreen.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     StyleSheet,
     Text,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Circle, Polygon } from 'react-native-svg';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import CreateProjectModal from '../components/CreateProjectModal';
 
@@ -60,10 +61,12 @@ export default function ProjectDetailScreen({
     const [activeTab, setActiveTab] = useState<ProjectTabName>('Timeline');
     const [zoomLevel, setZoomLevel] = useState<'Day' | 'Week' | 'Month'>('Week');
 
-    const [project, setProject] = useState({
+    const [project, setProject] = useState<any>({
         id: projectId,
         name: initialName,
         code: initialCode,
+        pmId: route?.params?.pmId || null,
+        createdById: route?.params?.createdById || null,
         pmName: initialPm,
         department: 'Engineering',
         health: 'AMBER',
@@ -185,6 +188,28 @@ export default function ProjectDetailScreen({
     const [isEditModalVisible, setIsEditModalVisible] = useState(false);
     const [isCloseModalVisible, setIsCloseModalVisible] = useState(false);
     const [closingNotes, setClosingNotes] = useState('');
+    const [currentUser, setCurrentUser] = useState<any>(null);
+    const [deletingProject, setDeletingProject] = useState(false);
+
+    useEffect(() => {
+        AsyncStorage.getItem('user').then((raw) => {
+            if (raw) {
+                try {
+                    setCurrentUser(JSON.parse(raw));
+                } catch {
+                    // ignore
+                }
+            }
+        });
+    }, []);
+
+    const isProjectCreator = useMemo(() => {
+        if (!currentUser || !project) return false;
+        const isSuperAdmin = currentUser.role === 'Super Admin';
+        const isCreator = (project.createdById && project.createdById === currentUser.id) ||
+                          (project.pmId && project.pmId === currentUser.id);
+        return isCreator || isSuperAdmin;
+    }, [currentUser, project]);
 
     const fetchTimelineData = useCallback(async () => {
         try {
@@ -231,6 +256,36 @@ export default function ProjectDetailScreen({
             const msg = err.response?.data?.message || err.message || 'Cannot close project with open tasks';
             Alert.alert('Error', Array.isArray(msg) ? msg.join(', ') : msg);
         }
+    };
+
+    // Creator only: Delete Project
+    const handleDeleteProject = () => {
+        setIsMenuVisible(false);
+        Alert.alert(
+            'Delete Project',
+            `Are you sure you want to permanently delete project "${project.name}" (${project.code})? All associated tasks, milestones, and timeline entries will be deleted. This cannot be undone.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            setDeletingProject(true);
+                            await apiClient.delete(`/projects/${project.id}`);
+                            Alert.alert('Project Deleted', 'Project was permanently deleted.', [
+                                { text: 'OK', onPress: () => navigation?.goBack() }
+                            ]);
+                        } catch (err: any) {
+                            const msg = err.response?.data?.message || err.message || 'Failed to delete project.';
+                            Alert.alert('Error', Array.isArray(msg) ? msg.join(', ') : msg);
+                        } finally {
+                            setDeletingProject(false);
+                        }
+                    },
+                },
+            ]
+        );
     };
 
     return (
@@ -739,6 +794,19 @@ export default function ProjectDetailScreen({
                         >
                             <Text style={[styles.menuItemText, { color: '#dc2626' }]}>🔒 Close Project</Text>
                         </TouchableOpacity>
+
+                        {/* Creator-only Delete Project Option */}
+                        {isProjectCreator && (
+                            <TouchableOpacity
+                                style={[styles.menuItem, { borderTopWidth: 1, borderTopColor: '#fee2e2', backgroundColor: '#fff5f5' }]}
+                                onPress={handleDeleteProject}
+                                disabled={deletingProject}
+                            >
+                                <Text style={[styles.menuItemText, { color: '#dc2626', fontWeight: '700' }]}>
+                                    {deletingProject ? '⏳ Deleting Project...' : '🗑️ Delete Project (Creator Only)'}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                 </TouchableOpacity>
             </Modal>

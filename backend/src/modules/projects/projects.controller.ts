@@ -4,6 +4,7 @@ import {
     Get,
     Post,
     Patch,
+    Delete,
     Body,
     Param,
     Query,
@@ -81,5 +82,13 @@ export class ProjectsController {
     ) {
         return this.projectsService.closeProject(user, id, dto.closingNotes);
     }
-}
 
+    @Delete(':id')
+    @ApiOperation({ summary: 'Delete a project (Creator/PM or Super Admin only)' })
+    deleteProject(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+    ) {
+        return this.projectsService.deleteProject(user, id);
+    }
+}

@@ -851,4 +851,29 @@ export class TasksService implements OnModuleInit {
         });
         return this.projectRepo.save(proj);
     }
+    // DELETE TASK (CREATOR / REPORTER OR SUPER ADMIN ONLY)
+    async deleteTask(currentUser: User, taskId: string) {
+        const task = await this.taskRepo.findOne({
+            where: { id: taskId },
+            relations: ['subtasks'],
+        });
+        if (!task) throw new NotFoundException('Task not found');
+
+        const isSuperAdmin = currentUser.role === UserRole.SUPER_ADMIN;
+        const isCreator = task.reporterId === currentUser.id;
+
+        if (!isCreator && !isSuperAdmin) {
+            throw new ForbiddenException('Only the creator of this task can delete it.');
+        }
+
+        // Delete associated subtasks first
+        await this.subtaskRepo.delete({ taskId });
+        // Delete task
+        await this.taskRepo.delete(taskId);
+
+        return {
+            message: `Task ${task.taskCode} deleted successfully`,
+            taskId,
+        };
+    }
 }

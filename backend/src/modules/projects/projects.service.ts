@@ -603,6 +603,8 @@ export class ProjectsService implements OnModuleInit {
                 id: project.id,
                 name: project.name,
                 code: project.code,
+                pmId: project.pmId,
+                createdById: project.createdById,
                 pmName: pmUser?.fullName || 'Neha Sharma',
                 department: project.department,
                 health: project.health || 'Amber',
@@ -675,7 +677,8 @@ export class ProjectsService implements OnModuleInit {
             template: dto.template || null,
             type: dto.type,
             clientName: dto.clientName?.trim() || null,
-            pmId: dto.pmId,
+            pmId: dto.pmId || currentUser.id,
+            createdById: currentUser.id,
             sponsorId: dto.sponsorId || null,
             department: dto.department,
             startDate: dto.startDate,
@@ -788,5 +791,31 @@ export class ProjectsService implements OnModuleInit {
 
         return this.projectRepo.save(project);
     }
-}
+    /**
+     * Delete a project (Only Creator/PM or Super Admin)
+     */
+    async deleteProject(currentUser: User, id: string) {
+        const project = await this.projectRepo.findOne({ where: { id } });
+        if (!project) throw new NotFoundException('Project not found');
 
+        const isSuperAdmin = currentUser.role === UserRole.SUPER_ADMIN;
+        const isCreator = (project.createdById && project.createdById === currentUser.id) || project.pmId === currentUser.id;
+
+        if (!isCreator && !isSuperAdmin) {
+            throw new ForbiddenException('Only the creator of this project can delete it.');
+        }
+
+        // Clean up project's tasks, milestones, members, baselines
+        await this.taskRepo.delete({ projectId: id });
+        await this.milestoneRepo.delete({ projectId: id });
+        await this.memberRepo.delete({ projectId: id });
+        await this.baselineRepo.delete({ projectId: id });
+        await this.statusUpdateRepo.delete({ projectId: id });
+        await this.projectRepo.delete(id);
+
+        return {
+            message: `Project '${project.name}' deleted successfully`,
+            projectId: id,
+        };
+    }
+}

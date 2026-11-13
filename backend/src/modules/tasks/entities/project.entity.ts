@@ -33,6 +33,9 @@ export class Project {
     @Column({ name: 'pm_id', type: 'uuid', nullable: true })
     pmId: string | null;
 
+    @Column({ name: 'created_by_id', type: 'uuid', nullable: true })
+    createdById: string | null;
+
     @Column({ name: 'sponsor_id', type: 'uuid', nullable: true })
     sponsorId: string | null;
 
