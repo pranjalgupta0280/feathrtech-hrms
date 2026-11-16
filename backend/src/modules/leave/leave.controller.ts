@@ -120,6 +120,7 @@ export class LeaveController {
         return this.leaveService.updateLeaveType(id, dto);
     }
 
+
     @Get('escalated-inbox')
     @UseGuards(RolesGuard)
     @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)

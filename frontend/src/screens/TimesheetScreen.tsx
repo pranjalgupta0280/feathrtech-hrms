@@ -46,66 +46,102 @@ interface ActiveTask {
     project?: { name: string };
 }
 
+const getTodayDateString = (): string => {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
+const getMondayOfDate = (dateObj: Date): Date => {
+    const date = new Date(dateObj);
+    const day = date.getDay();
+    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+    const mon = new Date(date.setDate(diff));
+    mon.setHours(12, 0, 0, 0);
+    return mon;
+};
+
+const formatDateToYMD = (d: Date): string => {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
+const parseDateYMDLocal = (dateStr: string): Date => {
+    const parts = dateStr.split('-');
+    if (parts.length === 3) {
+        return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
+    }
+    return new Date();
+};
+
+const generateWeekDays = (mondayDate: Date): DayHeader[] => {
+    const dayShorts = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const fullDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const result: DayHeader[] = [];
+    for (let i = 0; i < 7; i++) {
+        const cur = new Date(mondayDate);
+        cur.setDate(mondayDate.getDate() + i);
+        result.push({
+            date: formatDateToYMD(cur),
+            dayShort: dayShorts[i],
+            dayNumber: String(cur.getDate()).padStart(2, '0'),
+            fullDay: fullDays[i],
+            logged: 0,
+            attended: 0,
+            isOverAttended: false,
+        });
+    }
+    return result;
+};
+
+const generateWeekLabel = (mondayDate: Date): string => {
+    const sunday = new Date(mondayDate);
+    sunday.setDate(mondayDate.getDate() + 6);
+    const startDay = String(mondayDate.getDate()).padStart(2, '0');
+    const endDay = String(sunday.getDate()).padStart(2, '0');
+    const month = mondayDate.toLocaleString('en-US', { month: 'short' });
+    const year = mondayDate.getFullYear();
+    return `${startDay} - ${endDay} ${month} ${year}`;
+};
+
 export default function TimesheetScreen({ navigation }: { navigation?: any }) {
-    const [currentWeekDate, setCurrentWeekDate] = useState<string>('2026-10-05');
-    const [weekLabel, setWeekLabel] = useState<string>('05 - 11 Oct 2026');
+    const initialMonday = useMemo(() => getMondayOfDate(new Date()), []);
+    const initialMondayStr = useMemo(() => formatDateToYMD(initialMonday), [initialMonday]);
+
+    const [currentWeekDate, setCurrentWeekDate] = useState<string>(initialMondayStr);
+    const [weekLabel, setWeekLabel] = useState<string>(generateWeekLabel(initialMonday));
     const [isCurrentWeek, setIsCurrentWeek] = useState<boolean>(true);
-    const [weekLocksLabel, setWeekLocksLabel] = useState<string>('Mon 12');
+    const [weekLocksLabel, setWeekLocksLabel] = useState<string>('Mon 16');
     const [isLocked, setIsLocked] = useState<boolean>(false);
 
-    const [totalLogged, setTotalLogged] = useState<number>(35.5);
-    const [totalAttended, setTotalAttended] = useState<number>(38.5);
+    const [totalLogged, setTotalLogged] = useState<number>(0);
+    const [totalAttended, setTotalAttended] = useState<number>(0);
 
-    const [days, setDays] = useState<DayHeader[]>([
-        { date: '2026-10-05', dayShort: 'M', dayNumber: '05', fullDay: 'Mon', logged: 6.5, attended: 8.5, isOverAttended: false },
-        { date: '2026-10-06', dayShort: 'T', dayNumber: '06', fullDay: 'Tue', logged: 7.5, attended: 8.0, isOverAttended: false },
-        { date: '2026-10-07', dayShort: 'W', dayNumber: '07', fullDay: 'Wed', logged: 7.5, attended: 8.5, isOverAttended: false },
-        { date: '2026-10-08', dayShort: 'T', dayNumber: '08', fullDay: 'Thu', logged: 7.5, attended: 8.0, isOverAttended: false },
-        { date: '2026-10-09', dayShort: 'F', dayNumber: '09', fullDay: 'Fri', logged: 6.5, attended: 5.5, isOverAttended: true },
-        { date: '2026-10-10', dayShort: 'S', dayNumber: '10', fullDay: 'Sat', logged: 0, attended: 0, isOverAttended: false },
-        { date: '2026-10-11', dayShort: 'S', dayNumber: '11', fullDay: 'Sun', logged: 0, attended: 0, isOverAttended: false },
-    ]);
+    const [days, setDays] = useState<DayHeader[]>(generateWeekDays(initialMonday));
 
-    const [taskRows, setTaskRows] = useState<TimesheetRowItem[]>([
-        {
-            id: 't-1',
-            code: 'PRJ014-29',
-            title: 'API contract',
-            hours: [3, 2.5, 4, 3, 2, 0, 0],
-        },
-        {
-            id: 't-2',
-            code: 'PRJ014-27',
-            title: 'Payment retry',
-            hours: [2, 3, 0, 2.5, 1.5, 0, 0],
-        },
-        {
-            id: 't-3',
-            code: 'HR-12',
-            title: 'Onboarding list',
-            hours: [0, 1, 1, 0, 1.5, 0, 0],
-        },
-    ]);
+    const [taskRows, setTaskRows] = useState<TimesheetRowItem[]>([]);
 
     const [categoryRows, setCategoryRows] = useState<TimesheetRowItem[]>([
         {
             title: 'Meetings',
-            hours: [1.5, 1, 1.5, 1, 1.5, 0, 0],
+            hours: [0, 0, 0, 0, 0, 0, 0],
             isCategory: true,
         },
         {
             title: 'Training',
-            hours: [0, 0, 1, 1, 0, 0, 0],
+            hours: [0, 0, 0, 0, 0, 0, 0],
             isCategory: true,
         },
     ]);
 
-    const [dailyLoggedTotals, setDailyLoggedTotals] = useState<number[]>([6.5, 7.5, 7.5, 7.5, 6.5, 0, 0]);
-    const [dailyAttendedTotals, setDailyAttendedTotals] = useState<number[]>([8.5, 8.0, 8.5, 8.0, 5.5, 0, 0]);
+    const [dailyLoggedTotals, setDailyLoggedTotals] = useState<number[]>([0, 0, 0, 0, 0, 0, 0]);
+    const [dailyAttendedTotals, setDailyAttendedTotals] = useState<number[]>([0, 0, 0, 0, 0, 0, 0]);
 
-    const [warnings, setWarnings] = useState<string[]>([
-        'Fri 09: 6.5 h logged but only 5.5 h attended. Please review.',
-    ]);
+    const [warnings, setWarnings] = useState<string[]>([]);
 
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
@@ -115,7 +151,7 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
     const [activeTasks, setActiveTasks] = useState<ActiveTask[]>([]);
     const [selectedTaskId, setSelectedTaskId] = useState<string>('');
     const [logCategory, setLogCategory] = useState<'Task' | 'Meetings' | 'Training'>('Task');
-    const [selectedDate, setSelectedDate] = useState<string>('2026-10-09');
+    const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString());
     const [hoursInput, setHoursInput] = useState<string>('1.5');
     const [notesInput, setNotesInput] = useState<string>('');
     const [submitting, setSubmitting] = useState(false);
@@ -130,9 +166,9 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
 
             if (res.data) {
                 const d = res.data;
-                setWeekLabel(d.weekLabel || '05 - 11 Oct 2026');
+                if (d.weekLabel) setWeekLabel(d.weekLabel);
                 setIsCurrentWeek(d.isCurrentWeek ?? true);
-                setWeekLocksLabel(d.weekLocksLabel || 'Mon 12');
+                if (d.weekLocksLabel) setWeekLocksLabel(d.weekLocksLabel);
                 setIsLocked(d.isLocked || false);
                 setTotalLogged(d.totalLogged ?? 0);
                 setTotalAttended(d.totalAttended ?? 0);
@@ -146,6 +182,8 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                             hours: tr.hours || [0, 0, 0, 0, 0, 0, 0],
                         }))
                     );
+                } else {
+                    setTaskRows([]);
                 }
                 if (Array.isArray(d.categoryRows)) {
                     setCategoryRows(
@@ -161,38 +199,27 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                 if (Array.isArray(d.warnings)) setWarnings(d.warnings);
             }
         } catch {
-            // Keep default sample figures matching screenshot SCR-TK-06
+            // Keep current real data, do not overwrite with fake figures
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
     }, []);
 
-    // Load active tasks for logging dropdown
+    // Load active tasks for logging dropdown (assigned to this employee only)
     const fetchActiveTasks = async () => {
         try {
             const res = await apiClient.get('/timesheets/active-tasks');
             if (Array.isArray(res.data) && res.data.length > 0) {
                 setActiveTasks(res.data);
-                if (!selectedTaskId) {
-                    setSelectedTaskId(res.data[0].id);
-                }
+                setSelectedTaskId((prev) => (prev && res.data.some((t: any) => t.id === prev) ? prev : res.data[0].id));
             } else {
-                // Fallback default mock active tasks
-                setActiveTasks([
-                    { id: 't-1', taskCode: 'PRJ014-29', title: 'API contract', status: 'In Progress' },
-                    { id: 't-2', taskCode: 'PRJ014-27', title: 'Payment retry', status: 'In Progress' },
-                    { id: 't-3', taskCode: 'HR-12', title: 'Onboarding list', status: 'To Do' },
-                ]);
-                setSelectedTaskId('t-1');
+                setActiveTasks([]);
+                setSelectedTaskId('');
             }
         } catch {
-            setActiveTasks([
-                { id: 't-1', taskCode: 'PRJ014-29', title: 'API contract', status: 'In Progress' },
-                { id: 't-2', taskCode: 'PRJ014-27', title: 'Payment retry', status: 'In Progress' },
-                { id: 't-3', taskCode: 'HR-12', title: 'Onboarding list', status: 'To Do' },
-            ]);
-            setSelectedTaskId('t-1');
+            setActiveTasks([]);
+            setSelectedTaskId('');
         }
     };
 
@@ -203,18 +230,32 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
 
     // Navigate to previous week
     const handlePrevWeek = () => {
-        const cur = new Date(currentWeekDate);
+        const cur = parseDateYMDLocal(currentWeekDate);
         cur.setDate(cur.getDate() - 7);
-        const prev = cur.toISOString().slice(0, 10);
-        setCurrentWeekDate(prev);
+        setCurrentWeekDate(formatDateToYMD(cur));
     };
 
     // Navigate to next week
     const handleNextWeek = () => {
-        const cur = new Date(currentWeekDate);
+        const cur = parseDateYMDLocal(currentWeekDate);
         cur.setDate(cur.getDate() + 7);
-        const next = cur.toISOString().slice(0, 10);
-        setCurrentWeekDate(next);
+        setCurrentWeekDate(formatDateToYMD(cur));
+    };
+
+    // Open modal with current day preselected
+    const handleOpenLogModal = () => {
+        if (isLocked) {
+            Alert.alert('Week Locked', 'This week is locked. Past timesheets cannot be modified.');
+            return;
+        }
+        const todayStr = getTodayDateString();
+        const isTodayInWeek = days.some((d) => d.date === todayStr);
+        if (isTodayInWeek) {
+            setSelectedDate(todayStr);
+        } else if (days.length > 0) {
+            setSelectedDate(days[0].date);
+        }
+        setIsLogModalVisible(true);
     };
 
     // Submit logged time
@@ -232,6 +273,18 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                 'Hours must be in quarter-hour increments (e.g. 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0).'
             );
             return;
+        }
+
+        if (logCategory === 'Task') {
+            if (!selectedTaskId) {
+                Alert.alert(
+                    'Task Required',
+                    activeTasks.length === 0
+                        ? 'You have no tasks assigned to you. You can only log time for tasks assigned to you, or log under Meetings / Training.'
+                        : 'Please select a task assigned to you before saving.'
+                );
+                return;
+            }
         }
 
         try {
@@ -364,21 +417,29 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                     </View>
 
                     {/* Task Rows */}
-                    {taskRows.map((row, rIdx) => (
-                        <View key={row.id || rIdx} style={styles.tableDataRow}>
-                            <View style={styles.taskColData}>
-                                <Text style={styles.taskRowTitle} numberOfLines={2}>
-                                    {row.code ? `${row.code} ` : ''}
-                                    {row.title}
-                                </Text>
-                            </View>
-                            {row.hours.map((val, hIdx) => (
-                                <View key={hIdx} style={styles.dayColData}>
-                                    <Text style={styles.cellHourText}>{formatCell(val)}</Text>
-                                </View>
-                            ))}
+                    {taskRows.length === 0 ? (
+                        <View style={styles.emptyTaskRowsBox}>
+                            <Text style={styles.emptyTaskRowsText}>
+                                No task hours logged for this week
+                            </Text>
                         </View>
-                    ))}
+                    ) : (
+                        taskRows.map((row, rIdx) => (
+                            <View key={row.id || rIdx} style={styles.tableDataRow}>
+                                <View style={styles.taskColData}>
+                                    <Text style={styles.taskRowTitle} numberOfLines={2}>
+                                        {row.code ? `${row.code} ` : ''}
+                                        {row.title}
+                                    </Text>
+                                </View>
+                                {row.hours.map((val, hIdx) => (
+                                    <View key={hIdx} style={styles.dayColData}>
+                                        <Text style={styles.cellHourText}>{formatCell(val)}</Text>
+                                    </View>
+                                ))}
+                            </View>
+                        ))
+                    )}
 
                     {/* Non-Task Category Rows (Meetings, Training) */}
                     {categoryRows.map((cat, cIdx) => (
@@ -448,14 +509,14 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
             {/* 6. BOTTOM FLOATING ACTION BUTTON (+ Log time) */}
             <View style={styles.bottomBarContainer}>
                 <TouchableOpacity
-                    style={styles.logTimeFab}
+                    style={[styles.logTimeFab, isLocked && { backgroundColor: '#94a3b8' }]}
                     activeOpacity={0.85}
-                    onPress={() => setIsLogModalVisible(true)}
+                    onPress={handleOpenLogModal}
                 >
                     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
                         <Path d="M12 5v14M5 12h14" />
                     </Svg>
-                    <Text style={styles.logTimeFabText}>Log time</Text>
+                    <Text style={styles.logTimeFabText}>{isLocked ? 'Week Locked' : 'Log time'}</Text>
                 </TouchableOpacity>
             </View>
 
@@ -506,57 +567,97 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                                 ))}
                             </View>
 
-                            {/* Select Task if Category === Task */}
+                            {/* Select Task if Category === Task (Assigned Tasks Only) */}
                             {logCategory === 'Task' && (
                                 <View style={{ marginTop: 14 }}>
-                                    <Text style={styles.inputLabel}>ACTIVE / PENDING TASK</Text>
-                                    <View style={styles.taskList}>
-                                        {activeTasks.map((t) => {
-                                            const isSel = selectedTaskId === t.id;
-                                            return (
-                                                <TouchableOpacity
-                                                    key={t.id}
-                                                    style={[styles.taskOptionCard, isSel && styles.taskOptionCardActive]}
-                                                    onPress={() => setSelectedTaskId(t.id)}
-                                                    activeOpacity={0.7}
-                                                >
-                                                    <View style={styles.taskOptionLeft}>
-                                                        <Text style={[styles.taskOptionCode, isSel && styles.taskOptionCodeActive]}>
-                                                            {t.taskCode}
-                                                        </Text>
-                                                        <Text style={styles.taskOptionTitle} numberOfLines={1}>
-                                                            {t.title}
-                                                        </Text>
-                                                    </View>
-                                                    <View style={[styles.statusBadgeSmall, { backgroundColor: isSel ? '#0284c7' : '#f1f5f9' }]}>
-                                                        <Text style={[styles.statusBadgeSmallText, { color: isSel ? '#ffffff' : '#475569' }]}>
-                                                            {t.status}
-                                                        </Text>
-                                                    </View>
-                                                </TouchableOpacity>
-                                            );
-                                        })}
+                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <Text style={styles.inputLabel}>ASSIGNED TASK</Text>
+                                        <Text style={{ fontSize: 11, color: '#64748b' }}>
+                                            {activeTasks.length} {activeTasks.length === 1 ? 'task' : 'tasks'} assigned
+                                        </Text>
                                     </View>
+
+                                    {activeTasks.length === 0 ? (
+                                        <View style={styles.noTasksBox}>
+                                            <Text style={styles.noTasksIcon}>📋</Text>
+                                            <Text style={styles.noTasksTitle}>No tasks assigned to you</Text>
+                                            <Text style={styles.noTasksDesc}>
+                                                You can only log time for tasks assigned to you. Contact your PM to assign tasks, or switch to Meetings / Training above.
+                                            </Text>
+                                        </View>
+                                    ) : (
+                                        <View style={styles.taskList}>
+                                            {activeTasks.map((t) => {
+                                                const isSel = selectedTaskId === t.id;
+                                                return (
+                                                    <TouchableOpacity
+                                                        key={t.id}
+                                                        style={[styles.taskOptionCard, isSel && styles.taskOptionCardActive]}
+                                                        onPress={() => setSelectedTaskId(t.id)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <View style={styles.taskOptionLeft}>
+                                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                                                <Text style={[styles.taskOptionCode, isSel && styles.taskOptionCodeActive]}>
+                                                                    {t.taskCode}
+                                                                </Text>
+                                                                {t.project && (
+                                                                    <View style={styles.taskProjectTag}>
+                                                                        <Text style={styles.taskProjectTagText} numberOfLines={1}>
+                                                                            {t.project.name}
+                                                                        </Text>
+                                                                    </View>
+                                                                )}
+                                                            </View>
+                                                            <Text style={styles.taskOptionTitle} numberOfLines={2}>
+                                                                {t.title}
+                                                            </Text>
+                                                        </View>
+                                                        <View style={[styles.statusBadgeSmall, { backgroundColor: isSel ? '#0284c7' : '#f1f5f9' }]}>
+                                                            <Text style={[styles.statusBadgeSmallText, { color: isSel ? '#ffffff' : '#475569' }]}>
+                                                                {t.status}
+                                                            </Text>
+                                                        </View>
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </View>
+                                    )}
                                 </View>
                             )}
 
                             {/* Target Date in Week */}
-                            <Text style={[styles.inputLabel, { marginTop: 14 }]}>DATE</Text>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
+                                <Text style={styles.inputLabel}>DATE</Text>
+                                <Text style={styles.todayHintText}>
+                                    {selectedDate === getTodayDateString() ? 'Today (13 Nov 2026)' : selectedDate}
+                                </Text>
+                            </View>
                             <View style={styles.dayPillsRow}>
                                 {days.map((d) => {
                                     const isSel = selectedDate === d.date;
+                                    const isToday = d.date === getTodayDateString();
                                     return (
                                         <TouchableOpacity
                                             key={d.date}
-                                            style={[styles.dayPill, isSel && styles.dayPillActive]}
+                                            style={[
+                                                styles.dayPill,
+                                                isSel && styles.dayPillActive,
+                                                isToday && !isSel && styles.dayPillToday,
+                                            ]}
                                             onPress={() => setSelectedDate(d.date)}
                                         >
-                                            <Text style={[styles.dayPillDay, isSel && styles.dayPillTextActive]}>
+                                            <Text style={[styles.dayPillDay, isSel && styles.dayPillTextActive, isToday && !isSel && styles.dayPillDayToday]}>
                                                 {d.dayShort}
                                             </Text>
-                                            <Text style={[styles.dayPillNum, isSel && styles.dayPillTextActive]}>
+                                            <Text style={[styles.dayPillNum, isSel && styles.dayPillTextActive, isToday && !isSel && styles.dayPillNumToday]}>
                                                 {d.dayNumber}
                                             </Text>
+                                            {isToday && (
+                                                <Text style={[styles.todayTinyBadge, isSel && { color: '#ffffff' }]}>
+                                                    Today
+                                                </Text>
+                                            )}
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -605,15 +706,22 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
 
                             {/* Submit Button */}
                             <TouchableOpacity
-                                style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
+                                style={[
+                                    styles.submitBtn,
+                                    (submitting || (logCategory === 'Task' && activeTasks.length === 0)) && { opacity: 0.5 },
+                                ]}
                                 onPress={handleSubmitTime}
-                                disabled={submitting}
+                                disabled={submitting || (logCategory === 'Task' && activeTasks.length === 0)}
                                 activeOpacity={0.8}
                             >
                                 {submitting ? (
                                     <ActivityIndicator color="#ffffff" />
                                 ) : (
-                                    <Text style={styles.submitBtnText}>Save Time Entry</Text>
+                                    <Text style={styles.submitBtnText}>
+                                        {logCategory === 'Task' && activeTasks.length === 0
+                                            ? 'No Task Assigned'
+                                            : 'Save Time Entry'}
+                                    </Text>
                                 )}
                             </TouchableOpacity>
                         </ScrollView>
@@ -1109,6 +1217,75 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '700',
         color: '#ffffff',
+    },
+    todayHintText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#0284c7',
+    },
+    dayPillToday: {
+        borderColor: '#38bdf8',
+        backgroundColor: '#f0f9ff',
+    },
+    dayPillDayToday: {
+        color: '#0284c7',
+        fontWeight: '700',
+    },
+    dayPillNumToday: {
+        color: '#0284c7',
+        fontWeight: '800',
+    },
+    todayTinyBadge: {
+        fontSize: 8,
+        fontWeight: '800',
+        color: '#0284c7',
+        marginTop: 1,
+    },
+    noTasksBox: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 12,
+        padding: 14,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginTop: 6,
+    },
+    noTasksIcon: {
+        fontSize: 22,
+        marginBottom: 4,
+    },
+    noTasksTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
+        marginBottom: 2,
+    },
+    noTasksDesc: {
+        fontSize: 11,
+        color: '#64748b',
+        textAlign: 'center',
+        lineHeight: 16,
+    },
+    taskProjectTag: {
+        backgroundColor: '#f1f5f9',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    taskProjectTagText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    emptyTaskRowsBox: {
+        paddingVertical: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    emptyTaskRowsText: {
+        fontSize: 12,
+        color: '#94a3b8',
+        fontStyle: 'italic',
     },
 });
 

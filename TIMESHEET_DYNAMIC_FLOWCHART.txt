@@ -1,0 +1,67 @@
+================================================================================
+TIMESHEET DYNAMIC DATE & EMPLOYEE-SPECIFIC TASK LOGGING FLOWCHART
+================================================================================
+
+1. DYNAMIC WEEK & TODAY'S DATE FLOW (e.g., 13 Nov 2026)
+--------------------------------------------------------------------------------
+[User Opens Timesheet Screen]
+         |
+         v
+    [Compute Current Week Range Dynamically]
+    new Date() -> 2026-11-13 (Friday)
+    Monday     -> 2026-11-09
+    Sunday     -> 2026-11-15
+    Week Label -> "09 - 15 Nov 2026"
+         |
+         v
+    [Days of Week Matrix]
+    M 09 | T 10 | W 11 | T 12 | F 13 (Today) | S 14 | S 15
+         |
+         v
+    [Call GET /api/v1/timesheets/weekly?weekStartDate=2026-11-09]
+         ├── Fetches real time logs for logged-in user in range
+         ├── Fetches attendance records / calculates standard 8.0h/day
+         └── Computes actual logged & attended hours (0h if fresh week)
+
+
+2. EMPLOYEE ASSIGNED TASK RETRIEVAL & TIME LOGGING FLOW
+--------------------------------------------------------------------------------
+[User taps "+ Log time" button]
+         |
+         v
+    [Pre-select Today (13 Nov 2026)]
+    - Highlights "F 13" date pill with "Today" indicator
+         |
+         v
+    [Call GET /api/v1/timesheets/active-tasks]
+    - Query: (task.assigneeId = :userId OR assignees.id = :userId OR subtask.assigneeId = :userId)
+         |
+         v
+    +----------------------------------+
+    | Are there active tasks assigned  |
+    | to this employee?                |
+    +----------------------------------+
+             |                 |
+            YES                NO
+             |                 |
+             v                 v
+    +--------------------+   +------------------------------------+
+    | Show real assigned |   | Display "No tasks assigned to you" |
+    | tasks in list with |   | Prompt to switch to Meetings/      |
+    | status & project   |   | Training or contact PM             |
+    +--------------------+   +------------------------------------+
+             |
+             v
+    [Employee selects assigned task + enter duration (quarter-hour)]
+             |
+             v
+    [POST /api/v1/timesheets/log]
+         ├── Backend verifies user is real assignee of task
+         ├── Backend validates quarter-hour increment (e.g., 0.25, 0.5, 1.5)
+         ├── Backend checks week lock deadline (following Mon 23:59:59)
+         └── Increments task logged_hours & saves time_log record
+             |
+             v
+    [Timesheet Table dynamically re-renders row for that task with logged hours]
+================================================================================
+

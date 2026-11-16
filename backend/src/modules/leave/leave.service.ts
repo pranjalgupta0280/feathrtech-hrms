@@ -12,7 +12,8 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CompOffRequest } from './entities/comp-off-request.entity';
 import { LeaveLedger } from './entities/leave-ledger.entity';
 import { UserRole } from '../../common/constants/roles.enum';
-import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsService } from '../notifications/notifications.service'; \
+import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
 
 @Injectable()
 export class LeaveService implements OnModuleInit {
@@ -93,6 +94,8 @@ export class LeaveService implements OnModuleInit {
         }
         return this.leaveTypeRepo.save(lt);
     }
+    async createLeaveType()
+
 
     async applyLeave(userId: string, dto: ApplyLeaveDto & { isUnpaid?: boolean }) {
         const user = await this.userRepo.findOne({ where: { id: userId } });

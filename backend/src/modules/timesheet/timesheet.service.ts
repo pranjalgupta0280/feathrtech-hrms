@@ -9,6 +9,7 @@ import { Task } from '../tasks/entities/task.entity';
 import { LogTimeDto } from './dto/log-time.dto';
 import { Holiday } from '../calendar/entities/holiday.entity';
 import { LeaveRequest } from '../leave/entities/leave-request.entity';
+import { UserRole } from '../../common/constants/roles.enum';
 
 @Injectable()
 export class TimesheetService implements OnModuleInit {
@@ -177,32 +178,51 @@ export class TimesheetService implements OnModuleInit {
     }
 
     /**
+     * Parse YYYY-MM-DD cleanly at midday to prevent any DST/timezone shifts
+     */
+    private parseDateYMD(dateStr?: string): Date {
+        if (!dateStr) return new Date();
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+            const y = Number(parts[0]);
+            const m = Number(parts[1]) - 1;
+            const d = Number(parts[2]);
+            if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+                return new Date(y, m, d, 12, 0, 0);
+            }
+        }
+        const parsed = new Date(dateStr);
+        return isNaN(parsed.getTime()) ? new Date() : parsed;
+    }
+
+    /**
      * Get start of week (Monday) for a given date
      */
     private getMonday(d: Date): Date {
         const date = new Date(d);
         const day = date.getDay();
         const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-        return new Date(date.setDate(diff));
+        const mon = new Date(date.setDate(diff));
+        mon.setHours(12, 0, 0, 0);
+        return mon;
     }
 
     /**
      * Format Date to YYYY-MM-DD
      */
     private formatDate(d: Date): string {
-        return d.toISOString().slice(0, 10);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
     }
 
     /**
      * Returns the full weekly timesheet matrix for the logged-in user
      */
     async getWeeklyTimesheet(user: User, targetWeekDate?: string) {
-        // Default to target week or fallback to mock week '2026-10-05' if currently outside
-        let baseDate = targetWeekDate ? new Date(targetWeekDate) : new Date('2026-10-05');
-        if (isNaN(baseDate.getTime())) {
-            baseDate = new Date('2026-10-05');
-        }
-
+        // Defaults to current week (today) if not passed
+        const baseDate = this.parseDateYMD(targetWeekDate);
         const monday = this.getMonday(baseDate);
         const days: { date: string; dayShort: string; dayNumber: string; fullDay: string }[] = [];
         const dayNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -420,8 +440,9 @@ export class TimesheetService implements OnModuleInit {
             .createQueryBuilder('task')
             .leftJoinAndSelect('task.assignees', 'assignees')
             .leftJoinAndSelect('task.project', 'project')
-            .where('task.status IN (:...statuses)', { statuses: ['To Do', 'In Progress', 'In Review'] })
-            .andWhere('(task.assigneeId = :userId OR assignees.id = :userId)', { userId: user.id })
+            .leftJoin('task.subtasks', 'subtask')
+            .where('task.status IN (:...statuses)', { statuses: ['To Do', 'In Progress', 'In Review', 'Blocked'] })
+            .andWhere('(task.assigneeId = :userId OR assignees.id = :userId OR subtask.assigneeId = :userId)', { userId: user.id })
             .orderBy('task.updatedAt', 'DESC')
             .getMany();
 
@@ -439,10 +460,7 @@ export class TimesheetService implements OnModuleInit {
         }
 
         // 2. Validate week lock (locks following Monday 23:59:59)
-        const logDate = new Date(dto.date);
-        if (isNaN(logDate.getTime())) {
-            throw new BadRequestException('Invalid date provided');
-        }
+        const logDate = this.parseDateYMD(dto.date);
         const monday = this.getMonday(logDate);
         const lockDeadline = new Date(monday);
         lockDeadline.setDate(monday.getDate() + 7);
@@ -460,10 +478,19 @@ export class TimesheetService implements OnModuleInit {
         if (dto.taskId) {
             targetTask = await this.taskRepo.findOne({
                 where: { id: dto.taskId },
-                relations: ['assignees'],
+                relations: ['assignees', 'subtasks'],
             });
             if (!targetTask) {
                 throw new NotFoundException('Selected task not found');
+            }
+
+            // Verify user is assigned to this task or subtask (or Super Admin)
+            const isAssignee = targetTask.assigneeId === user.id ||
+                targetTask.assignees?.some(a => a.id === user.id) ||
+                targetTask.subtasks?.some(st => st.assigneeId === user.id);
+
+            if (!isAssignee && user.role !== UserRole.SUPER_ADMIN) {
+                throw new ForbiddenException('You can only log time for tasks assigned to you.');
             }
         }
 
