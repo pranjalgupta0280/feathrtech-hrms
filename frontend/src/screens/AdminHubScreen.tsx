@@ -203,7 +203,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const handleToggleTimesheetReminder = async (val: boolean) => {
         const updated = { ...workSettings, dailyTimesheetReminder: val };
         setWorkSettings(updated);
-        apiClient.patch('/admin/work-settings', updated).catch(() => {});
+        apiClient.patch('/admin/work-settings', updated).catch(() => { });
     };
 
     // Notification Template Toggle
@@ -211,7 +211,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         setNotificationTemplates(prev =>
             prev.map(t => (t.key === key ? { ...t, isEnabled: enabled } : t))
         );
-        apiClient.post('/admin/notification-templates', { key, isEnabled: enabled }).catch(() => {});
+        apiClient.post('/admin/notification-templates', { key, isEnabled: enabled }).catch(() => { });
     };
 
     // Filtered employees for directory tab
@@ -308,7 +308,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 {/* Quick shortcut to Edit Leave Types */}
                                 <TouchableOpacity
                                     style={styles.actionHeroCard}
-                                    onPress={() => navigation.navigate('EditLeaveType', { leaveTypeId: 'EL' })}
+                                    onPress={() => navigation.navigate('LeaveTypeManagement', { initialTab: 'edit' })}
                                     activeOpacity={0.8}
                                 >
                                     <View style={styles.actionHeroLeft}>

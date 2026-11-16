@@ -17,11 +17,12 @@ import TimesheetScreen from './src/screens/TimesheetScreen';
 import TeamMonitoringScreen from './src/screens/TeamMonitoringScreen';
 import PortfolioScreen from './src/screens/PortfolioScreen';
 import ProjectDetailScreen from './src/screens/ProjectDetailScreen';
-import EditLeaveTypeScreen from './src/screens/EditLeaveTypeScreen';
 import ManageCalendarEventsScreen from './src/screens/ManageCalendarEventsScreen';
 import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
 import AdminHubScreen from './src/screens/AdminHubScreen';
 import CreateUserAccountScreen from './src/screens/CreateUserAccountScreen';
+import LeaveTypeManagementScreen from './src/screens/LeaveTypeManagementScreen';
+import EditLeaveTypeScreen from './src/screens/EditLeaveTypeScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -92,7 +93,17 @@ export default function App() {
                     options={{ animation: 'slide_from_right' }}
                 />
                 <Stack.Screen
+                    name="LeaveTypeManagement"
+                    component={LeaveTypeManagementScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
                     name="EditLeaveType"
+                    component={EditLeaveTypeScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="EditLeaveTypeScreen"
                     component={EditLeaveTypeScreen}
                     options={{ animation: 'slide_from_right' }}
                 />

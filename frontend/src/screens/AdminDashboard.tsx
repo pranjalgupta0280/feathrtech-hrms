@@ -381,48 +381,48 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
                                                 {req.user?.department || 'Tech'} • {req.user?.designation || req.user?.role || 'Staff'}
                                             </Text>
                                         </View>
-                                            <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                                                <View style={styles.badgePending}>
-                                                    <Text style={styles.badgeTextPending}>{req.status}</Text>
-                                                </View>
-                                                {(!req.user?.reportingManagerId || ['Project Manager', 'Reporting Manager', 'Management'].includes(req.user?.role)) && (
-                                                    <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                                                        <Text style={{ color: '#1e40af', fontSize: 10, fontWeight: '700' }}>⚡ Direct HR Approval</Text>
-                                                    </View>
-                                                )}
+                                        <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                                            <View style={styles.badgePending}>
+                                                <Text style={styles.badgeTextPending}>{req.status}</Text>
                                             </View>
+                                            {(!req.user?.reportingManagerId || ['Project Manager', 'Reporting Manager', 'Management'].includes(req.user?.role)) && (
+                                                <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                                                    <Text style={{ color: '#1e40af', fontSize: 10, fontWeight: '700' }}>⚡ Direct HR Approval</Text>
+                                                </View>
+                                            )}
                                         </View>
+                                    </View>
 
-                                        <View style={styles.detailsRow}>
-                                            <Text style={styles.detailLabel}>
-                                                Type: <Text style={styles.detailValue}>{req.leaveType?.name || 'Leave'}</Text>
-                                            </Text>
-                                            <Text style={styles.detailLabel}>
-                                                Days: <Text style={styles.detailValue}>{req.totalDays}</Text>
-                                            </Text>
-                                        </View>
-                                        <Text style={styles.detailDates}>
-                                            {req.startDate} → {req.endDate} ({req.sessionType})
+                                    <View style={styles.detailsRow}>
+                                        <Text style={styles.detailLabel}>
+                                            Type: <Text style={styles.detailValue}>{req.leaveType?.name || 'Leave'}</Text>
                                         </Text>
-                                        <Text style={styles.reasonText}>"{req.reason}"</Text>
+                                        <Text style={styles.detailLabel}>
+                                            Days: <Text style={styles.detailValue}>{req.totalDays}</Text>
+                                        </Text>
+                                    </View>
+                                    <Text style={styles.detailDates}>
+                                        {req.startDate} → {req.endDate} ({req.sessionType})
+                                    </Text>
+                                    <Text style={styles.reasonText}>"{req.reason}"</Text>
 
-                                        <View style={styles.actionRow}>
-                                            <TouchableOpacity
-                                                style={[styles.actionBtn, styles.rejectBtn]}
-                                                onPress={() => handleHrReview(req.id, 'Rejected')}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text style={styles.rejectBtnText}>Reject</Text>
-                                            </TouchableOpacity>
+                                    <View style={styles.actionRow}>
+                                        <TouchableOpacity
+                                            style={[styles.actionBtn, styles.rejectBtn]}
+                                            onPress={() => handleHrReview(req.id, 'Rejected')}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={styles.rejectBtnText}>Reject</Text>
+                                        </TouchableOpacity>
 
-                                            <TouchableOpacity
-                                                style={[styles.actionBtn, styles.approveBtn]}
-                                                onPress={() => handleHrReview(req.id, 'Approved')}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text style={styles.approveBtnText}>Final Approve</Text>
-                                            </TouchableOpacity>
-                                        </View>
+                                        <TouchableOpacity
+                                            style={[styles.actionBtn, styles.approveBtn]}
+                                            onPress={() => handleHrReview(req.id, 'Approved')}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={styles.approveBtnText}>Final Approve</Text>
+                                        </TouchableOpacity>
+                                    </View>
                                 </TouchableOpacity>
                             ))
                         )}
@@ -562,7 +562,7 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
 
                             <TouchableOpacity
                                 style={styles.toolTile}
-                                onPress={() => navigation.navigate('EditLeaveType', { leaveTypeId: 'EL' })}
+                                onPress={() => navigation.navigate('LeaveTypeManagement', { initialTab: 'edit' })}
                                 activeOpacity={0.8}
                             >
                                 <Text style={styles.toolIcon}>⚙️</Text>

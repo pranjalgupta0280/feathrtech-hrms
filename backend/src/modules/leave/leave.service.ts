@@ -1,5 +1,5 @@
 // backend/src/modules/leave/leave.service.ts
-import { Injectable, BadRequestException, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, OnModuleInit, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, IsNull } from 'typeorm';
 import { LeaveType } from './entities/leave-type.entity';
@@ -12,8 +12,8 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CompOffRequest } from './entities/comp-off-request.entity';
 import { LeaveLedger } from './entities/leave-ledger.entity';
 import { UserRole } from '../../common/constants/roles.enum';
-import { NotificationsService } from '../notifications/notifications.service'; \
-import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CreateLeaveTypeDto } from '../leave/dto/create-leave-type.dto';
 
 @Injectable()
 export class LeaveService implements OnModuleInit {
@@ -73,12 +73,41 @@ export class LeaveService implements OnModuleInit {
     }
 
     async getLeaveTypeById(id: string) {
-        let lt = await this.leaveTypeRepo.findOne({ where: { id } });
-        if (!lt) {
-            lt = await this.leaveTypeRepo.findOne({ where: { code: id } });
+        let lt: LeaveType | null = null;
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+        if (isUuid) {
+            lt = await this.leaveTypeRepo.findOne({ where: { id } });
         }
         if (!lt) {
-            throw new NotFoundException('Leave type not found');
+            lt = await this.leaveTypeRepo.findOne({ where: { code: id.toUpperCase() } });
+        }
+        if (!lt) {
+            lt = await this.leaveTypeRepo
+                .createQueryBuilder('lt')
+                .where('LOWER(lt.code) = LOWER(:code)', { code: id })
+                .getOne();
+        }
+        if (!lt) {
+            lt = await this.leaveTypeRepo
+                .createQueryBuilder('lt')
+                .where('LOWER(lt.name) = LOWER(:name)', { name: id })
+                .getOne();
+        }
+        // If still not found and id is 'EL', re-create Earned Leave or fallback to first active
+        if (!lt && id.toUpperCase() === 'EL') {
+            lt = await this.leaveTypeRepo.findOne({ where: { name: 'Earned Leave' } });
+            if (!lt) {
+                lt = await this.leaveTypeRepo.save({
+                    code: 'EL',
+                    name: 'Earned Leave',
+                    defaultQuota: 15,
+                    requiresAttachment: false,
+                    isActive: true,
+                });
+            }
+        }
+        if (!lt) {
+            throw new NotFoundException(`Leave type '${id}' not found`);
         }
         return lt;
     }
@@ -94,9 +123,115 @@ export class LeaveService implements OnModuleInit {
         }
         return this.leaveTypeRepo.save(lt);
     }
-    async createLeaveType()
+    async CreateLeaveType(currentUser: User, dto: CreateLeaveTypeDto) {
 
+        // 1. Only HR Admin and Super Admin can create leave types
+        const allowedRoles = [
+            UserRole.HR_ADMIN,
+            UserRole.SUPER_ADMIN,
+        ];
 
+        if (!allowedRoles.includes(currentUser.role)) {
+            throw new ForbiddenException(
+                'Only HR Admin and Super Admin can create leave types.',
+            );
+        }
+
+        // 2. Normalize the input
+        const code = dto.code.trim().toUpperCase();
+        const name = dto.name.trim();
+
+        // 3. Check whether this leave type code already exists
+        const existingLeaveType = await this.leaveTypeRepo
+            .createQueryBuilder('leaveType')
+            .where('LOWER(leaveType.code) = LOWER(:code)', { code })
+            .getOne();
+
+        if (existingLeaveType) {
+            throw new BadRequestException(
+                `Leave type with code '${code}' already exists.`,
+            );
+        }
+
+        // 4. Validate entitlement
+        if (!Number.isFinite(dto.entitlement) || dto.entitlement < 0) {
+            throw new BadRequestException(
+                'Entitlement must be a valid non-negative number.',
+            );
+        }
+
+        // 5. Prepare the new leave type
+        const leaveType = this.leaveTypeRepo.create({
+            code,
+            name,
+
+            // Keep both quota fields synchronized
+            defaultQuota: dto.entitlement,
+            entitlement: dto.entitlement,
+
+            accrual: dto.accrual ?? 'Monthly',
+
+            isPaid: dto.isPaid ?? true,
+            halfDayAllowed: dto.halfDayAllowed ?? true,
+
+            carryForward: dto.carryForward ?? true,
+            carryForwardCap: dto.carryForwardCap ?? 30,
+
+            sandwichRule: dto.sandwichRule ?? false,
+
+            // Keep both document fields synchronized
+            requiresAttachment: dto.documentRequired ?? false,
+            documentRequired: dto.documentRequired ?? false,
+
+            noticeDays: dto.noticeDays ?? 7,
+            maxDaysPerRequest: dto.maxDaysPerRequest ?? null,
+            backdateDays: dto.backdateDays ?? 0,
+
+            approvalWorkflow:
+                dto.approvalWorkflow ?? 'RM; HR if more than 5 days',
+
+            effectiveFrom: dto.effectiveFrom ?? '2027-01-01',
+
+            isActive: true,
+        });
+
+        // 6. Save in PostgreSQL
+        const savedLeaveType = await this.leaveTypeRepo.save(leaveType);
+
+        // 7. Return the created record
+        return {
+            message: 'Leave type created successfully.',
+            leaveType: savedLeaveType,
+        };
+    }
+
+    async deleteLeaveType(currentUser: User, id: string) {
+        const allowedRoles = [
+            UserRole.HR_ADMIN,
+            UserRole.SUPER_ADMIN,
+        ];
+
+        if (!allowedRoles.includes(currentUser.role)) {
+            throw new ForbiddenException(
+                'Only HR Admin and Super Admin can delete leave types.',
+            );
+        }
+
+        const lt = await this.getLeaveTypeById(id);
+        if (!lt) {
+            throw new NotFoundException(`Leave type '${id}' not found`);
+        }
+
+        // Cleanly delete child balance records and request records first
+        await this.leaveBalanceRepo.delete({ leaveTypeId: lt.id });
+        await this.leaveRequestRepo.delete({ leaveTypeId: lt.id });
+
+        await this.leaveTypeRepo.remove(lt);
+
+        return {
+            message: `Leave type '${lt.name}' (${lt.code}) deleted successfully.`,
+        };
+    }
     async applyLeave(userId: string, dto: ApplyLeaveDto & { isUnpaid?: boolean }) {
         const user = await this.userRepo.findOne({ where: { id: userId } });
         if (!user) throw new NotFoundException('User not found');

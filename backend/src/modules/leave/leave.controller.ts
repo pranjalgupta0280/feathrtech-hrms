@@ -4,6 +4,7 @@ import {
     Get,
     Post,
     Patch,
+    Delete,
     Body,
     Param,
     UseGuards,
@@ -27,6 +28,7 @@ import { UpdateLeaveTypeDto } from './dto/update-leave-type.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
+import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
 
 @ApiTags('02. Leave Management')
 @Controller('api/v1/leaves')
@@ -118,6 +120,27 @@ export class LeaveController {
     @ApiOperation({ summary: 'Update leave type settings and policy rules (SCR-AD-02 / Table 13)' })
     updateLeaveType(@Param('id') id: string, @Body() dto: UpdateLeaveTypeDto) {
         return this.leaveService.updateLeaveType(id, dto);
+    }
+    @Post('types')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Create a new leave type' })
+    createLeaveType(
+        @CurrentUser() user: User,
+        @Body() dto: CreateLeaveTypeDto,
+    ) {
+        return this.leaveService.CreateLeaveType(user, dto);
+    }
+
+    @Delete('types/:id')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Delete a leave type' })
+    deleteLeaveType(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+    ) {
+        return this.leaveService.deleteLeaveType(user, id);
     }
 
 

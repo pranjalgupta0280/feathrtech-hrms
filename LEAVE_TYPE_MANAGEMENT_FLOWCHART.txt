@@ -1,0 +1,66 @@
+================================================================================
+    FEATHERTECH HRMS - LEAVE TYPE MANAGEMENT & DELETION WORKFLOW
+================================================================================
+
+--------------------------------------------------------------------------------
+1. TWO-TAB MANAGEMENT HUB (LeaveTypeManagementScreen)
+--------------------------------------------------------------------------------
+
+  [Admin Dashboard / Admin Hub / More]
+                    |
+                    | Tap "Edit Leave Type"
+                    v
+    +-------------------------------------------------------+
+    |           LEAVE TYPE MANAGEMENT SCREEN                |
+    |                                                       |
+    |      [ Create ]                [ Edit existing ]      |
+    +-------------------------------------------------------+
+            |                                  |
+            v                                  v
+    (Create Tab View)                  (Edit Tab View)
+    - "Create a leave type"            - Shows list of leave types
+    - Overview of rules & policies     - Badges: Code, Quota, Paid/Unpaid
+    - "Create Leave Type" button       - Live count badge
+            |                                  |
+            |                                  | Tap any leave type card
+            |                                  v
+            +------------------> [ EditLeaveTypeScreen ]
+                                  (isEditMode = true with leaveTypeId)
+                                  or (Create mode when from Create tab)
+
+--------------------------------------------------------------------------------
+2. EDITING & DELETING LEAVE TYPE (EditLeaveTypeScreen)
+--------------------------------------------------------------------------------
+
+             [ EditLeaveTypeScreen Opened ]
+                           |
+             +-------------+-------------+
+             |                           |
+             v                           v
+     [Edit Policy Fields]       [Danger Zone / Header Trash]
+     - Name, Code               - Tap "Delete this leave type"
+     - Entitlement, Accrual                  |
+     - Carry Forward, Caps                   v
+     - Notice Days, Approval    [Confirmation Dialog]
+             |                  "Are you sure you want to delete...?"
+             v                               |
+     [Save changes]             +------------+------------+
+             |                  |                         |
+             v (PATCH)          v (Confirm Delete)        v (Cancel)
+   [/leaves/types/:id]    [/leaves/types/:id (DELETE)]  [Dismiss Dialog]
+             |                  |
+             |                  - Cleanses child balances & requests
+             |                  - Removes leave type from DB
+             +--------+---------+
+                      |
+                      v
+        [Alert Success / Deleted]
+                      |
+                      v (navigation.goBack())
+        [Return to LeaveTypeManagementScreen]
+                      |
+                      v (useFocusEffect refreshes list)
+        [Live updated leave types list displayed]
+
+================================================================================
+

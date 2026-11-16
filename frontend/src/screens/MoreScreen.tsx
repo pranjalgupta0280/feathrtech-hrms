@@ -163,7 +163,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                         {isSuperOrHrAdmin && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
-                                onPress={() => navigation?.navigate('EditLeaveType', { leaveTypeId: 'EL' })}
+                                onPress={() => navigation?.navigate('LeaveTypeManagement', { initialTab: 'edit' })}
                                 activeOpacity={0.7}
                             >
                                 <Text style={styles.itemEmoji}>⚙️</Text>

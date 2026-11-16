@@ -24,11 +24,13 @@ export default function EditLeaveTypeScreen({
     navigation?: any;
     route?: any;
 }) {
-    const leaveTypeId = route?.params?.leaveTypeId || 'EL';
+    const leaveTypeId = route?.params?.leaveTypeId as string | undefined;
+
+    const isEditMode = Boolean(leaveTypeId);
 
     // Form states matching SCR-AD-02 screenshot
-    const [name, setName] = useState('Earned Leave');
-    const [code, setCode] = useState('EL');
+    const [name, setName] = useState(isEditMode ? '' : '');
+    const [code, setCode] = useState(isEditMode ? '' : '');
     const [entitlement, setEntitlement] = useState('15');
     const [accrual, setAccrual] = useState('Monthly');
 
@@ -51,41 +53,91 @@ export default function EditLeaveTypeScreen({
 
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
 
     // Pickers
     const [isAccrualModalVisible, setIsAccrualModalVisible] = useState(false);
     const [isWorkflowModalVisible, setIsWorkflowModalVisible] = useState(false);
 
     useEffect(() => {
-        loadLeaveType();
-    }, [leaveTypeId]);
+        if (isEditMode && leaveTypeId) {
+            loadLeaveType(leaveTypeId);
+        }
+    }, [isEditMode, leaveTypeId]);
 
-    const loadLeaveType = async () => {
+    const loadLeaveType = async (id: string) => {
         try {
             setLoading(true);
-            const res = await apiClient.get(`/leaves/types/${leaveTypeId}`);
-            if (res.data) {
-                const d = res.data;
-                if (d.name) setName(d.name);
-                if (d.code) setCode(d.code);
-                if (d.entitlement) setEntitlement(String(d.entitlement));
-                else if (d.defaultQuota) setEntitlement(String(d.defaultQuota));
-                if (d.accrual) setAccrual(d.accrual);
-                if (d.isPaid !== undefined) setIsPaid(d.isPaid);
-                if (d.halfDayAllowed !== undefined) setHalfDayAllowed(d.halfDayAllowed);
-                if (d.carryForward !== undefined) setCarryForward(d.carryForward);
-                if (d.carryForwardCap) setCarryForwardCap(String(d.carryForwardCap));
-                if (d.sandwichRule !== undefined) setSandwichRule(d.sandwichRule);
-                if (d.documentRequired !== undefined) setDocumentRequired(d.documentRequired);
-                else if (d.requiresAttachment !== undefined) setDocumentRequired(d.requiresAttachment);
-                if (d.noticeDays !== undefined) setNoticeDays(String(d.noticeDays));
-                if (d.maxDaysPerRequest) setMaxPerReq(String(d.maxDaysPerRequest));
-                if (d.backdateDays !== undefined) setBackdateDays(String(d.backdateDays));
-                if (d.approvalWorkflow) setApprovalWorkflow(d.approvalWorkflow);
-                if (d.effectiveFrom) setEffectiveFrom(d.effectiveFrom);
+
+            // Fetch the selected leave type from the backend
+            const res = await apiClient.get(`/leaves/types/${id}`);
+
+            // Your GET endpoint returns the leave type directly.
+            // The fallback also supports a wrapped response.
+            const d = res.data?.leaveType ?? res.data;
+
+            if (!d) {
+                throw new Error('Leave type not found');
             }
-        } catch {
-            // Keep default figures matching SCR-AD-02 screenshot
+
+            // 1. Basic details
+            setName(d.name ?? '');
+            setCode(d.code ?? '');
+
+            // 2. Entitlement and accrual
+            setEntitlement(
+                String(d.entitlement ?? d.defaultQuota ?? 15)
+            );
+            setAccrual(d.accrual ?? 'Monthly');
+
+            // 3. Rules
+            setIsPaid(d.isPaid ?? true);
+            setHalfDayAllowed(d.halfDayAllowed ?? true);
+            setCarryForward(d.carryForward ?? false);
+
+            setCarryForwardCap(
+                String(d.carryForwardCap ?? 30)
+            );
+
+            setSandwichRule(d.sandwichRule ?? false);
+
+            setDocumentRequired(
+                d.documentRequired ?? d.requiresAttachment ?? false
+            );
+
+            // 4. Numeric limits
+            setNoticeDays(String(d.noticeDays ?? 7));
+
+            setMaxPerReq(
+                d.maxDaysPerRequest == null
+                    ? ''
+                    : String(d.maxDaysPerRequest)
+            );
+
+            setBackdateDays(String(d.backdateDays ?? 0));
+
+            // 5. Approval workflow and effective date
+            setApprovalWorkflow(
+                d.approvalWorkflow ?? 'RM; HR if more than 5 days'
+            );
+
+            setEffectiveFrom(
+                d.effectiveFrom
+                    ? String(d.effectiveFrom).slice(0, 10)
+                    : '2027-01-01'
+            );
+
+        } catch (err: any) {
+            const message =
+                err.response?.data?.message ||
+                err.message ||
+                'Failed to load leave type';
+
+            Alert.alert(
+                'Error',
+                Array.isArray(message) ? message.join(', ') : message
+            );
+
         } finally {
             setLoading(false);
         }
@@ -117,8 +169,13 @@ export default function EditLeaveTypeScreen({
                 effectiveFrom,
             };
 
-            await apiClient.patch(`/leaves/types/${code}`, payload);
-            Alert.alert('Success', `Leave type '${name}' updated successfully.`);
+            if (isEditMode) {
+                await apiClient.patch(`/leaves/types/${leaveTypeId || code}`, payload);
+                Alert.alert('Success', `Leave type '${name}' updated successfully.`);
+            } else {
+                await apiClient.post('/leaves/types', payload);
+                Alert.alert('Success', `Leave type '${name}' created successfully.`);
+            }
             if (navigation) navigation.goBack();
         } catch (err: any) {
             const msg = err.response?.data?.message || err.message || 'Failed to update leave type';
@@ -126,6 +183,33 @@ export default function EditLeaveTypeScreen({
         } finally {
             setSaving(false);
         }
+    };
+
+    const handleDelete = () => {
+        Alert.alert(
+            'Delete Leave Type',
+            `Are you sure you want to permanently delete "${name || code}"? This will remove this leave type and its allocated balances.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            setDeleting(true);
+                            await apiClient.delete(`/leaves/types/${leaveTypeId || code}`);
+                            Alert.alert('Deleted', `Leave type "${name || code}" deleted successfully.`);
+                            if (navigation) navigation.goBack();
+                        } catch (err: any) {
+                            const msg = err.response?.data?.message || err.message || 'Failed to delete leave type';
+                            Alert.alert('Error', Array.isArray(msg) ? msg.join(', ') : msg);
+                        } finally {
+                            setDeleting(false);
+                        }
+                    },
+                },
+            ]
+        );
     };
 
     return (
@@ -147,9 +231,21 @@ export default function EditLeaveTypeScreen({
                         </Svg>
                     </TouchableOpacity>
                     <View style={styles.headerTitleBox}>
-                        <Text style={styles.headerTitle}>Edit leave type</Text>
+                        <Text style={styles.headerTitle}>{isEditMode ? 'Edit leave type' : 'Create leave type'}</Text>
                         <Text style={styles.headerSub}>Admin · Leave types</Text>
                     </View>
+                    {isEditMode && (
+                        <TouchableOpacity
+                            style={styles.headerDeleteButton}
+                            onPress={handleDelete}
+                            disabled={deleting}
+                            activeOpacity={0.7}
+                        >
+                            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                                <Path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" />
+                            </Svg>
+                        </TouchableOpacity>
+                    )}
                 </View>
 
                 {/* 2. NOTICE CALLOUT BANNER (Soft blue container) */}
@@ -346,6 +442,33 @@ export default function EditLeaveTypeScreen({
                     placeholderTextColor="#94a3b8"
                 />
 
+                {/* 7.5. DANGER ZONE: Delete Leave Type */}
+                {isEditMode && (
+                    <View style={styles.dangerSection}>
+                        <Text style={styles.dangerHeading}>DANGER ZONE</Text>
+                        <TouchableOpacity
+                            style={[styles.dangerCard, deleting && { opacity: 0.6 }]}
+                            onPress={handleDelete}
+                            disabled={deleting}
+                            activeOpacity={0.8}
+                        >
+                            <View style={styles.dangerTextContainer}>
+                                <Text style={styles.dangerTitle}>Delete this leave type</Text>
+                                <Text style={styles.dangerSub}>
+                                    Permanently remove {name || 'this leave type'} ({code}) and all its allocated quotas.
+                                </Text>
+                            </View>
+                            {deleting ? (
+                                <ActivityIndicator size="small" color="#ef4444" />
+                            ) : (
+                                <View style={styles.deleteBadge}>
+                                    <Text style={styles.deleteBadgeText}>Delete</Text>
+                                </View>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                )}
+
                 {/* 8. BOTTOM ACTION BUTTONS: Cancel & Save */}
                 <View style={styles.bottomButtonsRow}>
                     <TouchableOpacity
@@ -365,7 +488,7 @@ export default function EditLeaveTypeScreen({
                         {saving ? (
                             <ActivityIndicator color="#ffffff" />
                         ) : (
-                            <Text style={styles.saveButtonText}>Save</Text>
+                            <Text style={styles.saveButtonText}>{isEditMode ? 'Save changes' : 'Create leave type'}</Text>
                         )}
                     </TouchableOpacity>
                 </View>
@@ -695,6 +818,63 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '700',
         color: '#ffffff',
+    },
+
+    // Delete & Danger Zone
+    headerDeleteButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: '#fee2e2',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 8,
+    },
+    dangerSection: {
+        marginTop: 24,
+        marginBottom: 4,
+    },
+    dangerHeading: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#dc2626',
+        letterSpacing: 0.5,
+        marginBottom: 8,
+    },
+    dangerCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#ffffff',
+        borderRadius: 12,
+        padding: 14,
+        borderWidth: 1.5,
+        borderColor: '#fca5a5',
+    },
+    dangerTextContainer: {
+        flex: 1,
+        marginRight: 12,
+    },
+    dangerTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#dc2626',
+    },
+    dangerSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    deleteBadge: {
+        backgroundColor: '#fee2e2',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+    },
+    deleteBadgeText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#dc2626',
     },
 
     // Picker Modals
