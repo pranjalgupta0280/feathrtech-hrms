@@ -1,0 +1,154 @@
+================================================================================
+                    GRANULAR RBAC ARCHITECTURE & MIGRATION PLAN
+================================================================================
+
+1. OVERVIEW: CURRENT COARSE RBAC vs. GRANULAR RBAC
+--------------------------------------------------------------------------------
+
+CURRENT STATE (Coarse-Grained / Hardcoded Roles):
+- User has 1 static Enum: `UserRole` ('Employee', 'HR Admin', 'Super Admin', etc.)
+- Endpoints use `@Roles(UserRole.SUPER_ADMIN)`
+- Hardcoded `if (user.role === ...)` in services and React Native screens.
+
+FUTURE STATE (Granular Permission-Based RBAC):
+- Users have 1 or more Roles.
+- Roles contain multiple granular Permissions (e.g. `tasks:create`, `tasks:delete`, `leaves:approve:dept`).
+- Endpoints use `@RequirePermission('tasks:edit')` or CASL-style Policy Guards.
+- Frontend uses `usePermission('tasks:delete')` or `<Can I="delete" a="Task">`.
+
+
+2. ARCHITECTURAL FLOWCHART
+--------------------------------------------------------------------------------
+
++------------------------------------------------------------------------------+
+|                              DATA MODEL LAYER                                |
++------------------------------------------------------------------------------+
+
+    +--------------+            +--------------------+            +---------------+
+    |    User      |            |   RolePermission   |            |  Permission   |
+    |--------------|            |--------------------|            |---------------|
+    | id           |<---+  +--->| role_id (FK)       |<---+  +--->| id            |
+    | email        |    |  |    | permission_id (FK) |    |  |    | slug          |
+    | fullName     |    |  |    +--------------------+    |  |    | module        |
+    | ...          |    |  |                              |  |    | action        |
+    +-------+------+    |  |                              |  |    +---------------+
+            |           |  |                              |  |
+            |     +-----+--+---------+                    |  |
+            +---->|     UserRole     |                    |  |
+                  |------------------|                    |  |
+                  | user_id (FK)     |                    |  |
+                  | role_id (FK)     |--------------------+  |
+                  +------------------+                       |
+                                                             |
+                            (Optional direct overrides)      |
+                  +------------------------------------------+
+                  | user_permissions: grant/deny specific slug
+                  v
+
++------------------------------------------------------------------------------+
+|                           REQUEST EXECUTION FLOW                             |
++------------------------------------------------------------------------------+
+
+  [Mobile / Web Client]
+           |
+           | HTTP Request + Bearer JWT (contains user permissions or role keys)
+           v
+  [NestJS JwtAuthGuard]  ---> (Validates token, extracts req.user)
+           |
+           v
+  [PermissionsGuard]     ---> (Reads @RequirePermission decorator on controller)
+           |
+           +---> Checks if user.permissions includes required permission
+           |     ├── NO  ---> 403 Forbidden ("Lacks permission: tasks:delete")
+           |     └── YES ---> Proceeds to Resource / Policy Guard
+           v
+  [Resource Policy / CASL] (Optional Object-Level Check)
+           |
+           +---> Does user own this specific task OR have 'tasks:manage:all'?
+           |     ├── NO  ---> 403 Forbidden
+           |     └── YES ---> Passes to Controller -> Service -> Database
+
+
+3. LEVEL OF EFFORT & LAYERS OF CHANGE
+--------------------------------------------------------------------------------
+
+Level of change: MEDIUM TO HIGH (Architectural Transition)
+
++-----------------------+------------------------------------------------------+
+| Layer                 | Required Changes                                     |
++-----------------------+------------------------------------------------------+
+| 1. Database (Schema)  | - Create `permissions`, `roles`, `role_permissions`, |
+|                       |   and `user_roles` tables.                           |
+|                       | - Migration script to map existing User.role strings |
+|                       |   to seeded system roles.                            |
+|                       +------------------------------------------------------+
+| 2. Backend (Auth)     | - Replace/extend `@Roles()` with `@RequirePerms()`.   |
+|                       | - Create `PermissionsGuard` (cached via Redis or JWT)|
+|                       | - Add CASL / AbilityFactory for object-level checks. |
+|                       +------------------------------------------------------+
+| 3. Backend (APIs)     | - Update ~35 endpoints across Tasks, Leaves, Admin,  |
+|                       |   Calendar, Monitoring to declare exact permissions. |
+|                       | - Add Role & Permission management CRUD APIs.        |
+|                       +------------------------------------------------------+
+| 4. Frontend (Mobile)  | - Decode and store user's permissions array in Auth. |
+|                       | - Create `usePermission('tasks:create')` hook.       |
+|                       | - Replace hardcoded `user?.role === 'Super Admin'`   |
+|                       |   checks with permission checks on action buttons.   |
+|                       +------------------------------------------------------+
+| 5. Admin UI           | - Role Management screen: create roles, assign       |
+|                       |   checkboxes/toggles for modular permissions.        |
++-----------------------+------------------------------------------------------+
+
+
+4. SUGGESTED GRANULAR PERMISSION SLUGS (SAMPLE)
+--------------------------------------------------------------------------------
+
+Module: TASKS
+  - `tasks:view:assigned`      (View tasks assigned to me or created by me)
+  - `tasks:view:project`       (View all tasks within assigned project)
+  - `tasks:view:all`           (View all tasks organization-wide)
+  - `tasks:create`             (Create new tasks)
+  - `tasks:edit:assigned`      (Move status / edit my tasks)
+  - `tasks:edit:all`           (Edit / reassign any task)
+  - `tasks:delete`             (Delete tasks)
+
+Module: LEAVES
+  - `leaves:apply`             (Apply for self leaves)
+  - `leaves:approve:direct`    (Approve direct report leaves)
+  - `leaves:approve:dept`      (Approve all leaves in user department)
+  - `leaves:manage:types`      (Create/edit/delete leave types)
+  - `leaves:adjust:balances`   (Manually adjust user leave quotas)
+
+Module: USERS & ADMIN
+  - `users:view:directory`     (View employee directory)
+  - `users:create:account`     (Provision new user account)
+  - `users:edit:profile`       (Edit user profile, dept, designation)
+  - `users:assign:roles`       (Assign roles/permissions to users)
+  - `audit:view:logs`          (View audit trails)
+
+
+5. RECOMMENDED PHASED MIGRATION (ZERO-DOWNTIME)
+--------------------------------------------------------------------------------
+
+PHASE 1 (Schema & Backward Compatibility):
+  - Add tables `roles`, `permissions`, `role_permissions`, `user_roles`.
+  - Keep `users.role` column as fallback / read-only legacy field.
+  - Seed default permissions and existing 6 system roles.
+
+PHASE 2 (Backend Hybrid Guard):
+  - Update `RolesGuard` or introduce `PermissionsGuard`.
+  - If a route specifies `@RequirePermission('X')`, check user permissions.
+  - If user only has legacy role, map role -> permissions on the fly.
+
+PHASE 3 (Endpoint-by-Endpoint Decoration):
+  - Decorate Tasks, Leaves, Admin, Calendar endpoints with permissions.
+
+PHASE 4 (Frontend UI Adoption):
+  - Provide `usePermission(slug)` in React Native.
+  - Hide/disable action buttons (e.g. Delete, Approve, Edit) based on slug.
+
+PHASE 5 (Admin Role Customization UI):
+  - Build UI for Super Admins to define custom company roles and assign
+    granular permissions dynamically.
+================================================================================
+
