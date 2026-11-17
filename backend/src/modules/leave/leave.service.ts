@@ -43,8 +43,12 @@ export class LeaveService implements OnModuleInit {
         const leaveTypes = await this.leaveTypeRepo.find({ where: { isActive: true } });
         let balances = await this.leaveBalanceRepo.find({ where: { userId, year: 2026 }, relations: ['leaveType'] });
 
-        if (balances.length === 0) {
-            const newBalances = leaveTypes.map((lt) =>
+        // Auto-seed missing leave types for this user
+        const existingTypeIds = new Set(balances.map((b) => b.leaveTypeId));
+        const missingTypes = leaveTypes.filter((lt) => !existingTypeIds.has(lt.id));
+
+        if (missingTypes.length > 0) {
+            const newBalances = missingTypes.map((lt) =>
                 this.leaveBalanceRepo.create({
                     userId,
                     leaveTypeId: lt.id,
@@ -58,15 +62,37 @@ export class LeaveService implements OnModuleInit {
             balances = await this.leaveBalanceRepo.find({ where: { userId, year: 2026 }, relations: ['leaveType'] });
         }
 
-        return balances.map((b) => ({
-            id: b.id,
-            leaveTypeCode: b.leaveType.code,
-            leaveTypeName: b.leaveType.name,
-            allocated: Number(b.allocated),
-            consumed: Number(b.consumed),
-            pending: Number(b.pending),
-            available: Number(b.allocated) - Number(b.consumed) - Number(b.pending),
-        }));
+        // Only include balances for active leave types
+        balances = balances.filter((b) => b.leaveType && b.leaveType.isActive);
+
+        return balances.map((b) => {
+            const allocated = Number(b.allocated) || 0;
+            const consumed = Number(b.consumed) || 0;
+            const pending = Number(b.pending) || 0;
+            const available = allocated - consumed - pending;
+
+            return {
+                id: b.id,
+                leaveTypeId: b.leaveTypeId,
+                leaveTypeCode: b.leaveType?.code || 'LEAVE',
+                leaveTypeName: b.leaveType?.name || 'Leave',
+                leaveType: b.leaveType ? {
+                    id: b.leaveType.id,
+                    code: b.leaveType.code,
+                    name: b.leaveType.name,
+                } : undefined,
+                allocated,
+                consumed,
+                pending,
+                available,
+                // Aliases for compatibility with all screens
+                quotaDays: allocated,
+                usedDays: consumed,
+                pendingDays: pending,
+                remainingDays: available,
+                availableDays: available,
+            };
+        });
     }
     async getLeaveTypes() {
         return this.leaveTypeRepo.find({ where: { isActive: true } });

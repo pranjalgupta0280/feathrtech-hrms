@@ -312,6 +312,15 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
             return;
         }
 
+        const todayStr = getFormattedDate(0);
+        if (dueDate.trim() < todayStr && task?.status !== 'Done') {
+            Alert.alert(
+                'Invalid Due Date',
+                `Due date cannot be set to a past date (${dueDate.trim()}). Please choose today (${todayStr}) or a future date.`
+            );
+            return;
+        }
+
         if (assignees.length === 0) {
             Alert.alert('No Assignees', 'A task must have at least one assignee.');
             return;
@@ -835,7 +844,14 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                                 </View>
                                 <View style={styles.tile}>
                                     <Text style={styles.tileLabel}>Due Date</Text>
-                                    <Text style={styles.tileValue}>{task.dueDate ? `📅 ${task.dueDate}` : 'None'}</Text>
+                                    {(() => {
+                                        const isOverdue = Boolean(task.dueDate && task.dueDate < getFormattedDate(0) && task.status !== 'Done');
+                                        return (
+                                            <Text style={[styles.tileValue, isOverdue && { color: '#dc2626', fontWeight: '800' }]}>
+                                                {task.dueDate ? (isOverdue ? `⚠️ ${task.dueDate} (Overdue)` : `📅 ${task.dueDate}`) : 'None'}
+                                            </Text>
+                                        );
+                                    })()}
                                 </View>
                                 <View style={styles.tile}>
                                     <Text style={styles.tileLabel}>Estimated</Text>

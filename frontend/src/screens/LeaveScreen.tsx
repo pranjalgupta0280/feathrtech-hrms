@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import apiClient, { uploadLeaveAttachment } from '../api/client';
 import { colors } from '../constants/theme';
+import { useFocusEffect } from '@react-navigation/native';
 
 type LeaveFilter = 'All' | 'Pending' | 'Approved' | 'Rejected';
 
@@ -51,6 +52,12 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
         fetchLeaveData();
     }, []);
 
+    useFocusEffect(
+        useCallback(() => {
+            fetchLeaveData();
+        }, [])
+    );
+
     const loadUser = async () => {
         try {
             const raw = await AsyncStorage.getItem('user');
@@ -73,7 +80,8 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
                 apiClient.get('/leaves/requests').catch(() => ({ data: [] })),
                 apiClient.get('/leaves/types').catch(() => ({ data: [] })),
             ]);
-
+            console.log("hello");
+            console.log(balRes.data)
             setBalances(Array.isArray(balRes.data) ? balRes.data : []);
             setRequests(Array.isArray(reqRes.data) ? reqRes.data : []);
             const types = Array.isArray(typesRes.data) ? typesRes.data : [];
@@ -86,7 +94,7 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
                     .then((tRes) => {
                         if (Array.isArray(tRes.data)) setTeamRequests(tRes.data);
                     })
-                    .catch(() => {});
+                    .catch(() => { });
             }
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Could not load leave records');
@@ -230,20 +238,52 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
                 {/* 1. LEAVE BALANCES HORIZONTAL SCROLL */}
                 <View>
                     <Text style={styles.sectionHeader}>ANNUAL LEAVE BALANCES</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.balanceScroll}>
-                        {balances.map((b) => {
-                            const avail = parseFloat(b.remainingDays ?? b.availableDays ?? 0);
-                            return (
-                                <View key={b.id || b.leaveTypeId} style={styles.balanceCard}>
-                                    <Text style={styles.balanceType}>{b.leaveType?.name || 'Leave'}</Text>
-                                    <Text style={styles.balanceNumber}>{avail}</Text>
-                                    <Text style={styles.balanceSub}>
-                                        Total: {b.quotaDays || 0}d · Used: {b.usedDays || 0}d
-                                    </Text>
-                                </View>
-                            );
-                        })}
-                    </ScrollView>
+                    {loading && balances.length === 0 ? (
+                        <View style={styles.balanceLoadingContainer}>
+                            <ActivityIndicator size="small" color={colors.primary} />
+                            <Text style={styles.balanceLoadingText}>Loading balances...</Text>
+                        </View>
+                    ) : balances.length === 0 ? (
+                        <View style={styles.balanceLoadingContainer}>
+                            <Text style={styles.balanceLoadingText}>No leave balances available</Text>
+                        </View>
+                    ) : (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.balanceScroll}>
+                            {balances.map((b) => {
+                                console.log("leaves");
+                                console.log(b);
+                                console.log("end");
+                                const avail = Number(b.available ?? b.remainingDays ?? b.availableDays ?? 0);
+                                const allocated = Number(b.allocated ?? b.quotaDays ?? 0);
+                                const consumed = Number(b.consumed ?? b.usedDays ?? 0);
+                                const pending = Number(b.pending ?? b.pendingDays ?? 0);
+                                const typeName = b.leaveTypeName || b.leaveType?.name || b.leaveTypeCode || 'Leave';
+                                const code = b.leaveTypeCode || b.leaveType?.code || '';
+
+                                return (
+                                    <View key={b.id || b.leaveTypeId || code} style={styles.balanceCard}>
+                                        <View style={styles.balanceCardTop}>
+                                            <Text style={styles.balanceType} numberOfLines={1}>{typeName}</Text>
+                                            {code ? (
+                                                <View style={styles.balanceCodeBadge}>
+                                                    <Text style={styles.balanceCodeText}>{code}</Text>
+                                                </View>
+                                            ) : null}
+                                        </View>
+                                        <View style={styles.balanceNumberRow}>
+                                            <Text style={[styles.balanceNumber, avail <= 0 && { color: '#64748b' }]}>
+                                                {avail}
+                                            </Text>
+                                            <Text style={styles.balanceUnit}>days</Text>
+                                        </View>
+                                        <Text style={styles.balanceSub}>
+                                            Total: {allocated}d · Used: {consumed}d{pending > 0 ? ` · Pending: ${pending}d` : ''}
+                                        </Text>
+                                    </View>
+                                );
+                            })}
+                        </ScrollView>
+                    )}
                 </View>
 
                 {/* 2. MANAGER/ADMIN TOGGLE (MY LEAVES VS TEAM LEAVES) */}
@@ -544,6 +584,7 @@ const styles = StyleSheet.create({
     },
     balanceScroll: {
         gap: 10,
+        paddingVertical: 2,
     },
     balanceCard: {
         backgroundColor: colors.surface,
@@ -551,21 +592,60 @@ const styles = StyleSheet.create({
         borderColor: colors.border,
         borderRadius: 14,
         padding: 14,
-        minWidth: 130,
+        minWidth: 145,
+    },
+    balanceCardTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 6,
     },
     balanceType: {
         fontSize: 12,
         fontWeight: '700',
         color: colors.textMuted,
+        flexShrink: 1,
+    },
+    balanceCodeBadge: {
+        backgroundColor: colors.surfaceSubtle,
+        borderRadius: 6,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+    },
+    balanceCodeText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: colors.textSecondary,
+    },
+    balanceNumberRow: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        gap: 4,
+        marginVertical: 4,
     },
     balanceNumber: {
         fontSize: 24,
         fontWeight: '800',
         color: '#16a34a',
-        marginVertical: 4,
+    },
+    balanceUnit: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textMuted,
     },
     balanceSub: {
         fontSize: 10,
+        color: colors.textMuted,
+    },
+    balanceLoadingContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingVertical: 14,
+        paddingHorizontal: 8,
+    },
+    balanceLoadingText: {
+        fontSize: 12,
         color: colors.textMuted,
     },
     viewToggleBar: {

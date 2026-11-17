@@ -359,6 +359,15 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
             return;
         }
 
+        const todayStr = getFormattedDate(0);
+        if (dueDate.trim() < todayStr) {
+            Alert.alert(
+                'Invalid Due Date',
+                `Due date cannot be in the past (${dueDate.trim()}). Please choose today (${todayStr}) or a future date.`
+            );
+            return;
+        }
+
         if (selectedAssignees.length === 0) {
             Alert.alert('No Assignees', 'Please select at least 1 assignee who is free on the due date.');
             return;
@@ -570,6 +579,8 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                     </View>
                 ) : (
                     currentCards.map((task) => {
+                        const todayStr = getFormattedDate(0);
+                        const isTaskOverdue = Boolean(task.dueDate && task.dueDate < todayStr && task.status !== 'Done');
                         const prio = getPriorityStyle(task.priority);
                         const totalSt = task.totalSubtasks || (task.subtasks?.length || 0);
                         const completedSt = task.completedSubtasks || (task.subtasks?.filter(s => s.isCompleted).length || 0);
@@ -585,6 +596,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                 style={[
                                     styles.taskCard,
                                     task.status === 'Blocked' && { borderColor: '#fca5a5' },
+                                    isTaskOverdue && styles.taskCardOverdue,
                                 ]}
                                 activeOpacity={0.8}
                                 onPress={() => {
@@ -600,6 +612,11 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                         <View style={[styles.prioBadge, { backgroundColor: prio.bg }]}>
                                             <Text style={[styles.prioText, { color: prio.text }]}>{task.priority}</Text>
                                         </View>
+                                        {isTaskOverdue && (
+                                            <View style={styles.overduePill}>
+                                                <Text style={styles.overduePillText}>OVERDUE</Text>
+                                            </View>
+                                        )}
                                     </View>
                                     {task.project && (
                                         <View style={styles.projectTag}>
@@ -681,7 +698,11 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                             </View>
                                         )}
                                         {task.dueDate && (
-                                            <Text style={styles.dueDateText}>📅 {task.dueDate}</Text>
+                                            <View style={[styles.dueDateBadge, isTaskOverdue && styles.dueDateBadgeOverdue]}>
+                                                <Text style={[styles.dueDateText, isTaskOverdue && styles.dueDateTextOverdue]}>
+                                                    {isTaskOverdue ? '⚠️ ' : '📅 '}{task.dueDate}
+                                                </Text>
+                                            </View>
                                         )}
                                     </View>
                                 </View>
@@ -716,7 +737,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                                 onPress={() => handleTransitionStatus(task.id, 'In Review')}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={styles.quickBtnText}>Review →</Text>
+                                                <Text style={[styles.quickBtnText, styles.quickBtnReviewText]}>Review →</Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
@@ -871,12 +892,18 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                 </View>
 
                                 <TextInput
-                                    style={styles.input}
+                                    style={[styles.input, dueDate.length === 10 && dueDate < getFormattedDate(0) && { borderColor: '#ef4444', borderWidth: 1.5 }]}
                                     value={dueDate}
                                     onChangeText={setDueDate}
                                     placeholder="YYYY-MM-DD"
                                     placeholderTextColor="#a1a1aa"
                                 />
+
+                                {dueDate.length === 10 && dueDate < getFormattedDate(0) && (
+                                    <Text style={styles.pastDateWarning}>
+                                        ⚠️ Due date cannot be in the past ({dueDate}). Please choose today or a future date.
+                                    </Text>
+                                )}
 
                                 {loadingAvailability && (
                                     <View style={styles.loadingRow}>
@@ -1489,10 +1516,47 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: colors.textSecondary,
     },
+    dueDateBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    dueDateBadgeOverdue: {
+        backgroundColor: '#fee2e2',
+    },
     dueDateText: {
         color: colors.textMuted,
         fontSize: 11,
         fontWeight: '600',
+    },
+    dueDateTextOverdue: {
+        color: '#dc2626',
+        fontWeight: '800',
+    },
+    taskCardOverdue: {
+        borderColor: '#fca5a5',
+        borderLeftWidth: 4,
+        borderLeftColor: '#ef4444',
+    },
+    overduePill: {
+        backgroundColor: '#fee2e2',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    overduePillText: {
+        color: '#dc2626',
+        fontSize: 9,
+        fontWeight: '800',
+        letterSpacing: 0.5,
+    },
+    pastDateWarning: {
+        fontSize: 11,
+        color: '#dc2626',
+        fontWeight: '700',
+        marginTop: 4,
     },
     actionRow: {
         flexDirection: 'row',
@@ -1509,9 +1573,13 @@ const styles = StyleSheet.create({
         backgroundColor: colors.primary,
     },
     quickBtnReview: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
+        backgroundColor: '#eff6ff',
+        borderWidth: 1.5,
+        borderColor: '#93c5fd',
+    },
+    quickBtnReviewText: {
+        color: '#1d4ed8',
+        fontWeight: '800',
     },
     quickBtnDone: {
         backgroundColor: colors.primary,

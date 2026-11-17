@@ -200,6 +200,18 @@ export class TasksService implements OnModuleInit {
             throw new BadRequestException('Due date must be selected before assigning tasks to evaluate team availability.');
         }
 
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const todayStr = `${yyyy}-${mm}-${dd}`;
+
+        if (dto.dueDate < todayStr) {
+            throw new BadRequestException(
+                `Due date cannot be in the past (${dto.dueDate}). Please select today (${todayStr}) or a future date.`
+            );
+        }
+
         // Project-level estimate requirement validation
         if (dto.projectId) {
             const project = await this.projectRepo.findOne({ where: { id: dto.projectId } });
@@ -382,6 +394,20 @@ export class TasksService implements OnModuleInit {
         if (!task) throw new NotFoundException('Task not found');
 
         const targetDueDate = dto.dueDate !== undefined ? dto.dueDate : task.dueDate;
+
+        if (dto.dueDate && dto.dueDate !== task.dueDate) {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const todayStr = `${yyyy}-${mm}-${dd}`;
+
+            if (dto.dueDate < todayStr && task.status !== 'Done') {
+                throw new BadRequestException(
+                    `Due date cannot be set to a past date (${dto.dueDate}). Please select today (${todayStr}) or a future date.`
+                );
+            }
+        }
 
         // 1. If assignees are updated
         if (dto.assigneeIds !== undefined) {
@@ -588,8 +614,9 @@ export class TasksService implements OnModuleInit {
 
     // GET DEEP TASK DETAIL (WITH RBAC ACCESS CHECK)
     async getTaskDetail(taskId: string, currentUser?: User) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(taskId);
         const task = await this.taskRepo.findOne({
-            where: { id: taskId },
+            where: isUuid ? { id: taskId } : { taskCode: taskId.toUpperCase() },
             relations: [
                 'project',
                 'assignee',
