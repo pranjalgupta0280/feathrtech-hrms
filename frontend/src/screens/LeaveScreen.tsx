@@ -250,9 +250,9 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
                     ) : (
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.balanceScroll}>
                             {balances.map((b) => {
-                                console.log("leaves");
-                                console.log(b);
-                                console.log("end");
+                                // console.log("leaves");
+                                // console.log(b);
+                                // console.log("end");
                                 const avail = Number(b.available ?? b.remainingDays ?? b.availableDays ?? 0);
                                 const allocated = Number(b.allocated ?? b.quotaDays ?? 0);
                                 const consumed = Number(b.consumed ?? b.usedDays ?? 0);

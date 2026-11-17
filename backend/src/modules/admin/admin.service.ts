@@ -659,6 +659,8 @@ export class AdminService implements OnModuleInit {
                 department: savedUser.department,
                 designation: savedUser.designation,
                 location: savedUser.location,
+                joiningDate: savedUser.joiningDate,
+                dateOfBirth: savedUser.dateOfBirth,
                 reportingManagerId: savedUser.reportingManagerId,
             },
             temporaryPassword,

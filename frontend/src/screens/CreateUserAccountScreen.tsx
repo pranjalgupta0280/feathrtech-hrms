@@ -58,6 +58,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     });
+    const [dateOfBirth, setDateOfBirth] = useState('');
 
     // Approver selection (Mandatory for Employee, hidden for other roles)
     const [approvers, setApprovers] = useState<ApproverItem[]>([]);
@@ -165,6 +166,11 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             return;
         }
 
+        if (dateOfBirth.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth.trim())) {
+            Alert.alert('Invalid Birthday', 'Please enter date of birth in YYYY-MM-DD format (e.g. 1998-05-20)');
+            return;
+        }
+
         try {
             setSubmitting(true);
             const res = await apiClient.post('/admin/create-user', {
@@ -178,6 +184,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                 designation: designation.trim(),
                 location,
                 joiningDate,
+                dateOfBirth: dateOfBirth.trim() || null,
             });
 
             setCreatedAccountResult(res.data);
@@ -193,6 +200,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
         setCreatedAccountResult(null);
         setFullName('');
         setEmail('');
+        setDateOfBirth('');
         handleRoleSelect('Employee');
         handleGeneratePassword();
     };
@@ -255,12 +263,19 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                 <Text style={styles.credValue}>{createdAccountResult.user?.email}</Text>
                             </View>
 
-                            <View style={[styles.credRow, { borderBottomWidth: 0 }]}>
+                            <View style={[styles.credRow, !createdAccountResult.user?.dateOfBirth && { borderBottomWidth: 0 }]}>
                                 <Text style={styles.credLabel}>TEMP PASSWORD</Text>
                                 <Text style={[styles.credValue, styles.credPassword]}>
                                     {createdAccountResult.temporaryPassword}
                                 </Text>
                             </View>
+
+                            {createdAccountResult.user?.dateOfBirth && (
+                                <View style={[styles.credRow, { borderBottomWidth: 0 }]}>
+                                    <Text style={styles.credLabel}>BIRTHDAY</Text>
+                                    <Text style={styles.credValue}>🎂 {createdAccountResult.user.dateOfBirth}</Text>
+                                </View>
+                            )}
                         </View>
 
                         {createdAccountResult.user?.reportingManagerId && selectedApprover && (
@@ -441,22 +456,37 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                             onChangeText={setDesignation}
                         />
 
+                        <Text style={styles.inputLabel}>LOCATION</Text>
+                        <TextInput
+                            style={styles.input}
+                            placeholder="e.g. Noida, Gurgaon, Remote"
+                            placeholderTextColor="#9ca3af"
+                            value={location}
+                            onChangeText={setLocation}
+                        />
+
                         <View style={styles.row}>
                             <View style={{ flex: 1, marginRight: 8 }}>
-                                <Text style={styles.inputLabel}>LOCATION</Text>
+                                <Text style={styles.inputLabel}>JOINING DATE</Text>
                                 <TextInput
                                     style={styles.input}
-                                    value={location}
-                                    onChangeText={setLocation}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor="#9ca3af"
+                                    value={joiningDate}
+                                    onChangeText={setJoiningDate}
                                 />
                             </View>
 
                             <View style={{ flex: 1, marginLeft: 8 }}>
-                                <Text style={styles.inputLabel}>JOINING DATE</Text>
+                                <Text style={styles.inputLabel}>DATE OF BIRTH (OPTIONAL)</Text>
                                 <TextInput
                                     style={styles.input}
-                                    value={joiningDate}
-                                    onChangeText={setJoiningDate}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor="#9ca3af"
+                                    value={dateOfBirth}
+                                    onChangeText={setDateOfBirth}
+                                    keyboardType="numbers-and-punctuation"
+                                    maxLength={10}
                                 />
                             </View>
                         </View>

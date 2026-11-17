@@ -98,10 +98,9 @@ export default function HomeScreen({
     ]);
 
     // Celebrations list
-    const [celebrations, setCelebrations] = useState<CelebrationItem[]>([
-        { id: 'cel-1', initials: 'NS', name: 'Neha Sharma', occasion: 'Birthday · today' },
-        { id: 'cel-2', initials: 'RV', name: 'Rohan Verma', occasion: '3 years at FeathrTech · Mon 12 Oct' },
-    ]);
+    const [celebrations, setCelebrations] = useState<CelebrationItem[]>([]);
+    const [celebrationsLoading, setCelebrationsLoading] = useState(false);
+    const [celebrationsError, setCelebrationsError] = useState(false);
 
     // Load initial data
     useEffect(() => {
@@ -121,16 +120,113 @@ export default function HomeScreen({
     };
 
     const fetchDashboardData = async () => {
+        const now = new Date();
+
+        const startDate = formatLocalDate(now);
+
+        const lastDayOfMonth = new Date(
+            now.getFullYear(),
+            now.getMonth() + 1,
+            0
+        );
+
+        const endDate = formatLocalDate(lastDayOfMonth);
+
+        setCelebrationsLoading(true);
+        setCelebrationsError(false);
         try {
             setLoading(true);
             // 1. Fetch leave balances & requests
-            const [balRes, reqRes, tasksRes, notifRes] = await Promise.all([
+            const [
+                balRes,
+                reqRes,
+                tasksRes,
+                notifRes,
+                calendarRes,
+            ] = await Promise.all([
                 apiClient.get('/leaves/balances').catch(() => ({ data: [] })),
-                apiClient.get('/leaves/requests').catch(() => ({ data: [] })),
-                apiClient.get('/tasks').catch(() => ({ data: [] })),
-                apiClient.get('/notifications/unread-count').catch(() => ({ data: { unreadCount: 3 } })),
-            ]);
 
+                apiClient.get('/leaves/requests').catch(() => ({ data: [] })),
+
+                apiClient.get('/tasks').catch(() => ({ data: [] })),
+
+                apiClient.get('/notifications/unread-count').catch(() => ({
+                    data: { unreadCount: 3 },
+                })),
+
+                apiClient.get(
+                    `/calendar/company-calendar?startDate=${startDate}&endDate=${endDate}`
+                ).catch((error) => {
+                    console.warn(
+                        'Celebrations API Error:',
+                        error.response?.data || error.message
+                    );
+
+                    setCelebrationsError(true);
+
+                    return {
+                        data: { celebrations: [] },
+                    };
+                }),
+            ]);
+            // Process celebrations received from backend
+            const backendCelebrations = Array.isArray(calendarRes.data?.celebrations)
+                ? calendarRes.data.celebrations
+                : [];
+
+            const mappedCelebrations: CelebrationItem[] = backendCelebrations
+                .filter((item: any) => {
+                    return item.date &&
+                        String(item.date).slice(0, 10) >= startDate;
+                })
+                .sort((a: any, b: any) =>
+                    String(a.date).localeCompare(String(b.date))
+                )
+                .map((item: any) => {
+                    const type = item.type || 'Celebration';
+
+                    const isEmployeeCelebration =
+                        type === 'Birthday' || type === 'Anniversary';
+
+                    const name = isEmployeeCelebration
+                        ? item.employeeName || item.title || 'Team Member'
+                        : item.title || item.employeeName || 'Company Celebration';
+
+                    const dateLabel = formatCelebrationDate(item.date);
+
+                    let occasion = `${type} · ${dateLabel}`;
+
+                    if (type === 'Birthday') {
+                        occasion = `Birthday · ${dateLabel}`;
+                    }
+
+                    if (type === 'Anniversary') {
+                        const years = String(item.title || '').match(/(\d+)\s+Year/i)?.[1];
+
+                        occasion = years
+                            ? `${years} ${Number(years) === 1 ? 'year' : 'years'} at FeathrTech · ${dateLabel}`
+                            : `Work anniversary · ${dateLabel}`;
+                    }
+
+                    const initials = name
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((part: string) => part[0])
+                        .join('')
+                        .toUpperCase();
+
+                    return {
+                        id: String(item.id || `${name}-${item.date}`),
+                        initials,
+                        name,
+                        occasion,
+                    };
+                });
+
+            setCelebrations(mappedCelebrations);
+            console.log("new data");
+            // console.log(tasksRes);
             if (typeof notifRes.data?.unreadCount === 'number') {
                 setUnreadNotificationCount(notifRes.data.unreadCount);
             }
@@ -155,6 +251,7 @@ export default function HomeScreen({
             // Process tasks
             if (Array.isArray(tasksRes.data) && tasksRes.data.length > 0) {
                 const allTasks = tasksRes.data;
+                console.log(allTasks.length);
                 const todayStr = new Date().toISOString().slice(0, 10);
 
                 let overdueCount = 0;
@@ -206,6 +303,39 @@ export default function HomeScreen({
             setLoading(false);
             setRefreshing(false);
         }
+    };
+    const formatLocalDate = (date: Date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+
+        return `${year}-${month}-${day}`;
+    };
+
+    const formatCelebrationDate = (dateString: string) => {
+        const [year, month, day] = dateString.slice(0, 10).split('-').map(Number);
+
+        const eventDate = new Date(year, month - 1, day);
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+
+        if (eventDate.getTime() === today.getTime()) {
+            return 'today';
+        }
+
+        if (eventDate.getTime() === tomorrow.getTime()) {
+            return 'tomorrow';
+        }
+
+        return eventDate.toLocaleDateString('en-IN', {
+            weekday: 'short',
+            day: '2-digit',
+            month: 'short',
+        });
     };
 
     // Greeting logic
