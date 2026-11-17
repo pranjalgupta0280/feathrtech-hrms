@@ -52,5 +52,25 @@ export class TimesheetController {
     deleteTimeLog(@CurrentUser() user: User, @Param('id') id: string) {
         return this.timesheetService.deleteTimeLog(user, id);
     }
+
+    @Get('attendance/today')
+    @ApiOperation({ summary: 'Get current user attendance status and duration for today' })
+    getTodayAttendance(@CurrentUser() user: User) {
+        return this.timesheetService.getTodayAttendance(user);
+    }
+
+    @Post('attendance/check-in')
+    @HttpCode(200)
+    @ApiOperation({ summary: 'Check in for today' })
+    checkIn(@CurrentUser() user: User) {
+        return this.timesheetService.checkIn(user);
+    }
+
+    @Post('attendance/check-out')
+    @HttpCode(200)
+    @ApiOperation({ summary: 'Check out for today' })
+    checkOut(@CurrentUser() user: User) {
+        return this.timesheetService.checkOut(user);
+    }
 }
 

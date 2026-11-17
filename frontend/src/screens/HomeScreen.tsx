@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import apiClient from '../api/client';
 import { colors } from '../constants/theme';
@@ -58,9 +59,12 @@ export default function HomeScreen({
     const [unreadNotificationCount, setUnreadNotificationCount] = useState<number>(3);
 
     // Attendance state
-    const [isCheckedIn, setIsCheckedIn] = useState<boolean>(true);
-    const [checkInTime, setCheckInTime] = useState<string>('09:42');
-    const [durationText, setDurationText] = useState<string>('6h 10m so far');
+    const [isCheckedIn, setIsCheckedIn] = useState<boolean>(false);
+    const [isCompleted, setIsCompleted] = useState<boolean>(false);
+    const [checkInTime, setCheckInTime] = useState<string>('');
+    const [checkOutTime, setCheckOutTime] = useState<string>('');
+    const [durationText, setDurationText] = useState<string>('Tap to start your work timer');
+    const [attendanceLoading, setAttendanceLoading] = useState<boolean>(false);
 
     // Tasks list
     const [myTasks, setMyTasks] = useState<TaskPreview[]>([
@@ -108,6 +112,38 @@ export default function HomeScreen({
         fetchDashboardData();
     }, []);
 
+    // Refresh dashboard on tab/screen focus
+    useFocusEffect(
+        useCallback(() => {
+            fetchDashboardData();
+        }, [])
+    );
+
+    // Live attendance duration updater
+    useEffect(() => {
+        if (!isCheckedIn || !checkInTime) return;
+
+        const updateLiveDuration = () => {
+            const [h, m] = checkInTime.split(':').map(Number);
+            if (isNaN(h) || isNaN(m)) return;
+            const inMin = h * 60 + m;
+            const now = new Date();
+            const nowMin = now.getHours() * 60 + now.getMinutes();
+            const diff = Math.max(0, nowMin - inMin);
+            if (diff < 1) {
+                setDurationText('Just now');
+            } else {
+                const diffH = Math.floor(diff / 60);
+                const diffM = diff % 60;
+                setDurationText(`${diffH}h ${diffM}m so far`);
+            }
+        };
+
+        updateLiveDuration();
+        const timer = setInterval(updateLiveDuration, 30000);
+        return () => clearInterval(timer);
+    }, [isCheckedIn, checkInTime]);
+
     const loadUser = async () => {
         try {
             const raw = await AsyncStorage.getItem('user');
@@ -136,13 +172,14 @@ export default function HomeScreen({
         setCelebrationsError(false);
         try {
             setLoading(true);
-            // 1. Fetch leave balances & requests
+            // 1. Fetch leave balances & requests & attendance
             const [
                 balRes,
                 reqRes,
                 tasksRes,
                 notifRes,
                 calendarRes,
+                attRes,
             ] = await Promise.all([
                 apiClient.get('/leaves/balances').catch(() => ({ data: [] })),
 
@@ -168,7 +205,25 @@ export default function HomeScreen({
                         data: { celebrations: [] },
                     };
                 }),
+
+                apiClient.get('/timesheets/attendance/today').catch(() => ({ data: null })),
             ]);
+
+            // Process attendance today
+            if (attRes?.data) {
+                const att = attRes.data;
+                setIsCheckedIn(Boolean(att.isCheckedIn));
+                setIsCompleted(Boolean(att.isCompleted));
+                setCheckInTime(att.checkInTime || '');
+                setCheckOutTime(att.checkOutTime || '');
+                if (att.durationText) {
+                    setDurationText(att.durationText);
+                } else if (att.isCheckedIn) {
+                    setDurationText('Active shift');
+                } else {
+                    setDurationText('Tap to start your work timer');
+                }
+            }
             // Process celebrations received from backend
             const backendCelebrations = Array.isArray(calendarRes.data?.celebrations)
                 ? calendarRes.data.celebrations
@@ -356,25 +411,47 @@ export default function HomeScreen({
     }, []);
 
     // Attendance toggle
-    const handleToggleAttendance = () => {
+    const handleToggleAttendance = async () => {
+        if (attendanceLoading) return;
+
         if (isCheckedIn) {
             Alert.alert('Check Out', 'Are you sure you want to check out for today?', [
                 { text: 'Cancel', style: 'cancel' },
                 {
                     text: 'Check Out',
-                    onPress: () => {
-                        setIsCheckedIn(false);
-                        Alert.alert('Checked Out', 'You have checked out successfully.');
+                    onPress: async () => {
+                        try {
+                            setAttendanceLoading(true);
+                            const res = await apiClient.post('/timesheets/attendance/check-out');
+                            const rec = res.data?.record;
+                            setIsCheckedIn(false);
+                            setIsCompleted(true);
+                            setCheckOutTime(rec?.checkOutTime || '');
+                            setDurationText(rec?.durationText || 'Shift completed');
+                            Alert.alert('Checked Out', res.data?.message || 'You have checked out successfully.');
+                        } catch (err: any) {
+                            Alert.alert('Error', err.response?.data?.message || 'Failed to check out');
+                        } finally {
+                            setAttendanceLoading(false);
+                        }
                     },
                 },
             ]);
         } else {
-            const now = new Date();
-            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-            setIsCheckedIn(true);
-            setCheckInTime(timeStr);
-            setDurationText('Just now');
-            Alert.alert('Checked In', `Checked in at ${timeStr}. Have a productive day!`);
+            try {
+                setAttendanceLoading(true);
+                const res = await apiClient.post('/timesheets/attendance/check-in');
+                const rec = res.data?.record;
+                setIsCheckedIn(true);
+                setIsCompleted(false);
+                setCheckInTime(rec?.checkInTime || `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`);
+                setDurationText(rec?.durationText || 'Just now');
+                Alert.alert('Checked In', res.data?.message || 'Checked in successfully. Have a productive day!');
+            } catch (err: any) {
+                Alert.alert('Error', err.response?.data?.message || 'Failed to check in');
+            } finally {
+                setAttendanceLoading(false);
+            }
         }
     };
 
@@ -437,26 +514,37 @@ export default function HomeScreen({
                     <View style={styles.attendanceLeft}>
                         <View style={styles.attendanceTitleRow}>
                             <Text style={styles.attendanceLabel}>Attendance today</Text>
-                            <View style={styles.existingBadge}>
-                                <Text style={styles.existingBadgeText}>existing</Text>
+                            <View style={[styles.existingBadge, isCheckedIn ? styles.badgeActive : isCompleted ? styles.badgeCompleted : null]}>
+                                <Text style={[styles.existingBadgeText, isCheckedIn ? styles.badgeTextActive : isCompleted ? styles.badgeTextCompleted : null]}>
+                                    {isCheckedIn ? 'active' : isCompleted ? 'completed' : 'idle'}
+                                </Text>
                             </View>
                         </View>
                         <Text style={styles.checkInTimeText}>
-                            {isCheckedIn ? `Checked in ${checkInTime}` : 'Not checked in'}
+                            {isCheckedIn
+                                ? `Checked in ${checkInTime}`
+                                : isCompleted
+                                ? `Completed (${checkInTime} - ${checkOutTime || 'done'})`
+                                : 'Not checked in'}
                         </Text>
                         <Text style={styles.durationText}>
-                            {isCheckedIn ? durationText : 'Tap to start your work timer'}
+                            {durationText}
                         </Text>
                     </View>
 
                     <TouchableOpacity
-                        style={[styles.checkInOutBtn, !isCheckedIn && styles.checkInOutBtnActive]}
+                        style={[styles.checkInOutBtn, !isCheckedIn && styles.checkInOutBtnActive, attendanceLoading && { opacity: 0.6 }]}
                         onPress={handleToggleAttendance}
+                        disabled={attendanceLoading}
                         activeOpacity={0.8}
                     >
-                        <Text style={[styles.checkInOutBtnText, !isCheckedIn && styles.checkInOutBtnTextActive]}>
-                            {isCheckedIn ? 'Check out' : 'Check in'}
-                        </Text>
+                        {attendanceLoading ? (
+                            <ActivityIndicator size="small" color={isCheckedIn ? '#0284c7' : '#ffffff'} />
+                        ) : (
+                            <Text style={[styles.checkInOutBtnText, !isCheckedIn && styles.checkInOutBtnTextActive]}>
+                                {isCheckedIn ? 'Check out' : isCompleted ? 'Check in again' : 'Check in'}
+                            </Text>
+                        )}
                     </TouchableOpacity>
                 </View>
 
@@ -717,6 +805,18 @@ const styles = StyleSheet.create({
         fontSize: 10,
         color: '#64748b',
         fontWeight: '600',
+    },
+    badgeActive: {
+        backgroundColor: '#dcfce7',
+    },
+    badgeTextActive: {
+        color: '#15803d',
+    },
+    badgeCompleted: {
+        backgroundColor: '#e0f2fe',
+    },
+    badgeTextCompleted: {
+        color: '#0369a1',
     },
     checkInTimeText: {
         fontSize: 17,

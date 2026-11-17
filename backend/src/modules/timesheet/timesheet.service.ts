@@ -284,8 +284,14 @@ export class TimesheetService implements OnModuleInit {
 
         // Map daily attendance
         const attendanceMap = new Map<string, number>();
+        const todayStr = this.getTodayDateStr();
         for (const att of attendanceRecords) {
-            attendanceMap.set(att.date, Number(att.attendedHours));
+            let hours = Number(att.attendedHours) || 0;
+            if (att.date === todayStr && att.checkInTime && !att.checkOutTime) {
+                const { attendedHours: liveHours } = this.calculateDuration(att.checkInTime);
+                hours = liveHours;
+            }
+            attendanceMap.set(att.date, hours);
         }
 
         // Group logs by item: tasks and non-task categories
@@ -537,6 +543,204 @@ export class TimesheetService implements OnModuleInit {
 
         await this.timeLogRepo.remove(log);
         return { message: 'Time log deleted successfully' };
+    }
+
+    /**
+     * Helper to get today's date formatted as YYYY-MM-DD
+     */
+    private getTodayDateStr(): string {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    /**
+     * Helper to get current local time formatted as HH:mm
+     */
+    private getCurrentTimeStr(): string {
+        const d = new Date();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `${hh}:${mm}`;
+    }
+
+    /**
+     * Calculate elapsed duration string e.g. "6h 10m so far" or "Just now"
+     */
+    private calculateDuration(checkInStr: string, checkOutStr?: string | null): { durationText: string; attendedHours: number } {
+        const [inH, inM] = checkInStr.split(':').map(Number);
+        const inMinutes = inH * 60 + inM;
+
+        let outMinutes: number;
+        if (checkOutStr) {
+            const [outH, outM] = checkOutStr.split(':').map(Number);
+            outMinutes = outH * 60 + outM;
+        } else {
+            const now = new Date();
+            outMinutes = now.getHours() * 60 + now.getMinutes();
+        }
+
+        const diffMinutes = Math.max(0, outMinutes - inMinutes);
+        const hours = Math.floor(diffMinutes / 60);
+        const mins = diffMinutes % 60;
+        const attendedHours = Math.round((diffMinutes / 60) * 100) / 100;
+
+        if (diffMinutes < 1) {
+            return { durationText: 'Just now', attendedHours: 0 };
+        }
+        if (checkOutStr) {
+            return { durationText: `${hours}h ${mins}m completed`, attendedHours };
+        }
+        return { durationText: `${hours}h ${mins}m so far`, attendedHours };
+    }
+
+    /**
+     * Get attendance record for today for the logged-in user
+     */
+    async getTodayAttendance(user: User) {
+        const todayStr = this.getTodayDateStr();
+        const record = await this.attendanceRepo.findOne({
+            where: { userId: user.id, date: todayStr },
+        });
+
+        if (!record || !record.checkInTime) {
+            return {
+                date: todayStr,
+                isCheckedIn: false,
+                isCompleted: false,
+                checkInTime: null,
+                checkOutTime: null,
+                attendedHours: 0,
+                durationText: 'Tap to start your work timer',
+                status: 'Not Checked In',
+            };
+        }
+
+        const isCompleted = !!record.checkOutTime;
+        const isCheckedIn = !isCompleted;
+        const { durationText, attendedHours } = this.calculateDuration(
+            record.checkInTime,
+            record.checkOutTime,
+        );
+
+        return {
+            id: record.id,
+            date: record.date,
+            isCheckedIn,
+            isCompleted,
+            checkInTime: record.checkInTime,
+            checkOutTime: record.checkOutTime,
+            attendedHours: isCompleted ? Number(record.attendedHours) : attendedHours,
+            durationText,
+            status: record.status || (isCompleted ? 'Present' : 'Active'),
+        };
+    }
+
+    /**
+     * Check in for today
+     */
+    async checkIn(user: User) {
+        const todayStr = this.getTodayDateStr();
+        const timeStr = this.getCurrentTimeStr();
+
+        let record = await this.attendanceRepo.findOne({
+            where: { userId: user.id, date: todayStr },
+        });
+
+        if (record && record.checkInTime && !record.checkOutTime) {
+            const { durationText, attendedHours } = this.calculateDuration(record.checkInTime);
+            return {
+                message: `Already checked in at ${record.checkInTime}`,
+                record: {
+                    id: record.id,
+                    date: record.date,
+                    isCheckedIn: true,
+                    isCompleted: false,
+                    checkInTime: record.checkInTime,
+                    checkOutTime: null,
+                    attendedHours,
+                    durationText,
+                    status: record.status || 'Active',
+                },
+            };
+        }
+
+        if (!record) {
+            record = this.attendanceRepo.create({
+                userId: user.id,
+                date: todayStr,
+                checkInTime: timeStr,
+                checkOutTime: null,
+                attendedHours: 0,
+                status: 'Present',
+            });
+        } else {
+            record.checkInTime = timeStr;
+            record.checkOutTime = null;
+            record.attendedHours = 0;
+            record.status = 'Present';
+        }
+
+        const saved = await this.attendanceRepo.save(record);
+
+        return {
+            message: `Checked in successfully at ${timeStr}`,
+            record: {
+                id: saved.id,
+                date: saved.date,
+                isCheckedIn: true,
+                isCompleted: false,
+                checkInTime: saved.checkInTime,
+                checkOutTime: null,
+                attendedHours: 0,
+                durationText: 'Just now',
+                status: 'Active',
+            },
+        };
+    }
+
+    /**
+     * Check out for today
+     */
+    async checkOut(user: User) {
+        const todayStr = this.getTodayDateStr();
+        const timeStr = this.getCurrentTimeStr();
+
+        const record = await this.attendanceRepo.findOne({
+            where: { userId: user.id, date: todayStr },
+        });
+
+        if (!record || !record.checkInTime) {
+            throw new BadRequestException('You have not checked in today.');
+        }
+
+        record.checkOutTime = timeStr;
+        const { durationText, attendedHours } = this.calculateDuration(
+            record.checkInTime,
+            record.checkOutTime,
+        );
+
+        record.attendedHours = attendedHours;
+        record.status = attendedHours >= 4.5 ? 'Present' : 'Half Day';
+
+        const saved = await this.attendanceRepo.save(record);
+
+        return {
+            message: `Checked out successfully at ${timeStr}. Total attended: ${attendedHours} hrs`,
+            record: {
+                id: saved.id,
+                date: saved.date,
+                isCheckedIn: false,
+                isCompleted: true,
+                checkInTime: saved.checkInTime,
+                checkOutTime: saved.checkOutTime,
+                attendedHours: Number(saved.attendedHours),
+                durationText,
+                status: saved.status,
+            },
+        };
     }
 }
 
