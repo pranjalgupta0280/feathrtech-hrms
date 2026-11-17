@@ -1,0 +1,89 @@
+================================================================================
+                    CHECK-IN & ATTENDANCE WORKFLOW EXPLANATION
+================================================================================
+
+1. WHAT IS IT?
+--------------------------------------------------------------------------------
+The Check-In / Attendance widget on the Home screen acts as the digital punch clock
+for employees to log their daily work hours.
+
+2. USER EXPERIENCE & INTERACTION
+--------------------------------------------------------------------------------
+1. Morning (Starting work):
+   - User opens the Home screen.
+   - Status shows "Not checked in" and "Tap to start your work timer".
+   - User taps the black "Check in" button.
+   - App records current system time (e.g. 09:42) as `checkInTime`.
+   - Card updates to:
+       "Checked in 09:42"
+       "Just now" (running duration timer)
+       Button switches to white/outline "Check out".
+
+2. During the day:
+   - Duration displays elapsed time (e.g., "6h 10m so far").
+   - Reminds the employee their active work shift is running.
+
+3. Evening (Ending work):
+   - User taps "Check out".
+   - App prompts confirmation ("Are you sure you want to check out for today?").
+   - Upon confirmation, check-out time is logged, status resets to "Not checked in".
+
+3. ARCHITECTURAL & DATA FLOWCHART
+--------------------------------------------------------------------------------
+
+   +-----------------------------------------------------------------------+
+   |                             USER ACTIONS                              |
+   +-----------------------------------------------------------------------+
+
+        [Employee opens Home Screen]
+                    |
+                    v
+       +----------------------------+
+       | Is user checked in today?  |
+       +----------------------------+
+            |                  |
+           NO                 YES
+            |                  |
+            v                  v
+     +--------------+   +-------------------------------------+
+     | Shows button |   | Displays:                           |
+     | "Check in"   |   | - "Checked in HH:mm"                |
+     +-------+------+   | - "Xh Ym so far"                    |
+             |          | - Button: "Check out"               |
+      (User Taps)       +------------------+------------------+
+             |                             |
+             v                             v (User Taps)
+     +-------------------+         +--------------------------+
+     | Capture timestamp |         | Confirmation Dialog:     |
+     | (HH:mm)           |         | "Check out for today?"   |
+     +-------+-----------+         +-------------+------------+
+             |                                   |
+             v                                   v (Confirm)
+     +-------------------+         +--------------------------+
+     | Start timer & set |         | Calculate total attended |
+     | isCheckedIn=true  |         | hours & mark completed   |
+     +-------------------+         +--------------------------+
+
+
+   +-----------------------------------------------------------------------+
+   |                     BACKEND & TIMESHEET LINKAGE                       |
+   +-----------------------------------------------------------------------+
+
+    Table: `attendance_records` (PostgreSQL)
+    +---------------------------------------------------------------------+
+    | Column          | Type          | Description                       |
+    +-----------------+---------------+-----------------------------------+
+    | user_id         | UUID          | Foreign key to `users`            |
+    | date            | DATE          | 'YYYY-MM-DD' (e.g. 2026-11-17)    |
+    | check_in_time   | VARCHAR(16)   | e.g. "09:42"                      |
+    | check_out_time  | VARCHAR(16)   | e.g. "18:15"                      |
+    | attended_hours  | DECIMAL(4,2)  | e.g. 8.55                         |
+    | status          | VARCHAR(32)   | "Present" / "Half Day" / "Absent" |
+    +---------------------------------------------------------------------+
+                               |
+                               v
+    Feeds into Timesheet Weekly Summary (`/api/v1/timesheet/my-sheet`)
+    to compute attended hours vs project billable task hours.
+
+================================================================================
+

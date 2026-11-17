@@ -484,14 +484,16 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                     </View>
                 </View>
 
-                {/* + New Task Button */}
-                <TouchableOpacity
-                    style={styles.newTaskBtn}
-                    onPress={handleOpenCreateModal}
-                    activeOpacity={0.8}
-                >
-                    <Text style={styles.newTaskBtnText}>+ New Task</Text>
-                </TouchableOpacity>
+                {/* + New Task Button - Only for non-employees */}
+                {currentUser && currentUser.role !== 'Employee' && (
+                    <TouchableOpacity
+                        style={styles.newTaskBtn}
+                        onPress={handleOpenCreateModal}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.newTaskBtnText}>+ New Task</Text>
+                    </TouchableOpacity>
+                )}
             </View>
 
             {/* 2. Project Filter Chips */}
