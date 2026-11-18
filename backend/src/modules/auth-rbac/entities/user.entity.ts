@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { UserRole } from '../../../common/constants/roles.enum';
 import { Role } from './role.entity';
+import { Permission } from './permission.entity';
 
 @Entity('users')
 export class User {
@@ -45,6 +46,14 @@ export class User {
         inverseJoinColumn: { name: 'role_id', referencedColumnName: 'id' },
     })
     roles: Role[];
+
+    @ManyToMany(() => Permission, { eager: true })
+    @JoinTable({
+        name: 'user_permissions',
+        joinColumn: { name: 'user_id', referencedColumnName: 'id' },
+        inverseJoinColumn: { name: 'permission_id', referencedColumnName: 'id' },
+    })
+    directPermissions: Permission[];
 
     @Column({ length: 80, default: 'Engineering' })
     department: string;

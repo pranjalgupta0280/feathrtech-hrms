@@ -42,6 +42,15 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [empActive, setEmpActive] = useState(true);
     const [empRoles, setEmpRoles] = useState<string[]>([]);
 
+    // User Permissions & Roles Modal
+    const [currentUser, setCurrentUser] = useState<any>(null);
+    const [userPermModalVisible, setUserPermModalVisible] = useState(false);
+    const [selectedUserForPerms, setSelectedUserForPerms] = useState<any>(null);
+    const [userAssignedRoles, setUserAssignedRoles] = useState<string[]>([]);
+    const [userDirectPermKeys, setUserDirectPermKeys] = useState<string[]>([]);
+    const [savingUserPerms, setSavingUserPerms] = useState(false);
+    const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({});
+
     // Tab 3: Roles & Granular RBAC
     const [roles, setRoles] = useState<any[]>([]);
     const [groupedPermissions, setGroupedPermissions] = useState<Record<string, any[]>>({});
@@ -69,7 +78,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     });
     const [notificationTemplates, setNotificationTemplates] = useState<any[]>([]);
     const [auditLogs, setAuditLogs] = useState<any[]>([]);
-
+    const [roleDropdownVisible, setRoleDropdownVisible] = useState(false);
     const fetchAllData = useCallback(async () => {
         try {
             setLoading(true);
@@ -83,6 +92,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 auditRes,
                 rolesRes,
                 permsRes,
+                meRes,
             ] = await Promise.all([
                 apiClient.get('/admin/leave-policies').catch(() => ({ data: [] })),
                 apiClient.get('/admin/approval-workflows').catch(() => ({ data: [] })),
@@ -93,6 +103,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 apiClient.get('/admin/audit-logs').catch(() => ({ data: [] })),
                 apiClient.get('/roles').catch(() => ({ data: [] })),
                 apiClient.get('/permissions').catch(() => ({ data: { grouped: {} } })),
+                apiClient.get('/auth/me').catch(() => ({ data: { user: null } })),
             ]);
 
             setPolicies(Array.isArray(polRes.data) ? polRes.data : []);
@@ -103,6 +114,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             setNotificationTemplates(Array.isArray(notifRes.data) ? notifRes.data : []);
             setAuditLogs(Array.isArray(auditRes.data) ? auditRes.data : []);
             setRoles(Array.isArray(rolesRes.data) ? rolesRes.data : []);
+            if (meRes.data?.user) setCurrentUser(meRes.data.user);
             if (permsRes.data?.modules) {
                 setGroupedPermissions(permsRes.data.modules);
             } else if (permsRes.data?.grouped) {
@@ -167,6 +179,71 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Failed to update employee');
             setLoading(false);
+        }
+    };
+
+    // User Permissions Management Helpers & Handlers
+    const canManagePermissions = useMemo(() => {
+        if (!currentUser) return true;
+        if (currentUser.role === 'Super Admin') return true;
+        if (Array.isArray(currentUser.roles) && currentUser.roles.some((r: any) => r.name === 'Super Admin' || r.slug === 'super_admin')) return true;
+        if (Array.isArray(currentUser.permissions) && (currentUser.permissions.includes('user.edit_permissions') || currentUser.permissions.includes('role.assign_to_user'))) return true;
+        return false;
+    }, [currentUser]);
+
+    const roleInheritedPermKeys = useMemo(() => {
+        const set = new Set<string>();
+        for (const rName of userAssignedRoles) {
+            const found = roles.find(r => r.name === rName || r.slug === rName);
+            if (found && Array.isArray(found.permissions)) {
+                for (const p of found.permissions) set.add(p.key);
+            }
+        }
+        return set;
+    }, [userAssignedRoles, roles]);
+
+    const openUserPermissionsModal = (emp: any) => {
+        setSelectedUserForPerms(emp);
+        const existingRoles = Array.isArray(emp.roles) && emp.roles.length > 0
+            ? emp.roles.map((r: any) => r.name || r)
+            : (emp.role ? [emp.role] : ['Employee']);
+        setUserAssignedRoles(existingRoles);
+        const existingDirect = Array.isArray(emp.directPermissions)
+            ? emp.directPermissions.map((p: any) => p.key || p)
+            : [];
+        setUserDirectPermKeys(existingDirect);
+        setUserPermModalVisible(true);
+    };
+
+    const toggleDirectPermission = (permKey: string) => {
+        setUserDirectPermKeys(prev => {
+            if (prev.includes(permKey)) {
+                return prev.filter(k => k !== permKey);
+            } else {
+                return [...prev, permKey];
+            }
+        });
+    };
+
+    const handleSaveUserPermissions = async () => {
+        if (!selectedUserForPerms) return;
+        if (userAssignedRoles.length === 0) {
+            Alert.alert('Role Required', 'User must keep at least one assigned role.');
+            return;
+        }
+        try {
+            setSavingUserPerms(true);
+            const res = await apiClient.patch(`/admin/employees/${selectedUserForPerms.id}`, {
+                roles: userAssignedRoles,
+                permissions: userDirectPermKeys,
+            });
+            Alert.alert('Success', res.data?.message || 'User permissions & roles updated successfully');
+            setUserPermModalVisible(false);
+            fetchAllData();
+        } catch (err: any) {
+            Alert.alert('Error', err.response?.data?.message || 'Failed to update permissions');
+        } finally {
+            setSavingUserPerms(false);
         }
     };
 
@@ -588,6 +665,11 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                             <Text style={styles.empRoleBadgeText}>{r.name || r}</Text>
                                                         </View>
                                                     ))}
+                                                    {emp.directPermissions && emp.directPermissions.length > 0 && (
+                                                        <View style={styles.directPermTag}>
+                                                            <Text style={styles.directPermTagText}>⚡ {emp.directPermissions.length} Direct</Text>
+                                                        </View>
+                                                    )}
                                                 </View>
                                             </View>
                                             <View style={[styles.pillBadge, { backgroundColor: emp.isActive ? '#f0fdf4' : '#fef2f2' }]}>
@@ -602,7 +684,26 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             <View style={styles.metaChip}><Text style={styles.metaChipText}>📅 Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
                                             <View style={styles.metaChip}><Text style={styles.metaChipText}>🎂 DOB: {emp.dateOfBirth || '—'}</Text></View>
                                         </View>
-                                        <Text style={styles.editHintText}>Tap to edit HR details & manager ›</Text>
+
+                                        <View style={styles.cardActionsRow}>
+                                            <TouchableOpacity
+                                                style={styles.cardActionEditBtn}
+                                                onPress={() => openEmployeeEdit(emp)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <Text style={styles.cardActionEditText}>✏️ Edit Profile</Text>
+                                            </TouchableOpacity>
+
+                                            {canManagePermissions && (
+                                                <TouchableOpacity
+                                                    style={styles.cardActionPermBtn}
+                                                    onPress={() => openUserPermissionsModal(emp)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={styles.cardActionPermText}>🛡️ Permissions</Text>
+                                                </TouchableOpacity>
+                                            )}
+                                        </View>
                                     </TouchableOpacity>
                                 ))}
                             </View>
@@ -860,24 +961,10 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     const isAssigned = empRoles.includes(rName);
                                     return (
                                         <TouchableOpacity
-                                            key={r.id || rName}
-                                            style={[styles.roleSelectChip, isAssigned && styles.roleSelectChipActive]}
-                                            onPress={() => {
-                                                if (isAssigned) {
-                                                    if (empRoles.length === 1) {
-                                                        Alert.alert('Role Required', 'Employee must have at least one assigned role.');
-                                                        return;
-                                                    }
-                                                    setEmpRoles(empRoles.filter(x => x !== rName));
-                                                } else {
-                                                    setEmpRoles([...empRoles, rName]);
-                                                }
-                                            }}
-                                            activeOpacity={0.7}
+                                            style={styles.roleDropdown}
+                                            onPress={() => setRoleDropdownVisible(true)}
                                         >
-                                            <Text style={[styles.roleSelectChipText, isAssigned && styles.roleSelectChipTextActive]}>
-                                                {isAssigned ? '✓ ' : '+ '}{rName}
-                                            </Text>
+
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -910,6 +997,192 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveEmployee}>
                                 <Text style={styles.modalSaveText}>Save Changes</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {canManagePermissions && (
+                            <TouchableOpacity
+                                style={styles.openPermsModalBtn}
+                                onPress={() => {
+                                    setEmpModalVisible(false);
+                                    openUserPermissionsModal(selectedEmployee);
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.openPermsModalBtnText}>
+                                    🛡️ Configure Granular Permissions & Overrides ›
+                                </Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                </View>
+            </Modal>
+
+            {/* MODAL: EDIT USER PERMISSIONS & ROLES */}
+            <Modal
+                visible={userPermModalVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setUserPermModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={[styles.modalBox, { maxHeight: '90%', paddingBottom: 12 }]}>
+                        <View style={styles.userPermHeaderRow}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.modalHeader}>User Permissions & Roles</Text>
+                                <Text style={styles.modalSub}>
+                                    {selectedUserForPerms?.fullName} ({selectedUserForPerms?.employeeCode}) · {selectedUserForPerms?.department}
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                style={styles.closeRoundBtn}
+                                onPress={() => setUserPermModalVisible(false)}
+                            >
+                                <Text style={styles.closeRoundBtnText}>✕</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+                            {/* 1. ASSIGNED ROLES */}
+                            <Text style={styles.inputLabel}>ASSIGNED ROLES (MULTI-SELECT)</Text>
+                            <View style={styles.roleMultiSelectBox}>
+                                {roles.map(r => {
+                                    const rName = r.name || r;
+                                    const isAssigned = userAssignedRoles.includes(rName);
+                                    return (
+                                        <TouchableOpacity
+                                            key={r.id || rName}
+                                            style={[styles.roleSelectChip, isAssigned && styles.roleSelectChipActive]}
+                                            onPress={() => {
+                                                if (isAssigned) {
+                                                    if (userAssignedRoles.length === 1) {
+                                                        Alert.alert('Role Required', 'User must keep at least one role assigned.');
+                                                        return;
+                                                    }
+                                                    setUserAssignedRoles(userAssignedRoles.filter(x => x !== rName));
+                                                } else {
+                                                    setUserAssignedRoles([...userAssignedRoles, rName]);
+                                                }
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={[styles.roleSelectChipText, isAssigned && styles.roleSelectChipTextActive]}>
+                                                {isAssigned ? '✓ ' : '+ '}{rName}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            {/* 2. GRANULAR PERMISSIONS MATRIX */}
+                            <View style={styles.matrixHeaderRow}>
+                                <Text style={styles.inputLabel}>GRANULAR PERMISSIONS SELECTION</Text>
+                                <View style={styles.effectiveCountPill}>
+                                    <Text style={styles.effectiveCountPillText}>
+                                        {new Set([...Array.from(roleInheritedPermKeys), ...userDirectPermKeys]).size} ACTIVE
+                                    </Text>
+                                </View>
+                            </View>
+                            <Text style={styles.matrixHintText}>
+                                Blue = Role Inherited · Green = Direct User Grant · Tap any permission to toggle direct override
+                            </Text>
+
+                            {Object.entries(groupedPermissions).map(([moduleKey, perms]) => {
+                                const isCollapsed = collapsedModules[moduleKey] === true;
+                                const activeCount = perms.filter((p: any) => roleInheritedPermKeys.has(p.key) || userDirectPermKeys.includes(p.key)).length;
+
+                                return (
+                                    <View key={moduleKey} style={styles.userPermModuleCard}>
+                                        <TouchableOpacity
+                                            style={styles.userPermModuleHeader}
+                                            onPress={() => setCollapsedModules(prev => ({ ...prev, [moduleKey]: !prev[moduleKey] }))}
+                                            activeOpacity={0.7}
+                                        >
+                                            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                                                <Text style={styles.userPermModuleTitle}>{moduleKey.toUpperCase()}</Text>
+                                                <View style={styles.moduleCountPill}>
+                                                    <Text style={styles.moduleCountPillText}>{activeCount}/{perms.length} active</Text>
+                                                </View>
+                                            </View>
+                                            <Text style={styles.accordionChevron}>{isCollapsed ? '▼' : '▲'}</Text>
+                                        </TouchableOpacity>
+
+                                        {!isCollapsed && (
+                                            <View style={styles.userPermModuleBody}>
+                                                {perms.map((p: any) => {
+                                                    const isInherited = roleInheritedPermKeys.has(p.key);
+                                                    const isDirect = userDirectPermKeys.includes(p.key);
+                                                    const isEffective = isInherited || isDirect;
+
+                                                    return (
+                                                        <TouchableOpacity
+                                                            key={p.id || p.key}
+                                                            style={[
+                                                                styles.userPermItemRow,
+                                                                isDirect && styles.userPermItemRowDirect,
+                                                                isInherited && !isDirect && styles.userPermItemRowInherited,
+                                                            ]}
+                                                            onPress={() => toggleDirectPermission(p.key)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <View style={[
+                                                                styles.permCheckbox,
+                                                                isDirect && styles.permCheckboxDirect,
+                                                                isInherited && !isDirect && styles.permCheckboxInherited,
+                                                            ]}>
+                                                                {isEffective && <Text style={styles.permCheckboxCheck}>✓</Text>}
+                                                            </View>
+
+                                                            <View style={{ flex: 1, marginLeft: 8 }}>
+                                                                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                                                                    <Text style={[styles.permKeyName, isEffective && styles.permKeyNameActive]}>
+                                                                        {p.key}
+                                                                    </Text>
+                                                                    {isDirect && (
+                                                                        <View style={styles.directTag}>
+                                                                            <Text style={styles.directTagText}>⚡ DIRECT</Text>
+                                                                        </View>
+                                                                    )}
+                                                                    {isInherited && (
+                                                                        <View style={styles.inheritedTag}>
+                                                                            <Text style={styles.inheritedTagText}>ROLES INHERITED</Text>
+                                                                        </View>
+                                                                    )}
+                                                                </View>
+                                                                <Text style={styles.permDescSub}>{p.description || p.action}</Text>
+                                                            </View>
+                                                        </TouchableOpacity>
+                                                    );
+                                                })}
+                                            </View>
+                                        )}
+                                    </View>
+                                );
+                            })}
+                        </ScrollView>
+
+                        {/* MODAL ACTIONS */}
+                        <View style={[styles.modalActions, { marginTop: 12 }]}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setUserPermModalVisible(false)}
+                                disabled={savingUserPerms}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.modalSaveBtn, savingUserPerms && { opacity: 0.7 }]}
+                                onPress={handleSaveUserPermissions}
+                                disabled={savingUserPerms}
+                                activeOpacity={0.8}
+                            >
+                                {savingUserPerms ? (
+                                    <ActivityIndicator size="small" color="#ffffff" />
+                                ) : (
+                                    <Text style={styles.modalSaveText}>
+                                        Save Permissions ({new Set([...Array.from(roleInheritedPermKeys), ...userDirectPermKeys]).size} Active)
+                                    </Text>
+                                )}
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1631,6 +1904,290 @@ const styles = StyleSheet.create({
     roleSelectChipTextActive: {
         color: '#1d4ed8',
         fontWeight: '700',
+    },
+    roleDropdown: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#ccc',
+        borderRadius: 8,
+        padding: 12,
+        marginVertical: 8,
+    },
+
+    roleDropdownText: {
+        flex: 1,
+        color: '#333',
+    },
+
+    dropdownOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.4)',
+        justifyContent: 'center',
+        padding: 25,
+    },
+
+    roleDropdownContainer: {
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        padding: 16,
+        elevation: 5,
+    },
+
+    dropdownTitle: {
+        fontSize: 17,
+        fontWeight: 'bold',
+        marginBottom: 12,
+    },
+
+    roleDropdownItem: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 14,
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+    },
+
+    dropdownDone: {
+        backgroundColor: '#2563eb',
+        padding: 12,
+        borderRadius: 8,
+        alignItems: 'center',
+        marginTop: 12,
+    },
+
+    dropdownDoneText: {
+        color: '#fff',
+        fontWeight: 'bold',
+    },
+    directPermTag: {
+        backgroundColor: '#dcfce7',
+        borderWidth: 1,
+        borderColor: '#86efac',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    directPermTagText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#15803d',
+    },
+    cardActionsRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 10,
+        paddingTop: 8,
+        borderTopWidth: 1,
+        borderTopColor: '#f1f5f9',
+    },
+    cardActionEditBtn: {
+        flex: 1,
+        paddingVertical: 7,
+        paddingHorizontal: 10,
+        borderRadius: 6,
+        backgroundColor: '#f4f4f5',
+        alignItems: 'center',
+    },
+    cardActionEditText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#3f3f46',
+    },
+    cardActionPermBtn: {
+        flex: 1,
+        paddingVertical: 7,
+        paddingHorizontal: 10,
+        borderRadius: 6,
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        alignItems: 'center',
+    },
+    cardActionPermText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    openPermsModalBtn: {
+        marginTop: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#93c5fd',
+        alignItems: 'center',
+    },
+    openPermsModalBtnText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    userPermHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    closeRoundBtn: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: '#f1f5f9',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 10,
+    },
+    closeRoundBtnText: {
+        fontSize: 13,
+        fontWeight: '800',
+        color: '#475569',
+    },
+    matrixHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 12,
+        marginBottom: 2,
+    },
+    effectiveCountPill: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 10,
+    },
+    effectiveCountPillText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#1e40af',
+    },
+    matrixHintText: {
+        fontSize: 11,
+        color: '#64748b',
+        marginBottom: 10,
+    },
+    userPermModuleCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginBottom: 8,
+        overflow: 'hidden',
+    },
+    userPermModuleHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        backgroundColor: '#f8fafc',
+    },
+    userPermModuleTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1e293b',
+        marginRight: 8,
+    },
+    moduleCountPill: {
+        backgroundColor: '#e2e8f0',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    moduleCountPillText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#334155',
+    },
+    accordionChevron: {
+        fontSize: 11,
+        color: '#64748b',
+        fontWeight: '800',
+    },
+    userPermModuleBody: {
+        padding: 8,
+        borderTopWidth: 1,
+        borderTopColor: '#f1f5f9',
+    },
+    userPermItemRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 7,
+        paddingHorizontal: 8,
+        borderRadius: 6,
+        marginBottom: 4,
+        backgroundColor: '#ffffff',
+    },
+    userPermItemRowDirect: {
+        backgroundColor: '#f0fdf4',
+        borderWidth: 1,
+        borderColor: '#bbf7d0',
+    },
+    userPermItemRowInherited: {
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+    },
+    permCheckbox: {
+        width: 18,
+        height: 18,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        borderColor: '#94a3b8',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#ffffff',
+    },
+    permCheckboxDirect: {
+        backgroundColor: '#16a34a',
+        borderColor: '#16a34a',
+    },
+    permCheckboxInherited: {
+        backgroundColor: '#2563eb',
+        borderColor: '#2563eb',
+    },
+    permCheckboxCheck: {
+        color: '#ffffff',
+        fontSize: 11,
+        fontWeight: '900',
+    },
+    permKeyName: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#1e293b',
+    },
+    permKeyNameActive: {
+        fontWeight: '700',
+    },
+    directTag: {
+        backgroundColor: '#dcfce7',
+        paddingHorizontal: 5,
+        paddingVertical: 1,
+        borderRadius: 4,
+    },
+    directTagText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#15803d',
+    },
+    inheritedTag: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 5,
+        paddingVertical: 1,
+        borderRadius: 4,
+    },
+    inheritedTagText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#1e40af',
+    },
+    permDescSub: {
+        fontSize: 10,
+        color: '#64748b',
+        marginTop: 2,
     },
 });
 

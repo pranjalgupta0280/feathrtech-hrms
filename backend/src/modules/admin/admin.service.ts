@@ -5,6 +5,7 @@ import { AuditLog } from './entities/audit-log.entity';
 import { AdminConfig } from './entities/admin-config.entity';
 import { User } from '../auth-rbac/entities/user.entity';
 import { Role } from '../auth-rbac/entities/role.entity';
+import { Permission } from '../auth-rbac/entities/permission.entity';
 import { LeaveBalance } from '../leave/entities/leave-balance.entity';
 import { LeaveType } from '../leave/entities/leave-type.entity';
 import { UserRole } from '../../common/constants/roles.enum';
@@ -20,6 +21,8 @@ export class AdminService implements OnModuleInit {
         private readonly userRepo: Repository<User>,
         @InjectRepository(Role)
         private readonly roleRepo: Repository<Role>,
+        @InjectRepository(Permission)
+        private readonly permRepo: Repository<Permission>,
         @InjectRepository(LeaveBalance)
         private readonly balanceRepo: Repository<LeaveBalance>,
         @InjectRepository(LeaveType)
@@ -293,7 +296,7 @@ export class AdminService implements OnModuleInit {
     // --- 4. Employee HR Profiles ---
     async getEmployees() {
         return this.userRepo.find({
-            relations: { roles: true },
+            relations: { roles: { permissions: true }, directPermissions: true },
             order: { fullName: 'ASC' },
         });
     }
@@ -347,6 +350,24 @@ export class AdminService implements OnModuleInit {
             if (systemRoleMatch) {
                 emp.role = systemRoleMatch.name as UserRole;
             }
+        }
+
+        // Direct granular permissions assignment for existing user
+        if (Array.isArray(dto.permissions) || Array.isArray(dto.directPermissions)) {
+            const permKeysOrIds: string[] = dto.permissions || dto.directPermissions;
+            const matchedPerms: Permission[] = [];
+            for (const p of permKeysOrIds) {
+                const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p);
+                const whereConds: any[] = [{ key: p }];
+                if (isUuid) {
+                    whereConds.push({ id: p });
+                }
+                const found = await this.permRepo.findOne({ where: whereConds });
+                if (found && !matchedPerms.some(existing => existing.id === found.id)) {
+                    matchedPerms.push(found);
+                }
+            }
+            emp.directPermissions = matchedPerms;
         }
 
         const saved = await this.userRepo.save(emp);
