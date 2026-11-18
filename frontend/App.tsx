@@ -23,7 +23,7 @@ import AdminHubScreen from './src/screens/AdminHubScreen';
 import CreateUserAccountScreen from './src/screens/CreateUserAccountScreen';
 import LeaveTypeManagementScreen from './src/screens/LeaveTypeManagementScreen';
 import EditLeaveTypeScreen from './src/screens/EditLeaveTypeScreen';
-
+import EditLeaveRequestScreen from './src/screens/EditLeaveRequestScreen';
 const Stack = createNativeStackNavigator();
 
 const appTheme = {
@@ -126,6 +126,10 @@ export default function App() {
                     name="CreateUserAccount"
                     component={CreateUserAccountScreen}
                     options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="EditLeaveRequest"
+                    component={EditLeaveRequestScreen}
                 />
             </Stack.Navigator>
         </NavigationContainer>

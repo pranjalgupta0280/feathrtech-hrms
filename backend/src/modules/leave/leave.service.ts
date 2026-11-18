@@ -688,6 +688,20 @@ export class LeaveService implements OnModuleInit {
         req.reason = `[Returned by Approver: ${comments}] ${req.reason}`;
         await this.leaveRequestRepo.save(req);
 
+        this.notificationsService.createNotification({
+            userId: req.userId,
+            actorId: approverId,
+            type: 'LEAVE_RETURNED',
+            title: 'Leave Request Sent Back',
+            body: `Your leave request has been sent back for clarification: ${comments}`,
+            targetScreen: 'EditLeaveRequest',
+            targetParams: {
+                leaveId: req.id,
+            },
+        }).catch((error) => {
+            console.error('Failed to notify employee about returned leave:', error);
+        });
+
         // Release the held pending balance back to the employee while they edit/resubmit
         if (!isUnpaid) {
             await this.leaveBalanceRepo.decrement(
