@@ -40,6 +40,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [empJoining, setEmpJoining] = useState('');
     const [empDOB, setEmpDOB] = useState('');
     const [empActive, setEmpActive] = useState(true);
+    const [empRoles, setEmpRoles] = useState<string[]>([]);
 
     // Tab 3: Roles & Granular RBAC
     const [roles, setRoles] = useState<any[]>([]);
@@ -134,11 +135,19 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         setEmpJoining(emp.joiningDate || '');
         setEmpDOB(emp.dateOfBirth || '');
         setEmpActive(emp.isActive !== false);
+        const existingRoles = Array.isArray(emp.roles) && emp.roles.length > 0
+            ? emp.roles.map((r: any) => r.name || r)
+            : (emp.role ? [emp.role] : ['Employee']);
+        setEmpRoles(existingRoles);
         setEmpModalVisible(true);
     };
 
     const handleSaveEmployee = async () => {
         if (!selectedEmployee) return;
+        if (empRoles.length === 0) {
+            Alert.alert('Role Required', 'Employee must have at least one role assigned.');
+            return;
+        }
         try {
             setLoading(true);
             const res = await apiClient.patch(`/admin/employees/${selectedEmployee.id}`, {
@@ -149,6 +158,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 joiningDate: empJoining,
                 dateOfBirth: empDOB,
                 isActive: empActive,
+                roles: empRoles,
             });
 
             Alert.alert('Success', res.data?.message || 'Employee profile updated');
@@ -572,6 +582,13 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                 <Text style={styles.cardSub}>
                                                     {emp.employeeCode} · {emp.designation} ({emp.department})
                                                 </Text>
+                                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                                                    {(Array.isArray(emp.roles) && emp.roles.length > 0 ? emp.roles : [{ name: emp.role || 'Employee' }]).map((r: any) => (
+                                                        <View key={r.id || r.name || r} style={styles.empRoleBadge}>
+                                                            <Text style={styles.empRoleBadgeText}>{r.name || r}</Text>
+                                                        </View>
+                                                    ))}
+                                                </View>
                                             </View>
                                             <View style={[styles.pillBadge, { backgroundColor: emp.isActive ? '#f0fdf4' : '#fef2f2' }]}>
                                                 <Text style={[styles.pillBadgeText, { color: emp.isActive ? '#166534' : '#991b1b' }]}>
@@ -834,25 +851,58 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         <Text style={styles.modalHeader}>Edit Employee HR Profile</Text>
                         <Text style={styles.modalSub}>{selectedEmployee?.fullName} ({selectedEmployee?.employeeCode})</Text>
 
-                        <Text style={styles.inputLabel}>DESIGNATION</Text>
-                        <TextInput style={styles.modalInput} value={empDesig} onChangeText={setEmpDesig} />
+                        <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+                            {/* MULTIPLE ROLES ASSIGNMENT */}
+                            <Text style={styles.inputLabel}>ASSIGNED ROLES (MULTI-SELECT)</Text>
+                            <View style={styles.roleMultiSelectBox}>
+                                {roles.map(r => {
+                                    const rName = r.name || r;
+                                    const isAssigned = empRoles.includes(rName);
+                                    return (
+                                        <TouchableOpacity
+                                            key={r.id || rName}
+                                            style={[styles.roleSelectChip, isAssigned && styles.roleSelectChipActive]}
+                                            onPress={() => {
+                                                if (isAssigned) {
+                                                    if (empRoles.length === 1) {
+                                                        Alert.alert('Role Required', 'Employee must have at least one assigned role.');
+                                                        return;
+                                                    }
+                                                    setEmpRoles(empRoles.filter(x => x !== rName));
+                                                } else {
+                                                    setEmpRoles([...empRoles, rName]);
+                                                }
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={[styles.roleSelectChipText, isAssigned && styles.roleSelectChipTextActive]}>
+                                                {isAssigned ? '✓ ' : '+ '}{rName}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
 
-                        <Text style={styles.inputLabel}>DEPARTMENT</Text>
-                        <TextInput style={styles.modalInput} value={empDept} onChangeText={setEmpDept} />
+                            <Text style={styles.inputLabel}>DESIGNATION</Text>
+                            <TextInput style={styles.modalInput} value={empDesig} onChangeText={setEmpDesig} />
 
-                        <Text style={styles.inputLabel}>LOCATION / WORK SITE</Text>
-                        <TextInput style={styles.modalInput} value={empLoc} onChangeText={setEmpLoc} />
+                            <Text style={styles.inputLabel}>DEPARTMENT</Text>
+                            <TextInput style={styles.modalInput} value={empDept} onChangeText={setEmpDept} />
 
-                        <Text style={styles.inputLabel}>JOINING DATE (YYYY-MM-DD)</Text>
-                        <TextInput style={styles.modalInput} value={empJoining} onChangeText={setEmpJoining} />
+                            <Text style={styles.inputLabel}>LOCATION / WORK SITE</Text>
+                            <TextInput style={styles.modalInput} value={empLoc} onChangeText={setEmpLoc} />
 
-                        <Text style={styles.inputLabel}>DATE OF BIRTH (YYYY-MM-DD)</Text>
-                        <TextInput style={styles.modalInput} value={empDOB} onChangeText={setEmpDOB} />
+                            <Text style={styles.inputLabel}>JOINING DATE (YYYY-MM-DD)</Text>
+                            <TextInput style={styles.modalInput} value={empJoining} onChangeText={setEmpJoining} />
 
-                        <View style={styles.toggleRow}>
-                            <Text style={styles.toggleTitle}>Active Employment Status</Text>
-                            <Switch value={empActive} onValueChange={setEmpActive} />
-                        </View>
+                            <Text style={styles.inputLabel}>DATE OF BIRTH (YYYY-MM-DD)</Text>
+                            <TextInput style={styles.modalInput} value={empDOB} onChangeText={setEmpDOB} />
+
+                            <View style={styles.toggleRow}>
+                                <Text style={styles.toggleTitle}>Active Employment Status</Text>
+                                <Switch value={empActive} onValueChange={setEmpActive} />
+                            </View>
+                        </ScrollView>
 
                         <View style={styles.modalActions}>
                             <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setEmpModalVisible(false)}>
@@ -1541,6 +1591,46 @@ const styles = StyleSheet.create({
         fontSize: 10,
         color: '#64748b',
         marginTop: 1,
+    },
+    empRoleBadge: {
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    empRoleBadgeText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    roleMultiSelectBox: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 10,
+    },
+    roleSelectChip: {
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        backgroundColor: '#f8fafc',
+    },
+    roleSelectChipActive: {
+        backgroundColor: '#eff6ff',
+        borderColor: '#2563eb',
+    },
+    roleSelectChipText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    roleSelectChipTextActive: {
+        color: '#1d4ed8',
+        fontWeight: '700',
     },
 });
 
