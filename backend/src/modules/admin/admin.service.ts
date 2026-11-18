@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { AdminConfig } from './entities/admin-config.entity';
 import { User } from '../auth-rbac/entities/user.entity';
+import { Role } from '../auth-rbac/entities/role.entity';
 import { LeaveBalance } from '../leave/entities/leave-balance.entity';
 import { LeaveType } from '../leave/entities/leave-type.entity';
 import { UserRole } from '../../common/constants/roles.enum';
@@ -17,6 +18,8 @@ export class AdminService implements OnModuleInit {
         private readonly configRepo: Repository<AdminConfig>,
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
+        @InjectRepository(Role)
+        private readonly roleRepo: Repository<Role>,
         @InjectRepository(LeaveBalance)
         private readonly balanceRepo: Repository<LeaveBalance>,
         @InjectRepository(LeaveType)
@@ -580,6 +583,12 @@ export class AdminService implements OnModuleInit {
             assignedApproverId = null;
         }
 
+        // Determine system role enum for backward compatibility
+        let targetRoleEnum = UserRole.EMPLOYEE;
+        if (dto.role && Object.values(UserRole).includes(dto.role as UserRole)) {
+            targetRoleEnum = dto.role as UserRole;
+        }
+
         // Auto-generate employeeCode if not provided
         let code = dto.employeeCode?.trim();
         if (!code) {
@@ -591,8 +600,8 @@ export class AdminService implements OnModuleInit {
                 [UserRole.MANAGEMENT]: 'FT-MGMT',
                 [UserRole.SUPER_ADMIN]: 'FT-SUP',
             };
-            const prefix = rolePrefixMap[dto.role] || 'FT-USER';
-            const count = await this.userRepo.count({ where: { role: dto.role } });
+            const prefix = rolePrefixMap[targetRoleEnum] || 'FT-USER';
+            const count = await this.userRepo.count({ where: { role: targetRoleEnum } });
             code = `${prefix}-${String(count + 1).padStart(2, '0')}`;
         }
 
@@ -603,15 +612,32 @@ export class AdminService implements OnModuleInit {
 
         const temporaryPassword = (dto.temporaryPassword || 'TempPass@2026').trim();
 
+        // Find matching Role entity (by ID, exact name, or slug)
+        let matchedRole: Role | null = null;
+        if (dto.role) {
+            matchedRole = await this.roleRepo.findOne({
+                where: [
+                    { name: dto.role },
+                    { slug: dto.role.toLowerCase().replace(/\s+/g, '_') },
+                ],
+            });
+        }
+        if (!matchedRole) {
+            matchedRole = await this.roleRepo.findOne({
+                where: { name: targetRoleEnum },
+            });
+        }
+
         const newUser = this.userRepo.create({
             employeeCode: code,
             fullName: dto.fullName.trim(),
             email: normalizedEmail,
             passwordHash: temporaryPassword,
-            role: dto.role || UserRole.EMPLOYEE,
+            role: targetRoleEnum,
+            roles: matchedRole ? [matchedRole] : [],
             reportingManagerId: assignedApproverId,
-            department: dto.department?.trim() || (dto.role === UserRole.HR_ADMIN ? 'Human Resources' : 'Engineering'),
-            designation: dto.designation?.trim() || (dto.role === UserRole.EMPLOYEE ? 'Software Engineer' : dto.role),
+            department: dto.department?.trim() || (targetRoleEnum === UserRole.HR_ADMIN ? 'Human Resources' : 'Engineering'),
+            designation: dto.designation?.trim() || (targetRoleEnum === UserRole.EMPLOYEE ? 'Software Engineer' : dto.role),
             location: dto.location?.trim() || 'Noida',
             joiningDate: dto.joiningDate || new Date().toISOString().split('T')[0],
             dateOfBirth: dto.dateOfBirth || null,

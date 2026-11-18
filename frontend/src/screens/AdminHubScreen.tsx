@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import apiClient from '../api/client';
 import { colors } from '../constants/theme';
 
-type AdminHubTab = 'policies' | 'directory' | 'operations' | 'settings';
+type AdminHubTab = 'policies' | 'directory' | 'roles' | 'operations' | 'settings';
 
 export default function AdminHubScreen({ navigation, route }: { navigation: any; route?: any }) {
     const [activeTab, setActiveTab] = useState<AdminHubTab>(route?.params?.initialTab || 'policies');
@@ -41,7 +41,18 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [empDOB, setEmpDOB] = useState('');
     const [empActive, setEmpActive] = useState(true);
 
-    // Tab 3: Operations (Year-End & Imports)
+    // Tab 3: Roles & Granular RBAC
+    const [roles, setRoles] = useState<any[]>([]);
+    const [groupedPermissions, setGroupedPermissions] = useState<Record<string, any[]>>({});
+    const [roleModalVisible, setRoleModalVisible] = useState(false);
+    const [isEditingRole, setIsEditingRole] = useState(false);
+    const [selectedRoleForEdit, setSelectedRoleForEdit] = useState<any>(null);
+    const [roleFormName, setRoleFormName] = useState('');
+    const [roleFormDesc, setRoleFormDesc] = useState('');
+    const [selectedPermIds, setSelectedPermIds] = useState<string[]>([]);
+    const [savingRole, setSavingRole] = useState(false);
+
+    // Tab 4: Operations (Year-End & Imports)
     const [yearEndPreview, setYearEndPreview] = useState<any>(null);
     const [loadingYearEnd, setLoadingYearEnd] = useState(false);
     const [importModalVisible, setImportModalVisible] = useState(false);
@@ -49,7 +60,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [importText, setImportText] = useState('');
     const [importResult, setImportResult] = useState<any>(null);
 
-    // Tab 4: Settings & Audit
+    // Tab 5: Settings & Audit
     const [workSettings, setWorkSettings] = useState<any>({
         timeLogLockDay: 'Monday (11:59 PM)',
         dailyTimesheetReminder: true,
@@ -69,6 +80,8 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 wsRes,
                 notifRes,
                 auditRes,
+                rolesRes,
+                permsRes,
             ] = await Promise.all([
                 apiClient.get('/admin/leave-policies').catch(() => ({ data: [] })),
                 apiClient.get('/admin/approval-workflows').catch(() => ({ data: [] })),
@@ -77,6 +90,8 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 apiClient.get('/admin/work-settings').catch(() => ({ data: {} })),
                 apiClient.get('/admin/notification-templates').catch(() => ({ data: [] })),
                 apiClient.get('/admin/audit-logs').catch(() => ({ data: [] })),
+                apiClient.get('/roles').catch(() => ({ data: [] })),
+                apiClient.get('/permissions').catch(() => ({ data: { grouped: {} } })),
             ]);
 
             setPolicies(Array.isArray(polRes.data) ? polRes.data : []);
@@ -86,6 +101,12 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             if (wsRes.data && Object.keys(wsRes.data).length > 0) setWorkSettings(wsRes.data);
             setNotificationTemplates(Array.isArray(notifRes.data) ? notifRes.data : []);
             setAuditLogs(Array.isArray(auditRes.data) ? auditRes.data : []);
+            setRoles(Array.isArray(rolesRes.data) ? rolesRes.data : []);
+            if (permsRes.data?.modules) {
+                setGroupedPermissions(permsRes.data.modules);
+            } else if (permsRes.data?.grouped) {
+                setGroupedPermissions(permsRes.data.grouped);
+            }
         } catch {
             // retain existing
         } finally {
@@ -214,6 +235,101 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         apiClient.post('/admin/notification-templates', { key, isEnabled: enabled }).catch(() => { });
     };
 
+    // Role Management Handlers
+    const handleOpenCreateRole = () => {
+        setIsEditingRole(false);
+        setSelectedRoleForEdit(null);
+        setRoleFormName('');
+        setRoleFormDesc('');
+        setSelectedPermIds([]);
+        setRoleModalVisible(true);
+    };
+
+    const handleOpenEditRole = (roleItem: any) => {
+        setIsEditingRole(true);
+        setSelectedRoleForEdit(roleItem);
+        setRoleFormName(roleItem.name);
+        setRoleFormDesc(roleItem.description || '');
+        setSelectedPermIds(roleItem.permissions?.map((p: any) => p.id) || []);
+        setRoleModalVisible(true);
+    };
+
+    const togglePermission = (id: string) => {
+        setSelectedPermIds(prev =>
+            prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]
+        );
+    };
+
+    const toggleModuleAll = (modulePerms: any[]) => {
+        const ids = modulePerms.map(p => p.id);
+        const allSelected = ids.every(id => selectedPermIds.includes(id));
+        if (allSelected) {
+            setSelectedPermIds(prev => prev.filter(id => !ids.includes(id)));
+        } else {
+            setSelectedPermIds(prev => Array.from(new Set([...prev, ...ids])));
+        }
+    };
+
+    const handleSaveRole = async () => {
+        if (!roleFormName.trim()) {
+            Alert.alert('Required Field', 'Please enter a name for the role.');
+            return;
+        }
+        try {
+            setSavingRole(true);
+            if (isEditingRole && selectedRoleForEdit) {
+                await apiClient.patch(`/roles/${selectedRoleForEdit.id}`, {
+                    name: roleFormName.trim(),
+                    description: roleFormDesc.trim() || undefined,
+                    permissionIds: selectedPermIds,
+                });
+                Alert.alert('Role Updated', `Role "${roleFormName.trim()}" updated successfully.`);
+            } else {
+                await apiClient.post('/roles', {
+                    name: roleFormName.trim(),
+                    description: roleFormDesc.trim() || undefined,
+                    permissionIds: selectedPermIds,
+                });
+                Alert.alert('Role Created', `Custom role "${roleFormName.trim()}" created successfully.`);
+            }
+            setRoleModalVisible(false);
+            fetchAllData();
+        } catch (err: any) {
+            Alert.alert('Save Failed', err.response?.data?.message || 'Failed to save role');
+        } finally {
+            setSavingRole(false);
+        }
+    };
+
+    const handleDeleteRole = (roleItem: any) => {
+        if (roleItem.isSystem) {
+            Alert.alert('System Protected', 'Default system roles are protected and cannot be deleted.');
+            return;
+        }
+        Alert.alert(
+            'Delete Role',
+            `Are you sure you want to permanently delete custom role "${roleItem.name}"?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            setLoading(true);
+                            await apiClient.delete(`/roles/${roleItem.id}`);
+                            Alert.alert('Deleted', `Role "${roleItem.name}" has been deleted.`);
+                            fetchAllData();
+                        } catch (err: any) {
+                            Alert.alert('Delete Failed', err.response?.data?.message || 'Could not delete role');
+                            setLoading(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     // Filtered employees for directory tab
     const filteredEmployees = useMemo(() => {
         if (!employeeSearch.trim()) return employees;
@@ -247,46 +363,62 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             </View>
 
             {/* Segmented Top Navigation Tabs */}
-            <View style={styles.topTabs}>
-                <TouchableOpacity
-                    style={[styles.topTabBtn, activeTab === 'policies' && styles.topTabBtnActive]}
-                    onPress={() => setActiveTab('policies')}
-                    activeOpacity={0.7}
+            <View style={styles.topTabsWrapper}>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.topTabsScroll}
                 >
-                    <Text style={[styles.topTabText, activeTab === 'policies' && styles.topTabTextActive]}>
-                        Policies
-                    </Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.topTabBtn, activeTab === 'policies' && styles.topTabBtnActive]}
+                        onPress={() => setActiveTab('policies')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.topTabText, activeTab === 'policies' && styles.topTabTextActive]}>
+                            Policies
+                        </Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[styles.topTabBtn, activeTab === 'directory' && styles.topTabBtnActive]}
-                    onPress={() => setActiveTab('directory')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.topTabText, activeTab === 'directory' && styles.topTabTextActive]}>
-                        HR Directory
-                    </Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.topTabBtn, activeTab === 'directory' && styles.topTabBtnActive]}
+                        onPress={() => setActiveTab('directory')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.topTabText, activeTab === 'directory' && styles.topTabTextActive]}>
+                            HR Directory
+                        </Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[styles.topTabBtn, activeTab === 'operations' && styles.topTabBtnActive]}
-                    onPress={() => setActiveTab('operations')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.topTabText, activeTab === 'operations' && styles.topTabTextActive]}>
-                        Operations
-                    </Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.topTabBtn, activeTab === 'roles' && styles.topTabBtnActive]}
+                        onPress={() => setActiveTab('roles')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.topTabText, activeTab === 'roles' && styles.topTabTextActive]}>
+                            Roles & RBAC
+                        </Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[styles.topTabBtn, activeTab === 'settings' && styles.topTabBtnActive]}
-                    onPress={() => setActiveTab('settings')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.topTabText, activeTab === 'settings' && styles.topTabTextActive]}>
-                        Settings & Logs
-                    </Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.topTabBtn, activeTab === 'operations' && styles.topTabBtnActive]}
+                        onPress={() => setActiveTab('operations')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.topTabText, activeTab === 'operations' && styles.topTabTextActive]}>
+                            Operations
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.topTabBtn, activeTab === 'settings' && styles.topTabBtnActive]}
+                        onPress={() => setActiveTab('settings')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.topTabText, activeTab === 'settings' && styles.topTabTextActive]}>
+                            Settings & Logs
+                        </Text>
+                    </TouchableOpacity>
+                </ScrollView>
             </View>
 
             {/* Main Scroll Content */}
@@ -459,7 +591,109 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             </View>
                         )}
 
-                        {/* TAB 3: OPERATIONS (YEAR-END & IMPORTS) */}
+                        {/* TAB: ROLES & GRANULAR RBAC */}
+                        {activeTab === 'roles' && (
+                            <View>
+                                {/* Hero Card: Create Role Action */}
+                                <View style={styles.actionHeroCard}>
+                                    <View style={styles.actionHeroLeft}>
+                                        <Text style={styles.actionHeroEmoji}>🛡️</Text>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.actionHeroTitle}>Granular Role-Based Access Control</Text>
+                                            <Text style={styles.actionHeroSub}>
+                                                Configure permissions across 9 operational modules or create custom roles
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    <TouchableOpacity
+                                        style={[styles.btn, styles.btnPrimary, { paddingHorizontal: 12, flex: undefined }]}
+                                        onPress={handleOpenCreateRole}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text style={styles.btnPrimaryText}>+ New Role</Text>
+                                    </TouchableOpacity>
+                                </View>
+
+                                <Text style={styles.sectionHeading}>CONFIGURED ROLES ({roles.length})</Text>
+
+                                {roles.map(r => {
+                                    const permCount = r.permissions?.length || 0;
+                                    const userCount = r.userCount ?? r.users?.length ?? 0;
+                                    const isSuperAdminRole = r.slug === 'super_admin';
+
+                                    return (
+                                        <View key={r.id} style={styles.card}>
+                                            <View style={styles.cardHeaderRow}>
+                                                <View style={{ flex: 1 }}>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                                        <Text style={styles.cardTitle}>{r.name}</Text>
+                                                        <View
+                                                            style={[
+                                                                styles.pillBadge,
+                                                                {
+                                                                    backgroundColor: r.isSystem ? '#f4f4f5' : '#eff6ff',
+                                                                    borderColor: r.isSystem ? '#e4e4e7' : '#bfdbfe',
+                                                                    borderWidth: 1,
+                                                                },
+                                                            ]}
+                                                        >
+                                                            <Text
+                                                                style={[
+                                                                    styles.pillBadgeText,
+                                                                    { color: r.isSystem ? '#52525b' : '#1d4ed8' },
+                                                                ]}
+                                                            >
+                                                                {r.isSystem ? '🔒 SYSTEM' : '⚙️ CUSTOM'}
+                                                            </Text>
+                                                        </View>
+                                                    </View>
+                                                    <Text style={styles.cardSub}>
+                                                        {r.description || (r.isSystem ? 'Default system role' : 'Custom organization role')}
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            <View style={styles.badgeRow}>
+                                                <View style={styles.metaChip}>
+                                                    <Text style={styles.metaChipText}>
+                                                        🔑 {isSuperAdminRole ? 'All Permissions (Bypass)' : `${permCount} Permissions`}
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.metaChip}>
+                                                    <Text style={styles.metaChipText}>
+                                                        👥 {userCount} {userCount === 1 ? 'User' : 'Users'} Assigned
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            <View style={[styles.buttonRow, { marginTop: 10 }]}>
+                                                {!isSuperAdminRole && (
+                                                    <TouchableOpacity
+                                                        style={[styles.btn, styles.btnOutline]}
+                                                        onPress={() => handleOpenEditRole(r)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={styles.btnOutlineText}>Configure Permissions</Text>
+                                                    </TouchableOpacity>
+                                                )}
+
+                                                {!r.isSystem && (
+                                                    <TouchableOpacity
+                                                        style={[styles.btn, { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fca5a5' }]}
+                                                        onPress={() => handleDeleteRole(r)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={{ color: '#b91c1c', fontSize: 13, fontWeight: '600' }}>Delete</Text>
+                                                    </TouchableOpacity>
+                                                )}
+                                            </View>
+                                        </View>
+                                    );
+                                })}
+                            </View>
+                        )}
+
+                        {/* TAB 4: OPERATIONS (YEAR-END & IMPORTS) */}
                         {activeTab === 'operations' && (
                             <View>
                                 <Text style={styles.sectionHeading}>YEAR-END PROCESSING & CARRY FORWARD</Text>
@@ -673,6 +907,130 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                     </View>
                 </View>
             </Modal>
+
+            {/* MODAL: CREATE / CONFIGURE ROLE & PERMISSION MATRIX */}
+            <Modal
+                visible={roleModalVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setRoleModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={[styles.modalBox, { maxHeight: '90%', paddingBottom: 16 }]}>
+                        <Text style={styles.modalHeader}>
+                            {isEditingRole ? `Configure Permissions: ${roleFormName}` : 'Create Custom Role'}
+                        </Text>
+                        <Text style={styles.modalSub}>
+                            {isEditingRole
+                                ? 'Toggle permissions or use module buttons to batch select.'
+                                : 'Define a new organization role with granular capabilities.'}
+                        </Text>
+
+                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+                            {!selectedRoleForEdit?.isSystem && (
+                                <>
+                                    <Text style={styles.inputLabel}>ROLE NAME *</Text>
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="e.g. QA Lead, Project Coordinator, Payroll Specialist"
+                                        placeholderTextColor="#9ca3af"
+                                        value={roleFormName}
+                                        onChangeText={setRoleFormName}
+                                    />
+
+                                    <Text style={styles.inputLabel}>DESCRIPTION</Text>
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="e.g. Manages test cycles, defect triage and quality sign-off"
+                                        placeholderTextColor="#9ca3af"
+                                        value={roleFormDesc}
+                                        onChangeText={setRoleFormDesc}
+                                    />
+                                </>
+                            )}
+
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 8 }}>
+                                <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
+                                    PERMISSIONS MATRIX ({selectedPermIds.length} SELECTED)
+                                </Text>
+                            </View>
+
+                            {Object.entries(groupedPermissions).map(([moduleKey, perms]) => {
+                                const allInModuleSelected = perms.every((p: any) => selectedPermIds.includes(p.id));
+                                return (
+                                    <View key={moduleKey} style={styles.permModuleBox}>
+                                        <View style={styles.permModuleHeader}>
+                                            <Text style={styles.permModuleTitle}>
+                                                📁 {moduleKey.toUpperCase()} ({perms.length})
+                                            </Text>
+                                            <TouchableOpacity
+                                                style={styles.permSelectAllBtn}
+                                                onPress={() => toggleModuleAll(perms)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <Text style={styles.permSelectAllText}>
+                                                    {allInModuleSelected ? 'Deselect All' : 'Select All'}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        </View>
+
+                                        <View style={styles.permGrid}>
+                                            {perms.map((p: any) => {
+                                                const isChecked = selectedPermIds.includes(p.id);
+                                                return (
+                                                    <TouchableOpacity
+                                                        key={p.id}
+                                                        style={[styles.permItem, isChecked && styles.permItemChecked]}
+                                                        onPress={() => togglePermission(p.id)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={[styles.permCheckMark, isChecked && styles.permCheckMarkChecked]}>
+                                                            {isChecked ? '☑' : '☐'}
+                                                        </Text>
+                                                        <View style={{ flex: 1 }}>
+                                                            <Text style={[styles.permKeyText, isChecked && styles.permKeyTextChecked]}>
+                                                                {p.key}
+                                                            </Text>
+                                                            {p.description ? (
+                                                                <Text style={styles.permDescText} numberOfLines={1}>
+                                                                    {p.description}
+                                                                </Text>
+                                                            ) : null}
+                                                        </View>
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </View>
+                                    </View>
+                                );
+                            })}
+                        </ScrollView>
+
+                        <View style={[styles.modalActions, { marginTop: 14 }]}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setRoleModalVisible(false)}
+                                disabled={savingRole}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.modalSaveBtn, savingRole && { opacity: 0.7 }]}
+                                onPress={handleSaveRole}
+                                disabled={savingRole}
+                            >
+                                {savingRole ? (
+                                    <ActivityIndicator size="small" color="#ffffff" />
+                                ) : (
+                                    <Text style={styles.modalSaveText}>
+                                        {isEditingRole ? 'Save Changes' : 'Create Role'}
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }
@@ -718,24 +1076,28 @@ const styles = StyleSheet.create({
         color: '#71717a',
         marginTop: 1,
     },
-    topTabs: {
+    topTabsWrapper: {
+        backgroundColor: '#ffffff',
+        borderBottomWidth: 1,
+        borderColor: '#e4e4e7',
+    },
+    topTabsScroll: {
         flexDirection: 'row',
-        backgroundColor: '#f4f4f5',
-        marginHorizontal: 16,
-        marginTop: 10,
-        borderRadius: 8,
-        padding: 4,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        gap: 6,
     },
     topTabBtn: {
-        flex: 1,
-        paddingVertical: 8,
+        paddingVertical: 7,
+        paddingHorizontal: 12,
         alignItems: 'center',
-        borderRadius: 6,
+        borderRadius: 8,
+        backgroundColor: '#f4f4f5',
     },
     topTabBtnActive: {
-        backgroundColor: '#ffffff',
+        backgroundColor: '#18181b',
         shadowColor: '#000',
-        shadowOpacity: 0.05,
+        shadowOpacity: 0.08,
         shadowOffset: { width: 0, height: 1 },
         shadowRadius: 2,
         elevation: 1,
@@ -747,7 +1109,7 @@ const styles = StyleSheet.create({
     },
     topTabTextActive: {
         fontWeight: '700',
-        color: '#09090b',
+        color: '#ffffff',
     },
     container: {
         flex: 1,
@@ -1111,6 +1473,74 @@ const styles = StyleSheet.create({
     },
     typeBtnTextActive: {
         color: '#ffffff',
+    },
+    permModuleBox: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        padding: 10,
+        marginBottom: 10,
+    },
+    permModuleHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    permModuleTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1e293b',
+    },
+    permSelectAllBtn: {
+        paddingVertical: 3,
+        paddingHorizontal: 8,
+        backgroundColor: '#e2e8f0',
+        borderRadius: 6,
+    },
+    permSelectAllText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#334155',
+    },
+    permGrid: {
+        gap: 6,
+    },
+    permItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ffffff',
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        padding: 8,
+    },
+    permItemChecked: {
+        borderColor: '#2563eb',
+        backgroundColor: '#eff6ff',
+    },
+    permCheckMark: {
+        fontSize: 16,
+        marginRight: 8,
+        color: '#94a3b8',
+    },
+    permCheckMarkChecked: {
+        color: '#2563eb',
+        fontWeight: '700',
+    },
+    permKeyText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#1e293b',
+    },
+    permKeyTextChecked: {
+        color: '#1d4ed8',
+    },
+    permDescText: {
+        fontSize: 10,
+        color: '#64748b',
+        marginTop: 1,
     },
 });
 

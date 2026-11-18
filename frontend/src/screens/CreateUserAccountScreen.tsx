@@ -23,16 +23,14 @@ interface ApproverItem {
     designation: string;
 }
 
-const ROLES = [
+const DEFAULT_ROLES = [
     'Employee',
     'Reporting Manager',
     'Project Manager',
     'HR Admin',
     'Management',
     'Super Admin',
-] as const;
-
-type RoleType = typeof ROLES[number];
+];
 
 const DEPARTMENTS = [
     'Engineering',
@@ -45,7 +43,8 @@ const DEPARTMENTS = [
 
 export default function CreateUserAccountScreen({ navigation }: { navigation: any }) {
     // Form fields
-    const [selectedRole, setSelectedRole] = useState<RoleType>('Employee');
+    const [roles, setRoles] = useState<string[]>(DEFAULT_ROLES);
+    const [selectedRole, setSelectedRole] = useState<string>('Employee');
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [employeeCode, setEmployeeCode] = useState('FT-EMP-06');
@@ -69,6 +68,18 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
     // Submission states
     const [submitting, setSubmitting] = useState(false);
     const [createdAccountResult, setCreatedAccountResult] = useState<any>(null);
+
+    // Fetch dynamic roles from backend
+    useEffect(() => {
+        apiClient.get('/roles')
+            .then(res => {
+                if (Array.isArray(res.data) && res.data.length > 0) {
+                    const fetchedNames = res.data.map((r: any) => r.name);
+                    setRoles(Array.from(new Set([...DEFAULT_ROLES, ...fetchedNames])));
+                }
+            })
+            .catch(() => {});
+    }, []);
 
     // Fetch existing approvers from backend
     const fetchApprovers = useCallback(async () => {
@@ -94,9 +105,9 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
     }, [fetchApprovers]);
 
     // Update default code & designation when role changes
-    const handleRoleSelect = (role: RoleType) => {
+    const handleRoleSelect = (role: string) => {
         setSelectedRole(role);
-        const prefixMap: Record<RoleType, string> = {
+        const prefixMap: Record<string, string> = {
             'Employee': 'FT-EMP',
             'Reporting Manager': 'FT-MGR',
             'Project Manager': 'FT-PM',
@@ -104,7 +115,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             'Management': 'FT-MGMT',
             'Super Admin': 'FT-SUP',
         };
-        const defaultDesigMap: Record<RoleType, string> = {
+        const defaultDesigMap: Record<string, string> = {
             'Employee': 'Software Engineer',
             'Reporting Manager': 'Engineering Manager',
             'Project Manager': 'Technical Project Manager',
@@ -112,7 +123,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             'Management': 'Director of Engineering',
             'Super Admin': 'System Administrator',
         };
-        const defaultDeptMap: Record<RoleType, string> = {
+        const defaultDeptMap: Record<string, string> = {
             'Employee': 'Engineering',
             'Reporting Manager': 'Engineering',
             'Project Manager': 'Delivery',
@@ -121,10 +132,11 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             'Super Admin': 'Executive',
         };
 
+        const prefix = prefixMap[role] || 'FT-USR';
         const rnd = Math.floor(10 + Math.random() * 89);
-        setEmployeeCode(`${prefixMap[role]}-${rnd}`);
-        setDesignation(defaultDesigMap[role]);
-        setDepartment(defaultDeptMap[role]);
+        setEmployeeCode(`${prefix}-${rnd}`);
+        setDesignation(defaultDesigMap[role] || role);
+        setDepartment(defaultDeptMap[role] || 'Engineering');
     };
 
     // Generate random secure temporary password
@@ -310,7 +322,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                         {/* 1. ROLE SELECTION */}
                         <Text style={styles.sectionHeading}>ACCOUNT ROLE *</Text>
                         <View style={styles.roleGrid}>
-                            {ROLES.map(role => {
+                            {roles.map(role => {
                                 const isSelected = selectedRole === role;
                                 return (
                                     <TouchableOpacity

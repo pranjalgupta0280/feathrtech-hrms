@@ -1,0 +1,119 @@
+================================================================================
+PMS 3 - LEAVE APPROVAL & GRANULAR RBAC ARCHITECTURE & RESOLUTION FLOWCHART
+================================================================================
+
+1. ISSUE ANALYSIS: REPORTING MANAGER OPENING EMPLOYEE LEAVE DETAILS
+--------------------------------------------------------------------------------
+PROBLEM REPORTED:
+When a Reporting Manager opened an employee's pending leave detail:
+- The screen showed "Awaiting Manager Review" but NO Approve, Reject, or Return buttons.
+- The screen displayed the applicant-only banner:
+  "You can cancel all or some of the remaining days. Your approver will review..."
+- In the second screenshot (opened by the applicant), "Request Cancellation" was visible.
+
+ROOT CAUSE IN LeaveDetailScreen.tsx:
++------------------------------------------------------------------------------+
+| Old Condition:                                                               |
+|   const isApplicant = currentUser.id === leave.userId;                       |
+|   {canCancel && isApplicant && ( <RequestCancellationButton /> )}            |
+|                                                                              |
+| Result:                                                                      |
+| - If Manager views: isApplicant = false -> NO buttons rendered at all!       |
+| - Approval buttons (Approve, Reject, Return) were never implemented!         |
+| - The cancellation instruction was hardcoded to show to everyone.            |
++------------------------------------------------------------------------------+
+
+RESOLUTION IMPLEMENTED:
++------------------------------------------------------------------------------+
+| Approver Detection:                                                          |
+|   const canApproveAsManager = leave.status === 'Pending' && !isApplicant &&  |
+|     (userRole in ['Reporting Manager', 'Management', 'HR Admin'] ||          |
+|      userPermissions.has('leave.approve_manager') || isSuperAdmin);          |
+|                                                                              |
+|   const canApproveAsHr = leave.status === 'Pending HR' && !isApplicant &&    |
+|     (userRole in ['HR Admin', 'Management'] ||                               |
+|      userPermissions.has('leave.approve_hr') || isSuperAdmin);               |
+|                                                                              |
+| UI Controls Rendered:                                                        |
+|   1. When viewed by Approver (Manager / HR):                                 |
+|      - Contextual header ("Reporting Manager Approval" / "HR Clearance")     |
+|      - Review comments & clarification input                                 |
+|      - Action buttons: [✓ Approve]  [↩ Return]  [✕ Reject]                   |
+|                                                                              |
+|   2. When viewed by Applicant (Employee):                                    |
+|      - Cancellation instructions banner                                      |
+|      - [Request Cancellation] button (when status allows)                    |
+|                                                                              |
+|   3. When Closed (Approved / Rejected / Returned / Cancelled):               |
+|      - Colored resolution badge and audit trail                              |
++------------------------------------------------------------------------------+
+
+FLOWCHART: LEAVE APPLICATION & APPROVAL JOURNEY
+--------------------------------------------------------------------------------
+
+   [ Employee Submits Leave ]
+               │
+               ▼
+   [ Status: Pending ]
+   [ Approver: Reporting Manager ]
+               │
+               ├─────────────────────────────────────────┐
+               │                                         │
+        Manager Views                             Applicant Views
+               │                                         │
+               ▼                                         ▼
+   [ Review Comments Box ]                    [ "You can cancel..." ]
+   [ Approve | Return | Reject ]              [ Request Cancellation ]
+         │          │         │                          │
+   Approve        Return    Reject                    Cancelled
+         │          │         │                          │
+         ▼          ▼         ▼                          ▼
+   [ Status:    [ Status:  [ Status:                 [ Status:
+    Pending HR]  Returned]  Rejected]                 Cancelled ]
+         │          │
+         │     Employee Edits
+         │     & Resubmits
+         │          │
+         │          └──────► Back to Pending
+         ▼
+   [ HR Review / Clearance ]
+   [ Approve | Return | Reject ]
+         │
+   Final Approve
+         │
+         ▼
+   [ Status: Approved ]
+   (Quota balance deducted)
+
+
+================================================================================
+2. STEP 4: GRANULAR RBAC FRONTEND UI & USER PROVISIONING
+================================================================================
+
+A. AdminHubScreen.tsx: Roles & RBAC Tab
+---------------------------------------
+- 5 Segmented top navigation tabs in a smooth horizontal scroll bar:
+  [ Policies ] [ HR Directory ] [ Roles & RBAC ] [ Operations ] [ Settings & Logs ]
+- Roles & RBAC view displays:
+  * Total configured roles count (6 default system + custom roles)
+  * System roles marked with "🔒 SYSTEM" badge (protected against deletion/rename)
+  * Custom roles marked with "⚙️ CUSTOM" badge
+  * Permission count and assigned user count per role
+  * "+ New Role" hero button
+  * "Configure Permissions" modal with per-module Select All / Deselect All
+  * Safe role deletion (system roles blocked with 403 / warning dialog)
+
+B. CreateUserAccountScreen.tsx: Dynamic Roles
+---------------------------------------------
+- Dynamically loads active roles from GET /api/v1/roles on mount.
+- Seamlessly incorporates custom roles (e.g. QA Lead, Project Coordinator)
+  alongside default system roles.
+- Role selector chips render dynamically with responsive prefix & designation defaults.
+
+C. AdminService User Account Provisioning
+-----------------------------------------
+- Resolves Role entity by ID, name, or slug.
+- Safely maps PostgreSQL `users_role_enum` to a valid system enum value while
+  linking `newUser.roles = [matchedRole]` into the `user_roles` junction table.
+- Enables instant granular permission inheritance upon first login.
+================================================================================
