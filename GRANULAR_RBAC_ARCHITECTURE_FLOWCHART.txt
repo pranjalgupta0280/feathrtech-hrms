@@ -1,154 +1,176 @@
 ================================================================================
                     GRANULAR RBAC ARCHITECTURE & MIGRATION PLAN
+                (Default System Roles + Dynamic Custom Role Creation)
 ================================================================================
 
-1. OVERVIEW: CURRENT COARSE RBAC vs. GRANULAR RBAC
+1. OVERVIEW: DEFAULT ROLES + CUSTOM ROLE CREATION
 --------------------------------------------------------------------------------
 
-CURRENT STATE (Coarse-Grained / Hardcoded Roles):
-- User has 1 static Enum: `UserRole` ('Employee', 'HR Admin', 'Super Admin', etc.)
-- Endpoints use `@Roles(UserRole.SUPER_ADMIN)`
-- Hardcoded `if (user.role === ...)` in services and React Native screens.
+The Granular RBAC system supports two categories of roles:
+1. DEFAULT (SYSTEM) ROLES:
+   - Pre-seeded in the database with `is_system = true`.
+   - Protected: Cannot be deleted or renamed, ensuring core platform workflows
+     never break.
+   - Standard roles: Super Admin, HR Admin, Management, Project Manager,
+     Reporting Manager, Employee.
 
-FUTURE STATE (Granular Permission-Based RBAC):
-- Users have 1 or more Roles.
-- Roles contain multiple granular Permissions (e.g. `tasks:create`, `tasks:delete`, `leaves:approve:dept`).
-- Endpoints use `@RequirePermission('tasks:edit')` or CASL-style Policy Guards.
-- Frontend uses `usePermission('tasks:delete')` or `<Can I="delete" a="Task">`.
+2. DYNAMIC (CUSTOM) ROLES:
+   - Created at runtime by Super Admins (`is_system = false`).
+   - Custom naming (e.g. "QA Lead", "Tech Lead", "Contractor", "External Auditor").
+   - Modular permission selection via a checkbox matrix (Tasks, Leaves, Projects,
+     Attendance, Admin).
+   - Fully editable and deletable by Super Admin.
 
 
-2. ARCHITECTURAL FLOWCHART
+2. DATA MODEL LAYER: ROLES, PERMISSIONS & ASSIGNMENTS
 --------------------------------------------------------------------------------
 
-+------------------------------------------------------------------------------+
-|                              DATA MODEL LAYER                                |
-+------------------------------------------------------------------------------+
-
-    +--------------+            +--------------------+            +---------------+
-    |    User      |            |   RolePermission   |            |  Permission   |
-    |--------------|            |--------------------|            |---------------|
-    | id           |<---+  +--->| role_id (FK)       |<---+  +--->| id            |
-    | email        |    |  |    | permission_id (FK) |    |  |    | slug          |
-    | fullName     |    |  |    +--------------------+    |  |    | module        |
-    | ...          |    |  |                              |  |    | action        |
-    +-------+------+    |  |                              |  |    +---------------+
-            |           |  |                              |  |
-            |     +-----+--+---------+                    |  |
-            +---->|     UserRole     |                    |  |
-                  |------------------|                    |  |
-                  | user_id (FK)     |                    |  |
-                  | role_id (FK)     |--------------------+  |
-                  +------------------+                       |
-                                                             |
-                            (Optional direct overrides)      |
-                  +------------------------------------------+
-                  | user_permissions: grant/deny specific slug
-                  v
-
-+------------------------------------------------------------------------------+
-|                           REQUEST EXECUTION FLOW                             |
-+------------------------------------------------------------------------------+
-
-  [Mobile / Web Client]
-           |
-           | HTTP Request + Bearer JWT (contains user permissions or role keys)
-           v
-  [NestJS JwtAuthGuard]  ---> (Validates token, extracts req.user)
-           |
-           v
-  [PermissionsGuard]     ---> (Reads @RequirePermission decorator on controller)
-           |
-           +---> Checks if user.permissions includes required permission
-           |     ├── NO  ---> 403 Forbidden ("Lacks permission: tasks:delete")
-           |     └── YES ---> Proceeds to Resource / Policy Guard
-           v
-  [Resource Policy / CASL] (Optional Object-Level Check)
-           |
-           +---> Does user own this specific task OR have 'tasks:manage:all'?
-           |     ├── NO  ---> 403 Forbidden
-           |     └── YES ---> Passes to Controller -> Service -> Database
+    +-------------------+           +-----------------------+           +-------------------+
+    |       User        |           |    RolePermission     |           |    Permission     |
+    |-------------------|           |-----------------------|           |-------------------|
+    | id (UUID)         |<----+ +-->| role_id (FK)          |<----+ +-->| id (UUID)         |
+    | fullName          |     | |   | permission_id (FK)    |     | |   | slug (unique)     |
+    | email             |     | |   +-----------------------+     | |   | module            |
+    | ...               |     | |                                 | |   | action            |
+    +---------+---------+     | |                                 | |   | description       |
+              |               | |                                 | |   +-------------------+
+              |      +--------+-+------------+                    | |
+              +----->|       UserRole        |                    | |
+                     |-----------------------|                    | |
+                     | user_id (FK)          |                    | |
+                     | role_id (FK)          |--------------------+ |
+                     +-----------+-----------+                      |
+                                 |                                  |
+                                 v                                  |
+                     +-----------------------+                      |
+                     |         Role          |                      |
+                     |-----------------------|                      |
+                     | id (UUID)             |----------------------+
+                     | name (VARCHAR)        |
+                     | slug (VARCHAR)        |
+                     | description (TEXT)    |
+                     | is_system (BOOLEAN)   | <--- true for default roles;
+                     | is_default (BOOLEAN)  |      false for custom roles
+                     +-----------------------+
 
 
-3. LEVEL OF EFFORT & LAYERS OF CHANGE
+3. PRE-SEEDED DEFAULT (SYSTEM) ROLES
 --------------------------------------------------------------------------------
 
-Level of change: MEDIUM TO HIGH (Architectural Transition)
-
-+-----------------------+------------------------------------------------------+
-| Layer                 | Required Changes                                     |
-+-----------------------+------------------------------------------------------+
-| 1. Database (Schema)  | - Create `permissions`, `roles`, `role_permissions`, |
-|                       |   and `user_roles` tables.                           |
-|                       | - Migration script to map existing User.role strings |
-|                       |   to seeded system roles.                            |
-|                       +------------------------------------------------------+
-| 2. Backend (Auth)     | - Replace/extend `@Roles()` with `@RequirePerms()`.   |
-|                       | - Create `PermissionsGuard` (cached via Redis or JWT)|
-|                       | - Add CASL / AbilityFactory for object-level checks. |
-|                       +------------------------------------------------------+
-| 3. Backend (APIs)     | - Update ~35 endpoints across Tasks, Leaves, Admin,  |
-|                       |   Calendar, Monitoring to declare exact permissions. |
-|                       | - Add Role & Permission management CRUD APIs.        |
-|                       +------------------------------------------------------+
-| 4. Frontend (Mobile)  | - Decode and store user's permissions array in Auth. |
-|                       | - Create `usePermission('tasks:create')` hook.       |
-|                       | - Replace hardcoded `user?.role === 'Super Admin'`   |
-|                       |   checks with permission checks on action buttons.   |
-|                       +------------------------------------------------------+
-| 5. Admin UI           | - Role Management screen: create roles, assign       |
-|                       |   checkboxes/toggles for modular permissions.        |
-+-----------------------+------------------------------------------------------+
++-------------------+---------------+------------------------------------------+
+| Default Role Name | is_system     | Default Bundled Permissions              |
++-------------------+---------------+------------------------------------------+
+| Super Admin       | true (Locked) | `*:*` (All permissions across system)    |
+| HR Admin          | true (Locked) | `users:*`, `leaves:approve:final`,       |
+|                   |               | `leaves:manage:types`, `leaves:balances`,|
+|                   |               | `calendar:manage`, `audit:view`          |
+| Management        | true (Locked) | `projects:view:all`, `tasks:view:all`,   |
+|                   |               | `reports:view:all`, `leaves:view:dept`   |
+| Project Manager   | true (Locked) | `projects:create`, `projects:manage`,    |
+|                   |               | `tasks:create`, `tasks:assign`,          |
+|                   |               | `tasks:manage:project`                   |
+| Reporting Manager | true (Locked) | `leaves:approve:direct`, `leaves:return`,|
+|                   |               | `timesheet:review:direct`, `tasks:assign`|
+| Employee          | true (Locked) | `tasks:view:assigned`, `tasks:update:self|
+|                   |               | `leaves:apply`, `timesheet:log:self`     |
++-------------------+---------------+------------------------------------------+
 
 
-4. SUGGESTED GRANULAR PERMISSION SLUGS (SAMPLE)
+4. SUPER ADMIN: CUSTOM ROLE CREATION & ASSIGNMENT FLOW
 --------------------------------------------------------------------------------
 
-Module: TASKS
-  - `tasks:view:assigned`      (View tasks assigned to me or created by me)
-  - `tasks:view:project`       (View all tasks within assigned project)
-  - `tasks:view:all`           (View all tasks organization-wide)
-  - `tasks:create`             (Create new tasks)
-  - `tasks:edit:assigned`      (Move status / edit my tasks)
-  - `tasks:edit:all`           (Edit / reassign any task)
-  - `tasks:delete`             (Delete tasks)
+  +----------------------------------------------------------------------------+
+  |                          CUSTOM ROLE CREATION FLOW                         |
+  +----------------------------------------------------------------------------+
 
-Module: LEAVES
-  - `leaves:apply`             (Apply for self leaves)
-  - `leaves:approve:direct`    (Approve direct report leaves)
-  - `leaves:approve:dept`      (Approve all leaves in user department)
-  - `leaves:manage:types`      (Create/edit/delete leave types)
-  - `leaves:adjust:balances`   (Manually adjust user leave quotas)
+      [Super Admin opens Admin Hub -> "Roles & Permissions"]
+                                |
+                                v
+                   [Tap "+ Create New Role"]
+                                |
+                                v
+               +----------------------------------+
+               | Role Information:                |
+               | - Role Name (e.g. "QA Lead")     |
+               | - Description                    |
+               +----------------+-----------------+
+                                |
+                                v
+               +----------------------------------+
+               | Modular Permission Matrix:       |
+               | [x] tasks:create                 |
+               | [x] tasks:edit:assigned          |
+               | [x] tasks:review                 |
+               | [ ] leaves:approve:direct        |
+               | [ ] users:create:account         |
+               +----------------+-----------------+
+                                |
+                                v
+            [Submit POST /api/v1/roles (is_system=false)]
+                                |
+                                v
+         Role created with assigned permissions in junction table!
+                                |
+                                v
+      Available immediately in:
+      - Create User Account dropdown
+      - Edit Employee Profile modal
+      - Dynamic permissions evaluation for any assigned employee
 
-Module: USERS & ADMIN
-  - `users:view:directory`     (View employee directory)
-  - `users:create:account`     (Provision new user account)
-  - `users:edit:profile`       (Edit user profile, dept, designation)
-  - `users:assign:roles`       (Assign roles/permissions to users)
-  - `audit:view:logs`          (View audit trails)
 
-
-5. RECOMMENDED PHASED MIGRATION (ZERO-DOWNTIME)
+5. PERMISSION RESOLUTION & ENFORCEMENT ENGINE
 --------------------------------------------------------------------------------
 
-PHASE 1 (Schema & Backward Compatibility):
-  - Add tables `roles`, `permissions`, `role_permissions`, `user_roles`.
-  - Keep `users.role` column as fallback / read-only legacy field.
-  - Seed default permissions and existing 6 system roles.
+  Client Request (User + JWT)
+         |
+         v
+  [JwtAuthGuard] -> Loads user & role IDs from DB / cache
+         |
+         v
+  [Permissions Resolver]
+         |
+         +--> Fetches active permissions for all user's assigned roles
+         |    (Cached in Redis or fast memory map)
+         |
+         v
+  [PermissionsGuard] -> Matches endpoint required permission slug
+         |
+         ├── Has Permission? ---> Allows request execution
+         └── Missing Permission? -> Returns 403 Forbidden
 
-PHASE 2 (Backend Hybrid Guard):
-  - Update `RolesGuard` or introduce `PermissionsGuard`.
-  - If a route specifies `@RequirePermission('X')`, check user permissions.
-  - If user only has legacy role, map role -> permissions on the fly.
 
-PHASE 3 (Endpoint-by-Endpoint Decoration):
-  - Decorate Tasks, Leaves, Admin, Calendar endpoints with permissions.
+6. BACKEND API ENDPOINTS FOR ROLES & PERMISSIONS MANAGEMENT
+--------------------------------------------------------------------------------
 
-PHASE 4 (Frontend UI Adoption):
-  - Provide `usePermission(slug)` in React Native.
-  - Hide/disable action buttons (e.g. Delete, Approve, Edit) based on slug.
+- `GET /api/v1/roles`
+  Returns all roles (both default system roles and custom roles), along with
+  their assigned permission slugs and user counts.
 
-PHASE 5 (Admin Role Customization UI):
-  - Build UI for Super Admins to define custom company roles and assign
-    granular permissions dynamically.
+- `POST /api/v1/roles` (Super Admin Only)
+  Body: `{ name: string, description: string, permissionSlugs: string[] }`
+  Creates a custom role (`is_system: false`).
+
+- `PATCH /api/v1/roles/:id` (Super Admin Only)
+  Updates custom role details or modifies permission slugs.
+  (System roles can have permissions adjusted, but name/slug/deletion is locked).
+
+- `DELETE /api/v1/roles/:id` (Super Admin Only)
+  Deletes custom role (Blocked if `is_system: true` or if active users assigned).
+
+- `GET /api/v1/permissions`
+  Returns categorized catalog of all available system permissions grouped by module
+  for rendering the Super Admin role creation checkbox matrix.
+
+
+7. FRONTEND USER EXPERIENCE (FAST & SMOOTH)
+--------------------------------------------------------------------------------
+
+1. Admin Hub -> "Roles & Permissions" Tab:
+   - Displays Default Roles with a "🔒 System Default" tag.
+   - Displays Custom Roles with a "⚙️ Custom" tag, Edit, and Delete buttons.
+   - Fast, searchable modal to create or edit roles with category toggles
+     (e.g., "Select All Tasks Permissions", "Select All Leave Permissions").
+
+2. Account Creation & Edit Profile:
+   - Role dropdown dynamically populates all active roles (Default + Custom).
 ================================================================================
-
