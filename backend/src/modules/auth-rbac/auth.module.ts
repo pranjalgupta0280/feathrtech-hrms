@@ -11,6 +11,9 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { RbacSeedService } from './rbac-seed.service';
+import { RolesService } from './roles.service';
+import { RolesController } from './roles.controller';
+import { PermissionsController } from './permissions.controller';
 
 @Module({
     imports: [
@@ -25,8 +28,8 @@ import { RbacSeedService } from './rbac-seed.service';
             }),
         }),
     ],
-    controllers: [AuthController],
-    providers: [AuthService, JwtStrategy, RbacSeedService],
-    exports: [AuthService, RbacSeedService, TypeOrmModule],
+    controllers: [AuthController, RolesController, PermissionsController],
+    providers: [AuthService, JwtStrategy, RbacSeedService, RolesService],
+    exports: [AuthService, RbacSeedService, RolesService, TypeOrmModule],
 })
 export class AuthModule { }
