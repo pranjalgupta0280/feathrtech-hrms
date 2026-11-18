@@ -1,0 +1,119 @@
+================================================================================
+PMS 3 - USER PERMISSIONS SELECTION & RBAC GOVERNANCE ARCHITECTURE
+================================================================================
+
+1. NEW GRANULAR PERMISSION: user.edit_permissions
+--------------------------------------------------------------------------------
+Permission Key : user.edit_permissions
+Module         : users
+Action         : edit_permissions
+Description    : Grant or customize granular permissions and roles for existing users
+Default Access : Super Admin (Universal), can be assigned to custom Admin roles
+
+WHERE IT APPEARS:
+  1. GET /api/v1/permissions -> Grouped under "users" module
+  2. Roles & Granular RBAC Editor -> Selectable checkbox for any role
+  3. UI Visibility Guard -> Protects the "🛡️ Edit Permissions" action buttons
+  4. Backend Controller Guard -> @RequirePermission('user.edit_permissions')
+
+
+2. COMPLETE USER PERMISSIONS & ROLES FLOWCHART
+--------------------------------------------------------------------------------
+
++------------------------------------------------------------------------------+
+|                        SUPER ADMIN / HR DIRECTORY                            |
++------------------------------------------------------------------------------+
+                                       │
+                                       ▼
+                     [ Select Employee Card in Directory ]
+            Card shows:
+              - Full Name, Employee Code, Designation, Department
+              - Role Badges: [ Employee ] [ Project Manager ]
+              - Direct Grants: [ ⚡ 2 Direct Perms ]
+                                       │
+                                       ▼
+            Tap: [ 🛡️ Edit Permissions ] (Guarded by user.edit_permissions)
+                                       │
+                                       ▼
++------------------------------------------------------------------------------+
+|                 USER PERMISSIONS & ROLES MODAL (POPUP)                       |
++------------------------------------------------------------------------------+
+│                                                                              │
+│  1. ASSIGNED ROLES (MULTI-SELECT)                                            │
+│     [✓ Employee]  [✓ Reporting Manager]  [+ Project Manager]                 │
+│                                                                              │
+│  2. GRANULAR PERMISSIONS MATRIX (Active count: 18)                           │
+│     Organized by 9 Modules with Collapse/Expand Accordion:                   │
+│                                                                              │
+│     ▼ TASKS (8 items)                                                        │
+│       [✓] task.create         ROLES INHERITED  (From Reporting Manager)      │
+│       [✓] task.view_assigned  ROLES INHERITED  (From Employee)               │
+│       [✓] task.delete         ⚡ DIRECT GRANT   (Custom User Override)       │
+│       [ ] task.assign         UNASSIGNED                                     │
+│                                                                              │
+│     ▼ USERS & DIRECTORY (5 items)                                            │
+│       [ ] user.create         UNASSIGNED                                     │
+│       [✓] user.view_directory ROLES INHERITED                                │
+│       [✓] user.edit_permissions ⚡ DIRECT GRANT (Can manage other users)     │
+│                                                                              │
+│  Tap any unassigned item -> Immediately converts to [⚡ DIRECT GRANT]        │
+│  Tap direct grant item   -> Removes direct grant                             │
+│                                                                              │
+│  [ Cancel ]                                 [ Save Permissions (18 Active) ] │
++------------------------------------------------------------------------------+
+                                       │
+                                       ▼
+                  PATCH /api/v1/admin/employees/:id
+                  Payload: {
+                    roles: ["Employee", "Reporting Manager"],
+                    permissions: ["task.delete", "user.edit_permissions"]
+                  }
+                                       │
+                                       ▼
+                    BACKEND: admin.service.updateEmployeeProfile()
+                    - Resolves Role entities from DB
+                    - Resolves Permission entities from DB
+                    - Updates emp.roles (via user_roles junction)
+                    - Updates emp.directPermissions (via user_permissions junction)
+                    - Writes security audit log
+                                       │
+                                       ▼
++------------------------------------------------------------------------------+
+|                         DATABASE JUNCTION TABLES                             |
++------------------------------------------------------------------------------+
+│  user_roles:                                                                 │
+│    (user_id, role_id_Employee)                                              │
+│    (user_id, role_id_ReportingManager)                                       │
+│                                                                              │
+│  user_permissions:                                                           │
+│    (user_id, permission_id_task.delete)                                      │
+│    (user_id, permission_id_user.edit_permissions)                            │
++------------------------------------------------------------------------------+
+
+
+3. RUNTIME PERMISSION UNION PIPELINE (EFFECTIVE ACCESS)
+--------------------------------------------------------------------------------
+
+  Incoming Request to protected API endpoint: @RequirePermission('task.delete')
+                               │
+                               ▼
+        Is actor Super Admin? ──YES──> [ Access Granted ]
+                               │ NO
+                               ▼
+        Load user with relations:
+          - user.roles.permissions: [ task.create, task.view_assigned, ... ]
+          - user.directPermissions: [ task.delete, user.edit_permissions ]
+                               │
+                               ▼
+        Calculate Set Union:
+          Effective Permissions =
+            (all role.permissions)  ∪  (all user.directPermissions)
+                               │
+        Does Effective Set contain 'task.delete'?
+                               │
+                      ┌────────┴────────┐
+                     YES                NO
+                      │                 │
+                      ▼                 ▼
+               [ Access Allowed ]  [ 403 Forbidden ]
+================================================================================

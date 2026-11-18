@@ -33,7 +33,7 @@ export class PermissionsGuard implements CanActivate {
             return true;
         }
 
-        // Collect all granular permissions from user's assigned roles
+        // Collect all granular permissions from user's assigned roles AND direct permissions
         const userPermKeys = new Set<string>();
         if (Array.isArray(user.roles)) {
             for (const role of user.roles) {
@@ -42,6 +42,11 @@ export class PermissionsGuard implements CanActivate {
                         userPermKeys.add(perm.key);
                     }
                 }
+            }
+        }
+        if (Array.isArray(user.directPermissions)) {
+            for (const perm of user.directPermissions) {
+                userPermKeys.add(perm.key);
             }
         }
 

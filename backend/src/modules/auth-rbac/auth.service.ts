@@ -6,6 +6,7 @@ import { JwtService } from '@nestjs/jwt';
 import { User } from './entities/user.entity';
 import { UserRole } from '../../common/constants/roles.enum';
 import { LoginDto, SwitchRoleDto, BiometricStepUpDto } from './dto/auth.dto';
+import { SYSTEM_PERMISSIONS } from './rbac-seed.service';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -194,6 +195,7 @@ export class AuthService implements OnModuleInit {
             .createQueryBuilder('u')
             .leftJoinAndSelect('u.roles', 'roles')
             .leftJoinAndSelect('roles.permissions', 'permissions')
+            .leftJoinAndSelect('u.directPermissions', 'directPermissions')
             .addSelect('u.passwordHash')
             .where('LOWER(TRIM(u.email)) = :email', { email: inputEmail })
             .getOne();
@@ -204,6 +206,7 @@ export class AuthService implements OnModuleInit {
                 .createQueryBuilder('u')
                 .leftJoinAndSelect('u.roles', 'roles')
                 .leftJoinAndSelect('roles.permissions', 'permissions')
+                .leftJoinAndSelect('u.directPermissions', 'directPermissions')
                 .addSelect('u.passwordHash')
                 .where('LOWER(u.email) LIKE :pattern', { pattern: `%${inputEmail.split('@')[0]}%` })
                 .getOne();
@@ -224,6 +227,7 @@ export class AuthService implements OnModuleInit {
         const accessToken = this.jwtService.sign(payload);
 
         const { passwordHash, ...safeUser } = user;
+        (safeUser as any).permissions = this.getUserPermissions(user);
         return {
             accessToken,
             user: safeUser,
@@ -231,17 +235,35 @@ export class AuthService implements OnModuleInit {
         };
     }
 
+    getUserPermissions(user: User): string[] {
+        if (user.role === UserRole.SUPER_ADMIN || (Array.isArray(user.roles) && user.roles.some(r => r.name === 'Super Admin' || r.slug === 'super_admin'))) {
+            return SYSTEM_PERMISSIONS.map(p => p.key);
+        }
+        const permKeys = new Set<string>();
+        if (Array.isArray(user.roles)) {
+            for (const role of user.roles) {
+                if (role.isActive !== false && Array.isArray(role.permissions)) {
+                    for (const p of role.permissions) permKeys.add(p.key);
+                }
+            }
+        }
+        if (Array.isArray(user.directPermissions)) {
+            for (const p of user.directPermissions) permKeys.add(p.key);
+        }
+        return Array.from(permKeys);
+    }
+
     async findById(id: string): Promise<User | null> {
         return this.userRepo.findOne({
             where: { id },
-            relations: { roles: { permissions: true } },
+            relations: { roles: { permissions: true }, directPermissions: true },
         });
     }
 
     async findByEmail(email: string): Promise<User | null> {
         return this.userRepo.findOne({
             where: { email },
-            relations: { roles: { permissions: true } },
+            relations: { roles: { permissions: true }, directPermissions: true },
         });
     }
 
