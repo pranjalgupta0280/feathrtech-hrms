@@ -5,15 +5,19 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { User } from './entities/user.entity';
+import { Role } from './entities/role.entity';
+import { Permission } from './entities/permission.entity';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { RbacSeedService } from './rbac-seed.service';
+import { RolesService } from './roles.service';
+import { RolesController } from './roles.controller';
+import { PermissionsController } from './permissions.controller';
 
-
-// backend/src/modules/auth-rbac/auth.module.ts
 @Module({
     imports: [
-        TypeOrmModule.forFeature([User]),
+        TypeOrmModule.forFeature([User, Role, Permission]),
         PassportModule.register({ defaultStrategy: 'jwt' }),
         JwtModule.registerAsync({
             imports: [ConfigModule],
@@ -24,8 +28,8 @@ import { JwtStrategy } from './strategies/jwt.strategy';
             }),
         }),
     ],
-    controllers: [AuthController],
-    providers: [AuthService, JwtStrategy],
-    exports: [AuthService, TypeOrmModule], // <-- Add TypeOrmModule here!
+    controllers: [AuthController, RolesController, PermissionsController],
+    providers: [AuthService, JwtStrategy, RbacSeedService, RolesService],
+    exports: [AuthService, RbacSeedService, RolesService, TypeOrmModule],
 })
 export class AuthModule { }

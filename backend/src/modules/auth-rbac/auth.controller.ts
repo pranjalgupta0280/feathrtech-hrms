@@ -23,8 +23,9 @@ export class AuthController {
     @ApiBearerAuth('jwt-auth')
     @ApiOperation({ summary: 'Get current authenticated user profile and navigation matrix' })
     async getProfile(@CurrentUser() user: User) {
+        const permissions = this.authService.getUserPermissions(user);
         return {
-            user,
+            user: { ...user, permissions },
             navigation: this.authService.getNavigationMatrix(user.role),
         };
     }

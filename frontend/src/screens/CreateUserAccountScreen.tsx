@@ -23,16 +23,14 @@ interface ApproverItem {
     designation: string;
 }
 
-const ROLES = [
+const DEFAULT_ROLES = [
     'Employee',
     'Reporting Manager',
     'Project Manager',
     'HR Admin',
     'Management',
     'Super Admin',
-] as const;
-
-type RoleType = typeof ROLES[number];
+];
 
 const DEPARTMENTS = [
     'Engineering',
@@ -45,7 +43,9 @@ const DEPARTMENTS = [
 
 export default function CreateUserAccountScreen({ navigation }: { navigation: any }) {
     // Form fields
-    const [selectedRole, setSelectedRole] = useState<RoleType>('Employee');
+    const [roles, setRoles] = useState<string[]>(DEFAULT_ROLES);
+    const [selectedRoles, setSelectedRoles] = useState<string[]>(['Employee']);
+    const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [employeeCode, setEmployeeCode] = useState('FT-EMP-06');
@@ -70,6 +70,18 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
     const [submitting, setSubmitting] = useState(false);
     const [createdAccountResult, setCreatedAccountResult] = useState<any>(null);
 
+    // Fetch dynamic roles from backend
+    useEffect(() => {
+        apiClient.get('/roles')
+            .then(res => {
+                if (Array.isArray(res.data) && res.data.length > 0) {
+                    const fetchedNames = res.data.map((r: any) => r.name);
+                    setRoles(Array.from(new Set([...DEFAULT_ROLES, ...fetchedNames])));
+                }
+            })
+            .catch(() => {});
+    }, []);
+
     // Fetch existing approvers from backend
     const fetchApprovers = useCallback(async () => {
         try {
@@ -93,10 +105,9 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
         fetchApprovers();
     }, [fetchApprovers]);
 
-    // Update default code & designation when role changes
-    const handleRoleSelect = (role: RoleType) => {
-        setSelectedRole(role);
-        const prefixMap: Record<RoleType, string> = {
+    // Update default code & designation when primary role changes
+    const updateRoleDefaults = (role: string) => {
+        const prefixMap: Record<string, string> = {
             'Employee': 'FT-EMP',
             'Reporting Manager': 'FT-MGR',
             'Project Manager': 'FT-PM',
@@ -104,7 +115,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             'Management': 'FT-MGMT',
             'Super Admin': 'FT-SUP',
         };
-        const defaultDesigMap: Record<RoleType, string> = {
+        const defaultDesigMap: Record<string, string> = {
             'Employee': 'Software Engineer',
             'Reporting Manager': 'Engineering Manager',
             'Project Manager': 'Technical Project Manager',
@@ -112,7 +123,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             'Management': 'Director of Engineering',
             'Super Admin': 'System Administrator',
         };
-        const defaultDeptMap: Record<RoleType, string> = {
+        const defaultDeptMap: Record<string, string> = {
             'Employee': 'Engineering',
             'Reporting Manager': 'Engineering',
             'Project Manager': 'Delivery',
@@ -121,10 +132,31 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             'Super Admin': 'Executive',
         };
 
+        const prefix = prefixMap[role] || 'FT-USR';
         const rnd = Math.floor(10 + Math.random() * 89);
-        setEmployeeCode(`${prefixMap[role]}-${rnd}`);
-        setDesignation(defaultDesigMap[role]);
-        setDepartment(defaultDeptMap[role]);
+        setEmployeeCode(`${prefix}-${rnd}`);
+        setDesignation(defaultDesigMap[role] || role);
+        setDepartment(defaultDeptMap[role] || 'Engineering');
+    };
+
+    // Toggle role selection in multi-select dropdown
+    const toggleRole = (role: string) => {
+        setSelectedRoles(prev => {
+            let next: string[];
+            if (prev.includes(role)) {
+                if (prev.length === 1) {
+                    Alert.alert('Role Required', 'An account must have at least one role assigned.');
+                    return prev;
+                }
+                next = prev.filter(r => r !== role);
+            } else {
+                next = [...prev, role];
+            }
+            if (next.length > 0 && next[0] !== prev[0]) {
+                updateRoleDefaults(next[0]);
+            }
+            return next;
+        });
     };
 
     // Generate random secure temporary password
@@ -157,8 +189,9 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             return;
         }
 
-        // Conditional Approver check
-        if (selectedRole === 'Employee' && !selectedApproverId) {
+        // Conditional Approver check (Mandatory if account has Employee role)
+        const hasEmployeeRole = selectedRoles.includes('Employee');
+        if (hasEmployeeRole && !selectedApproverId) {
             Alert.alert(
                 'Approver Required',
                 'Please select a Reporting Manager / Approver for the employee account from the dropdown.'
@@ -178,8 +211,9 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                 email: email.trim().toLowerCase(),
                 employeeCode: employeeCode.trim(),
                 temporaryPassword: tempPassword.trim(),
-                role: selectedRole,
-                reportingManagerId: selectedRole === 'Employee' ? selectedApproverId : null,
+                role: selectedRoles[0] || 'Employee',
+                roles: selectedRoles,
+                reportingManagerId: hasEmployeeRole ? selectedApproverId : null,
                 department,
                 designation: designation.trim(),
                 location,
@@ -201,7 +235,9 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
         setFullName('');
         setEmail('');
         setDateOfBirth('');
-        handleRoleSelect('Employee');
+        setSelectedRoles(['Employee']);
+        setRoleDropdownOpen(false);
+        updateRoleDefaults('Employee');
         handleGeneratePassword();
     };
 
@@ -251,11 +287,15 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                 <Text style={styles.credValue}>{createdAccountResult.user?.fullName}</Text>
                             </View>
 
-                            <View style={styles.credRow}>
-                                <Text style={styles.credLabel}>ROLE</Text>
-                                <Text style={[styles.credValue, { color: '#2563eb' }]}>
-                                    {createdAccountResult.user?.role}
-                                </Text>
+                            <View style={[styles.credRow, { alignItems: 'flex-start' }]}>
+                                <Text style={[styles.credLabel, { marginTop: 4 }]}>ASSIGNED ROLES</Text>
+                                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4 }}>
+                                    {(createdAccountResult.user?.roles || [createdAccountResult.user?.role]).map((r: string) => (
+                                        <View key={r} style={styles.credRolePill}>
+                                            <Text style={styles.credRolePillText}>{r}</Text>
+                                        </View>
+                                    ))}
+                                </View>
                             </View>
 
                             <View style={styles.credRow}>
@@ -307,28 +347,95 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                 ) : (
                     /* FORM VIEW */
                     <View>
-                        {/* 1. ROLE SELECTION */}
-                        <Text style={styles.sectionHeading}>ACCOUNT ROLE *</Text>
-                        <View style={styles.roleGrid}>
-                            {ROLES.map(role => {
-                                const isSelected = selectedRole === role;
-                                return (
-                                    <TouchableOpacity
-                                        key={role}
-                                        style={[styles.roleChip, isSelected && styles.roleChipActive]}
-                                        onPress={() => handleRoleSelect(role)}
-                                        activeOpacity={0.7}
-                                    >
-                                        <Text style={[styles.roleChipText, isSelected && styles.roleChipTextActive]}>
-                                            {role}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
+                        {/* 1. ROLE SELECTION WITH MULTI-SELECT DROPDOWN */}
+                        <View style={styles.roleHeaderRow}>
+                            <Text style={styles.sectionHeading}>ACCOUNT ROLES (MULTI-SELECT) *</Text>
+                            <View style={styles.roleCountPill}>
+                                <Text style={styles.roleCountPillText}>
+                                    {selectedRoles.length} {selectedRoles.length === 1 ? 'ROLE' : 'ROLES'} SELECTED
+                                </Text>
+                            </View>
                         </View>
 
-                        {/* 2. CONDITIONAL APPROVER SELECTION (ONLY FOR EMPLOYEE) */}
-                        {selectedRole === 'Employee' ? (
+                        {/* DROPDOWN TRIGGER BOX */}
+                        <TouchableOpacity
+                            style={[styles.dropdownBox, roleDropdownOpen && styles.dropdownBoxOpen]}
+                            onPress={() => setRoleDropdownOpen(!roleDropdownOpen)}
+                            activeOpacity={0.8}
+                        >
+                            <View style={styles.dropdownTriggerLeft}>
+                                <View style={styles.selectedPillsContainer}>
+                                    {selectedRoles.map(r => (
+                                        <View key={r} style={styles.activeRolePill}>
+                                            <Text style={styles.activeRolePillText}>{r}</Text>
+                                            {selectedRoles.length > 1 && (
+                                                <TouchableOpacity
+                                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                    onPress={() => toggleRole(r)}
+                                                >
+                                                    <Text style={styles.activeRolePillRemove}>✕</Text>
+                                                </TouchableOpacity>
+                                            )}
+                                        </View>
+                                    ))}
+                                </View>
+                                <Text style={styles.dropdownActionHint}>
+                                    {roleDropdownOpen ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select multiple roles'}
+                                </Text>
+                            </View>
+                            <View style={styles.chevronContainer}>
+                                <Text style={styles.chevronIcon}>{roleDropdownOpen ? '▲' : '▼'}</Text>
+                            </View>
+                        </TouchableOpacity>
+
+                        {/* EXPANDABLE DROPDOWN MENU */}
+                        {roleDropdownOpen && (
+                            <View style={styles.dropdownMenuBox}>
+                                <View style={styles.dropdownMenuHeader}>
+                                    <Text style={styles.dropdownMenuTitle}>Select One or More Roles</Text>
+                                    <TouchableOpacity
+                                        style={styles.dropdownDoneBtn}
+                                        onPress={() => setRoleDropdownOpen(false)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
+                                    </TouchableOpacity>
+                                </View>
+                                <View style={styles.dropdownList}>
+                                    {roles.map(role => {
+                                        const isChecked = selectedRoles.includes(role);
+                                        return (
+                                            <TouchableOpacity
+                                                key={role}
+                                                style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
+                                                onPress={() => toggleRole(role)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
+                                                    {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
+                                                </View>
+                                                <View style={{ flex: 1, marginLeft: 10 }}>
+                                                    <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
+                                                        {role}
+                                                    </Text>
+                                                    <Text style={styles.dropdownOptionSub}>
+                                                        {DEFAULT_ROLES.includes(role) ? 'System Default Role' : 'Granular Custom Role'}
+                                                    </Text>
+                                                </View>
+                                                {isChecked && (
+                                                    <View style={styles.optionAssignedBadge}>
+                                                        <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
+                                                    </View>
+                                                )}
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            </View>
+                        )}
+
+                        {/* 2. CONDITIONAL APPROVER SELECTION (MANDATORY IF EMPLOYEE ROLE IS ASSIGNED) */}
+                        {selectedRoles.includes('Employee') ? (
                             <View style={styles.approverContainer}>
                                 <View style={styles.approverHeaderRow}>
                                     <Text style={styles.approverSectionTitle}>ASSIGNED APPROVER / REPORTING MANAGER *</Text>
@@ -364,7 +471,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                             <View style={styles.noApproverNote}>
                                 <Text style={styles.noApproverEmoji}>ℹ️</Text>
                                 <Text style={styles.noApproverText}>
-                                    Approver selection is not required for <Text style={{ fontWeight: '700' }}>{selectedRole}</Text> post.
+                                    Approver selection is not required for account without Employee role ({selectedRoles.join(', ')}).
                                 </Text>
                             </View>
                         )}
@@ -501,7 +608,9 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                             {submitting ? (
                                 <ActivityIndicator color="#ffffff" size="small" />
                             ) : (
-                                <Text style={styles.submitBtnText}>Create {selectedRole} Account</Text>
+                                <Text style={styles.submitBtnText}>
+                                    Create Account ({selectedRoles.join(' + ')})
+                                </Text>
                             )}
                         </TouchableOpacity>
                     </View>
@@ -622,6 +731,196 @@ const styles = StyleSheet.create({
         letterSpacing: 0.8,
         marginTop: 14,
         marginBottom: 8,
+    },
+    roleHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 14,
+        marginBottom: 8,
+    },
+    roleCountPill: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 12,
+    },
+    roleCountPillText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#1e40af',
+        letterSpacing: 0.5,
+    },
+    dropdownBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#ffffff',
+        borderWidth: 1.5,
+        borderColor: '#cbd5e1',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginBottom: 8,
+    },
+    dropdownBoxOpen: {
+        borderColor: '#2563eb',
+        backgroundColor: '#f8faff',
+    },
+    dropdownTriggerLeft: {
+        flex: 1,
+    },
+    selectedPillsContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 4,
+    },
+    activeRolePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#93c5fd',
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+        borderRadius: 6,
+    },
+    activeRolePillText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1d4ed8',
+        marginRight: 4,
+    },
+    activeRolePillRemove: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#3b82f6',
+        paddingHorizontal: 2,
+    },
+    dropdownActionHint: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    chevronContainer: {
+        marginLeft: 10,
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: '#f1f5f9',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    chevronIcon: {
+        fontSize: 12,
+        color: '#1e293b',
+        fontWeight: '800',
+    },
+    dropdownMenuBox: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        borderRadius: 10,
+        marginBottom: 12,
+        overflow: 'hidden',
+    },
+    dropdownMenuHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        backgroundColor: '#eff6ff',
+        borderBottomWidth: 1,
+        borderBottomColor: '#dbeafe',
+    },
+    dropdownMenuTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1e40af',
+    },
+    dropdownDoneBtn: {
+        backgroundColor: '#2563eb',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 6,
+    },
+    dropdownDoneBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    dropdownList: {
+        padding: 6,
+    },
+    dropdownOptionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        borderRadius: 6,
+        marginBottom: 4,
+    },
+    dropdownOptionRowChecked: {
+        backgroundColor: '#f0f7ff',
+    },
+    checkboxBox: {
+        width: 20,
+        height: 20,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        borderColor: '#94a3b8',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#ffffff',
+    },
+    checkboxBoxChecked: {
+        backgroundColor: '#2563eb',
+        borderColor: '#2563eb',
+    },
+    checkboxCheckmark: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '900',
+    },
+    dropdownOptionText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#1e293b',
+    },
+    dropdownOptionTextChecked: {
+        color: '#1d4ed8',
+        fontWeight: '700',
+    },
+    dropdownOptionSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 1,
+    },
+    optionAssignedBadge: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    optionAssignedBadgeText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#1e40af',
+    },
+    credRolePill: {
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    credRolePillText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1d4ed8',
     },
     roleGrid: {
         flexDirection: 'row',

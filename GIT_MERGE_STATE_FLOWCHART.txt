@@ -1,0 +1,32 @@
+========================================================================================
+                          GIT MERGE STATE & RESOLUTION FLOWCHART
+========================================================================================
+
+ [ Current Branch: main ]
+         |
+         | You ran: git merge granular-rbac
+         v
+ [ Merge in Progress ]
+         |
+         +---> 34 files staged automatically (RBAC guards, controllers, entities, etc.)
+         |
+         +---> 1 file had conflict: LeaveDetailScreen.tsx
+         |        |
+         |        v
+         |     [ Conflict Resolved & Staged via 'git add' ]
+         |
+         v
+ [ Current Status: "All conflicts fixed but you are still merging" ]
+         |
+         | The 35 files appearing in staging are EXPECTED:
+         | They represent the combined changes from granular-rbac into main.
+         |
+         v
+ [ Final Step to Conclude Merge: ]
+         |
+         +---> Run: git commit -m "Merge branch 'granular-rbac' into main"
+         |
+         v
+ [ Result: main branch is clean, up-to-date, with all 35 changes finalized ]
+
+========================================================================================

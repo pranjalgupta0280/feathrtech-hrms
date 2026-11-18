@@ -4,13 +4,15 @@ import { AdminService } from './admin.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 import { UserRole } from '../../common/constants/roles.enum';
 
 @ApiTags('10. Admin Hub & Settings')
 @Controller('api/v1/admin')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard, RolesGuard)
 @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
 @ApiBearerAuth('jwt-auth')
 export class AdminController {
@@ -116,6 +118,7 @@ export class AdminController {
 
     // 9. Audit Logs
     @Get('audit-logs')
+    @RequirePermission('audit.view')
     @ApiOperation({ summary: 'Get system audit trail with before/after changes' })
     getAuditLogs() {
         return this.adminService.getAuditLogs();
@@ -130,6 +133,7 @@ export class AdminController {
 
     @Post('create-user')
     @Roles(UserRole.SUPER_ADMIN)
+    @RequirePermission('user.create')
     @ApiOperation({ summary: 'Create user account by Super Admin (Conditional Approver for Employee)' })
     createUserAccount(@CurrentUser() actor: User, @Body() dto: any) {
         return this.adminService.createUserAccount(actor, dto);

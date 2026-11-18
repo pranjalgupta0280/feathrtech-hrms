@@ -13,13 +13,15 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { TimesheetService } from './timesheet.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 import { LogTimeDto } from './dto/log-time.dto';
 
 @ApiTags('06. Timesheet & Workload Monitoring')
 @Controller('api/v1/timesheets')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth('jwt-auth')
 export class TimesheetController {
     constructor(private readonly timesheetService: TimesheetService) { }
@@ -42,6 +44,7 @@ export class TimesheetController {
 
     @Post('log')
     @HttpCode(201)
+    @RequirePermission('timesheet.log')
     @ApiOperation({ summary: 'Log hours worked on a task or non-task category in quarter-hour increments' })
     logTime(@CurrentUser() user: User, @Body() dto: LogTimeDto) {
         return this.timesheetService.logTime(user, dto);
@@ -61,6 +64,7 @@ export class TimesheetController {
 
     @Post('attendance/check-in')
     @HttpCode(200)
+    @RequirePermission('attendance.checkin')
     @ApiOperation({ summary: 'Check in for today' })
     checkIn(@CurrentUser() user: User) {
         return this.timesheetService.checkIn(user);
@@ -68,6 +72,7 @@ export class TimesheetController {
 
     @Post('attendance/check-out')
     @HttpCode(200)
+    @RequirePermission('attendance.checkout')
     @ApiOperation({ summary: 'Check out for today' })
     checkOut(@CurrentUser() user: User) {
         return this.timesheetService.checkOut(user);

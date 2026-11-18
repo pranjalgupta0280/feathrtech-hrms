@@ -14,13 +14,15 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 import { CreateProjectDto, UpdateProjectDto } from './dto/create-project.dto';
 
 @ApiTags('08. Project Management & Portfolio')
 @Controller('api/v1/projects')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth('jwt-auth')
 export class ProjectsController {
     constructor(private readonly projectsService: ProjectsService) { }
@@ -49,12 +51,14 @@ export class ProjectsController {
 
     @Post()
     @HttpCode(201)
+    @RequirePermission('project.create')
     @ApiOperation({ summary: 'Create a new project (SCR-PJ-04 / FRD Table 11)' })
     createProject(@CurrentUser() user: User, @Body() dto: CreateProjectDto) {
         return this.projectsService.createProject(user, dto);
     }
 
     @Patch(':id')
+    @RequirePermission('project.edit')
     @ApiOperation({ summary: 'Update an existing project details, status, or health override' })
     updateProject(
         @CurrentUser() user: User,
@@ -65,6 +69,7 @@ export class ProjectsController {
     }
 
     @Post(':id/baseline')
+    @RequirePermission('project.edit')
     @ApiOperation({ summary: 'Save a plan baseline snapshot for timeline variance tracking' })
     saveBaseline(
         @Param('id') id: string,
@@ -74,6 +79,7 @@ export class ProjectsController {
     }
 
     @Post(':id/close')
+    @RequirePermission('project.edit')
     @ApiOperation({ summary: 'Close a project with closing note (FRD 8.5)' })
     closeProject(
         @CurrentUser() user: User,
@@ -83,7 +89,19 @@ export class ProjectsController {
         return this.projectsService.closeProject(user, id, dto.closingNotes);
     }
 
+    @Post(':id/status-update')
+    @RequirePermission('project.edit')
+    @ApiOperation({ summary: 'Post weekly status update / progress report' })
+    createStatusUpdate(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+        @Body() dto: { weekDate?: string; summary: string; achievements?: string; nextSteps?: string; risks?: string; actualProgress?: number },
+    ) {
+        return this.projectsService.createStatusUpdate(user, id, dto);
+    }
+
     @Delete(':id')
+    @RequirePermission('project.delete')
     @ApiOperation({ summary: 'Delete a project (Creator/PM or Super Admin only)' })
     deleteProject(
         @CurrentUser() user: User,

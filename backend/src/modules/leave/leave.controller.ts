@@ -18,6 +18,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags, ApiQuery } from '@nestjs/swagger'
 import { LeaveService } from './leave.service';
 import { ApplyLeaveDto } from './dto/apply-leave.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -32,7 +34,7 @@ import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
 
 @ApiTags('02. Leave Management')
 @Controller('api/v1/leaves')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth('jwt-auth')
 export class LeaveController {
     constructor(private readonly leaveService: LeaveService) { }
@@ -45,6 +47,7 @@ export class LeaveController {
 
     @Post('apply')
     @HttpCode(201)
+    @RequirePermission('leave.apply')
     @ApiOperation({ summary: 'Apply for leave (validates balance & routing to reporting manager)' })
     applyLeave(@CurrentUser() user: User, @Body() dto: ApplyLeaveDto) {
         return this.leaveService.applyLeave(user.id, dto);
@@ -57,6 +60,7 @@ export class LeaveController {
     }
 
     @Post(':id/cancel')
+    @RequirePermission('leave.cancel_own')
     @ApiOperation({ summary: 'Cancel a pending leave request and restore pending balance' })
     cancelRequest(@CurrentUser() user: User, @Param('id') id: string) {
         return this.leaveService.cancelRequest(user.id, id);
@@ -87,16 +91,14 @@ export class LeaveController {
     }
 
     @Post('admin/adjust-balance')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.adjust_balance')
     @ApiOperation({ summary: 'Manually credit or debit an employee leave balance (HR/Admin only)' })
     adjustBalance(@CurrentUser() user: User, @Body() dto: AdjustBalanceDto) {
         return this.leaveService.adjustBalance(user.id, dto);
     }
 
     @Post('admin/apply')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.adjust_balance')
     @ApiOperation({ summary: 'Apply and auto-approve leave on behalf of an employee (HR/Admin only)' })
     adminApplyLeave(@CurrentUser() user: User, @Body() dto: AdminApplyLeaveDto) {
         return this.leaveService.adminApplyLeave(user.id, dto);
@@ -115,15 +117,13 @@ export class LeaveController {
     }
 
     @Patch('types/:id')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.manage_types')
     @ApiOperation({ summary: 'Update leave type settings and policy rules (SCR-AD-02 / Table 13)' })
     updateLeaveType(@Param('id') id: string, @Body() dto: UpdateLeaveTypeDto) {
         return this.leaveService.updateLeaveType(id, dto);
     }
     @Post('types')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.manage_types')
     @ApiOperation({ summary: 'Create a new leave type' })
     createLeaveType(
         @CurrentUser() user: User,
@@ -133,8 +133,7 @@ export class LeaveController {
     }
 
     @Delete('types/:id')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.manage_types')
     @ApiOperation({ summary: 'Delete a leave type' })
     deleteLeaveType(
         @CurrentUser() user: User,
@@ -185,8 +184,7 @@ export class LeaveController {
     }
 
     @Post(':id/hr-review')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.approve_hr')
     @ApiOperation({ summary: 'Approve or reject a leave request at the HR review layer' })
     hrReview(
         @CurrentUser() user: User,
@@ -197,8 +195,7 @@ export class LeaveController {
     }
 
     @Post(':id/manager-review')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.approve_manager', 'leave.approve_hr')
     @ApiOperation({ summary: 'Approve or reject a leave request at the Manager review layer (forwards to Pending HR)' })
     managerReview(
         @CurrentUser() user: User,
@@ -209,8 +206,7 @@ export class LeaveController {
     }
 
     @Post(':id/return')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.REPORTING_MANAGER, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.return', 'leave.approve_manager', 'leave.approve_hr')
     @ApiOperation({ summary: 'Return a pending leave request back to the employee for clarification' })
     returnRequest(
         @CurrentUser() user: User,

@@ -4,6 +4,8 @@ import { Repository } from 'typeorm';
 import { AuditLog } from './entities/audit-log.entity';
 import { AdminConfig } from './entities/admin-config.entity';
 import { User } from '../auth-rbac/entities/user.entity';
+import { Role } from '../auth-rbac/entities/role.entity';
+import { Permission } from '../auth-rbac/entities/permission.entity';
 import { LeaveBalance } from '../leave/entities/leave-balance.entity';
 import { LeaveType } from '../leave/entities/leave-type.entity';
 import { UserRole } from '../../common/constants/roles.enum';
@@ -17,6 +19,10 @@ export class AdminService implements OnModuleInit {
         private readonly configRepo: Repository<AdminConfig>,
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
+        @InjectRepository(Role)
+        private readonly roleRepo: Repository<Role>,
+        @InjectRepository(Permission)
+        private readonly permRepo: Repository<Permission>,
         @InjectRepository(LeaveBalance)
         private readonly balanceRepo: Repository<LeaveBalance>,
         @InjectRepository(LeaveType)
@@ -290,28 +296,16 @@ export class AdminService implements OnModuleInit {
     // --- 4. Employee HR Profiles ---
     async getEmployees() {
         return this.userRepo.find({
-            select: [
-                'id',
-                'employeeCode',
-                'fullName',
-                'email',
-                'role',
-                'department',
-                'designation',
-                'location',
-                'reportingManagerId',
-                'joiningDate',
-                'dateOfBirth',
-                'gender',
-                'employmentType',
-                'isActive',
-            ],
+            relations: { roles: { permissions: true }, directPermissions: true },
             order: { fullName: 'ASC' },
         });
     }
 
     async updateEmployeeProfile(actor: User, id: string, dto: any) {
-        const emp = await this.userRepo.findOne({ where: { id } });
+        const emp = await this.userRepo.findOne({
+            where: { id },
+            relations: { roles: true },
+        });
         if (!emp) throw new NotFoundException('Employee not found');
 
         const oldVal = JSON.stringify({
@@ -322,6 +316,7 @@ export class AdminService implements OnModuleInit {
             joiningDate: emp.joiningDate,
             dateOfBirth: emp.dateOfBirth,
             isActive: emp.isActive,
+            roles: emp.roles?.map(r => r.name) || [],
         });
 
         if (dto.designation !== undefined) emp.designation = dto.designation;
@@ -333,6 +328,47 @@ export class AdminService implements OnModuleInit {
         if (dto.gender !== undefined) emp.gender = dto.gender;
         if (dto.employmentType !== undefined) emp.employmentType = dto.employmentType;
         if (dto.isActive !== undefined) emp.isActive = dto.isActive;
+
+        if (Array.isArray(dto.roles)) {
+            const matchedRoles: Role[] = [];
+            for (const rId of dto.roles) {
+                const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rId);
+                const whereConditions: any[] = [
+                    { name: rId },
+                    { slug: rId.toLowerCase().replace(/\s+/g, '_') },
+                ];
+                if (isUuid) {
+                    whereConditions.push({ id: rId });
+                }
+                const r = await this.roleRepo.findOne({ where: whereConditions });
+                if (r && !matchedRoles.some(existing => existing.id === r.id)) {
+                    matchedRoles.push(r);
+                }
+            }
+            emp.roles = matchedRoles;
+            const systemRoleMatch = matchedRoles.find(r => Object.values(UserRole).includes(r.name as UserRole));
+            if (systemRoleMatch) {
+                emp.role = systemRoleMatch.name as UserRole;
+            }
+        }
+
+        // Direct granular permissions assignment for existing user
+        if (Array.isArray(dto.permissions) || Array.isArray(dto.directPermissions)) {
+            const permKeysOrIds: string[] = dto.permissions || dto.directPermissions;
+            const matchedPerms: Permission[] = [];
+            for (const p of permKeysOrIds) {
+                const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p);
+                const whereConds: any[] = [{ key: p }];
+                if (isUuid) {
+                    whereConds.push({ id: p });
+                }
+                const found = await this.permRepo.findOne({ where: whereConds });
+                if (found && !matchedPerms.some(existing => existing.id === found.id)) {
+                    matchedPerms.push(found);
+                }
+            }
+            emp.directPermissions = matchedPerms;
+        }
 
         const saved = await this.userRepo.save(emp);
 
@@ -566,7 +602,9 @@ export class AdminService implements OnModuleInit {
         // CONDITIONAL APPROVER RULE:
         // For employee, selecting an approver is mandatory. Other roles do not need one.
         let assignedApproverId: string | null = null;
-        if (dto.role === UserRole.EMPLOYEE) {
+        const hasEmployeeRole = (dto.role === UserRole.EMPLOYEE) ||
+            (Array.isArray(dto.roles) && dto.roles.some((r: string) => r.toLowerCase() === 'employee'));
+        if (hasEmployeeRole) {
             if (!dto.reportingManagerId) {
                 throw new BadRequestException('Please select an approver for employee account from the existing approver list');
             }
@@ -580,6 +618,12 @@ export class AdminService implements OnModuleInit {
             assignedApproverId = null;
         }
 
+        // Determine system role enum for backward compatibility
+        let targetRoleEnum = UserRole.EMPLOYEE;
+        if (dto.role && Object.values(UserRole).includes(dto.role as UserRole)) {
+            targetRoleEnum = dto.role as UserRole;
+        }
+
         // Auto-generate employeeCode if not provided
         let code = dto.employeeCode?.trim();
         if (!code) {
@@ -591,8 +635,8 @@ export class AdminService implements OnModuleInit {
                 [UserRole.MANAGEMENT]: 'FT-MGMT',
                 [UserRole.SUPER_ADMIN]: 'FT-SUP',
             };
-            const prefix = rolePrefixMap[dto.role] || 'FT-USER';
-            const count = await this.userRepo.count({ where: { role: dto.role } });
+            const prefix = rolePrefixMap[targetRoleEnum] || 'FT-USER';
+            const count = await this.userRepo.count({ where: { role: targetRoleEnum } });
             code = `${prefix}-${String(count + 1).padStart(2, '0')}`;
         }
 
@@ -603,15 +647,51 @@ export class AdminService implements OnModuleInit {
 
         const temporaryPassword = (dto.temporaryPassword || 'TempPass@2026').trim();
 
+        // Collect all role identifiers (from dto.roles array or single dto.role)
+        let roleIdentifiers: string[] = [];
+        if (Array.isArray(dto.roles) && dto.roles.length > 0) {
+            roleIdentifiers = dto.roles;
+        } else if (dto.role) {
+            roleIdentifiers = [dto.role];
+        }
+
+        let matchedRoles: Role[] = [];
+        for (const roleIdOrName of roleIdentifiers) {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roleIdOrName);
+            const whereConditions: any[] = [
+                { name: roleIdOrName },
+                { slug: roleIdOrName.toLowerCase().replace(/\s+/g, '_') },
+            ];
+            if (isUuid) {
+                whereConditions.push({ id: roleIdOrName });
+            }
+            const matched = await this.roleRepo.findOne({ where: whereConditions });
+            if (matched && !matchedRoles.some(r => r.id === matched.id)) {
+                matchedRoles.push(matched);
+            }
+        }
+        if (matchedRoles.length === 0) {
+            const defaultRole = await this.roleRepo.findOne({
+                where: { name: targetRoleEnum },
+            });
+            if (defaultRole) matchedRoles.push(defaultRole);
+        }
+
+        const systemRoleMatch = matchedRoles.find(r => Object.values(UserRole).includes(r.name as UserRole));
+        if (systemRoleMatch) {
+            targetRoleEnum = systemRoleMatch.name as UserRole;
+        }
+
         const newUser = this.userRepo.create({
             employeeCode: code,
             fullName: dto.fullName.trim(),
             email: normalizedEmail,
             passwordHash: temporaryPassword,
-            role: dto.role || UserRole.EMPLOYEE,
+            role: targetRoleEnum,
+            roles: matchedRoles,
             reportingManagerId: assignedApproverId,
-            department: dto.department?.trim() || (dto.role === UserRole.HR_ADMIN ? 'Human Resources' : 'Engineering'),
-            designation: dto.designation?.trim() || (dto.role === UserRole.EMPLOYEE ? 'Software Engineer' : dto.role),
+            department: dto.department?.trim() || (targetRoleEnum === UserRole.HR_ADMIN ? 'Human Resources' : 'Engineering'),
+            designation: dto.designation?.trim() || (targetRoleEnum === UserRole.EMPLOYEE ? 'Software Engineer' : (matchedRoles[0]?.name || dto.role)),
             location: dto.location?.trim() || 'Noida',
             joiningDate: dto.joiningDate || new Date().toISOString().split('T')[0],
             dateOfBirth: dto.dateOfBirth || null,
@@ -656,6 +736,7 @@ export class AdminService implements OnModuleInit {
                 fullName: savedUser.fullName,
                 email: savedUser.email,
                 role: savedUser.role,
+                roles: matchedRoles.map(r => r.name),
                 department: savedUser.department,
                 designation: savedUser.designation,
                 location: savedUser.location,

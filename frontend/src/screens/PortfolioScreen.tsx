@@ -1,5 +1,5 @@
 // frontend/src/screens/PortfolioScreen.tsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     StyleSheet,
     Text,
@@ -9,6 +9,7 @@ import {
     ActivityIndicator,
     RefreshControl,
     Modal,
+    TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -36,95 +37,28 @@ interface ProjectCardItem {
     actualProgress: number;
     plannedProgress: number;
     nextMilestoneText: string;
+    priority?: string;
+    type?: string;
+    clientName?: string | null;
+    startDate?: string;
+    targetEndDate?: string;
+    budgetHours?: number;
+    totalTasks?: number;
+    completedTasks?: number;
+    inProgressTasks?: number;
+    totalLoggedHours?: number;
 }
 
 export default function PortfolioScreen({ navigation }: { navigation?: any }) {
     const [counts, setCounts] = useState({ green: 6, amber: 2, red: 1, total: 9 });
-    const [milestones, setMilestones] = useState<MilestoneItem[]>([
-        {
-            id: 'm-1',
-            projectId: 'p-cp',
-            projectName: 'Client Portal',
-            fullLabel: 'M2 · Build sprint 1 · Client Portal',
-            dateLabel: '23 Oct',
-            isMissed: false,
-            status: 'At risk',
-        },
-        {
-            id: 'm-2',
-            projectId: 'p-erp',
-            projectName: 'ERP Integration',
-            fullLabel: 'Data migration · ERP Integration',
-            dateLabel: 'Missed',
-            isMissed: true,
-            status: 'Missed',
-        },
-        {
-            id: 'm-3',
-            projectId: 'p-hr',
-            projectName: 'HR Self-service',
-            fullLabel: 'Pilot launch · HR Self-service',
-            dateLabel: '04 Nov',
-            isMissed: false,
-            status: 'Not started',
-        },
-    ]);
-
-    const [projects, setProjects] = useState<ProjectCardItem[]>([
-        {
-            id: 'p-erp',
-            name: 'ERP Integration',
-            code: 'PRJ-012',
-            department: 'Delivery',
-            pmName: 'Neha Sharma',
-            status: 'Active',
-            health: 'Red',
-            actualProgress: 38,
-            plannedProgress: 61,
-            nextMilestoneText: 'next: UAT · 30 Oct',
-        },
-        {
-            id: 'p-cp',
-            name: 'Client Portal Revamp',
-            code: 'PRJ-014',
-            department: 'Engineering',
-            pmName: 'Neha Sharma',
-            status: 'Active',
-            health: 'Amber',
-            actualProgress: 46,
-            plannedProgress: 54,
-            nextMilestoneText: 'next: M2 · 23 Oct',
-        },
-        {
-            id: 'p-mob',
-            name: 'Mobile App Phase 1',
-            code: 'PRJ-015',
-            department: 'Engineering',
-            pmName: 'Aarav Mehta',
-            status: 'Active',
-            health: 'Amber',
-            actualProgress: 22,
-            plannedProgress: 30,
-            nextMilestoneText: 'next: Design sign-off · 16 Oct',
-        },
-        {
-            id: 'p-hr',
-            name: 'HR Self-service',
-            code: 'PRJ-016',
-            department: 'Operations',
-            pmName: 'Priya Nair',
-            status: 'Active',
-            health: 'Green',
-            actualProgress: 72,
-            plannedProgress: 70,
-            nextMilestoneText: 'next: Pilot · 04 Nov',
-        },
-    ]);
+    const [milestones, setMilestones] = useState<MilestoneItem[]>([]);
+    const [projects, setProjects] = useState<ProjectCardItem[]>([]);
 
     // Active filters
     const [selectedHealthFilter, setSelectedHealthFilter] = useState<string | null>(null);
     const [departmentFilter, setDepartmentFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<string>('active');
+    const [searchQuery, setSearchQuery] = useState('');
 
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
@@ -149,7 +83,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 if (Array.isArray(res.data.projects)) setProjects(res.data.projects);
             }
         } catch {
-            // Keep default sample figures matching SCR-PJ-08
+            // Keep existing state
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -168,9 +102,23 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
         }
     };
 
-    const filteredProjects = selectedHealthFilter
-        ? projects.filter((p) => p.health.toLowerCase() === selectedHealthFilter.toLowerCase())
-        : projects;
+    const filteredProjects = useMemo(() => {
+        let list = projects;
+        if (selectedHealthFilter) {
+            list = list.filter((p) => p.health.toLowerCase() === selectedHealthFilter.toLowerCase());
+        }
+        if (searchQuery.trim().length > 0) {
+            const q = searchQuery.trim().toLowerCase();
+            list = list.filter((p) =>
+                p.name.toLowerCase().includes(q) ||
+                p.code.toLowerCase().includes(q) ||
+                p.pmName.toLowerCase().includes(q) ||
+                p.department.toLowerCase().includes(q) ||
+                (p.clientName && p.clientName.toLowerCase().includes(q))
+            );
+        }
+        return list;
+    }, [projects, selectedHealthFilter, searchQuery]);
 
     return (
         <SafeAreaView style={styles.safeArea}>
@@ -203,7 +151,10 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                 </Svg>
                             </TouchableOpacity>
                         )}
-                        <Text style={styles.headerTitle}>Portfolio</Text>
+                        <View>
+                            <Text style={styles.headerTitle}>Portfolio & Projects</Text>
+                            <Text style={styles.headerSubtitle}>Ongoing Initiatives, Progress & Health</Text>
+                        </View>
                     </View>
 
                     <TouchableOpacity
@@ -218,7 +169,28 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                     </TouchableOpacity>
                 </View>
 
-                {/* 2. FILTER PILLS ROW: [All departments ▼] [Active ▼] [PM ▼] */}
+                {/* 2. REAL-TIME SEARCH BAR */}
+                <View style={styles.searchBarContainer}>
+                    <Text style={styles.searchIcon}>🔍</Text>
+                    <TextInput
+                        style={styles.searchInput}
+                        placeholder="Search ongoing projects by name, code, PM..."
+                        placeholderTextColor="#94a3b8"
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                        clearButtonMode="while-editing"
+                    />
+                    {searchQuery.length > 0 && (
+                        <TouchableOpacity
+                            onPress={() => setSearchQuery('')}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                            <Text style={styles.clearSearchBtn}>✕</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+
+                {/* 3. FILTER PILLS ROW: [All departments ▼] [Active / All status] [PM / Health Reset] */}
                 <View style={styles.filterPillsRow}>
                     <TouchableOpacity
                         style={[styles.filterPillDark]}
@@ -232,31 +204,28 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={styles.filterPillLight}
+                        style={[styles.filterPillLight, statusFilter === 'active' && styles.filterPillSelected]}
                         onPress={() => setStatusFilter(statusFilter === 'active' ? 'all' : 'active')}
                         activeOpacity={0.8}
                     >
-                        <Text style={styles.filterPillLightText}>
-                            {statusFilter === 'active' ? 'Active' : 'All status'}
+                        <Text style={[styles.filterPillLightText, statusFilter === 'active' && styles.filterPillSelectedText]}>
+                            {statusFilter === 'active' ? '● Ongoing (Active)' : 'All Statuses'}
                         </Text>
-                        <Text style={styles.arrowIcon}>▼</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                        style={styles.filterPillLight}
-                        onPress={() => setSelectedHealthFilter(null)}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.filterPillLightText}>
-                            {selectedHealthFilter ? `${selectedHealthFilter}` : 'PM'}
-                        </Text>
-                        <Text style={styles.arrowIcon}>▼</Text>
-                    </TouchableOpacity>
+                    {selectedHealthFilter && (
+                        <TouchableOpacity
+                            style={[styles.filterPillLight, styles.filterPillReset]}
+                            onPress={() => setSelectedHealthFilter(null)}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={styles.filterPillResetText}>✕ Clear {selectedHealthFilter}</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
 
-                {/* 3. 3 HEALTH SUMMARY CARDS (Top color stripes: Green, Amber, Red) */}
+                {/* 4. HEALTH KPI SUMMARY CARDS */}
                 <View style={styles.healthCardsRow}>
-                    {/* Green Card */}
                     <TouchableOpacity
                         style={[
                             styles.healthCard,
@@ -266,11 +235,14 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                         onPress={() => handleHealthCardPress('Green')}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.healthLabel}>Green</Text>
+                        <View style={styles.healthLabelRow}>
+                            <View style={[styles.healthDotSmall, { backgroundColor: '#16a34a' }]} />
+                            <Text style={styles.healthLabel}>Green</Text>
+                        </View>
                         <Text style={styles.healthNumber}>{counts.green}</Text>
+                        <Text style={styles.healthSubLabel}>On Track</Text>
                     </TouchableOpacity>
 
-                    {/* Amber Card */}
                     <TouchableOpacity
                         style={[
                             styles.healthCard,
@@ -280,11 +252,14 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                         onPress={() => handleHealthCardPress('Amber')}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.healthLabel}>Amber</Text>
+                        <View style={styles.healthLabelRow}>
+                            <View style={[styles.healthDotSmall, { backgroundColor: '#d97706' }]} />
+                            <Text style={styles.healthLabel}>Amber</Text>
+                        </View>
                         <Text style={styles.healthNumber}>{counts.amber}</Text>
+                        <Text style={styles.healthSubLabel}>At Risk</Text>
                     </TouchableOpacity>
 
-                    {/* Red Card */}
                     <TouchableOpacity
                         style={[
                             styles.healthCard,
@@ -294,108 +269,213 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                         onPress={() => handleHealthCardPress('Red')}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.healthLabel}>Red</Text>
+                        <View style={styles.healthLabelRow}>
+                            <View style={[styles.healthDotSmall, { backgroundColor: '#dc2626' }]} />
+                            <Text style={styles.healthLabel}>Red</Text>
+                        </View>
                         <Text style={styles.healthNumber}>{counts.red}</Text>
+                        <Text style={styles.healthSubLabel}>Critical</Text>
                     </TouchableOpacity>
                 </View>
 
-                {/* 4. CARD: Milestones in the next 30 days */}
+                {/* 5. ONGOING PROJECTS LIST (HERO SECTION) */}
                 <View style={styles.sectionCard}>
                     <View style={styles.sectionHeaderRow}>
-                        <Text style={styles.sectionHeading}>Milestones in the next 30 days</Text>
-                        <TouchableOpacity activeOpacity={0.7}>
-                            <Text style={styles.sectionLink}>All</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.milestonesList}>
-                        {milestones.map((ms, idx) => (
-                            <View key={ms.id || idx} style={styles.milestoneRow}>
-                                <Text style={styles.milestoneLabel} numberOfLines={1}>
-                                    {ms.fullLabel}
-                                </Text>
-                                <Text
-                                    style={[
-                                        styles.milestoneDate,
-                                        ms.isMissed && styles.milestoneDateMissed,
-                                    ]}
-                                >
-                                    {ms.dateLabel}
-                                </Text>
-                            </View>
-                        ))}
-                    </View>
-                </View>
-
-                {/* 5. CARD: Projects (with dual actual/planned progress bars) */}
-                <View style={styles.sectionCard}>
-                    <View style={styles.sectionHeaderRow}>
-                        <Text style={styles.sectionHeading}>Projects</Text>
-                        <Text style={styles.actualPlannedSubtitle}>actual / planned</Text>
+                        <View>
+                            <Text style={styles.sectionHeading}>
+                                Ongoing Projects ({filteredProjects.length})
+                            </Text>
+                            <Text style={styles.sectionSubHeading}>
+                                Tap any project to open detailed status & progress report
+                            </Text>
+                        </View>
+                        <View style={styles.liveBadge}>
+                            <View style={styles.liveDot} />
+                            <Text style={styles.liveBadgeText}>LIVE</Text>
+                        </View>
                     </View>
 
                     <View style={styles.projectsList}>
-                        {filteredProjects.map((proj, pIdx) => {
-                            const isRed = proj.health.toLowerCase() === 'red';
-                            const isAmber = proj.health.toLowerCase() === 'amber';
-                            const barColor = isRed ? '#dc2626' : isAmber ? '#d97706' : '#16a34a';
+                        {filteredProjects.length === 0 ? (
+                            <View style={styles.emptyCard}>
+                                <Text style={styles.emptyEmoji}>📋</Text>
+                                <Text style={styles.emptyTitle}>No Ongoing Projects Found</Text>
+                                <Text style={styles.emptySub}>
+                                    No projects matched the selected filters. Pull down to refresh or clear filters.
+                                </Text>
+                            </View>
+                        ) : (
+                            filteredProjects.map((proj, pIdx) => {
+                                const isRed = (proj.health || '').toLowerCase() === 'red';
+                                const isAmber = (proj.health || '').toLowerCase() === 'amber';
+                                const barColor = isRed ? '#dc2626' : isAmber ? '#d97706' : '#16a34a';
+                                const healthBadgeBg = isRed ? '#fee2e2' : isAmber ? '#fef3c7' : '#dcfce7';
+                                const healthBadgeText = isRed ? '#991b1b' : isAmber ? '#92400e' : '#166534';
 
-                            return (
-                                <TouchableOpacity
-                                    key={proj.id || pIdx}
-                                    style={[styles.projectRow, pIdx > 0 && styles.projectRowBorder]}
-                                    onPress={() => {
-                                        if (navigation) {
-                                            navigation.navigate('ProjectDetail', {
-                                                projectId: proj.id,
-                                                projectName: proj.name,
-                                                projectCode: proj.code,
-                                                pmName: proj.pmName,
-                                            });
-                                        }
-                                    }}
-                                    activeOpacity={0.7}
-                                >
-                                    <View style={styles.projectHeaderRow}>
-                                        {/* Status Dot */}
-                                        <View style={[styles.healthDot, { backgroundColor: barColor }]} />
+                                return (
+                                    <TouchableOpacity
+                                        key={proj.id || pIdx}
+                                        style={styles.projectCardItem}
+                                        onPress={() => {
+                                            if (navigation) {
+                                                navigation.navigate('ProjectDetail', {
+                                                    projectId: proj.id,
+                                                    projectName: proj.name,
+                                                    projectCode: proj.code,
+                                                    pmName: proj.pmName,
+                                                });
+                                            }
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        {/* Row 1: Code + Type + Health badge + Status badge */}
+                                        <View style={styles.cardTopRow}>
+                                            <View style={styles.codeAndTypeBox}>
+                                                <View style={styles.codePill}>
+                                                    <Text style={styles.codePillText}>{proj.code}</Text>
+                                                </View>
+                                                {proj.clientName ? (
+                                                    <View style={styles.typePill}>
+                                                        <Text style={styles.typePillText} numberOfLines={1}>
+                                                            {proj.clientName}
+                                                        </Text>
+                                                    </View>
+                                                ) : (
+                                                    <View style={styles.typePill}>
+                                                        <Text style={styles.typePillText}>{proj.type || 'Internal'}</Text>
+                                                    </View>
+                                                )}
+                                            </View>
 
-                                        <View style={styles.projectTextCol}>
-                                            <Text style={styles.projectNameText}>{proj.name}</Text>
-                                            <Text style={styles.projectSubText}>
-                                                {proj.pmName} · {proj.nextMilestoneText}
+                                            <View style={styles.statusAndHealthBox}>
+                                                <View style={[styles.healthBadge, { backgroundColor: healthBadgeBg }]}>
+                                                    <View style={[styles.healthDotMicro, { backgroundColor: barColor }]} />
+                                                    <Text style={[styles.healthBadgeText, { color: healthBadgeText }]}>
+                                                        {proj.health.toUpperCase()}
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.statusPill}>
+                                                    <Text style={styles.statusPillText}>{proj.status}</Text>
+                                                </View>
+                                            </View>
+                                        </View>
+
+                                        {/* Row 2: Project Title */}
+                                        <Text style={styles.projectCardTitle}>{proj.name}</Text>
+
+                                        {/* Row 3: Department & PM metadata */}
+                                        <View style={styles.metaRow}>
+                                            <Text style={styles.metaText}>
+                                                🏢 {proj.department}   ·   👤 PM: {proj.pmName}
                                             </Text>
+                                            {proj.targetEndDate && (
+                                                <Text style={styles.metaDueDate}>Due: {proj.targetEndDate}</Text>
+                                            )}
                                         </View>
-                                    </View>
 
-                                    {/* Progress Bar & actual/planned figures */}
-                                    <View style={styles.progressRow}>
-                                        <View style={styles.progressTrack}>
-                                            {/* Planned progress underlay */}
-                                            <View
-                                                style={[
-                                                    styles.progressPlannedFill,
-                                                    { width: `${Math.min(100, Math.max(5, proj.plannedProgress))}%` },
-                                                ]}
-                                            />
-                                            {/* Actual progress bar */}
-                                            <View
-                                                style={[
-                                                    styles.progressActualFill,
-                                                    {
-                                                        width: `${Math.min(100, Math.max(5, proj.actualProgress))}%`,
-                                                        backgroundColor: barColor,
-                                                    },
-                                                ]}
-                                            />
+                                        {/* Row 4: Progress Report Box */}
+                                        <View style={styles.progressReportBox}>
+                                            <View style={styles.progressHeaderRow}>
+                                                <Text style={styles.progressReportLabel}>PROGRESS REPORT</Text>
+                                                <Text style={styles.progressStatText}>
+                                                    <Text style={{ fontWeight: '800', color: barColor }}>
+                                                        {proj.actualProgress}%
+                                                    </Text>
+                                                    <Text style={{ color: '#64748b' }}> actual  /  {proj.plannedProgress}% plan</Text>
+                                                </Text>
+                                            </View>
+
+                                            {/* Progress Bar Track */}
+                                            <View style={styles.progressBarTrack}>
+                                                <View
+                                                    style={[
+                                                        styles.progressPlannedBar,
+                                                        { width: `${Math.min(100, Math.max(5, proj.plannedProgress))}%` },
+                                                    ]}
+                                                />
+                                                <View
+                                                    style={[
+                                                        styles.progressActualBar,
+                                                        {
+                                                            width: `${Math.min(100, Math.max(5, proj.actualProgress))}%`,
+                                                            backgroundColor: barColor,
+                                                        },
+                                                    ]}
+                                                />
+                                            </View>
+
+                                            {/* Pills below progress bar */}
+                                            <View style={styles.statsPillRow}>
+                                                {proj.totalTasks !== undefined && proj.totalTasks > 0 && (
+                                                    <View style={styles.statChip}>
+                                                        <Text style={styles.statChipText}>
+                                                            ✓ {proj.completedTasks || 0}/{proj.totalTasks} tasks
+                                                        </Text>
+                                                    </View>
+                                                )}
+                                                {proj.totalLoggedHours !== undefined && proj.totalLoggedHours > 0 && (
+                                                    <View style={styles.statChip}>
+                                                        <Text style={styles.statChipText}>
+                                                            ⏱ {proj.totalLoggedHours}h logged
+                                                        </Text>
+                                                    </View>
+                                                )}
+                                                <View style={[styles.statChip, { backgroundColor: '#f1f5f9' }]}>
+                                                    <Text style={styles.statChipText} numberOfLines={1}>
+                                                        🎯 {proj.nextMilestoneText}
+                                                    </Text>
+                                                </View>
+                                            </View>
                                         </View>
-                                        <Text style={styles.progressValText}>
-                                            {proj.actualProgress}% / {proj.plannedProgress}%
+
+                                        {/* Row 5: Action Link Footer */}
+                                        <View style={styles.cardActionFooter}>
+                                            <Text style={styles.cardActionFooterText}>
+                                                View details, status & progress report
+                                            </Text>
+                                            <Text style={styles.cardActionChevron}>›</Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            })
+                        )}
+                    </View>
+                </View>
+
+                {/* 6. UPCOMING MILESTONES (NEXT 30 DAYS) */}
+                <View style={styles.sectionCard}>
+                    <View style={styles.sectionHeaderRow}>
+                        <View>
+                            <Text style={styles.sectionHeading}>Upcoming Milestones (30 Days)</Text>
+                            <Text style={styles.sectionSubHeading}>Target milestone deadlines across all projects</Text>
+                        </View>
+                    </View>
+
+                    <View style={styles.milestonesList}>
+                        {milestones.length === 0 ? (
+                            <Text style={styles.emptyMilestoneText}>No pending milestones in the next 30 days.</Text>
+                        ) : (
+                            milestones.map((ms, idx) => (
+                                <View key={ms.id || idx} style={[styles.milestoneRow, idx > 0 && styles.milestoneRowBorder]}>
+                                    <View style={styles.milestoneTextCol}>
+                                        <Text style={styles.milestoneLabel} numberOfLines={1}>
+                                            {ms.fullLabel}
+                                        </Text>
+                                        <Text style={styles.milestoneProjectSub}>{ms.projectName}</Text>
+                                    </View>
+                                    <View style={[styles.milestoneBadge, ms.isMissed && styles.milestoneBadgeMissed]}>
+                                        <Text
+                                            style={[
+                                                styles.milestoneDate,
+                                                ms.isMissed && styles.milestoneDateMissed,
+                                            ]}
+                                        >
+                                            {ms.dateLabel}
                                         </Text>
                                     </View>
-                                </TouchableOpacity>
-                            );
-                        })}
+                                </View>
+                            ))
+                        )}
                     </View>
                 </View>
 
@@ -471,7 +551,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 14,
+        marginBottom: 10,
     },
     headerLeft: {
         flexDirection: 'row',
@@ -487,10 +567,16 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     headerTitle: {
-        fontSize: 22,
+        fontSize: 20,
         fontWeight: '800',
         color: '#09090b',
         letterSpacing: -0.5,
+    },
+    headerSubtitle: {
+        fontSize: 11,
+        color: '#64748b',
+        fontWeight: '500',
+        marginTop: 1,
     },
     newProjectBtn: {
         flexDirection: 'row',
@@ -505,6 +591,35 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '700',
         color: '#ffffff',
+    },
+
+    // Search Bar
+    searchBarContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ffffff',
+        borderWidth: 1.5,
+        borderColor: '#e2e8f0',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        marginBottom: 12,
+    },
+    searchIcon: {
+        fontSize: 14,
+        marginRight: 8,
+    },
+    searchInput: {
+        flex: 1,
+        fontSize: 13,
+        color: '#09090b',
+        padding: 0,
+    },
+    clearSearchBtn: {
+        fontSize: 14,
+        color: '#94a3b8',
+        paddingHorizontal: 4,
+        fontWeight: '700',
     },
 
     // 2. Filter Pills
@@ -547,9 +662,22 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: '#475569',
     },
-    arrowIcon: {
-        fontSize: 9,
-        color: '#64748b',
+    filterPillSelected: {
+        borderColor: '#2563eb',
+        backgroundColor: '#eff6ff',
+    },
+    filterPillSelectedText: {
+        color: '#1d4ed8',
+        fontWeight: '700',
+    },
+    filterPillReset: {
+        borderColor: '#fca5a5',
+        backgroundColor: '#fef2f2',
+    },
+    filterPillResetText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#dc2626',
     },
 
     // 3. Health Summary Cards
@@ -562,8 +690,8 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#ffffff',
         borderRadius: 14,
-        paddingVertical: 12,
-        paddingHorizontal: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 10,
         borderWidth: 1,
         borderColor: '#e2e8f0',
         borderTopWidth: 4,
@@ -580,23 +708,40 @@ const styles = StyleSheet.create({
     healthCardActive: {
         backgroundColor: '#f8fafc',
         borderColor: '#09090b',
+        borderWidth: 1.5,
+    },
+    healthLabelRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        marginBottom: 2,
+    },
+    healthDotSmall: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
     },
     healthLabel: {
         fontSize: 11,
         fontWeight: '600',
         color: '#64748b',
-        marginBottom: 4,
     },
     healthNumber: {
         fontSize: 20,
         fontWeight: '800',
         color: '#09090b',
     },
+    healthSubLabel: {
+        fontSize: 10,
+        color: '#94a3b8',
+        fontWeight: '500',
+        marginTop: 1,
+    },
 
-    // 4. Section Card (Milestones & Projects)
+    // 4. Section Card (Ongoing Projects & Milestones)
     sectionCard: {
         backgroundColor: '#ffffff',
-        borderRadius: 14,
+        borderRadius: 16,
         borderWidth: 1,
         borderColor: '#e2e8f0',
         padding: 14,
@@ -606,119 +751,309 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 12,
+        marginBottom: 14,
     },
     sectionHeading: {
-        fontSize: 14,
-        fontWeight: '700',
+        fontSize: 15,
+        fontWeight: '800',
         color: '#09090b',
     },
-    sectionLink: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#2563eb',
-    },
-    actualPlannedSubtitle: {
+    sectionSubHeading: {
         fontSize: 11,
+        color: '#64748b',
+        fontWeight: '500',
+        marginTop: 2,
+    },
+    liveBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#ecfdf5',
+        borderWidth: 1,
+        borderColor: '#a7f3d0',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 10,
+    },
+    liveDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: '#10b981',
+    },
+    liveBadgeText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#047857',
+        letterSpacing: 0.5,
+    },
+
+    // Projects list & cards
+    projectsList: {
+        gap: 12,
+    },
+    emptyCard: {
+        alignItems: 'center',
+        paddingVertical: 30,
+        paddingHorizontal: 16,
+    },
+    emptyEmoji: {
+        fontSize: 32,
+        marginBottom: 8,
+    },
+    emptyTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#0f172a',
+        marginBottom: 4,
+    },
+    emptySub: {
+        fontSize: 12,
+        color: '#64748b',
+        textAlign: 'center',
+    },
+
+    projectCardItem: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 14,
+        padding: 14,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.04,
+        shadowRadius: 3,
+        elevation: 1,
+    },
+    cardTopRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    codeAndTypeBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        flex: 1,
+        marginRight: 6,
+    },
+    codePill: {
+        backgroundColor: '#f1f5f9',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    codePillText: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#1e293b',
+        letterSpacing: 0.5,
+    },
+    typePill: {
+        backgroundColor: '#fafafa',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 6,
+        maxWidth: 140,
+    },
+    typePillText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#52525b',
+    },
+    statusAndHealthBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    healthBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    healthDotMicro: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+    },
+    healthBadgeText: {
+        fontSize: 10,
+        fontWeight: '800',
+        letterSpacing: 0.5,
+    },
+    statusPill: {
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    statusPillText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    projectCardTitle: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: '#0f172a',
+        marginBottom: 4,
+    },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    metaText: {
+        fontSize: 12,
         fontWeight: '500',
         color: '#64748b',
+    },
+    metaDueDate: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#475569',
+    },
+
+    // Progress Report inside card
+    progressReportBox: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 10,
+        padding: 10,
+        marginBottom: 10,
+    },
+    progressHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 6,
+    },
+    progressReportLabel: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#475569',
+        letterSpacing: 0.5,
+    },
+    progressStatText: {
+        fontSize: 11,
+    },
+    progressBarTrack: {
+        height: 7,
+        borderRadius: 4,
+        backgroundColor: '#e2e8f0',
+        overflow: 'hidden',
+        position: 'relative',
+        marginBottom: 8,
+    },
+    progressPlannedBar: {
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        bottom: 0,
+        backgroundColor: '#cbd5e1',
+        borderRadius: 4,
+    },
+    progressActualBar: {
+        height: '100%',
+        borderRadius: 4,
+    },
+    statsPillRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+    },
+    statChip: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    statChipText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#334155',
+    },
+
+    cardActionFooter: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingTop: 8,
+        borderTopWidth: 1,
+        borderTopColor: '#f1f5f9',
+    },
+    cardActionFooterText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#2563eb',
+    },
+    cardActionChevron: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#2563eb',
     },
 
     // Milestones list
     milestonesList: {
         gap: 10,
     },
+    emptyMilestoneText: {
+        fontSize: 12,
+        color: '#94a3b8',
+        paddingVertical: 8,
+        textAlign: 'center',
+    },
     milestoneRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
     },
-    milestoneLabel: {
-        flex: 1,
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#1e293b',
-        marginRight: 8,
-    },
-    milestoneDate: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    milestoneDateMissed: {
-        color: '#dc2626',
-        fontWeight: '700',
-    },
-
-    // Projects list
-    projectsList: {
-        gap: 12,
-    },
-    projectRow: {
-        paddingVertical: 4,
-    },
-    projectRowBorder: {
+    milestoneRowBorder: {
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: '#f1f5f9',
-        paddingTop: 12,
+        paddingTop: 10,
     },
-    projectHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    healthDot: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        marginRight: 10,
-    },
-    projectTextCol: {
+    milestoneTextCol: {
         flex: 1,
+        marginRight: 8,
     },
-    projectNameText: {
-        fontSize: 13.5,
+    milestoneLabel: {
+        fontSize: 12,
         fontWeight: '700',
-        color: '#0f172a',
+        color: '#1e293b',
     },
-    projectSubText: {
+    milestoneProjectSub: {
         fontSize: 11,
-        fontWeight: '500',
         color: '#64748b',
         marginTop: 1,
     },
-    progressRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingLeft: 20,
-    },
-    progressTrack: {
-        flex: 1,
-        height: 6,
-        borderRadius: 3,
+    milestoneBadge: {
         backgroundColor: '#f1f5f9',
-        overflow: 'hidden',
-        marginRight: 10,
-        position: 'relative',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
     },
-    progressPlannedFill: {
-        position: 'absolute',
-        left: 0,
-        top: 0,
-        bottom: 0,
-        backgroundColor: '#e2e8f0',
-        borderRadius: 3,
+    milestoneBadgeMissed: {
+        backgroundColor: '#fef2f2',
     },
-    progressActualFill: {
-        height: '100%',
-        borderRadius: 3,
-    },
-    progressValText: {
+    milestoneDate: {
         fontSize: 11,
         fontWeight: '700',
-        color: '#0f172a',
-        width: 65,
-        textAlign: 'right',
+        color: '#475569',
+    },
+    milestoneDateMissed: {
+        color: '#dc2626',
+        fontWeight: '800',
     },
 
     // Modal
