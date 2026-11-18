@@ -10,9 +10,8 @@ import { Permission } from './entities/permission.entity';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { RbacSeedService } from './rbac-seed.service';
 
-
-// backend/src/modules/auth-rbac/auth.module.ts
 @Module({
     imports: [
         TypeOrmModule.forFeature([User, Role, Permission]),
@@ -27,7 +26,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
         }),
     ],
     controllers: [AuthController],
-    providers: [AuthService, JwtStrategy],
-    exports: [AuthService, TypeOrmModule], // <-- Add TypeOrmModule here!
+    providers: [AuthService, JwtStrategy, RbacSeedService],
+    exports: [AuthService, RbacSeedService, TypeOrmModule],
 })
 export class AuthModule { }

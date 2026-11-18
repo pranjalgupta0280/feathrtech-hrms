@@ -192,6 +192,8 @@ export class AuthService implements OnModuleInit {
 
         let user = await this.userRepo
             .createQueryBuilder('u')
+            .leftJoinAndSelect('u.roles', 'roles')
+            .leftJoinAndSelect('roles.permissions', 'permissions')
             .addSelect('u.passwordHash')
             .where('LOWER(TRIM(u.email)) = :email', { email: inputEmail })
             .getOne();
@@ -200,6 +202,8 @@ export class AuthService implements OnModuleInit {
         if (!user) {
             user = await this.userRepo
                 .createQueryBuilder('u')
+                .leftJoinAndSelect('u.roles', 'roles')
+                .leftJoinAndSelect('roles.permissions', 'permissions')
                 .addSelect('u.passwordHash')
                 .where('LOWER(u.email) LIKE :pattern', { pattern: `%${inputEmail.split('@')[0]}%` })
                 .getOne();
@@ -228,11 +232,17 @@ export class AuthService implements OnModuleInit {
     }
 
     async findById(id: string): Promise<User | null> {
-        return this.userRepo.findOne({ where: { id } });
+        return this.userRepo.findOne({
+            where: { id },
+            relations: { roles: { permissions: true } },
+        });
     }
 
     async findByEmail(email: string): Promise<User | null> {
-        return this.userRepo.findOne({ where: { email } });
+        return this.userRepo.findOne({
+            where: { email },
+            relations: { roles: { permissions: true } },
+        });
     }
 
     async getPersonas() {
