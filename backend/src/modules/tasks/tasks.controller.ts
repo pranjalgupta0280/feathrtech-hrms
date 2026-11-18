@@ -23,6 +23,8 @@ import {
 import { TasksService } from './tasks.service';
 
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 
@@ -37,7 +39,7 @@ import { CreateSubtaskDto } from './dto/create-subtask.dto';
 
 @ApiTags('05. Task & Project Engine')
 @Controller('api/v1/tasks')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth('jwt-auth')
 export class TasksController {
     constructor(
@@ -160,6 +162,7 @@ export class TasksController {
     // --------------------------------------------------
 
     @Post()
+    @RequirePermission('task.create')
     @ApiOperation({
         summary:
             'Create a new task with multiple assignees, watchers & availability validation',
@@ -192,14 +195,7 @@ export class TasksController {
     // --------------------------------------------------
 
     @Patch(':id')
-    @UseGuards(RolesGuard)
-    @Roles(
-        UserRole.PROJECT_MANAGER,
-        UserRole.REPORTING_MANAGER,
-        UserRole.MANAGEMENT,
-        UserRole.HR_ADMIN,
-        UserRole.SUPER_ADMIN,
-    )
+    @RequirePermission('task.edit_all', 'task.edit_assigned')
     @ApiOperation({
         summary: 'Update full task details (PM & Management only)',
     })
@@ -279,6 +275,7 @@ export class TasksController {
     // --------------------------------------------------
 
     @Delete(':id')
+    @RequirePermission('task.delete')
     @ApiOperation({
         summary: 'Delete a task (Creator/Reporter or Super Admin only)',
     })
