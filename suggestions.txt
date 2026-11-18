@@ -1,0 +1,406 @@
+1. Use the existing auth-rbac module
+What happens if we ignore this?
+
+Suppose Antigravity creates a new roles module while your existing auth-rbac module already contains some role or authentication logic.
+
+You could end up with:
+- One API creating roles through auth-rbac.
+- Another API fetching roles through roles.
+- Different entities or repositories managing the same database tables.
+- The frontend displaying roles from one implementation while user creation uses another.
+Practical example: The Super Admin creates a Project Manager role, but the Create Employee screen doesn't display it because that screen is fetching roles from a different module.
+
+What we want: One central source for role and permission management.
+2. Protect Super Admin separately from ordinary system roles
+What happens if we ignore this?
+
+Imagine the six default roles are:
+- Super Admin
+- HR Admin
+- Management
+- Project Manager
+- Reporting Manager
+- Employee
+Antigravity marks all six as is_system: true.
+
+Now imagine the code interprets is_system as meaning full administrative access.
+
+Your Project Manager could accidentally receive Super Admin-level privileges.
+
+Another problem: if the Super Admin's permissions are managed just like those of ordinary roles, someone might remove critical permissions from the only account capable of restoring them.
+
+Practical example: An HR Admin edits the permissions matrix of a role and accidentally removes the only administrator's ability to manage roles. Nobody can restore access through the application.
+
+What we want:
+- is_system: identifies predefined roles and controls whether they can be renamed or deleted.
+- Super Admin identity: separately identifies the trusted system administrator.
+Super Admin must always retain a protected recovery path.
+3. Migrate the existing user.role correctly
+This is one of the most important points for your existing application.
+
+Suppose your database currently has:
+Employee	Existing role
+Rahul	EMPLOYEE
+Amit	PROJECT_MANAGER
+Neha	HR_ADMIN
+
+Now we introduce a user_roles junction table.
+
+The migration should produce:
+Employee	New assigned role
+Rahul	Employee
+Amit	Project Manager
+Neha	HR Admin
+
+What happens if we don't migrate correctly?
+
+There are two possible problems.
+
+Problem A: Existing employees lose access.
+
+The new PermissionsGuard checks user.roles, but the migration never populated it.
+
+Rahul logs in successfully, but his attendance and leave screens return 403 Forbidden.
+
+Problem B: Old permissions remain active.
+
+Amit is demoted from Project Manager to Employee, but his old user.role value still says PROJECT_MANAGER.
+
+The new role says Employee, but the legacy authorization logic still grants him project-management access.
+
+What we want: Every existing employee gets mapped to the correct new role. After migration is verified, the new role-permission relationship becomes the single authorization source.
+4. Keep authentication separate from permission checking
+Think of these as two different questions:
+- Authentication: Who are you?
+- Authorization: What are you allowed to do?
+What happens if we ignore this?
+
+Suppose an API is:
+GET /users/me
+
+
+It might not need a permission like user.view_all, because employees should be able to view their own profile.
+
+But it still needs a valid login.
+
+If Antigravity interprets an endpoint without @RequirePermission() as public, someone who isn't logged in might access protected information.
+
+The opposite mistake is also possible: if every endpoint without a permission decorator is denied, employees might not be able to update their own profiles or retrieve their own notifications.
+
+What we want: Keep JWT authentication working as it does today. Add granular permission checks on top of it.
+5. Define ANY and ALL permission behavior
+Suppose the Project Manager has:
+project.view_all
+project.create
+task.create
+
+
+But doesn't have:
+role.view
+staff.create
+
+
+Now imagine this controller:
+@RequirePermission(
+  'role.view',
+  'staff.create',
+)
+@Get()
+getRoles() {}
+
+
+What does this mean?
+- ANY: Having either permission is enough.
+- ALL: Having both permissions is necessary.
+What happens if we don't define this?
+
+The Project Manager may unexpectedly see the role-management page, or may be blocked from it despite having the intended access.
+
+The same issue applies to combinations of permissions on other endpoints.
+
+What we want: Make ANY/ALL explicit. For example, an endpoint requiring project.view_all and project.edit under ALL should require both. An endpoint intended for either role.view or staff.create should use ANY.
+6. Check which particular record a user can access
+This is where ordinary RBAC implementations often have security gaps.
+
+Suppose we give an employee:
+task.edit_assigned
+
+
+This should mean the employee can edit tasks assigned to them.
+
+It should not mean they can edit every task in the company.
+
+What happens if we only check the permission?
+
+Rahul has task.edit_assigned.
+
+He sends:
+PATCH /tasks/AMIT_TASK_ID
+
+
+If the backend checks only whether Rahul has task.edit_assigned, it might allow him to modify Amit's task.
+
+The same problem exists with leave approvals.
+
+A Reporting Manager should only approve requests from their direct reports, not every employee in the organization.
+
+What we want:
+Employee attempts to edit a task
+Permission granted
+task.edit_assigned
+
+Backend checks task assignment
+Rahul's assigned task
+Allowed
+
+Amit's assigned task
+Denied
+
+
+This is why the permission guard and the existing service-level business checks must work together.
+7. Validate permission IDs and save changes safely
+Suppose the Super Admin creates a role and selects 10 permissions.
+
+The frontend sends 10 permission IDs to the backend.
+
+But one ID is invalid or doesn't exist.
+
+What happens if we don't validate them?
+
+The backend might silently save only nine permissions.
+
+The Super Admin believes the Project Manager has all 10 permissions, but when they log in, one action is missing.
+
+There is another issue: if the role is saved first but assigning permissions subsequently fails, the database could contain a partially configured role.
+
+What we want:
+- Validate every selected permission.
+- Reject the request if any selected permission is invalid.
+- Save role and permissions in one transaction.
+The role should either be completely saved or not saved at all.
+8. Make permission seeding safe
+Suppose we launch FeathrTech with six predefined roles.
+
+The Super Admin later customizes Project Manager:
+Permission	Original	Customized
+Create Project	Yes	Yes
+Edit Project	Yes	Yes
+Delete Project	No	Yes
+View All Tasks	No	No
+
+Now we deploy a backend update and Antigravity runs the permission seeder again.
+
+What happens if the seeder resets default roles every time?
+
+The Super Admin's customization disappears.
+
+The Project Manager loses project.delete without anyone intentionally changing it.
+
+What we want:
+- First installation: Create predefined roles and their initial permissions.
+- Subsequent deployments: Insert newly introduced permissions without resetting customized role configurations.
+- Super Admin: Automatically receives newly introduced system permissions.
+There should also be a deliberate process for updating predefined role templates without unintentionally erasing customer configurations.
+9. Avoid unsupported wildcard permissions
+Antigravity proposes permissions such as:
+user.*
+
+
+This looks convenient because it represents all user-management permissions.
+
+But consider what happens if the permission-checking code only understands exact matches.
+
+The HR Admin has:
+user.*
+
+
+The endpoint requires:
+user.create
+
+
+The guard compares the strings and finds no match.
+
+Result: HR Admin cannot create an employee, even though the role editor shows the permission.
+
+The opposite is worse. A poorly implemented wildcard might grant access to sensitive operations unintentionally.
+
+What we want: Store individual permissions such as:
+user.create
+user.edit_profile
+user.deactivate
+user.view_directory
+
+
+This also makes the permission matrix easier to understand and customize.
+10. Verify the six default roles against actual workflows
+This directly affects daily usage.
+
+Let's take the proposed Project Manager role.
+
+It contains:
+project.create
+project.edit
+project.assign_members
+task.create
+task.edit_all
+task.review
+attendance.view_team
+
+
+But it doesn't contain:
+task.view_all
+
+
+Now imagine a Project Manager opens the Tasks screen.
+
+They can create tasks and edit all tasks, but the backend doesn't permit them to view the entire task list.
+
+This produces a confusing experience.
+
+Another example:
+
+The HR Admin has leave.approve_hr, but does HR also need leave.view to access the list of pending requests?
+
+We need to map permissions to the actual application workflow, not simply distribute them based on job titles.
+
+What we want: Test every predefined role by logging in as that role and completing its real responsibilities.
+11. Preserve existing business functionality
+This prevents accidental breakage during integration.
+
+Suppose an employee currently:
+1. Logs in.
+2. Marks attendance.
+3. Applies for leave.
+4. Checks their tasks.
+5. Views their timesheet.
+Antigravity introduces granular permissions and replaces the old guards.
+
+If it forgets to give the Employee role attendance.checkin, the employee can still log in but cannot mark attendance.
+
+The same could happen with leave applications or task updates.
+
+What we want: Every existing operation must continue working for its intended users after introducing RBAC. We should map existing permissions before replacing the current authorization system.
+12. Modify the actual frontend application
+Antigravity proposed:
+frontend/src/screens/AdminHubScreen.tsx
+frontend/src/screens/CreateUserAccountScreen.tsx
+
+
+But your project has also had a separate mobile Expo application.
+
+What happens if it chooses the wrong path?
+
+Antigravity may successfully build a role-management interface in a directory that isn't used by the running application.
+
+The backend might work perfectly, but the Super Admin won't see the Roles & Permissions tab in the actual PMS app.
+
+What we want: Verify the actual Expo entry point, navigation structure and login flow. Implement the role-management screens in the application that is actually being used.
+13. Don't blindly replace the existing @Roles() guards
+Suppose the existing code has:
+@Roles(UserRole.PROJECT_MANAGER)
+@Patch(':id')
+updateProject() {}
+
+
+There might also be additional checks inside the service verifying that the Project Manager belongs to that project.
+
+If Antigravity simply replaces this with:
+@RequirePermission('project.edit')
+
+
+anyone who receives project.edit might be able to edit the project, even if they aren't assigned to it.
+
+What happens in the app?
+
+A Project Manager from Project A could modify Project B.
+
+We also risk breaking existing routes if the new permission catalog doesn't account for all the old role-based permissions.
+
+What we want: Replace authorization endpoint by endpoint, keeping necessary ownership, assignment, reporting hierarchy and project membership checks.
+14. Test actual application workflows
+A successful TypeScript build does not mean RBAC works correctly.
+
+For example, Antigravity might successfully:
+- Create the Permission entity.
+- Create the Role entity.
+- Build the guard.
+- Create the role management screen.
+Yet the application could still fail when the Super Admin creates a Project Manager and assigns that role to an existing employee.
+
+The user might not receive updated permissions until logging out and logging in again.
+
+Or the frontend might show the Approve Leave button while the backend returns 403.
+
+What we want: Test complete user journeys, not just individual functions.
+
+7 actual scenarios we should test in FeathrTech
+These are the practical acceptance tests I would give Antigravity. They are more useful than simply asking it to implement 14 technical safeguards.
+RBAC acceptance checklist
+0/7 passed
+
+
+
+[ ] 1. Create a custom role
+
+Super Admin creates a role called Project Coordinator, selects project.view_all, task.create and task.assign, and saves it.
+
+Expected: The role appears in the role list with exactly three selected permissions.
+
+
+
+[ ] 2. Assign role to an employee
+
+Super Admin assigns Project Coordinator to Rahul.
+
+Expected: Rahul receives the new permissions without losing his other assigned roles.
+
+
+
+[ ] 3. Remove a permission
+
+Super Admin removes task.assign from Project Coordinator.
+
+Expected: Rahul can no longer assign tasks. Other permissions remain unchanged.
+
+
+
+[ ] 4. Employee access
+
+Rahul logs in and opens his tasks and attendance screens.
+
+Expected: He can perform only his permitted actions. He cannot access another employee's restricted records.
+
+
+
+[ ] 5. Manager leave approval
+
+A Reporting Manager opens pending leave requests.
+
+Expected: They can approve or return requests only for employees who report to them.
+
+
+
+[ ] 6. Unauthorized API access
+
+An Employee manually calls the project deletion API.
+
+Expected: The backend returns HTTP 403, even if the employee bypasses the frontend.
+
+
+
+[ ] 7. Deployment and migration
+
+A backend update introduces a new permission after roles have been customized.
+
+Expected: The new permission is seeded, Super Admin receives it, and existing role customizations remain intact.
+
+
+
+My final recommendation
+I would not ask Antigravity to spend time implementing 14 isolated corrections individually. Instead, ask it to build the feature around these five practical outcomes:
+1. Role configuration: Super Admin can create roles and select exactly which operations users can perform.
+2. Correct role assignment: Existing and newly created employees receive the appropriate permissions.
+3. Consistent experience: Frontend screens and buttons accurately reflect the assigned permissions.
+4. Actual data protection: Users cannot modify or view records outside their permitted scope.
+5. No disruption: Existing login, attendance, leave, projects, tasks, approvals and timesheet workflows continue working.
+The key distinction is that RBAC should make your PMS more configurable without making ordinary operations harder or breaking existing functionality.
