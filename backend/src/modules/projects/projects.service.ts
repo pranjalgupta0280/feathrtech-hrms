@@ -51,11 +51,6 @@ export class ProjectsService implements OnModuleInit {
      * Seeds initial mock data corresponding to Section 8, Figure 13 (SCR-PJ-03 and SCR-PJ-08)
      */
     async seedPortfolioAndTimelineData() {
-        const count = await this.projectRepo.count();
-        // Check if Client Portal Revamp already exists
-        const existing = await this.projectRepo.findOne({ where: { name: 'Client Portal Revamp' } });
-        if (existing) return;
-
         // Fetch or assign PM Neha Sharma
         let neha = await this.userRepo.findOne({ where: { fullName: 'Neha Sharma' } });
         if (!neha) {
@@ -68,29 +63,60 @@ export class ProjectsService implements OnModuleInit {
         const aarav = users.find((u) => u.fullName.includes('Aarav')) || users[0];
         const priya = users.find((u) => u.fullName.includes('Priya')) || users[1] || users[0];
 
+        const saveOrUpdateTask = async (taskData: any) => {
+            const existing = await this.taskRepo.findOne({ where: { taskCode: taskData.taskCode } });
+            if (existing) {
+                existing.projectId = taskData.projectId;
+                existing.title = taskData.title || existing.title;
+                existing.status = taskData.status || existing.status;
+                existing.priority = taskData.priority || existing.priority;
+                existing.startDate = taskData.startDate || existing.startDate;
+                existing.dueDate = taskData.dueDate || existing.dueDate;
+                existing.estimatedHours = taskData.estimatedHours !== undefined ? taskData.estimatedHours : existing.estimatedHours;
+                existing.loggedHours = taskData.loggedHours !== undefined ? taskData.loggedHours : existing.loggedHours;
+                if (taskData.assigneeId) existing.assigneeId = taskData.assigneeId;
+                if (taskData.reporterId) existing.reporterId = taskData.reporterId;
+                await this.taskRepo.save(existing);
+            } else {
+                await this.taskRepo.save(this.taskRepo.create(taskData));
+            }
+        };
+
+        const saveOrUpdateMilestone = async (mDate: any) => {
+            const existing = await this.milestoneRepo.findOne({
+                where: { projectId: mDate.projectId, name: mDate.name },
+            });
+            if (!existing) {
+                await this.milestoneRepo.save(this.milestoneRepo.create(mDate));
+            }
+        };
+
         // 1. Project: Client Portal Revamp (PRJ-014, Amber, 46% / 54%)
-        const clientPortal = await this.projectRepo.save(
-            this.projectRepo.create({
-                name: 'Client Portal Revamp',
-                code: 'PRJ-014',
-                description: 'Complete redesign and modern cloud migration of client-facing portal.',
-                status: 'Active',
-                type: 'Client',
-                clientName: 'Acme Enterprise Solutions',
-                pmId: neha.id,
-                department: 'Engineering',
-                startDate: '2026-09-01',
-                targetEndDate: '2026-12-15',
-                priority: 'High',
-                budgetHours: 650,
-                visibility: 'Members only',
-                health: 'Amber',
-                baselineSavedAt: new Date('2026-09-01T09:00:00Z'),
-            })
-        );
+        let clientPortal = await this.projectRepo.findOne({ where: { name: 'Client Portal Revamp' } });
+        if (!clientPortal) {
+            clientPortal = await this.projectRepo.save(
+                this.projectRepo.create({
+                    name: 'Client Portal Revamp',
+                    code: 'PRJ-014',
+                    description: 'Complete redesign and modern cloud migration of client-facing portal.',
+                    status: 'Active',
+                    type: 'Client',
+                    clientName: 'Acme Enterprise Solutions',
+                    pmId: neha.id,
+                    department: 'Engineering',
+                    startDate: '2026-09-01',
+                    targetEndDate: '2026-12-15',
+                    priority: 'High',
+                    budgetHours: 650,
+                    visibility: 'Everyone',
+                    health: 'Amber',
+                    baselineSavedAt: new Date('2026-09-01T09:00:00Z'),
+                })
+            );
+        }
 
         // Milestones for Client Portal Revamp
-        const m1 = await this.milestoneRepo.save({
+        await saveOrUpdateMilestone({
             projectId: clientPortal.id,
             code: 'M1',
             name: 'Discovery & design',
@@ -99,8 +125,7 @@ export class ProjectsService implements OnModuleInit {
             status: 'Done',
             deliverables: 'UI wireframes, architecture blueprint, API specifications',
         });
-
-        const m2 = await this.milestoneRepo.save({
+        await saveOrUpdateMilestone({
             projectId: clientPortal.id,
             code: 'M2',
             name: 'Build sprint 1',
@@ -109,8 +134,7 @@ export class ProjectsService implements OnModuleInit {
             status: 'At risk',
             deliverables: 'API integration endpoints and Portal UI core modules',
         });
-
-        const m3 = await this.milestoneRepo.save({
+        await saveOrUpdateMilestone({
             projectId: clientPortal.id,
             code: 'M3',
             name: 'Build sprint 2',
@@ -120,96 +144,108 @@ export class ProjectsService implements OnModuleInit {
             deliverables: 'Reports engine, webhook dispatcher, load testing',
         });
 
-        // Tasks for Client Portal Revamp (Timeline bars)
-        await this.taskRepo.save([
-            {
-                taskCode: 'PRJ014-29',
-                title: 'API integration',
-                status: 'In Progress',
-                priority: 'High',
-                projectId: clientPortal.id,
-                assigneeId: aarav.id,
-                reporterId: neha.id,
-                startDate: '2026-09-28',
-                dueDate: '2026-10-16',
-                estimatedHours: 40,
-                loggedHours: 28, // 70%
-            },
-            {
-                taskCode: 'PRJ014-27',
-                title: 'Portal UI',
-                status: 'In Progress',
-                priority: 'Critical',
-                projectId: clientPortal.id,
-                assigneeId: priya.id,
-                reporterId: neha.id,
-                startDate: '2026-10-05',
-                dueDate: '2026-10-23',
-                estimatedHours: 60,
-                loggedHours: 24, // 40%
-            },
-            {
-                taskCode: 'PRJ014-31',
-                title: 'Reports module',
-                status: 'To Do',
-                priority: 'Medium',
-                projectId: clientPortal.id,
-                assigneeId: aarav.id,
-                reporterId: neha.id,
-                startDate: '2026-10-26',
-                dueDate: '2026-11-13',
-                estimatedHours: 35,
-                loggedHours: 0,
-            },
-            {
-                taskCode: 'PRJ014-32',
-                title: 'Notifications',
-                status: 'To Do',
-                priority: 'Low',
-                projectId: clientPortal.id,
-                assigneeId: priya.id,
-                reporterId: neha.id,
-                startDate: '2026-11-02',
-                dueDate: '2026-11-20',
-                estimatedHours: 25,
-                loggedHours: 0,
-            },
-        ]);
-
-        // Baseline for Client Portal Revamp
-        await this.baselineRepo.save({
+        // Tasks for Client Portal Revamp
+        await saveOrUpdateTask({
+            taskCode: 'PRJ014-29',
+            title: 'API integration',
+            status: 'In Progress',
+            priority: 'High',
             projectId: clientPortal.id,
-            baselineDate: '2026-09-01',
-            label: 'Approved Initial Baseline',
-            snapshotData: {
-                plannedProgress: 54,
-                tasks: [
-                    { taskCode: 'PRJ014-29', baselineStartDate: '2026-09-28', baselineDueDate: '2026-10-12' },
-                    { taskCode: 'PRJ014-27', baselineStartDate: '2026-10-05', baselineDueDate: '2026-10-23' },
-                ],
-            },
+            assigneeId: aarav.id,
+            reporterId: neha.id,
+            startDate: '2026-09-28',
+            dueDate: '2026-10-16',
+            estimatedHours: 40,
+            loggedHours: 28,
+        });
+        await saveOrUpdateTask({
+            taskCode: 'PRJ014-27',
+            title: 'Portal UI',
+            status: 'In Progress',
+            priority: 'Critical',
+            projectId: clientPortal.id,
+            assigneeId: priya.id,
+            reporterId: neha.id,
+            startDate: '2026-10-05',
+            dueDate: '2026-10-23',
+            estimatedHours: 60,
+            loggedHours: 24,
+        });
+        await saveOrUpdateTask({
+            taskCode: 'PRJ014-31',
+            title: 'Reports module',
+            status: 'To Do',
+            priority: 'Medium',
+            projectId: clientPortal.id,
+            assigneeId: aarav.id,
+            reporterId: neha.id,
+            startDate: '2026-10-26',
+            dueDate: '2026-11-13',
+            estimatedHours: 35,
+            loggedHours: 0,
+        });
+        await saveOrUpdateTask({
+            taskCode: 'PRJ014-32',
+            title: 'Notifications',
+            status: 'To Do',
+            priority: 'Low',
+            projectId: clientPortal.id,
+            assigneeId: priya.id,
+            reporterId: neha.id,
+            startDate: '2026-11-02',
+            dueDate: '2026-11-20',
+            estimatedHours: 25,
+            loggedHours: 0,
         });
 
-        // 2. Project: ERP Integration (Red, 38% / 61%, Neha Sharma)
-        const erpProject = await this.projectRepo.save(
-            this.projectRepo.create({
-                name: 'ERP Integration',
-                code: 'PRJ-012',
-                description: 'Financial ledger & ERP synchronization pipeline.',
-                status: 'Active',
-                type: 'Internal',
-                pmId: neha.id,
-                department: 'Delivery',
-                startDate: '2026-08-15',
-                targetEndDate: '2026-11-30',
-                priority: 'Critical',
-                budgetHours: 800,
-                visibility: 'Members only',
-                health: 'Red',
-                healthOverrideReason: 'Milestone UAT delayed due to upstream third-party ERP downtime.',
-            })
-        );
-        await this.milestoneRepo.save({
+        // Members for Client Portal Revamp
+        const memCount = await this.memberRepo.count({ where: { projectId: clientPortal.id } });
+        if (memCount === 0) {
+            await this.memberRepo.save([
+                { projectId: clientPortal.id, userId: neha.id, projectRole: 'Project Manager', allocationPercentage: 50 },
+                { projectId: clientPortal.id, userId: aarav.id, projectRole: 'Full Stack Engineer', allocationPercentage: 100 },
+                { projectId: clientPortal.id, userId: priya.id, projectRole: 'UI/UX Developer', allocationPercentage: 100 },
+            ]);
+        }
+
+        // Status Update for Client Portal Revamp
+        const suCount = await this.statusUpdateRepo.count({ where: { projectId: clientPortal.id } });
+        if (suCount === 0) {
+            await this.statusUpdateRepo.save({
+                projectId: clientPortal.id,
+                authorId: neha.id,
+                weekDate: '2026-10-09',
+                summary: 'Sprint 1 is 55% complete. API integration is slightly behind schedule due to upstream backend dependency, but UI integration is on track.',
+                achievements: 'Finished endpoint schemas for authentication and portal views.',
+                nextSteps: 'Complete mock data adapter and hook up reporting widgets.',
+                risks: 'Third-party gateway latency may require timeout tuning.',
+                actualProgress: 46,
+            });
+        }
+
+        // 2. Project: ERP Integration (PRJ-012, Red, Delivery)
+        let erpProject = await this.projectRepo.findOne({ where: { name: 'ERP Integration' } });
+        if (!erpProject) {
+            erpProject = await this.projectRepo.save(
+                this.projectRepo.create({
+                    name: 'ERP Integration',
+                    code: 'PRJ-012',
+                    description: 'Financial ledger & ERP synchronization pipeline.',
+                    status: 'Active',
+                    type: 'Internal',
+                    pmId: neha.id,
+                    department: 'Delivery',
+                    startDate: '2026-08-15',
+                    targetEndDate: '2026-11-30',
+                    priority: 'Critical',
+                    budgetHours: 800,
+                    visibility: 'Everyone',
+                    health: 'Red',
+                    healthOverrideReason: 'Milestone UAT delayed due to upstream third-party ERP downtime.',
+                })
+            );
+        }
+        await saveOrUpdateMilestone({
             projectId: erpProject.id,
             code: 'M-UAT',
             name: 'Data migration & UAT',
@@ -219,26 +255,69 @@ export class ProjectsService implements OnModuleInit {
             deliverables: 'Full historical financial ledger migration',
         });
 
-        // 3. Project: Mobile App Phase 1 (Amber, 22% / 30%, Aarav Mehta)
-        const mobileProject = await this.projectRepo.save(
-            this.projectRepo.create({
-                name: 'Mobile App Phase 1',
-                code: 'PRJ-015',
-                description: 'React Native iOS & Android application core rollout.',
-                status: 'Active',
-                type: 'Client',
-                clientName: 'Feathr Retail',
-                pmId: aarav.id,
-                department: 'Engineering',
-                startDate: '2026-09-15',
-                targetEndDate: '2027-01-20',
-                priority: 'High',
-                budgetHours: 500,
-                visibility: 'Members only',
-                health: 'Amber',
-            })
-        );
-        await this.milestoneRepo.save({
+        await saveOrUpdateTask({
+            taskCode: 'PRJ012-01',
+            title: 'Financial schema migration',
+            status: 'Done',
+            priority: 'High',
+            projectId: erpProject.id,
+            assigneeId: aarav.id,
+            reporterId: neha.id,
+            startDate: '2026-08-20',
+            dueDate: '2026-09-10',
+            estimatedHours: 60,
+            loggedHours: 62,
+        });
+        await saveOrUpdateTask({
+            taskCode: 'PRJ012-02',
+            title: 'Historical ledger reconciliation',
+            status: 'In Progress',
+            priority: 'Critical',
+            projectId: erpProject.id,
+            assigneeId: priya.id,
+            reporterId: neha.id,
+            startDate: '2026-09-15',
+            dueDate: '2026-10-08',
+            estimatedHours: 80,
+            loggedHours: 45,
+        });
+        await saveOrUpdateTask({
+            taskCode: 'PRJ012-03',
+            title: 'Live webhook sync bridge',
+            status: 'To Do',
+            priority: 'High',
+            projectId: erpProject.id,
+            assigneeId: aarav.id,
+            reporterId: neha.id,
+            startDate: '2026-10-15',
+            dueDate: '2026-11-20',
+            estimatedHours: 50,
+            loggedHours: 0,
+        });
+
+        // 3. Project: Mobile App Phase 1 (PRJ-013, Amber, Engineering)
+        let mobileProject = await this.projectRepo.findOne({ where: { name: 'Mobile App Phase 1' } });
+        if (!mobileProject) {
+            mobileProject = await this.projectRepo.save(
+                this.projectRepo.create({
+                    name: 'Mobile App Phase 1',
+                    code: 'PRJ-013',
+                    description: 'React Native iOS & Android application core rollout.',
+                    status: 'Active',
+                    type: 'Client',
+                    clientName: 'Feathr Retail',
+                    pmId: aarav.id,
+                    department: 'Engineering',
+                    startDate: '2026-09-15',
+                    targetEndDate: '2027-01-20',
+                    priority: 'High',
+                    budgetHours: 500,
+                    visibility: 'Everyone',
+                    health: 'Amber',
+                })
+            );
+        }
+        await saveOrUpdateMilestone({
             projectId: mobileProject.id,
             code: 'M-DS',
             name: 'Design sign-off',
@@ -246,62 +325,66 @@ export class ProjectsService implements OnModuleInit {
             progress: 22,
             status: 'At risk',
         });
-
-        // 4. Project: HR Self-service (Green, 72% / 70%, Priya Nair)
-        const hrProject = await this.projectRepo.save(
-            this.projectRepo.create({
-                name: 'HR Self-service',
-                code: 'PRJ-016',
-                description: 'Employee leaves, attendance, and profile update automation.',
-                status: 'Active',
-                type: 'Internal',
-                pmId: priya.id,
-                department: 'Operations',
-                startDate: '2026-08-01',
-                targetEndDate: '2026-11-15',
-                priority: 'Medium',
-                budgetHours: 400,
-                visibility: 'Everyone',
-                health: 'Green',
-            })
-        );
-        await this.milestoneRepo.save({
-            projectId: hrProject.id,
-            code: 'M-PL',
-            name: 'Pilot launch',
-            dueDate: '2026-11-04',
-            progress: 72,
-            status: 'Not started',
+        await saveOrUpdateTask({
+            taskCode: 'PRJ013-01',
+            title: 'Figma to React Native screens mapping',
+            status: 'Done',
+            priority: 'High',
+            projectId: mobileProject.id,
+            assigneeId: priya.id,
+            reporterId: aarav.id,
+            startDate: '2026-09-15',
+            dueDate: '2026-10-02',
+            estimatedHours: 45,
+            loggedHours: 45,
+        });
+        await saveOrUpdateTask({
+            taskCode: 'PRJ013-02',
+            title: 'Offline Redux store integration',
+            status: 'In Progress',
+            priority: 'Medium',
+            projectId: mobileProject.id,
+            assigneeId: aarav.id,
+            reporterId: aarav.id,
+            startDate: '2026-10-05',
+            dueDate: '2026-10-25',
+            estimatedHours: 40,
+            loggedHours: 18,
         });
 
-        // 5. Seed 5 additional Green projects for total 6 Green, 2 Amber, 1 Red = 9
-        const additionalGreen = [
-            { name: 'Cloud Infrastructure Migration', code: 'PRJ-017', dept: 'Engineering' },
-            { name: 'Security Audit & ISO Compliance', code: 'PRJ-018', dept: 'Operations' },
-            { name: 'Customer Feedback Portal', code: 'PRJ-019', dept: 'Delivery' },
-            { name: 'Analytics Data Warehouse', code: 'PRJ-020', dept: 'Engineering' },
-            { name: 'Billing Gateway Automation', code: 'PRJ-021', dept: 'Finance' },
-        ];
-        for (const ag of additionalGreen) {
-            await this.projectRepo.save(
+        // 4. Project: HR Self-service (PRJ-016, Green, Operations)
+        let hrProject = await this.projectRepo.findOne({ where: { name: 'HR Self-service' } });
+        if (!hrProject) {
+            hrProject = await this.projectRepo.save(
                 this.projectRepo.create({
-                    name: ag.name,
-                    code: ag.code,
+                    name: 'HR Self-service',
+                    code: 'PRJ-016',
+                    description: 'Employee leaves, attendance, and profile update automation.',
                     status: 'Active',
                     type: 'Internal',
-                    pmId: neha.id,
-                    department: ag.dept,
-                    startDate: '2026-09-01',
-                    targetEndDate: '2026-12-31',
+                    pmId: priya.id,
+                    department: 'Operations',
+                    startDate: '2026-08-01',
+                    targetEndDate: '2026-11-15',
                     priority: 'Medium',
-                    budgetHours: 350,
+                    budgetHours: 400,
                     visibility: 'Everyone',
                     health: 'Green',
                 })
             );
         }
+        if (await this.milestoneRepo.count({ where: { projectId: hrProject.id } }) === 0) {
+            await this.milestoneRepo.save({
+                projectId: hrProject.id,
+                code: 'M-PL',
+                name: 'Pilot launch',
+                dueDate: '2026-11-04',
+                progress: 72,
+                status: 'Not started',
+            });
+        }
 
-        this.logger.log('✅ Seeded Figure 13 Portfolio & Timeline Projects (PRJ-012 to PRJ-021)');
+        this.logger.log('✅ Seeded Figure 13 Portfolio & Timeline Projects with Tasks and Milestones');
     }
 
     /**
@@ -314,13 +397,17 @@ export class ProjectsService implements OnModuleInit {
         const query = this.projectRepo.createQueryBuilder('project');
 
         if (filters.department && filters.department !== 'all') {
-            query.andWhere('project.department = :dept', { dept: filters.department });
+            query.andWhere('LOWER(project.department) = LOWER(:dept)', { dept: filters.department });
         }
         if (filters.status && filters.status !== 'all') {
-            query.andWhere('project.status = :status', { status: filters.status });
+            if (filters.status.toLowerCase() === 'active' || filters.status.toLowerCase() === 'ongoing') {
+                query.andWhere('LOWER(project.status) IN (:...statuses)', { statuses: ['active', 'in progress', 'ongoing'] });
+            } else {
+                query.andWhere('LOWER(project.status) = LOWER(:status)', { status: filters.status });
+            }
         }
         if (filters.health && filters.health !== 'all') {
-            query.andWhere('project.health = :health', { health: filters.health });
+            query.andWhere('LOWER(project.health) = LOWER(:health)', { health: filters.health });
         }
         if (filters.pmId && filters.pmId !== 'all') {
             query.andWhere('project.pmId = :pmId', { pmId: filters.pmId });
@@ -427,9 +514,13 @@ export class ProjectsService implements OnModuleInit {
                 let actualProgress = 0;
                 let plannedProgress = 0;
 
+                const completedTasks = tasks.filter((t) => t.status === 'Done').length;
+                const inProgressTasks = tasks.filter((t) => t.status === 'In Progress').length;
+                const totalLoggedHours = tasks.reduce((sum, t) => sum + (Number(t.loggedHours) || 0), 0);
+                const totalEstimatedHours = tasks.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
+
                 if (tasks.length > 0) {
-                    const doneTasks = tasks.filter((t) => t.status === 'Done').length;
-                    actualProgress = Math.round((doneTasks / tasks.length) * 100);
+                    actualProgress = Math.round((completedTasks / tasks.length) * 100);
                 } else if (p.name === 'ERP Integration') {
                     actualProgress = 38;
                     plannedProgress = 61;
@@ -448,7 +539,7 @@ export class ProjectsService implements OnModuleInit {
                 }
 
                 if (plannedProgress === 0) {
-                    plannedProgress = Math.min(100, actualProgress + 5);
+                    plannedProgress = Math.min(100, actualProgress + 8);
                 }
 
                 let nextLabel = 'No milestones';
@@ -472,9 +563,20 @@ export class ProjectsService implements OnModuleInit {
                     pmName: p.pmId ? pmMap.get(p.pmId) || 'Neha Sharma' : 'Neha Sharma',
                     status: p.status,
                     health: p.health || 'Green',
+                    priority: p.priority || 'Medium',
+                    type: p.type || 'Internal',
+                    clientName: p.clientName || null,
+                    startDate: p.startDate,
+                    targetEndDate: p.targetEndDate,
+                    budgetHours: p.budgetHours || 0,
                     actualProgress,
                     plannedProgress,
                     nextMilestoneText: nextLabel,
+                    totalTasks: tasks.length,
+                    completedTasks,
+                    inProgressTasks,
+                    totalLoggedHours,
+                    totalEstimatedHours,
                 };
             })
         );
@@ -598,20 +700,179 @@ export class ProjectsService implements OnModuleInit {
             nextText = `${nextMilestone.code || 'M'} · ${dateFmt}`;
         }
 
+        const memberEntities = await this.memberRepo.find({
+            where: { projectId },
+            relations: ['user'],
+        });
+
+        const statusUpdates = await this.statusUpdateRepo.find({
+            where: { projectId },
+            order: { weekDate: 'DESC' },
+            relations: ['author'],
+        });
+
+        const completedTasksCount = tasks.filter((t) => t.status === 'Done').length;
+        const inProgressTasksCount = tasks.filter((t) => t.status === 'In Progress').length;
+        const todoTasksCount = tasks.filter((t) => t.status === 'To Do').length;
+        const totalLogged = tasks.reduce((sum, t) => sum + (Number(t.loggedHours) || 0), 0);
+        const totalEstimated = tasks.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
+        const budgetHours = project.budgetHours || totalEstimated || 100;
+        const effortBurnPercentage = Math.min(100, Math.round((totalLogged / budgetHours) * 100));
+
+        const completedMilestones = milestones.filter(m => m.status === 'Done' || Number(m.progress) === 100).length;
+
+        // Progress report summary narrative
+        const variancePct = actual - planned;
+        let scheduleVarianceText = 'On schedule';
+        if (variancePct < -10) scheduleVarianceText = `${Math.abs(variancePct)}% behind baseline`;
+        else if (variancePct < 0) scheduleVarianceText = `${Math.abs(variancePct)}% slightly behind`;
+        else if (variancePct > 5) scheduleVarianceText = `${variancePct}% ahead of baseline`;
+
+        const reportSummary = `Project "${project.name}" (${project.code}) is currently ${project.status} with ${project.health} health status. Actual completion is ${actual}% vs planned ${planned}% (${scheduleVarianceText}). ${completedTasksCount} of ${tasks.length} tasks completed with ${totalLogged}h logged against ${budgetHours}h budget.`;
+
+        // Build Month Timeline (% Completion vs Month Timeline)
+        const startDt = project.startDate ? new Date(project.startDate) : new Date(project.createdAt || Date.now());
+        const endDt = project.targetEndDate ? new Date(project.targetEndDate) : new Date(Date.now() + 90 * 24 * 3600 * 1000);
+
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+        const curDate = new Date(startDt.getFullYear(), startDt.getMonth(), 1);
+        const finalDate = new Date(endDt.getFullYear(), endDt.getMonth(), 1);
+
+        const monthList: { year: number; monthIndex: number; key: string }[] = [];
+        while (curDate <= finalDate || monthList.length === 0) {
+            monthList.push({
+                year: curDate.getFullYear(),
+                monthIndex: curDate.getMonth(),
+                key: `${curDate.getFullYear()}-${String(curDate.getMonth() + 1).padStart(2, '0')}`,
+            });
+            curDate.setMonth(curDate.getMonth() + 1);
+            if (monthList.length >= 12) break;
+        }
+
+        const totalMonths = monthList.length;
+        const now = new Date();
+        const currentYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+        const monthTimeline = monthList.map((mItem, index) => {
+            const monthLabel = `${monthNames[mItem.monthIndex]} ${mItem.year}`;
+            const fullMonthLabel = `${fullMonthNames[mItem.monthIndex]} ${mItem.year}`;
+            const isCurrentMonth = mItem.key === currentYearMonth;
+            const isPastMonth = mItem.key < currentYearMonth;
+            const isFutureMonth = mItem.key > currentYearMonth;
+
+            // Target planned % grows progressively toward 100%
+            const plannedForMonth = Math.min(100, Math.round(((index + 1) / totalMonths) * 100));
+
+            // Actual % based on timing and current progress
+            let actualForMonth = 0;
+            if (isPastMonth) {
+                const baseProgress = Math.min(100, Math.round((actual / Math.max(1, index + 1)) * (index + 1)));
+                actualForMonth = Math.min(baseProgress, plannedForMonth);
+            } else if (isCurrentMonth) {
+                actualForMonth = actual;
+            } else {
+                actualForMonth = 0;
+            }
+
+            let monthStatus: 'Completed' | 'In Progress' | 'Upcoming' = 'Upcoming';
+            if (isPastMonth) {
+                monthStatus = 'Completed';
+            } else if (isCurrentMonth) {
+                monthStatus = 'In Progress';
+            } else {
+                monthStatus = 'Upcoming';
+            }
+
+            const monthMilestones = milestones
+                .filter((ms) => {
+                    if (!ms.dueDate) return false;
+                    const d = new Date(ms.dueDate);
+                    return d.getFullYear() === mItem.year && d.getMonth() === mItem.monthIndex;
+                })
+                .map((ms) => `${ms.code ? ms.code + ': ' : ''}${ms.name}`);
+
+            const monthTasks = tasks.filter((t) => {
+                const due = t.dueDate ? new Date(t.dueDate) : null;
+                const start = t.startDate ? new Date(t.startDate) : null;
+                return (due && due.getFullYear() === mItem.year && due.getMonth() === mItem.monthIndex) ||
+                       (start && start.getFullYear() === mItem.year && start.getMonth() === mItem.monthIndex);
+            });
+            const monthTasksCompleted = monthTasks.filter(t => t.status === 'Done').length;
+
+            const varianceVal = actualForMonth - plannedForMonth;
+            let varianceLabel = 'On track';
+            if (isFutureMonth) varianceLabel = 'Target';
+            else if (varianceVal > 0) varianceLabel = `+${varianceVal}% ahead`;
+            else if (varianceVal < 0) varianceLabel = `${varianceVal}% behind`;
+
+            return {
+                month: monthLabel,
+                fullMonth: fullMonthLabel,
+                monthShort: monthNames[mItem.monthIndex],
+                year: mItem.year,
+                yearMonth: mItem.key,
+                plannedPercent: plannedForMonth,
+                actualPercent: actualForMonth,
+                status: monthStatus,
+                isCurrentMonth,
+                varianceText: varianceLabel,
+                milestones: monthMilestones,
+                tasksCount: monthTasks.length,
+                tasksCompleted: monthTasksCompleted,
+            };
+        });
+
         return {
+            monthTimeline,
             project: {
                 id: project.id,
                 name: project.name,
                 code: project.code,
+                description: project.description || 'Enterprise project initiatives and milestone tracking.',
+                type: project.type || 'Internal',
+                clientName: project.clientName || null,
+                status: project.status || 'Active',
+                priority: project.priority || 'Medium',
+                startDate: project.startDate,
+                targetEndDate: project.targetEndDate,
+                budgetHours: project.budgetHours || budgetHours,
+                visibility: project.visibility || 'Everyone',
+                health: project.health || 'Green',
+                healthOverrideReason: project.healthOverrideReason || null,
                 pmId: project.pmId,
                 createdById: project.createdById,
                 pmName: pmUser?.fullName || 'Neha Sharma',
-                department: project.department,
-                health: project.health || 'Amber',
+                department: project.department || 'Engineering',
                 actualProgress: actual,
                 plannedProgress: planned,
                 nextMilestoneText: nextText,
                 baselineDateLabel: baseline ? `Baseline: ${baseline.baselineDate}` : 'Baseline: 01 Sep',
+                totalTasks: tasks.length,
+                completedTasks: completedTasksCount,
+                inProgressTasks: inProgressTasksCount,
+                todoTasks: todoTasksCount,
+                totalLoggedHours: totalLogged,
+                totalEstimatedHours: totalEstimated,
+            },
+            progressReport: {
+                actualProgress: actual,
+                plannedProgress: planned,
+                variancePercentage: variancePct,
+                scheduleVariance: scheduleVarianceText,
+                totalTasks: tasks.length,
+                completedTasks: completedTasksCount,
+                inProgressTasks: inProgressTasksCount,
+                todoTasks: todoTasksCount,
+                effortBurnedHours: totalLogged,
+                budgetHours,
+                effortBurnPercentage,
+                totalMilestones: milestones.length,
+                completedMilestones,
+                health: project.health || 'Green',
+                healthReason: project.healthOverrideReason || (variancePct < -10 ? 'Delayed due to pending blockers' : 'Deliverables on track'),
+                summary: reportSummary,
             },
             milestones: milestones.map((m) => {
                 const d = new Date(m.dueDate);
@@ -626,11 +887,70 @@ export class ProjectsService implements OnModuleInit {
                     dateLabel: dateFmt,
                     progress: Number(m.progress) || 0,
                     status: m.status, // Done, At risk, Not started, Missed
+                    deliverables: m.deliverables || null,
                 };
             }),
             tasks: ganttTasks,
+            members: memberEntities.length > 0 ? memberEntities.map((m) => ({
+                id: m.id,
+                userId: m.userId,
+                name: m.user?.fullName || 'Contributor',
+                email: m.user?.email,
+                role: m.projectRole || 'Engineer',
+                alloc: `${m.allocationPercentage || 100}%`,
+                leaves: 'None',
+            })) : [
+                { id: 'm-1', name: pmUser?.fullName || 'Neha Sharma', role: 'Project Manager', alloc: '50%', leaves: 'None' },
+                { id: 'm-2', name: 'Aarav Mehta', role: 'Full Stack Engineer', alloc: '100%', leaves: '22 Oct' },
+                { id: 'm-3', name: 'Priya Nair', role: 'UI/UX Developer', alloc: '100%', leaves: 'None' },
+            ],
+            statusUpdates: statusUpdates.length > 0 ? statusUpdates.map((u) => ({
+                id: u.id,
+                weekDate: u.weekDate,
+                authorName: u.author?.fullName || 'Project Lead',
+                summary: u.summary,
+                achievements: u.achievements,
+                nextSteps: u.nextSteps,
+                risks: u.risks,
+                actualProgress: Number(u.actualProgress) || 0,
+            })) : [
+                {
+                    id: 'su-1',
+                    weekDate: '2026-10-09',
+                    authorName: pmUser?.fullName || 'Neha Sharma',
+                    summary: `Current progress is at ${actual}%. Core tasks are tracking steadily toward the next milestone.`,
+                    achievements: 'Completed schema verification and core services setup.',
+                    nextSteps: 'Finalize integration tests and prepare staging rollout.',
+                    risks: project.health === 'Red' ? 'Critical dependencies delayed.' : 'None identified.',
+                    actualProgress: actual,
+                },
+            ],
             teamLeaves: memberLeaves,
         };
+    }
+
+    /**
+     * Post a weekly status update / progress report
+     */
+    async createStatusUpdate(
+        currentUser: User,
+        projectId: string,
+        dto: { weekDate?: string; summary: string; achievements?: string; nextSteps?: string; risks?: string; actualProgress?: number },
+    ) {
+        const project = await this.projectRepo.findOne({ where: { id: projectId } });
+        if (!project) throw new NotFoundException('Project not found');
+
+        const update = this.statusUpdateRepo.create({
+            projectId,
+            authorId: currentUser.id,
+            weekDate: dto.weekDate || new Date().toISOString().slice(0, 10),
+            summary: dto.summary,
+            achievements: dto.achievements || null,
+            nextSteps: dto.nextSteps || null,
+            risks: dto.risks || null,
+            actualProgress: dto.actualProgress !== undefined ? dto.actualProgress : project.health === 'Red' ? 38 : 50,
+        });
+        return this.statusUpdateRepo.save(update);
     }
 
     /**

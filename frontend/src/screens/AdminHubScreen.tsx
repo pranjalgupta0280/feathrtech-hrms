@@ -31,6 +31,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     // Tab 2: HR Directory
     const [employees, setEmployees] = useState<any[]>([]);
     const [employeeSearch, setEmployeeSearch] = useState('');
+    const [roleDropdownVisible, setRoleDropdownVisible] = useState(false);
     const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
     const [empModalVisible, setEmpModalVisible] = useState(false);
     const [empDept, setEmpDept] = useState('');
@@ -40,6 +41,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [empJoining, setEmpJoining] = useState('');
     const [empDOB, setEmpDOB] = useState('');
     const [empActive, setEmpActive] = useState(true);
+    const [empRoles, setEmpRoles] = useState<string[]>([]);
 
     // Tab 3: Roles & Granular RBAC
     const [roles, setRoles] = useState<any[]>([]);
@@ -134,11 +136,20 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         setEmpJoining(emp.joiningDate || '');
         setEmpDOB(emp.dateOfBirth || '');
         setEmpActive(emp.isActive !== false);
+        const existingRoles = Array.isArray(emp.roles) && emp.roles.length > 0
+            ? emp.roles.map((r: any) => r.name || r)
+            : (emp.role ? [emp.role] : ['Employee']);
+        setEmpRoles(existingRoles);
+        setRoleDropdownVisible(false);
         setEmpModalVisible(true);
     };
 
     const handleSaveEmployee = async () => {
         if (!selectedEmployee) return;
+        if (empRoles.length === 0) {
+            Alert.alert('Role Required', 'Employee must have at least one role assigned.');
+            return;
+        }
         try {
             setLoading(true);
             const res = await apiClient.patch(`/admin/employees/${selectedEmployee.id}`, {
@@ -149,6 +160,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 joiningDate: empJoining,
                 dateOfBirth: empDOB,
                 isActive: empActive,
+                roles: empRoles,
             });
 
             Alert.alert('Success', res.data?.message || 'Employee profile updated');
@@ -572,6 +584,13 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                 <Text style={styles.cardSub}>
                                                     {emp.employeeCode} · {emp.designation} ({emp.department})
                                                 </Text>
+                                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                                                    {(Array.isArray(emp.roles) && emp.roles.length > 0 ? emp.roles : [{ name: emp.role || 'Employee' }]).map((r: any) => (
+                                                        <View key={r.id || r.name || r} style={styles.empRoleBadge}>
+                                                            <Text style={styles.empRoleBadgeText}>{r.name || r}</Text>
+                                                        </View>
+                                                    ))}
+                                                </View>
                                             </View>
                                             <View style={[styles.pillBadge, { backgroundColor: emp.isActive ? '#f0fdf4' : '#fef2f2' }]}>
                                                 <Text style={[styles.pillBadgeText, { color: emp.isActive ? '#166534' : '#991b1b' }]}>
@@ -834,25 +853,126 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         <Text style={styles.modalHeader}>Edit Employee HR Profile</Text>
                         <Text style={styles.modalSub}>{selectedEmployee?.fullName} ({selectedEmployee?.employeeCode})</Text>
 
-                        <Text style={styles.inputLabel}>DESIGNATION</Text>
-                        <TextInput style={styles.modalInput} value={empDesig} onChangeText={setEmpDesig} />
+                        <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+                            {/* MULTIPLE ROLES ASSIGNMENT */}
+                            <View style={styles.roleHeaderRow}>
+                                <Text style={styles.inputLabel}>ASSIGNED ROLES (MULTI-SELECT)</Text>
+                                <View style={styles.roleCountPill}>
+                                    <Text style={styles.roleCountPillText}>
+                                        {empRoles.length} {empRoles.length === 1 ? 'ROLE' : 'ROLES'}
+                                    </Text>
+                                </View>
+                            </View>
 
-                        <Text style={styles.inputLabel}>DEPARTMENT</Text>
-                        <TextInput style={styles.modalInput} value={empDept} onChangeText={setEmpDept} />
+                            {/* DROPDOWN TRIGGER BOX */}
+                            <TouchableOpacity
+                                style={[styles.dropdownBox, roleDropdownVisible && styles.dropdownBoxOpen]}
+                                onPress={() => setRoleDropdownVisible(prev => !prev)}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.dropdownTriggerLeft}>
+                                    <View style={styles.selectedPillsContainer}>
+                                        {empRoles.map(r => (
+                                            <View key={r} style={styles.activeRolePill}>
+                                                <Text style={styles.activeRolePillText}>{r}</Text>
+                                                {empRoles.length > 1 && (
+                                                    <TouchableOpacity
+                                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                        onPress={() => setEmpRoles(prev => prev.filter(x => x !== r))}
+                                                    >
+                                                        <Text style={styles.activeRolePillRemove}>✕</Text>
+                                                    </TouchableOpacity>
+                                                )}
+                                            </View>
+                                        ))}
+                                    </View>
+                                    <Text style={styles.dropdownActionHint}>
+                                        {roleDropdownVisible ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select roles'}
+                                    </Text>
+                                </View>
+                                <View style={styles.chevronContainer}>
+                                    <Text style={styles.chevronIcon}>{roleDropdownVisible ? '▲' : '▼'}</Text>
+                                </View>
+                            </TouchableOpacity>
 
-                        <Text style={styles.inputLabel}>LOCATION / WORK SITE</Text>
-                        <TextInput style={styles.modalInput} value={empLoc} onChangeText={setEmpLoc} />
+                            {/* EXPANDABLE DROPDOWN MENU */}
+                            {roleDropdownVisible && (
+                                <View style={styles.dropdownMenuBox}>
+                                    <View style={styles.dropdownMenuHeader}>
+                                        <Text style={styles.dropdownMenuTitle}>Select Assigned Roles</Text>
+                                        <TouchableOpacity
+                                            style={styles.dropdownDoneBtn}
+                                            onPress={() => setRoleDropdownVisible(false)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                    <ScrollView style={styles.dropdownList} nestedScrollEnabled={true}>
+                                        {roles.map(r => {
+                                            const rName = r.name || r;
+                                            const isChecked = empRoles.includes(rName);
 
-                        <Text style={styles.inputLabel}>JOINING DATE (YYYY-MM-DD)</Text>
-                        <TextInput style={styles.modalInput} value={empJoining} onChangeText={setEmpJoining} />
+                                            return (
+                                                <TouchableOpacity
+                                                    key={r.id || rName}
+                                                    style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
+                                                    onPress={() => {
+                                                        if (isChecked) {
+                                                            if (empRoles.length === 1) {
+                                                                Alert.alert('Role Required', 'Employee must keep at least one role assigned.');
+                                                                return;
+                                                            }
+                                                            setEmpRoles(prev => prev.filter(x => x !== rName));
+                                                        } else {
+                                                            setEmpRoles(prev => [...prev, rName]);
+                                                        }
+                                                    }}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
+                                                        {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
+                                                    </View>
+                                                    <View style={{ flex: 1, marginLeft: 10 }}>
+                                                        <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
+                                                            {rName}
+                                                        </Text>
+                                                        <Text style={styles.dropdownOptionSub}>
+                                                            {r.isSystem !== false ? 'System Role' : 'Custom Granular Role'}
+                                                        </Text>
+                                                    </View>
+                                                    {isChecked && (
+                                                        <View style={styles.optionAssignedBadge}>
+                                                            <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
+                                                        </View>
+                                                    )}
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </ScrollView>
+                                </View>
+                            )}
 
-                        <Text style={styles.inputLabel}>DATE OF BIRTH (YYYY-MM-DD)</Text>
-                        <TextInput style={styles.modalInput} value={empDOB} onChangeText={setEmpDOB} />
+                            <Text style={styles.inputLabel}>DESIGNATION</Text>
+                            <TextInput style={styles.modalInput} value={empDesig} onChangeText={setEmpDesig} />
 
-                        <View style={styles.toggleRow}>
-                            <Text style={styles.toggleTitle}>Active Employment Status</Text>
-                            <Switch value={empActive} onValueChange={setEmpActive} />
-                        </View>
+                            <Text style={styles.inputLabel}>DEPARTMENT</Text>
+                            <TextInput style={styles.modalInput} value={empDept} onChangeText={setEmpDept} />
+
+                            <Text style={styles.inputLabel}>LOCATION / WORK SITE</Text>
+                            <TextInput style={styles.modalInput} value={empLoc} onChangeText={setEmpLoc} />
+
+                            <Text style={styles.inputLabel}>JOINING DATE (YYYY-MM-DD)</Text>
+                            <TextInput style={styles.modalInput} value={empJoining} onChangeText={setEmpJoining} />
+
+                            <Text style={styles.inputLabel}>DATE OF BIRTH (YYYY-MM-DD)</Text>
+                            <TextInput style={styles.modalInput} value={empDOB} onChangeText={setEmpDOB} />
+
+                            <View style={styles.toggleRow}>
+                                <Text style={styles.toggleTitle}>Active Employment Status</Text>
+                                <Switch value={empActive} onValueChange={setEmpActive} />
+                            </View>
+                        </ScrollView>
 
                         <View style={styles.modalActions}>
                             <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setEmpModalVisible(false)}>
@@ -1541,6 +1661,224 @@ const styles = StyleSheet.create({
         fontSize: 10,
         color: '#64748b',
         marginTop: 1,
+    },
+    empRoleBadge: {
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    empRoleBadgeText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    roleMultiSelectBox: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 10,
+    },
+    roleSelectChip: {
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        backgroundColor: '#f8fafc',
+    },
+    roleSelectChipActive: {
+        backgroundColor: '#eff6ff',
+        borderColor: '#2563eb',
+    },
+    roleSelectChipText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    roleSelectChipTextActive: {
+        color: '#1d4ed8',
+        fontWeight: '700',
+    },
+    roleHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 6,
+        marginBottom: 6,
+    },
+    roleCountPill: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 12,
+    },
+    roleCountPillText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#1e40af',
+        letterSpacing: 0.5,
+    },
+    dropdownBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#ffffff',
+        borderWidth: 1.5,
+        borderColor: '#cbd5e1',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginBottom: 8,
+    },
+    dropdownBoxOpen: {
+        borderColor: '#2563eb',
+        backgroundColor: '#f8faff',
+    },
+    dropdownTriggerLeft: {
+        flex: 1,
+    },
+    selectedPillsContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 4,
+    },
+    activeRolePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#93c5fd',
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+        borderRadius: 6,
+    },
+    activeRolePillText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1d4ed8',
+        marginRight: 4,
+    },
+    activeRolePillRemove: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#3b82f6',
+        paddingHorizontal: 2,
+    },
+    dropdownActionHint: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    chevronContainer: {
+        marginLeft: 10,
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: '#f1f5f9',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    chevronIcon: {
+        fontSize: 12,
+        color: '#1e293b',
+        fontWeight: '800',
+    },
+    dropdownMenuBox: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        borderRadius: 10,
+        marginBottom: 12,
+        overflow: 'hidden',
+    },
+    dropdownMenuHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        backgroundColor: '#eff6ff',
+        borderBottomWidth: 1,
+        borderBottomColor: '#dbeafe',
+    },
+    dropdownMenuTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1e40af',
+    },
+    dropdownDoneBtn: {
+        backgroundColor: '#2563eb',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 6,
+    },
+    dropdownDoneBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    dropdownList: {
+        maxHeight: 220,
+        padding: 6,
+    },
+    dropdownOptionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        borderRadius: 6,
+        marginBottom: 4,
+    },
+    dropdownOptionRowChecked: {
+        backgroundColor: '#f0f7ff',
+    },
+    checkboxBox: {
+        width: 20,
+        height: 20,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        borderColor: '#94a3b8',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#ffffff',
+    },
+    checkboxBoxChecked: {
+        backgroundColor: '#2563eb',
+        borderColor: '#2563eb',
+    },
+    checkboxCheckmark: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '900',
+    },
+    dropdownOptionText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#1e293b',
+    },
+    dropdownOptionTextChecked: {
+        color: '#1d4ed8',
+        fontWeight: '700',
+    },
+    dropdownOptionSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 1,
+    },
+    optionAssignedBadge: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    optionAssignedBadgeText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#1e40af',
     },
 });
 

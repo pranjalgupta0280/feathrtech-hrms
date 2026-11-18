@@ -36,6 +36,22 @@ interface GanttTaskItem {
     varianceDays: string;
 }
 
+interface MonthTimelineItem {
+    month: string;
+    fullMonth: string;
+    monthShort: string;
+    year: number;
+    yearMonth: string;
+    plannedPercent: number;
+    actualPercent: number;
+    status: 'Completed' | 'In Progress' | 'Upcoming';
+    isCurrentMonth: boolean;
+    varianceText: string;
+    milestones: string[];
+    tasksCount: number;
+    tasksCompleted: number;
+}
+
 interface MilestoneItem {
     id: string;
     code: string | null;
@@ -44,6 +60,7 @@ interface MilestoneItem {
     dateLabel: string;
     progress: number;
     status: string;
+    deliverables?: string;
 }
 
 export default function ProjectDetailScreen({
@@ -58,7 +75,7 @@ export default function ProjectDetailScreen({
     const initialCode = route?.params?.projectCode || 'PRJ-014';
     const initialPm = route?.params?.pmName || 'Neha Sharma';
 
-    const [activeTab, setActiveTab] = useState<ProjectTabName>('Timeline');
+    const [activeTab, setActiveTab] = useState<ProjectTabName>('Overview');
     const [zoomLevel, setZoomLevel] = useState<'Day' | 'Week' | 'Month'>('Week');
 
     const [project, setProject] = useState<any>({
@@ -78,104 +95,24 @@ export default function ProjectDetailScreen({
         description: 'Complete redesign and modern cloud migration of client-facing portal.',
     });
 
-    const [milestones, setMilestones] = useState<MilestoneItem[]>([
-        {
-            id: 'm-1',
-            code: 'M1',
-            name: 'Discovery & design',
-            dueDate: '2026-09-25',
-            dateLabel: 'Completed 25 Sep',
-            progress: 100,
-            status: 'Done',
-        },
-        {
-            id: 'm-2',
-            code: 'M2',
-            name: 'Build sprint 1',
-            dueDate: '2026-10-23',
-            dateLabel: 'Due 23 Oct · 55%',
-            progress: 55,
-            status: 'At risk',
-        },
-        {
-            id: 'm-3',
-            code: 'M3',
-            name: 'Build sprint 2',
-            dueDate: '2026-11-20',
-            dateLabel: 'Due 20 Nov',
-            progress: 0,
-            status: 'Not started',
-        },
-    ]);
+    const [progressReport, setProgressReport] = useState<any>(null);
+    const [members, setMembers] = useState<any[]>([]);
+    const [statusUpdates, setStatusUpdates] = useState<any[]>([]);
 
-    const [tasks, setTasks] = useState<GanttTaskItem[]>([
-        {
-            id: 't-1',
-            taskCode: 'PRJ014-29',
-            title: 'API integration',
-            startDate: '2026-09-28',
-            dueDate: '2026-10-16',
-            status: 'In Progress',
-            priority: 'High',
-            percent: 70,
-            color: '#b91c1c', // Behind plan (Red)
-            assigneeName: 'Aarav Mehta',
-            assigneeInitials: 'AM',
-            baselineDates: '28 Sep - 12 Oct',
-            varianceDays: '+4 days behind plan',
-        },
-        {
-            id: 't-2',
-            taskCode: 'PRJ014-27',
-            title: 'Portal UI',
-            startDate: '2026-10-05',
-            dueDate: '2026-10-23',
-            status: 'In Progress',
-            priority: 'Critical',
-            percent: 40,
-            color: '#2563eb', // In progress (Blue)
-            assigneeName: 'Priya Nair',
-            assigneeInitials: 'PN',
-            baselineDates: '05 Oct - 23 Oct',
-            varianceDays: 'On schedule',
-        },
-        {
-            id: 't-3',
-            taskCode: 'PRJ014-31',
-            title: 'Reports module',
-            startDate: '2026-10-26',
-            dueDate: '2026-11-13',
-            status: 'To Do',
-            priority: 'Medium',
-            percent: 0,
-            color: '#94a3b8', // Not started (Grey)
-            assigneeName: 'Aarav Mehta',
-            assigneeInitials: 'AM',
-            baselineDates: '26 Oct - 13 Nov',
-            varianceDays: 'On schedule',
-        },
-        {
-            id: 't-4',
-            taskCode: 'PRJ014-32',
-            title: 'Notifications',
-            startDate: '2026-11-02',
-            dueDate: '2026-11-20',
-            status: 'To Do',
-            priority: 'Low',
-            percent: 0,
-            color: '#94a3b8', // Not started (Grey)
-            assigneeName: 'Priya Nair',
-            assigneeInitials: 'PN',
-            baselineDates: '02 Nov - 20 Nov',
-            varianceDays: 'On schedule',
-        },
-    ]);
+    // Post status update modal state
+    const [isStatusUpdateModalVisible, setIsStatusUpdateModalVisible] = useState(false);
+    const [updateSummary, setUpdateSummary] = useState('');
+    const [updateAchievements, setUpdateAchievements] = useState('');
+    const [updateNextSteps, setUpdateNextSteps] = useState('');
+    const [updateRisks, setUpdateRisks] = useState('');
+    const [updateProgressVal, setUpdateProgressVal] = useState('50');
+    const [submittingStatus, setSubmittingStatus] = useState(false);
 
-    const [teamLeaves, setTeamLeaves] = useState([
-        { initials: 'IK', name: 'Isha Kapoor', dates: '12–13 Oct' },
-        { initials: 'KS', name: 'Kabir Singh', dates: '16 Oct (½)' },
-        { initials: 'AM', name: 'Aarav Mehta', dates: '22 Oct' },
-    ]);
+    const [milestones, setMilestones] = useState<MilestoneItem[]>([]);
+    const [tasks, setTasks] = useState<GanttTaskItem[]>([]);
+    const [monthTimeline, setMonthTimeline] = useState<MonthTimelineItem[]>([]);
+    const [selectedMonthFilter, setSelectedMonthFilter] = useState<string>('all');
+    const [teamLeaves, setTeamLeaves] = useState<any[]>([]);
 
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
@@ -220,18 +157,122 @@ export default function ProjectDetailScreen({
                 if (Array.isArray(res.data.milestones)) setMilestones(res.data.milestones);
                 if (Array.isArray(res.data.tasks)) setTasks(res.data.tasks);
                 if (Array.isArray(res.data.teamLeaves)) setTeamLeaves(res.data.teamLeaves);
+                if (res.data.progressReport) setProgressReport(res.data.progressReport);
+                if (Array.isArray(res.data.members)) setMembers(res.data.members);
+                if (Array.isArray(res.data.statusUpdates)) setStatusUpdates(res.data.statusUpdates);
+                if (Array.isArray(res.data.monthTimeline)) setMonthTimeline(res.data.monthTimeline);
             }
         } catch {
-            // Keep default high-fidelity mock data matching SCR-PJ-03
+            // Keep existing state
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
     }, [projectId]);
 
+    const effectiveMonthTimeline: MonthTimelineItem[] = useMemo(() => {
+        if (monthTimeline && monthTimeline.length > 0) return monthTimeline;
+        const startDt = project.startDate ? new Date(project.startDate) : new Date('2026-09-01');
+        const endDt = project.targetEndDate ? new Date(project.targetEndDate) : new Date('2026-12-15');
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+        const curDate = new Date(startDt.getFullYear(), startDt.getMonth(), 1);
+        const finalDate = new Date(endDt.getFullYear(), endDt.getMonth(), 1);
+
+        const now = new Date();
+        const currentYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+        const tempMonths: { year: number; monthIndex: number; key: string }[] = [];
+        while (curDate <= finalDate || tempMonths.length === 0) {
+            tempMonths.push({
+                year: curDate.getFullYear(),
+                monthIndex: curDate.getMonth(),
+                key: `${curDate.getFullYear()}-${String(curDate.getMonth() + 1).padStart(2, '0')}`,
+            });
+            curDate.setMonth(curDate.getMonth() + 1);
+            if (tempMonths.length >= 12) break;
+        }
+
+        const total = tempMonths.length;
+        const actualTotal = project.actualProgress || 0;
+
+        return tempMonths.map((m, idx) => {
+            const isCurrentMonth = m.key === currentYearMonth;
+            const isPastMonth = m.key < currentYearMonth;
+            const plannedForMonth = Math.min(100, Math.round(((idx + 1) / total) * 100));
+            let actualForMonth = 0;
+            if (isPastMonth) {
+                actualForMonth = Math.min(plannedForMonth, actualTotal);
+            } else if (isCurrentMonth) {
+                actualForMonth = actualTotal;
+            }
+
+            return {
+                month: `${monthNames[m.monthIndex]} ${m.year}`,
+                fullMonth: `${fullMonthNames[m.monthIndex]} ${m.year}`,
+                monthShort: monthNames[m.monthIndex],
+                year: m.year,
+                yearMonth: m.key,
+                plannedPercent: plannedForMonth,
+                actualPercent: actualForMonth,
+                status: (isPastMonth ? 'Completed' : isCurrentMonth ? 'In Progress' : 'Upcoming') as 'Completed' | 'In Progress' | 'Upcoming',
+                isCurrentMonth,
+                varianceText: isCurrentMonth
+                    ? (actualForMonth >= plannedForMonth ? 'On track' : `${actualForMonth - plannedForMonth}% behind`)
+                    : isPastMonth
+                    ? 'Completed'
+                    : 'Target',
+                milestones: milestones
+                    .filter((ms) => {
+                        if (!ms.dueDate) return false;
+                        const d = new Date(ms.dueDate);
+                        return d.getFullYear() === m.year && d.getMonth() === m.monthIndex;
+                    })
+                    .map((ms) => (ms.code ? `${ms.code}: ` : '') + ms.name),
+                tasksCount: tasks.filter((t) => {
+                    const d = t.dueDate ? new Date(t.dueDate) : null;
+                    return d && d.getFullYear() === m.year && d.getMonth() === m.monthIndex;
+                }).length,
+                tasksCompleted: tasks.filter((t) => {
+                    const d = t.dueDate ? new Date(t.dueDate) : null;
+                    return d && d.getFullYear() === m.year && d.getMonth() === m.monthIndex && t.status === 'Done';
+                }).length,
+            };
+        });
+    }, [monthTimeline, project, milestones, tasks]);
+
     useEffect(() => {
         fetchTimelineData();
     }, [fetchTimelineData]);
+
+    const handlePostStatusUpdate = async () => {
+        if (!updateSummary.trim()) {
+            Alert.alert('Required', 'Please enter a summary of progress.');
+            return;
+        }
+        try {
+            setSubmittingStatus(true);
+            await apiClient.post(`/projects/${projectId}/status-update`, {
+                summary: updateSummary.trim(),
+                achievements: updateAchievements.trim() || undefined,
+                nextSteps: updateNextSteps.trim() || undefined,
+                risks: updateRisks.trim() || undefined,
+                actualProgress: Number(updateProgressVal) || project.actualProgress || 0,
+            });
+            Alert.alert('Status Posted', 'Weekly progress update has been logged.');
+            setIsStatusUpdateModalVisible(false);
+            setUpdateSummary('');
+            setUpdateAchievements('');
+            setUpdateNextSteps('');
+            setUpdateRisks('');
+            fetchTimelineData();
+        } catch (err: any) {
+            Alert.alert('Error', err.response?.data?.message || 'Failed to post status update');
+        } finally {
+            setSubmittingStatus(false);
+        }
+    };
 
     // Baseline saving
     const handleSaveBaseline = async () => {
@@ -348,270 +389,233 @@ export default function ProjectDetailScreen({
                             activeOpacity={0.8}
                         >
                             <Text style={[styles.tabPillText, activeTab === tab && styles.tabPillTextActive]}>
-                                {tab}
+                                {tab === 'Timeline' ? '% Timeline' : tab}
                             </Text>
                         </TouchableOpacity>
                     ))}
                 </View>
 
-                {/* TAB 3: TIMELINE (SCR-PJ-03 GANTT VIEW) */}
-                {activeTab === 'Timeline' && (
-                    <View>
-                        {/* 3 Summary Cards */}
-                        <View style={styles.metricsRow}>
-                            <View style={styles.metricCard}>
-                                <Text style={styles.metricLabel}>Health</Text>
-                                <Text style={[styles.metricValue, { color: '#d97706' }]}>
-                                    {project.health.toUpperCase()}
-                                </Text>
-                            </View>
-
-                            <View style={styles.metricCard}>
-                                <Text style={styles.metricLabel}>Actual / plan</Text>
-                                <Text style={styles.metricValue}>
-                                    {project.actualProgress}% / {project.plannedProgress}%
-                                </Text>
-                            </View>
-
-                            <View style={styles.metricCard}>
-                                <Text style={styles.metricLabel}>Next</Text>
-                                <Text style={styles.metricValue}>{project.nextMilestoneText}</Text>
-                            </View>
-                        </View>
-
-                        {/* Controls: Zoom toggles (Day / Week / Month) & Baseline on right */}
-                        <View style={styles.controlsRow}>
-                            <View style={styles.zoomToggleBox}>
-                                {(['Day', 'Week', 'Month'] as const).map((z) => (
-                                    <TouchableOpacity
-                                        key={z}
-                                        style={[styles.zoomOption, zoomLevel === z && styles.zoomOptionActive]}
-                                        onPress={() => setZoomLevel(z)}
-                                    >
-                                        <Text style={[styles.zoomOptionText, zoomLevel === z && styles.zoomOptionTextActive]}>
-                                            {z}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-
-                            <Text style={styles.baselineDateText}>{project.baselineDateLabel}</Text>
-                        </View>
-
-                        {/* INTERACTIVE GANTT TIMELINE BOX */}
-                        <View style={styles.ganttContainer}>
-                            {/* Horizontal timeline dates */}
-                            <View style={styles.ganttDatesHeader}>
-                                <View style={styles.ganttTaskLabelCol} />
-                                <View style={styles.ganttChartAreaHeader}>
-                                    <Text style={styles.ganttDateLabel}>28 Sep</Text>
-                                    <Text style={styles.ganttDateLabel}>12 Oct</Text>
-                                    <Text style={styles.ganttDateLabel}>26 Oct</Text>
-                                    <Text style={styles.ganttDateLabel}>9 Nov</Text>
-                                </View>
-                            </View>
-
-                            {/* Gantt Body with Today Line */}
-                            <View style={styles.ganttBodyArea}>
-                                {/* Vertical Grid Lines */}
-                                <View style={styles.gridLine1} />
-                                <View style={styles.gridLine2} />
-                                <View style={styles.gridLine3} />
-                                <View style={styles.gridLine4} />
-
-                                {/* Red Today reference line */}
-                                <View style={styles.todayRedLine} />
-
-                                {/* Row: Milestone 2 Sprint 1 */}
-                                <View style={styles.ganttRow}>
-                                    <View style={styles.ganttTaskLabelCol}>
-                                        <Text style={styles.ganttMilestoneTitle}>M2 · Sprint 1</Text>
-                                        <Text style={styles.ganttTaskSub}>55% · due 23 Oct</Text>
-                                    </View>
-                                    <View style={styles.ganttBarCol}>
-                                        {/* Milestone Bar & Diamond */}
-                                        <View style={styles.milestoneBarTrack}>
-                                            <View style={[styles.milestoneBarFill, { width: '55%' }]} />
-                                            {/* Diamond at due date */}
-                                            <View style={styles.milestoneDiamondAmber} />
-                                        </View>
-                                    </View>
-                                </View>
-
-                                {/* Task: API integration (Red bar behind plan) */}
-                                <TouchableOpacity
-                                    style={styles.ganttRow}
-                                    onPress={() => setSelectedBarTask(tasks[0])}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={styles.ganttTaskLabelCol}>
-                                        <Text style={styles.ganttTaskTitle}>API integration</Text>
-                                        <Text style={styles.ganttTaskSub}>70% · due 16 Oct</Text>
-                                    </View>
-                                    <View style={styles.ganttBarCol}>
-                                        {/* Baseline underlay */}
-                                        <View style={styles.baselineBarUnderlay1} />
-                                        {/* Task progress bar (Red) */}
-                                        <View style={styles.taskBarRedContainer}>
-                                            <View style={[styles.taskBarRedFill, { width: '70%' }]} />
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-
-                                {/* Task: Portal UI (Blue bar in progress) */}
-                                <TouchableOpacity
-                                    style={styles.ganttRow}
-                                    onPress={() => setSelectedBarTask(tasks[1])}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={styles.ganttTaskLabelCol}>
-                                        <Text style={styles.ganttTaskTitle}>Portal UI</Text>
-                                        <Text style={styles.ganttTaskSub}>40% · due 23 Oct</Text>
-                                    </View>
-                                    <View style={styles.ganttBarCol}>
-                                        {/* Baseline underlay */}
-                                        <View style={styles.baselineBarUnderlay2} />
-                                        {/* Task progress bar (Blue) */}
-                                        <View style={styles.taskBarBlueContainer}>
-                                            <View style={[styles.taskBarBlueFill, { width: '40%' }]} />
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-
-                                {/* Row: Milestone 3 Sprint 2 */}
-                                <View style={[styles.ganttRow, { marginTop: 8 }]}>
-                                    <View style={styles.ganttTaskLabelCol}>
-                                        <Text style={styles.ganttMilestoneTitle}>M3 · Sprint 2</Text>
-                                        <Text style={styles.ganttTaskSub}>0% · due 20 Nov</Text>
-                                    </View>
-                                    <View style={styles.ganttBarCol}>
-                                        <View style={styles.milestoneBarTrackM3}>
-                                            <View style={styles.milestoneDiamondGrey} />
-                                        </View>
-                                    </View>
-                                </View>
-
-                                {/* Task: Reports module (Grey hollow) */}
-                                <TouchableOpacity
-                                    style={styles.ganttRow}
-                                    onPress={() => setSelectedBarTask(tasks[2])}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={styles.ganttTaskLabelCol}>
-                                        <Text style={styles.ganttTaskTitle}>Reports module</Text>
-                                        <Text style={styles.ganttTaskSub}>0% · due 13 Nov</Text>
-                                    </View>
-                                    <View style={styles.ganttBarCol}>
-                                        <View style={styles.taskBarHollow1} />
-                                    </View>
-                                </TouchableOpacity>
-
-                                {/* Task: Notifications (Grey hollow) */}
-                                <TouchableOpacity
-                                    style={styles.ganttRow}
-                                    onPress={() => setSelectedBarTask(tasks[3])}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={styles.ganttTaskLabelCol}>
-                                        <Text style={styles.ganttTaskTitle}>Notifications</Text>
-                                        <Text style={styles.ganttTaskSub}>0% · due 20 Nov</Text>
-                                    </View>
-                                    <View style={styles.ganttBarCol}>
-                                        <View style={styles.taskBarHollow2} />
-                                    </View>
-                                </TouchableOpacity>
-
-                                {/* Bottom Row: Team Leave */}
-                                <View style={styles.teamLeaveRow}>
-                                    <View style={styles.ganttTaskLabelCol}>
-                                        <Text style={styles.teamLeaveHeading}>Team leave</Text>
-                                    </View>
-                                    <View style={styles.ganttBarCol}>
-                                        <View style={styles.teamLeaveBadgesBox}>
-                                            <View style={styles.leaveMemberChip}>
-                                                <Text style={styles.leaveMemberText}>IK KS</Text>
-                                            </View>
-                                            <View style={[styles.leaveMemberChip, { marginLeft: 6 }]}>
-                                                <Text style={styles.leaveMemberText}>AM</Text>
-                                            </View>
-                                        </View>
-                                    </View>
-                                </View>
-                            </View>
-                        </View>
-
-                        {/* Caption below Gantt */}
-                        <Text style={styles.ganttCaption}>
-                            Pinch to zoom · scroll sideways · tap a bar for details. Bars are read-only on mobile.
-                        </Text>
-
-                        {/* MILESTONES LIST CARD */}
-                        <View style={styles.milestonesSectionCard}>
-                            <View style={styles.milestonesHeaderRow}>
-                                <Text style={styles.milestonesHeading}>Milestones</Text>
-                                <TouchableOpacity activeOpacity={0.7}>
-                                    <Text style={styles.allLink}>All</Text>
-                                </TouchableOpacity>
-                            </View>
-
-                            <View style={styles.milestonesList}>
-                                {milestones.map((m, idx) => {
-                                    const isDone = m.status === 'Done';
-                                    const isAtRisk = m.status === 'At risk';
-                                    const diamondColor = isDone ? '#16a34a' : isAtRisk ? '#d97706' : '#94a3b8';
-                                    const badgeBg = isDone ? '#dcfce7' : isAtRisk ? '#fef3c7' : '#f1f5f9';
-                                    const badgeText = isDone ? '#15803d' : isAtRisk ? '#b45309' : '#64748b';
-
-                                    return (
-                                        <View key={m.id || idx} style={[styles.msRow, idx > 0 && styles.msRowBorder]}>
-                                            {/* Diamond symbol */}
-                                            <View style={[styles.msDiamond, { backgroundColor: diamondColor }]} />
-
-                                            <View style={styles.msTextCol}>
-                                                <Text style={styles.msNameText}>
-                                                    {m.code ? `${m.code} · ` : ''}{m.name}
-                                                </Text>
-                                                <Text style={styles.msDateText}>{m.dateLabel}</Text>
-                                            </View>
-
-                                            <View style={[styles.msStatusBadge, { backgroundColor: badgeBg }]}>
-                                                <Text style={[styles.msStatusText, { color: badgeText }]}>
-                                                    {m.status}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                    );
-                                })}
-                            </View>
-                        </View>
-                    </View>
-                )}
-
-                {/* TAB 1: OVERVIEW */}
+                {/* TAB 1: OVERVIEW & PROGRESS REPORT */}
                 {activeTab === 'Overview' && (
                     <View style={styles.tabContentCard}>
-                        <Text style={styles.tabSectionHeading}>PROJECT OVERVIEW</Text>
-                        <Text style={styles.tabDescText}>{project.description}</Text>
+                        {/* 1. HEALTH & STATUS BANNER */}
+                        <View style={styles.statusBanner}>
+                            <View style={styles.statusBannerTop}>
+                                <View style={styles.statusPillsCluster}>
+                                    <View style={[styles.detailStatusBadge]}>
+                                        <Text style={styles.detailStatusText}>{project.status || 'Active'}</Text>
+                                    </View>
+                                    <View style={[
+                                        styles.detailHealthBadge,
+                                        (project.health || '').toLowerCase() === 'green' && { backgroundColor: '#dcfce7', borderColor: '#86efac' },
+                                        (project.health || '').toLowerCase() === 'amber' && { backgroundColor: '#fef3c7', borderColor: '#fde68a' },
+                                        (project.health || '').toLowerCase() === 'red' && { backgroundColor: '#fee2e2', borderColor: '#fca5a5' },
+                                    ]}>
+                                        <View style={[
+                                            styles.healthDotMicro,
+                                            (project.health || '').toLowerCase() === 'green' && { backgroundColor: '#16a34a' },
+                                            (project.health || '').toLowerCase() === 'amber' && { backgroundColor: '#d97706' },
+                                            (project.health || '').toLowerCase() === 'red' && { backgroundColor: '#dc2626' },
+                                        ]} />
+                                        <Text style={[
+                                            styles.detailHealthText,
+                                            (project.health || '').toLowerCase() === 'green' && { color: '#166534' },
+                                            (project.health || '').toLowerCase() === 'amber' && { color: '#92400e' },
+                                            (project.health || '').toLowerCase() === 'red' && { color: '#991b1b' },
+                                        ]}>
+                                            HEALTH: {(project.health || 'Green').toUpperCase()}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.detailPriorityBadge}>
+                                        <Text style={styles.detailPriorityText}>{project.priority || 'Medium'} Priority</Text>
+                                    </View>
+                                </View>
+
+                                <Text style={styles.detailTypeLabel}>
+                                    {project.type === 'Client' && project.clientName ? `Client: ${project.clientName}` : `${project.type || 'Internal'} Project`}
+                                </Text>
+                            </View>
+
+                            {/* Health assessment / blocker reason */}
+                            <View style={styles.healthReasonBox}>
+                                <Text style={styles.healthReasonTitle}>Health Assessment:</Text>
+                                <Text style={styles.healthReasonText}>
+                                    {project.healthOverrideReason || progressReport?.healthReason || (
+                                        (project.health || '').toLowerCase() === 'red'
+                                            ? 'Project has critical milestone delays requiring escalation.'
+                                            : (project.health || '').toLowerCase() === 'amber'
+                                            ? 'Deliverables slightly behind baseline, monitoring sprint pace.'
+                                            : 'Project is progressing on schedule with all deliverables on track.'
+                                    )}
+                                </Text>
+                            </View>
+                        </View>
+
+                        {/* 2. EXECUTIVE PROGRESS REPORT CARD */}
+                        <View style={styles.progressReportSection}>
+                            <View style={styles.progressSectionHeader}>
+                                <Text style={styles.tabSectionHeading}>EXECUTIVE PROGRESS REPORT</Text>
+                                <View style={styles.scheduleVarianceBadge}>
+                                    <Text style={styles.scheduleVarianceText}>
+                                        {progressReport?.scheduleVariance || (
+                                            project.actualProgress >= project.plannedProgress
+                                                ? '✓ On Schedule'
+                                                : `${project.plannedProgress - project.actualProgress}% Behind Plan`
+                                        )}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            {/* Progress Comparison Bar */}
+                            <View style={styles.progressRowBig}>
+                                <View style={styles.progressTrackBig}>
+                                    <View
+                                        style={[
+                                            styles.progressPlannedFillBig,
+                                            { width: `${Math.min(100, Math.max(5, project.plannedProgress || 50))}%` },
+                                        ]}
+                                    />
+                                    <View
+                                        style={[
+                                            styles.progressActualFillBig,
+                                            {
+                                                width: `${Math.min(100, Math.max(5, project.actualProgress || 0))}%`,
+                                                backgroundColor:
+                                                    (project.health || '').toLowerCase() === 'red'
+                                                        ? '#dc2626'
+                                                        : (project.health || '').toLowerCase() === 'amber'
+                                                        ? '#d97706'
+                                                        : '#16a34a',
+                                            },
+                                        ]}
+                                    />
+                                </View>
+                                <Text style={styles.progressNumbersBig}>
+                                    <Text style={{ fontWeight: '800' }}>{project.actualProgress || 0}%</Text>
+                                    <Text style={{ color: '#64748b' }}> / {project.plannedProgress || 0}% plan</Text>
+                                </Text>
+                            </View>
+
+                            {/* 4 KPIs Grid */}
+                            <View style={styles.kpiGrid}>
+                                <View style={styles.kpiItem}>
+                                    <Text style={styles.kpiLabel}>TASKS DONE</Text>
+                                    <Text style={styles.kpiValue}>
+                                        {progressReport?.completedTasks || tasks.filter(t => t.status === 'Done').length} / {tasks.length}
+                                    </Text>
+                                    <Text style={styles.kpiSub}>
+                                        {tasks.filter(t => t.status === 'In Progress').length} in progress
+                                    </Text>
+                                </View>
+
+                                <View style={styles.kpiItem}>
+                                    <Text style={styles.kpiLabel}>EFFORT BURN</Text>
+                                    <Text style={styles.kpiValue}>
+                                        {progressReport?.effortBurnedHours || project.totalLoggedHours || 0}h / {project.budgetHours || 650}h
+                                    </Text>
+                                    <Text style={styles.kpiSub}>
+                                        {progressReport?.effortBurnPercentage || Math.min(100, Math.round(((project.totalLoggedHours || 0) / (project.budgetHours || 650)) * 100))}% burned
+                                    </Text>
+                                </View>
+
+                                <View style={styles.kpiItem}>
+                                    <Text style={styles.kpiLabel}>MILESTONES</Text>
+                                    <Text style={styles.kpiValue}>
+                                        {progressReport?.completedMilestones || milestones.filter(m => m.status === 'Done').length} / {milestones.length}
+                                    </Text>
+                                    <Text style={styles.kpiSub}>Next: {project.nextMilestoneText}</Text>
+                                </View>
+
+                                <View style={styles.kpiItem}>
+                                    <Text style={styles.kpiLabel}>TARGET DATE</Text>
+                                    <Text style={styles.kpiValue}>{project.targetEndDate || '2026-12-15'}</Text>
+                                    <Text style={styles.kpiSub}>Started {project.startDate || '2026-09-01'}</Text>
+                                </View>
+                            </View>
+
+                            {/* Progress Narrative */}
+                            {progressReport?.summary && (
+                                <View style={styles.narrativeBox}>
+                                    <Text style={styles.narrativeText}>{progressReport.summary}</Text>
+                                </View>
+                            )}
+                        </View>
+
+                        {/* 3. PROJECT DETAILS & SPECIFICATIONS */}
+                        <Text style={[styles.tabSectionHeading, { marginTop: 16 }]}>PROJECT DETAILS</Text>
+                        <Text style={styles.tabDescText}>{project.description || 'Enterprise project initiative.'}</Text>
 
                         <View style={styles.infoGrid}>
                             <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>STATUS</Text>
-                                <Text style={styles.infoVal}>Active</Text>
+                                <Text style={styles.infoLabel}>DEPARTMENT</Text>
+                                <Text style={styles.infoVal}>{project.department || 'Engineering'}</Text>
+                            </View>
+                            <View style={styles.infoCol}>
+                                <Text style={styles.infoLabel}>PROJECT MANAGER</Text>
+                                <Text style={styles.infoVal}>{project.pmName || 'Neha Sharma'}</Text>
                             </View>
                             <View style={styles.infoCol}>
                                 <Text style={styles.infoLabel}>BUDGET HOURS</Text>
                                 <Text style={styles.infoVal}>{project.budgetHours || 650} h</Text>
                             </View>
                             <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>HEALTH</Text>
-                                <Text style={[styles.infoVal, { color: '#d97706' }]}>{project.health}</Text>
+                                <Text style={styles.infoLabel}>LOGGED HOURS</Text>
+                                <Text style={styles.infoVal}>{project.totalLoggedHours || progressReport?.effortBurnedHours || 0} h</Text>
                             </View>
                             <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>EFFORT BURN</Text>
-                                <Text style={styles.infoVal}>52 / 650 h (8%)</Text>
+                                <Text style={styles.infoLabel}>START DATE</Text>
+                                <Text style={styles.infoVal}>{project.startDate || '2026-09-01'}</Text>
+                            </View>
+                            <View style={styles.infoCol}>
+                                <Text style={styles.infoLabel}>TARGET END DATE</Text>
+                                <Text style={styles.infoVal}>{project.targetEndDate || '2026-12-15'}</Text>
                             </View>
                         </View>
 
+                        {/* 4. LATEST STATUS UPDATE */}
+                        <View style={styles.latestUpdateCard}>
+                            <View style={styles.latestUpdateHeader}>
+                                <Text style={styles.tabSectionHeading}>LATEST STATUS UPDATE</Text>
+                                <TouchableOpacity
+                                    style={styles.postUpdateBtn}
+                                    onPress={() => setIsStatusUpdateModalVisible(true)}
+                                    activeOpacity={0.8}
+                                >
+                                    <Text style={styles.postUpdateBtnText}>+ Post Update</Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            {statusUpdates.length > 0 ? (
+                                <View style={styles.updateCardInner}>
+                                    <Text style={styles.updateDateText}>
+                                        📅 Week ending {statusUpdates[0].weekDate} · Posted by {statusUpdates[0].authorName}
+                                    </Text>
+                                    <Text style={styles.updateSummaryText}>{statusUpdates[0].summary}</Text>
+                                    {statusUpdates[0].achievements && (
+                                        <>
+                                            <Text style={styles.updateSubLabel}>Key Achievements:</Text>
+                                            <Text style={styles.updateSubText}>• {statusUpdates[0].achievements}</Text>
+                                        </>
+                                    )}
+                                    {statusUpdates[0].nextSteps && (
+                                        <>
+                                            <Text style={styles.updateSubLabel}>Next Steps:</Text>
+                                            <Text style={styles.updateSubText}>• {statusUpdates[0].nextSteps}</Text>
+                                        </>
+                                    )}
+                                    {statusUpdates[0].risks && (
+                                        <>
+                                            <Text style={styles.updateSubLabel}>Risks & Impediments:</Text>
+                                            <Text style={styles.updateSubText}>• {statusUpdates[0].risks}</Text>
+                                        </>
+                                    )}
+                                </View>
+                            ) : (
+                                <Text style={styles.noUpdatesText}>No weekly status updates posted yet.</Text>
+                            )}
+                        </View>
+
+                        {/* 5. ACTION BUTTONS */}
                         <View style={styles.actionButtonsRow}>
                             <TouchableOpacity
                                 style={styles.actionBtnOutline}
@@ -632,31 +636,278 @@ export default function ProjectDetailScreen({
                     </View>
                 )}
 
-                {/* TAB 2: TASKS */}
-                {activeTab === 'Tasks' && (
-                    <View style={styles.tabContentCard}>
-                        <Text style={styles.tabSectionHeading}>PROJECT TASKS ({tasks.length})</Text>
-                        {tasks.map((t, idx) => (
-                            <TouchableOpacity
-                                key={t.id || idx}
-                                style={[styles.taskItemRow, idx > 0 && styles.taskItemRowBorder]}
-                                onPress={() => {
-                                    if (navigation) {
-                                        navigation.navigate('TaskDetail', { task: t });
-                                    }
-                                }}
-                            >
+                {/* TAB 2: % COMPLETION VS. MONTH TIMELINE */}
+                {activeTab === 'Timeline' && (
+                    <View>
+                        {/* 1. Overall Progress Header Card */}
+                        <View style={styles.monthTimelineHeaderCard}>
+                            <View style={styles.monthHeaderTopRow}>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={styles.taskItemTitle}>[{t.taskCode}] {t.title}</Text>
-                                    <Text style={styles.taskItemSub}>
-                                        Due {t.dueDate} · Assignee: {t.assigneeName} · {t.varianceDays}
+                                    <Text style={styles.monthHeaderTitle}>% COMPLETION VS. MONTH TIMELINE</Text>
+                                    <Text style={styles.monthHeaderSub}>
+                                        Project timeframe: {project.startDate || 'Sep 2026'} → {project.targetEndDate || 'Dec 2026'}
                                     </Text>
                                 </View>
-                                <View style={[styles.taskItemTag, { backgroundColor: t.color === '#16a34a' ? '#dcfce7' : '#dbeafe' }]}>
-                                    <Text style={styles.taskItemTagText}>{t.status}</Text>
+                                <View style={[
+                                    styles.overallVariancePill,
+                                    (project.actualProgress || 0) >= (project.plannedProgress || 0)
+                                        ? { backgroundColor: '#dcfce7', borderColor: '#86efac' }
+                                        : { backgroundColor: '#fee2e2', borderColor: '#fca5a5' }
+                                ]}>
+                                    <Text style={[
+                                        styles.overallVariancePillText,
+                                        (project.actualProgress || 0) >= (project.plannedProgress || 0)
+                                            ? { color: '#166534' }
+                                            : { color: '#991b1b' }
+                                    ]}>
+                                        {(project.actualProgress || 0) >= (project.plannedProgress || 0)
+                                            ? '✓ On Schedule'
+                                            : `${(project.plannedProgress || 0) - (project.actualProgress || 0)}% Behind Plan`}
+                                    </Text>
                                 </View>
+                            </View>
+
+                            {/* Dual Completion Bar: Actual % vs Planned % */}
+                            <View style={styles.monthOverallBarContainer}>
+                                <View style={styles.monthOverallTrack}>
+                                    {/* Planned target fill */}
+                                    <View
+                                        style={[
+                                            styles.monthPlannedTargetFill,
+                                            { width: `${Math.min(100, Math.max(5, project.plannedProgress || 0))}%` },
+                                        ]}
+                                    />
+                                    {/* Actual completion fill */}
+                                    <View
+                                        style={[
+                                            styles.monthActualProgressFill,
+                                            {
+                                                width: `${Math.min(100, Math.max(5, project.actualProgress || 0))}%`,
+                                                backgroundColor:
+                                                    (project.health || '').toLowerCase() === 'red'
+                                                        ? '#dc2626'
+                                                        : (project.health || '').toLowerCase() === 'amber'
+                                                        ? '#d97706'
+                                                        : '#16a34a',
+                                            },
+                                        ]}
+                                    />
+                                </View>
+                                <View style={styles.monthBarLegendRow}>
+                                    <View style={styles.monthBarLegendItem}>
+                                        <View style={[styles.legendDot, { backgroundColor: '#16a34a' }]} />
+                                        <Text style={styles.legendLabel}>
+                                            Actual Progress: <Text style={{ fontWeight: '800', color: '#09090b' }}>{project.actualProgress || 0}%</Text>
+                                        </Text>
+                                    </View>
+                                    <View style={styles.monthBarLegendItem}>
+                                        <View style={[styles.legendDot, { backgroundColor: '#93c5fd' }]} />
+                                        <Text style={styles.legendLabel}>
+                                            Planned Target: <Text style={{ fontWeight: '800', color: '#09090b' }}>{project.plannedProgress || 0}%</Text>
+                                        </Text>
+                                    </View>
+                                </View>
+                            </View>
+
+                            {/* 3 Quick Stats: Active Month, Next Milestone, Effort Burn */}
+                            <View style={styles.monthQuickStatsRow}>
+                                <View style={styles.monthQuickStatBox}>
+                                    <Text style={styles.quickStatLabel}>CURRENT MONTH</Text>
+                                    <Text style={styles.quickStatValue}>
+                                        {effectiveMonthTimeline.find(m => m.isCurrentMonth)?.month || 'Active'}
+                                    </Text>
+                                </View>
+                                <View style={styles.monthQuickStatBox}>
+                                    <Text style={styles.quickStatLabel}>NEXT MILESTONE</Text>
+                                    <Text style={styles.quickStatValue} numberOfLines={1}>
+                                        {project.nextMilestoneText || 'In Progress'}
+                                    </Text>
+                                </View>
+                                <View style={styles.monthQuickStatBox}>
+                                    <Text style={styles.quickStatLabel}>EFFORT BURN</Text>
+                                    <Text style={styles.quickStatValue}>
+                                        {project.totalLoggedHours || 0}h / {project.budgetHours || 650}h
+                                    </Text>
+                                </View>
+                            </View>
+                        </View>
+
+                        {/* 2. Month Filter / Selector Ribbon */}
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.monthRibbonContent}
+                            style={styles.monthRibbonScroll}
+                        >
+                            <TouchableOpacity
+                                style={[styles.monthRibbonChip, selectedMonthFilter === 'all' && styles.monthRibbonChipActive]}
+                                onPress={() => setSelectedMonthFilter('all')}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={[styles.monthRibbonChipText, selectedMonthFilter === 'all' && styles.monthRibbonChipTextActive]}>
+                                    All Months ({effectiveMonthTimeline.length})
+                                </Text>
                             </TouchableOpacity>
-                        ))}
+
+                            {effectiveMonthTimeline.map((item) => {
+                                const isSelected = selectedMonthFilter === item.yearMonth;
+                                return (
+                                    <TouchableOpacity
+                                        key={item.yearMonth}
+                                        style={[
+                                            styles.monthRibbonChip,
+                                            isSelected && styles.monthRibbonChipActive,
+                                            item.isCurrentMonth && !isSelected && styles.monthRibbonChipCurrent,
+                                        ]}
+                                        onPress={() => setSelectedMonthFilter(item.yearMonth)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text style={[
+                                            styles.monthRibbonChipText,
+                                            isSelected && styles.monthRibbonChipTextActive,
+                                            item.isCurrentMonth && !isSelected && { color: '#0284c7', fontWeight: '700' },
+                                        ]}>
+                                            {item.month} ({item.actualPercent}%)
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+
+                        {/* 3. Month-by-Month Progress Timeline Cards */}
+                        <View style={styles.monthCardsList}>
+                            {effectiveMonthTimeline
+                                .filter(item => selectedMonthFilter === 'all' || selectedMonthFilter === item.yearMonth)
+                                .map((item, idx) => {
+                                    const isDone = item.status === 'Completed';
+                                    const isCurrent = item.isCurrentMonth;
+                                    const statusBg = isDone ? '#dcfce7' : isCurrent ? '#dbeafe' : '#f1f5f9';
+                                    const statusColor = isDone ? '#15803d' : isCurrent ? '#1d4ed8' : '#64748b';
+                                    const statusLabel = isDone ? '✓ Completed' : isCurrent ? '⚡ Current Month' : 'Upcoming Target';
+
+                                    return (
+                                        <View key={item.yearMonth || idx} style={styles.monthCard}>
+                                            {/* Header */}
+                                            <View style={styles.monthCardTop}>
+                                                <View style={styles.monthCardHeaderLeft}>
+                                                    <View style={[
+                                                        styles.monthStatusDot,
+                                                        { backgroundColor: isDone ? '#16a34a' : isCurrent ? '#2563eb' : '#94a3b8' }
+                                                    ]} />
+                                                    <Text style={styles.monthCardTitle}>{item.fullMonth || item.month}</Text>
+                                                </View>
+                                                <View style={styles.monthCardBadgesRight}>
+                                                    <View style={[styles.monthStatusBadge, { backgroundColor: statusBg }]}>
+                                                        <Text style={[styles.monthStatusBadgeText, { color: statusColor }]}>
+                                                            {statusLabel}
+                                                        </Text>
+                                                    </View>
+                                                    <View style={styles.monthVariancePill}>
+                                                        <Text style={styles.monthVarianceText}>{item.varianceText}</Text>
+                                                    </View>
+                                                </View>
+                                            </View>
+
+                                            {/* % Completion vs Timeline Dual Progress Bar */}
+                                            <View style={styles.monthCardProgressSection}>
+                                                <View style={styles.monthCardBarTrack}>
+                                                    {/* Planned target mark */}
+                                                    <View
+                                                        style={[
+                                                            styles.monthCardPlannedFill,
+                                                            { width: `${Math.min(100, Math.max(5, item.plannedPercent))}%` },
+                                                        ]}
+                                                    />
+                                                    {/* Actual completion fill */}
+                                                    <View
+                                                        style={[
+                                                            styles.monthCardActualFill,
+                                                            {
+                                                                width: `${Math.min(100, Math.max(0, item.actualPercent))}%`,
+                                                                backgroundColor: isDone ? '#16a34a' : isCurrent ? '#2563eb' : '#94a3b8',
+                                                            },
+                                                        ]}
+                                                    />
+                                                </View>
+
+                                                <View style={styles.monthCardNumberRow}>
+                                                    <Text style={styles.monthActualPercentText}>
+                                                        Actual: <Text style={{ fontWeight: '800', color: isDone ? '#16a34a' : isCurrent ? '#1d4ed8' : '#334155' }}>{item.actualPercent}%</Text>
+                                                    </Text>
+                                                    <Text style={styles.monthPlannedPercentText}>
+                                                        Target: <Text style={{ fontWeight: '700', color: '#475569' }}>{item.plannedPercent}%</Text>
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            {/* Milestones in this month */}
+                                            {item.milestones && item.milestones.length > 0 && (
+                                                <View style={styles.monthMilestonesBox}>
+                                                    <Text style={styles.monthSectionSubTitle}>DELIVERABLES & MILESTONES</Text>
+                                                    {item.milestones.map((ms, msIdx) => (
+                                                        <View key={msIdx} style={styles.monthMilestoneItem}>
+                                                            <View style={styles.monthMsDiamond} />
+                                                            <Text style={styles.monthMsText}>{ms}</Text>
+                                                        </View>
+                                                    ))}
+                                                </View>
+                                            )}
+
+                                            {/* Tasks summary in this month */}
+                                            {item.tasksCount > 0 && (
+                                                <View style={styles.monthTasksSummaryRow}>
+                                                    <Text style={styles.monthTasksCountText}>
+                                                        Tasks: {item.tasksCompleted} of {item.tasksCount} completed ({Math.round((item.tasksCompleted / item.tasksCount) * 100)}%)
+                                                    </Text>
+                                                </View>
+                                            )}
+                                        </View>
+                                    );
+                                })}
+                        </View>
+                    </View>
+                )}
+
+                {/* TAB 3: TASKS */}
+                {activeTab === 'Tasks' && (
+                    <View style={styles.tabContentCard}>
+                        <View style={styles.sectionHeaderRowInline}>
+                            <Text style={styles.tabSectionHeading}>PROJECT TASKS ({tasks.length})</Text>
+                        </View>
+                        {tasks.length === 0 ? (
+                            <Text style={styles.emptyCardText}>No tasks found for this project.</Text>
+                        ) : (
+                            tasks.map((t, idx) => (
+                                <TouchableOpacity
+                                    key={t.id || idx}
+                                    style={[styles.taskItemRow, idx > 0 && styles.taskItemRowBorder]}
+                                    onPress={() => {
+                                        if (navigation) {
+                                            navigation.navigate('TaskDetail', { task: t });
+                                        }
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={styles.taskItemTitle}>[{t.taskCode}] {t.title}</Text>
+                                        <Text style={styles.taskItemSub}>
+                                            Due {t.dueDate}  ·  Assignee: {t.assigneeName}  ·  {t.varianceDays}
+                                        </Text>
+                                    </View>
+                                    <View style={[
+                                        styles.taskItemTag,
+                                        { backgroundColor: t.status === 'Done' ? '#dcfce7' : t.status === 'In Progress' ? '#dbeafe' : '#f1f5f9' },
+                                    ]}>
+                                        <Text style={[
+                                            styles.taskItemTagText,
+                                            { color: t.status === 'Done' ? '#15803d' : t.status === 'In Progress' ? '#1d4ed8' : '#475569' },
+                                        ]}>
+                                            {t.status}
+                                        </Text>
+                                    </View>
+                                </TouchableOpacity>
+                            ))
+                        )}
                     </View>
                 )}
 
@@ -664,43 +915,72 @@ export default function ProjectDetailScreen({
                 {activeTab === 'Team' && (
                     <View style={styles.tabContentCard}>
                         <Text style={styles.tabSectionHeading}>PROJECT TEAM & ALLOCATION</Text>
-                        {[
-                            { name: 'Neha Sharma', role: 'Project Manager', alloc: '50%', leaves: 'None' },
-                            { name: 'Aarav Mehta', role: 'Full Stack Engineer', alloc: '100%', leaves: '22 Oct' },
-                            { name: 'Priya Nair', role: 'UI/UX Developer', alloc: '100%', leaves: 'None' },
-                            { name: 'Isha Kapoor', role: 'Frontend Engineer', alloc: '50%', leaves: '12–13 Oct' },
-                        ].map((m, idx) => (
-                            <View key={idx} style={[styles.teamMemberRow, idx > 0 && styles.teamMemberRowBorder]}>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.teamMemberName}>{m.name}</Text>
-                                    <Text style={styles.teamMemberRole}>{m.role} · Allocation: {m.alloc}</Text>
-                                </View>
-                                {m.leaves !== 'None' ? (
-                                    <View style={styles.memberLeaveTag}>
-                                        <Text style={styles.memberLeaveTagText}>Leave {m.leaves}</Text>
+                        {members.length === 0 ? (
+                            <Text style={styles.emptyCardText}>No team members assigned.</Text>
+                        ) : (
+                            members.map((m, idx) => (
+                                <View key={m.id || idx} style={[styles.teamMemberRow, idx > 0 && styles.teamMemberRowBorder]}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={styles.teamMemberName}>{m.name}</Text>
+                                        <Text style={styles.teamMemberRole}>{m.role} · Allocation: {m.alloc}</Text>
                                     </View>
-                                ) : (
-                                    <Text style={styles.memberAvailableText}>Available</Text>
-                                )}
-                            </View>
-                        ))}
+                                    {m.leaves && m.leaves !== 'None' ? (
+                                        <View style={styles.memberLeaveTag}>
+                                            <Text style={styles.memberLeaveTagText}>Leave {m.leaves}</Text>
+                                        </View>
+                                    ) : (
+                                        <Text style={styles.memberAvailableText}>Available</Text>
+                                    )}
+                                </View>
+                            ))
+                        )}
                     </View>
                 )}
 
                 {/* TAB 5: UPDATES */}
                 {activeTab === 'Updates' && (
                     <View style={styles.tabContentCard}>
-                        <Text style={styles.tabSectionHeading}>WEEKLY STATUS UPDATES</Text>
-                        <View style={styles.updateCard}>
-                            <Text style={styles.updateDateText}>Week ending 09 Oct 2026 · Posted by Neha Sharma</Text>
-                            <Text style={styles.updateSummaryText}>
-                                Sprint 1 is 55% complete. API integration is slightly behind schedule due to upstream backend dependency, but UI integration is on track.
-                            </Text>
-                            <Text style={styles.updateSubLabel}>Key Achievements:</Text>
-                            <Text style={styles.updateSubText}>• Finished endpoint schemas for authentication and portal views</Text>
-                            <Text style={styles.updateSubLabel}>Risks / Impediments:</Text>
-                            <Text style={styles.updateSubText}>• Third-party webhooks retry latency under investigation</Text>
+                        <View style={styles.latestUpdateHeader}>
+                            <Text style={styles.tabSectionHeading}>WEEKLY STATUS UPDATES ({statusUpdates.length})</Text>
+                            <TouchableOpacity
+                                style={styles.postUpdateBtn}
+                                onPress={() => setIsStatusUpdateModalVisible(true)}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.postUpdateBtnText}>+ Post Update</Text>
+                            </TouchableOpacity>
                         </View>
+
+                        {statusUpdates.length === 0 ? (
+                            <Text style={styles.emptyCardText}>No status updates posted yet.</Text>
+                        ) : (
+                            statusUpdates.map((u, idx) => (
+                                <View key={u.id || idx} style={styles.updateCard}>
+                                    <Text style={styles.updateDateText}>
+                                        Week ending {u.weekDate} · Posted by {u.authorName}
+                                    </Text>
+                                    <Text style={styles.updateSummaryText}>{u.summary}</Text>
+                                    {u.achievements && (
+                                        <>
+                                            <Text style={styles.updateSubLabel}>Key Achievements:</Text>
+                                            <Text style={styles.updateSubText}>• {u.achievements}</Text>
+                                        </>
+                                    )}
+                                    {u.nextSteps && (
+                                        <>
+                                            <Text style={styles.updateSubLabel}>Next Steps:</Text>
+                                            <Text style={styles.updateSubText}>• {u.nextSteps}</Text>
+                                        </>
+                                    )}
+                                    {u.risks && (
+                                        <>
+                                            <Text style={styles.updateSubLabel}>Risks / Impediments:</Text>
+                                            <Text style={styles.updateSubText}>• {u.risks}</Text>
+                                        </>
+                                    )}
+                                </View>
+                            ))
+                        )}
                     </View>
                 )}
 
@@ -866,6 +1146,91 @@ export default function ProjectDetailScreen({
                         </View>
                     </View>
                 </TouchableOpacity>
+            </Modal>
+
+            {/* MODAL: POST WEEKLY STATUS UPDATE */}
+            <Modal
+                visible={isStatusUpdateModalVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setIsStatusUpdateModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.statusUpdateModalCard}>
+                        <Text style={styles.modalHeading}>Post Weekly Status Update</Text>
+                        <Text style={styles.modalSubHeading}>
+                            Log progress, accomplishments, and blockers for {project.name}
+                        </Text>
+
+                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
+                            <Text style={styles.formInputLabel}>EXECUTIVE SUMMARY *</Text>
+                            <TextInput
+                                style={styles.formTextInputArea}
+                                placeholder="e.g. Core sprint goals reached. Frontend forms integrated."
+                                placeholderTextColor="#94a3b8"
+                                multiline
+                                numberOfLines={3}
+                                value={updateSummary}
+                                onChangeText={setUpdateSummary}
+                            />
+
+                            <Text style={styles.formInputLabel}>KEY ACHIEVEMENTS</Text>
+                            <TextInput
+                                style={styles.formTextInput}
+                                placeholder="e.g. Finished API endpoints and client reviews"
+                                placeholderTextColor="#94a3b8"
+                                value={updateAchievements}
+                                onChangeText={setUpdateAchievements}
+                            />
+
+                            <Text style={styles.formInputLabel}>NEXT STEPS</Text>
+                            <TextInput
+                                style={styles.formTextInput}
+                                placeholder="e.g. Deploy to staging, conduct UAT sessions"
+                                placeholderTextColor="#94a3b8"
+                                value={updateNextSteps}
+                                onChangeText={setUpdateNextSteps}
+                            />
+
+                            <Text style={styles.formInputLabel}>KNOWN RISKS / IMPEDIMENTS</Text>
+                            <TextInput
+                                style={styles.formTextInput}
+                                placeholder="e.g. Awaiting third party webhook credentials"
+                                placeholderTextColor="#94a3b8"
+                                value={updateRisks}
+                                onChangeText={setUpdateRisks}
+                            />
+
+                            <Text style={styles.formInputLabel}>ACTUAL COMPLETION PERCENT (%)</Text>
+                            <TextInput
+                                style={styles.formTextInput}
+                                placeholder="e.g. 50"
+                                placeholderTextColor="#94a3b8"
+                                keyboardType="numeric"
+                                value={updateProgressVal}
+                                onChangeText={setUpdateProgressVal}
+                            />
+                        </ScrollView>
+
+                        <View style={styles.modalButtonRow}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setIsStatusUpdateModalVisible(false)}
+                            >
+                                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.modalSubmitBtn}
+                                onPress={handlePostStatusUpdate}
+                                disabled={submittingStatus}
+                            >
+                                <Text style={styles.modalSubmitBtnText}>
+                                    {submittingStatus ? 'Posting...' : 'Post Update ✓'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
             </Modal>
         </SafeAreaView>
     );
@@ -1635,6 +2000,743 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         color: '#ffffff',
+    },
+
+    // Status banner & health
+    statusBanner: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 12,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginBottom: 16,
+    },
+    statusBannerTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginBottom: 10,
+    },
+    statusPillsCluster: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 6,
+    },
+    detailStatusBadge: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    detailStatusText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#0369a1',
+    },
+    detailHealthBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: '#dcfce7',
+        borderWidth: 1,
+        borderColor: '#86efac',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    healthDotMicro: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: '#16a34a',
+    },
+    detailHealthText: {
+        fontSize: 10.5,
+        fontWeight: '800',
+        color: '#166534',
+    },
+    detailPriorityBadge: {
+        backgroundColor: '#f1f5f9',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    detailPriorityText: {
+        fontSize: 10.5,
+        fontWeight: '700',
+        color: '#475569',
+    },
+    detailTypeLabel: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#64748b',
+    },
+    healthReasonBox: {
+        backgroundColor: '#ffffff',
+        borderRadius: 8,
+        padding: 8,
+        borderWidth: 1,
+        borderColor: '#f1f5f9',
+    },
+    healthReasonTitle: {
+        fontSize: 10.5,
+        fontWeight: '700',
+        color: '#475569',
+        marginBottom: 2,
+    },
+    healthReasonText: {
+        fontSize: 11.5,
+        color: '#334155',
+        lineHeight: 16,
+    },
+
+    // Progress Report
+    progressReportSection: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 12,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginBottom: 16,
+    },
+    progressSectionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    scheduleVarianceBadge: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    scheduleVarianceText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    progressRowBig: {
+        marginBottom: 14,
+    },
+    progressTrackBig: {
+        height: 10,
+        backgroundColor: '#e2e8f0',
+        borderRadius: 5,
+        position: 'relative',
+        overflow: 'hidden',
+        marginBottom: 6,
+    },
+    progressPlannedFillBig: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: '#93c5fd',
+        borderRadius: 5,
+    },
+    progressActualFillBig: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: '#16a34a',
+        borderRadius: 5,
+    },
+    progressNumbersBig: {
+        fontSize: 12,
+        color: '#09090b',
+        textAlign: 'right',
+    },
+    kpiGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginBottom: 10,
+    },
+    kpiItem: {
+        width: '48%',
+        backgroundColor: '#ffffff',
+        borderRadius: 8,
+        padding: 8,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    kpiLabel: {
+        fontSize: 9.5,
+        fontWeight: '700',
+        color: '#64748b',
+    },
+    kpiValue: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#09090b',
+        marginTop: 2,
+    },
+    kpiSub: {
+        fontSize: 10,
+        color: '#94a3b8',
+        marginTop: 2,
+    },
+    narrativeBox: {
+        backgroundColor: '#ffffff',
+        borderRadius: 8,
+        padding: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginTop: 4,
+    },
+    narrativeText: {
+        fontSize: 12,
+        color: '#334155',
+        lineHeight: 16,
+    },
+
+    // Latest status update card
+    latestUpdateCard: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 12,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginBottom: 16,
+    },
+    latestUpdateHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    postUpdateBtn: {
+        backgroundColor: '#0f172a',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
+    },
+    postUpdateBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    updateCardInner: {
+        backgroundColor: '#ffffff',
+        borderRadius: 8,
+        padding: 10,
+        borderWidth: 1,
+        borderColor: '#f1f5f9',
+    },
+    noUpdatesText: {
+        fontSize: 12,
+        color: '#94a3b8',
+        fontStyle: 'italic',
+        textAlign: 'center',
+        paddingVertical: 10,
+    },
+
+    // Dynamic timeline section
+    timelineSectionCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        padding: 14,
+        marginBottom: 14,
+    },
+    timelineCardHeading: {
+        fontSize: 13,
+        fontWeight: '800',
+        color: '#0f172a',
+        letterSpacing: 0.5,
+    },
+    timelineCardSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+        marginBottom: 12,
+    },
+    emptyTasksBox: {
+        paddingVertical: 20,
+        alignItems: 'center',
+    },
+    emptyTasksText: {
+        fontSize: 12,
+        color: '#94a3b8',
+    },
+    dynamicTasksList: {
+        gap: 8,
+    },
+    timelineTaskCard: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 10,
+        padding: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    timelineTaskCardBorder: {
+        marginTop: 2,
+    },
+    timelineTaskHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 6,
+    },
+    timelineTaskLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        flex: 1,
+        marginRight: 8,
+    },
+    timelineStatusDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+    },
+    timelineTaskCode: {
+        fontSize: 11.5,
+        fontWeight: '700',
+        color: '#0284c7',
+    },
+    timelineTaskTitle: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#0f172a',
+        flex: 1,
+    },
+    timelineStatusPill: {
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    timelineStatusPillText: {
+        fontSize: 10.5,
+        fontWeight: '700',
+    },
+    taskProgressRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 6,
+    },
+    taskProgressBarTrack: {
+        flex: 1,
+        height: 6,
+        backgroundColor: '#e2e8f0',
+        borderRadius: 3,
+        overflow: 'hidden',
+    },
+    taskProgressBarFill: {
+        height: '100%',
+        borderRadius: 3,
+    },
+    taskPercentLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#475569',
+        width: 32,
+        textAlign: 'right',
+    },
+    timelineTaskMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: 6,
+    },
+    timelineTaskDates: {
+        fontSize: 10.5,
+        color: '#64748b',
+    },
+    timelineTaskAssignee: {
+        fontSize: 10.5,
+        color: '#64748b',
+    },
+    timelineVarianceText: {
+        fontSize: 10.5,
+        fontWeight: '600',
+        color: '#16a34a',
+    },
+    emptyMilestonesText: {
+        fontSize: 12,
+        color: '#94a3b8',
+        paddingVertical: 8,
+    },
+    msDeliverablesText: {
+        fontSize: 10.5,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    sectionHeaderRowInline: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    emptyCardText: {
+        fontSize: 12,
+        color: '#94a3b8',
+        paddingVertical: 12,
+        textAlign: 'center',
+    },
+
+    // Modal: Status Update
+    statusUpdateModalCard: {
+        width: '100%',
+        maxWidth: 480,
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
+        padding: 18,
+    },
+    modalHeading: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#0f172a',
+    },
+    modalSubHeading: {
+        fontSize: 12,
+        color: '#64748b',
+        marginTop: 2,
+        marginBottom: 12,
+    },
+    formInputLabel: {
+        fontSize: 10.5,
+        fontWeight: '700',
+        color: '#475569',
+        marginTop: 8,
+        marginBottom: 4,
+    },
+    formTextInputArea: {
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        borderRadius: 8,
+        padding: 10,
+        fontSize: 12.5,
+        color: '#0f172a',
+        minHeight: 65,
+        textAlignVertical: 'top',
+    },
+    formTextInput: {
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        fontSize: 12.5,
+        color: '#0f172a',
+    },
+    modalButtonRow: {
+        flexDirection: 'row',
+        gap: 10,
+        marginTop: 14,
+    },
+    modalCancelBtn: {
+        flex: 1,
+        backgroundColor: '#f1f5f9',
+        borderRadius: 8,
+        paddingVertical: 10,
+        alignItems: 'center',
+    },
+    modalCancelBtnText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    modalSubmitBtn: {
+        flex: 1,
+        backgroundColor: '#0f172a',
+        borderRadius: 8,
+        paddingVertical: 10,
+        alignItems: 'center',
+    },
+    modalSubmitBtnText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+
+    // Month Timeline Styles (% Completion vs Month Timeline)
+    monthTimelineHeaderCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginBottom: 12,
+    },
+    monthHeaderTopRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        gap: 8,
+        marginBottom: 12,
+    },
+    monthHeaderTitle: {
+        fontSize: 13.5,
+        fontWeight: '800',
+        color: '#0f172a',
+        letterSpacing: 0.5,
+    },
+    monthHeaderSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    overallVariancePill: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        borderWidth: 1,
+    },
+    overallVariancePillText: {
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    monthOverallBarContainer: {
+        marginBottom: 12,
+    },
+    monthOverallTrack: {
+        height: 10,
+        backgroundColor: '#e2e8f0',
+        borderRadius: 5,
+        position: 'relative',
+        overflow: 'hidden',
+        marginBottom: 6,
+    },
+    monthPlannedTargetFill: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: '#93c5fd',
+        borderRadius: 5,
+    },
+    monthActualProgressFill: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: '#16a34a',
+        borderRadius: 5,
+    },
+    monthBarLegendRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    monthBarLegendItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    legendDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+    },
+    legendLabel: {
+        fontSize: 11,
+        color: '#64748b',
+    },
+    monthQuickStatsRow: {
+        flexDirection: 'row',
+        gap: 8,
+        borderTopWidth: 1,
+        borderTopColor: '#f1f5f9',
+        paddingTop: 10,
+    },
+    monthQuickStatBox: {
+        flex: 1,
+        backgroundColor: '#f8fafc',
+        borderRadius: 8,
+        padding: 8,
+    },
+    quickStatLabel: {
+        fontSize: 9.5,
+        fontWeight: '700',
+        color: '#64748b',
+    },
+    quickStatValue: {
+        fontSize: 12,
+        fontWeight: '800',
+        color: '#09090b',
+        marginTop: 2,
+    },
+    monthRibbonScroll: {
+        marginBottom: 12,
+    },
+    monthRibbonContent: {
+        flexDirection: 'row',
+        gap: 6,
+        paddingVertical: 2,
+    },
+    monthRibbonChip: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 20,
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    monthRibbonChipActive: {
+        backgroundColor: '#0f172a',
+        borderColor: '#0f172a',
+    },
+    monthRibbonChipCurrent: {
+        borderColor: '#38bdf8',
+        backgroundColor: '#f0f9ff',
+    },
+    monthRibbonChipText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    monthRibbonChipTextActive: {
+        color: '#ffffff',
+        fontWeight: '700',
+    },
+    monthCardsList: {
+        gap: 10,
+    },
+    monthCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    monthCardTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    monthCardHeaderLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        flex: 1,
+    },
+    monthStatusDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+    },
+    monthCardTitle: {
+        fontSize: 13.5,
+        fontWeight: '800',
+        color: '#0f172a',
+    },
+    monthCardBadgesRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    monthStatusBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    monthStatusBadgeText: {
+        fontSize: 10.5,
+        fontWeight: '700',
+    },
+    monthVariancePill: {
+        backgroundColor: '#f1f5f9',
+        paddingHorizontal: 7,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    monthVarianceText: {
+        fontSize: 10.5,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    monthCardProgressSection: {
+        marginBottom: 8,
+    },
+    monthCardBarTrack: {
+        height: 8,
+        backgroundColor: '#e2e8f0',
+        borderRadius: 4,
+        position: 'relative',
+        overflow: 'hidden',
+        marginBottom: 6,
+    },
+    monthCardPlannedFill: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: '#93c5fd',
+        borderRadius: 4,
+    },
+    monthCardActualFill: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        borderRadius: 4,
+    },
+    monthCardNumberRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    monthActualPercentText: {
+        fontSize: 11,
+        color: '#64748b',
+    },
+    monthPlannedPercentText: {
+        fontSize: 11,
+        color: '#64748b',
+    },
+    monthMilestonesBox: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 8,
+        padding: 8,
+        marginTop: 6,
+        borderWidth: 1,
+        borderColor: '#f1f5f9',
+    },
+    monthSectionSubTitle: {
+        fontSize: 9.5,
+        fontWeight: '700',
+        color: '#64748b',
+        letterSpacing: 0.5,
+        marginBottom: 4,
+    },
+    monthMilestoneItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginTop: 3,
+    },
+    monthMsDiamond: {
+        width: 6,
+        height: 6,
+        backgroundColor: '#d97706',
+        transform: [{ rotate: '45deg' }],
+    },
+    monthMsText: {
+        fontSize: 11,
+        color: '#334155',
+        fontWeight: '600',
+    },
+    monthTasksSummaryRow: {
+        marginTop: 6,
+        paddingTop: 6,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: '#f1f5f9',
+    },
+    monthTasksCountText: {
+        fontSize: 10.5,
+        color: '#64748b',
     },
 });
 

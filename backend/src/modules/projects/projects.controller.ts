@@ -89,6 +89,17 @@ export class ProjectsController {
         return this.projectsService.closeProject(user, id, dto.closingNotes);
     }
 
+    @Post(':id/status-update')
+    @RequirePermission('project.edit')
+    @ApiOperation({ summary: 'Post weekly status update / progress report' })
+    createStatusUpdate(
+        @CurrentUser() user: User,
+        @Param('id') id: string,
+        @Body() dto: { weekDate?: string; summary: string; achievements?: string; nextSteps?: string; risks?: string; actualProgress?: number },
+    ) {
+        return this.projectsService.createStatusUpdate(user, id, dto);
+    }
+
     @Delete(':id')
     @RequirePermission('project.delete')
     @ApiOperation({ summary: 'Delete a project (Creator/PM or Super Admin only)' })
