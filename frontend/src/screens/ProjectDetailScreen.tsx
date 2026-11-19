@@ -18,7 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import CreateProjectModal from '../components/CreateProjectModal';
 
-export type ProjectTabName = 'Overview' | 'Tasks' | 'Timeline' | 'Team' | 'Updates';
+export type ProjectTabName = 'Overview' | 'Tasks' | 'Team' | 'Updates';
 
 interface GanttTaskItem {
     id: string;
@@ -34,33 +34,6 @@ interface GanttTaskItem {
     assigneeInitials: string;
     baselineDates: string;
     varianceDays: string;
-}
-
-interface MonthTimelineItem {
-    month: string;
-    fullMonth: string;
-    monthShort: string;
-    year: number;
-    yearMonth: string;
-    plannedPercent: number;
-    actualPercent: number;
-    status: 'Completed' | 'In Progress' | 'Upcoming';
-    isCurrentMonth: boolean;
-    varianceText: string;
-    milestones: string[];
-    tasksCount: number;
-    tasksCompleted: number;
-}
-
-interface MilestoneItem {
-    id: string;
-    code: string | null;
-    name: string;
-    dueDate: string;
-    dateLabel: string;
-    progress: number;
-    status: string;
-    deliverables?: string;
 }
 
 export default function ProjectDetailScreen({
@@ -86,11 +59,10 @@ export default function ProjectDetailScreen({
         createdById: route?.params?.createdById || null,
         pmName: initialPm,
         department: 'Engineering',
-        health: 'AMBER',
-        actualProgress: 46,
-        plannedProgress: 54,
-        nextMilestoneText: 'M2 · 23 Oct',
-        baselineDateLabel: 'Baseline: 01 Sep',
+        health: 'GREEN',
+        actualProgress: 0,
+        plannedProgress: 0,
+        baselineDateLabel: '',
         budgetHours: 650,
         description: 'Complete redesign and modern cloud migration of client-facing portal.',
     });
@@ -108,10 +80,7 @@ export default function ProjectDetailScreen({
     const [updateProgressVal, setUpdateProgressVal] = useState('50');
     const [submittingStatus, setSubmittingStatus] = useState(false);
 
-    const [milestones, setMilestones] = useState<MilestoneItem[]>([]);
     const [tasks, setTasks] = useState<GanttTaskItem[]>([]);
-    const [monthTimeline, setMonthTimeline] = useState<MonthTimelineItem[]>([]);
-    const [selectedMonthFilter, setSelectedMonthFilter] = useState<string>('all');
     const [teamLeaves, setTeamLeaves] = useState<any[]>([]);
 
     const [loading, setLoading] = useState(false);
@@ -153,16 +122,12 @@ export default function ProjectDetailScreen({
             setLoading(true);
             const res = await apiClient.get(`/projects/${projectId}/timeline`);
             if (res.data) {
-                console.log("time waste");
-                console.log(res.data);
                 if (res.data.project) setProject(res.data.project);
-                if (Array.isArray(res.data.milestones)) setMilestones(res.data.milestones);
                 if (Array.isArray(res.data.tasks)) setTasks(res.data.tasks);
                 if (Array.isArray(res.data.teamLeaves)) setTeamLeaves(res.data.teamLeaves);
                 if (res.data.progressReport) setProgressReport(res.data.progressReport);
                 if (Array.isArray(res.data.members)) setMembers(res.data.members);
                 if (Array.isArray(res.data.statusUpdates)) setStatusUpdates(res.data.statusUpdates);
-                if (Array.isArray(res.data.monthTimeline)) setMonthTimeline(res.data.monthTimeline);
             }
         } catch {
             // Keep existing state
@@ -171,78 +136,6 @@ export default function ProjectDetailScreen({
             setRefreshing(false);
         }
     }, [projectId]);
-
-    const effectiveMonthTimeline: MonthTimelineItem[] = useMemo(() => {
-        if (monthTimeline && monthTimeline.length > 0) return monthTimeline;
-        const startDt = project.startDate ? new Date(project.startDate) : new Date('2026-09-01');
-        const endDt = project.targetEndDate ? new Date(project.targetEndDate) : new Date('2026-12-15');
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-        const curDate = new Date(startDt.getFullYear(), startDt.getMonth(), 1);
-        const finalDate = new Date(endDt.getFullYear(), endDt.getMonth(), 1);
-
-        const now = new Date();
-        const currentYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-
-        const tempMonths: { year: number; monthIndex: number; key: string }[] = [];
-        while (curDate <= finalDate || tempMonths.length === 0) {
-            tempMonths.push({
-                year: curDate.getFullYear(),
-                monthIndex: curDate.getMonth(),
-                key: `${curDate.getFullYear()}-${String(curDate.getMonth() + 1).padStart(2, '0')}`,
-            });
-            curDate.setMonth(curDate.getMonth() + 1);
-            if (tempMonths.length >= 12) break;
-        }
-
-        const total = tempMonths.length;
-        const actualTotal = project.actualProgress || 0;
-
-        return tempMonths.map((m, idx) => {
-            const isCurrentMonth = m.key === currentYearMonth;
-            const isPastMonth = m.key < currentYearMonth;
-            const plannedForMonth = Math.min(100, Math.round(((idx + 1) / total) * 100));
-            let actualForMonth = 0;
-            if (isPastMonth) {
-                actualForMonth = Math.min(plannedForMonth, actualTotal);
-            } else if (isCurrentMonth) {
-                actualForMonth = actualTotal;
-            }
-
-            return {
-                month: `${monthNames[m.monthIndex]} ${m.year}`,
-                fullMonth: `${fullMonthNames[m.monthIndex]} ${m.year}`,
-                monthShort: monthNames[m.monthIndex],
-                year: m.year,
-                yearMonth: m.key,
-                plannedPercent: plannedForMonth,
-                actualPercent: actualForMonth,
-                status: (isPastMonth ? 'Completed' : isCurrentMonth ? 'In Progress' : 'Upcoming') as 'Completed' | 'In Progress' | 'Upcoming',
-                isCurrentMonth,
-                varianceText: isCurrentMonth
-                    ? (actualForMonth >= plannedForMonth ? 'On track' : `${actualForMonth - plannedForMonth}% behind`)
-                    : isPastMonth
-                        ? 'Completed'
-                        : 'Target',
-                milestones: milestones
-                    .filter((ms) => {
-                        if (!ms.dueDate) return false;
-                        const d = new Date(ms.dueDate);
-                        return d.getFullYear() === m.year && d.getMonth() === m.monthIndex;
-                    })
-                    .map((ms) => (ms.code ? `${ms.code}: ` : '') + ms.name),
-                tasksCount: tasks.filter((t) => {
-                    const d = t.dueDate ? new Date(t.dueDate) : null;
-                    return d && d.getFullYear() === m.year && d.getMonth() === m.monthIndex;
-                }).length,
-                tasksCompleted: tasks.filter((t) => {
-                    const d = t.dueDate ? new Date(t.dueDate) : null;
-                    return d && d.getFullYear() === m.year && d.getMonth() === m.monthIndex && t.status === 'Done';
-                }).length,
-            };
-        });
-    }, [monthTimeline, project, milestones, tasks]);
 
     useEffect(() => {
         fetchTimelineData();
@@ -381,10 +274,10 @@ export default function ProjectDetailScreen({
                     </TouchableOpacity>
                 </View>
 
-                {/* 2. 5 TABS ROW: [Overview] [Tasks] [Timeline] [Team] [Updates] */}
+                {/* 2. 4 TABS ROW: [Overview] [Tasks] [Team] [Updates] */}
                 <View style={styles.tabsRow}>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                        {(['Overview', 'Tasks', 'Timeline', 'Team', 'Updates'] as const).map((tab) => (
+                        {(['Overview', 'Tasks', 'Team', 'Updates'] as const).map((tab) => (
                             <TouchableOpacity
                                 key={tab}
                                 style={[styles.tabPill, activeTab === tab && styles.tabPillActive]}
@@ -392,7 +285,7 @@ export default function ProjectDetailScreen({
                                 activeOpacity={0.8}
                             >
                                 <Text style={[styles.tabPillText, activeTab === tab && styles.tabPillTextActive]}>
-                                    {tab === 'Timeline' ? '% Timeline' : tab}
+                                    {tab}
                                 </Text>
                             </TouchableOpacity>
                         ))}
@@ -476,14 +369,14 @@ export default function ProjectDetailScreen({
                                     <View
                                         style={[
                                             styles.progressPlannedFillBig,
-                                            { width: `${Math.min(100, Math.max(5, project.plannedProgress || 50))}%` },
+                                            { width: `${Math.min(100, Math.max(0, project.plannedProgress || 0))}%` },
                                         ]}
                                     />
                                     <View
                                         style={[
                                             styles.progressActualFillBig,
                                             {
-                                                width: `${Math.min(100, Math.max(5, project.actualProgress || 0))}%`,
+                                                width: `${Math.min(100, Math.max(0, project.actualProgress || 0))}%`,
                                                 backgroundColor:
                                                     (project.health || '').toLowerCase() === 'red'
                                                         ? '#dc2626'
@@ -505,7 +398,7 @@ export default function ProjectDetailScreen({
                                 <View style={styles.kpiItem}>
                                     <Text style={styles.kpiLabel}>TASKS DONE</Text>
                                     <Text style={styles.kpiValue}>
-                                        {progressReport?.completedTasks || tasks.filter(t => t.status === 'Done').length} / {tasks.length}
+                                        {progressReport?.completedTasks ?? tasks.filter(t => t.status === 'Done').length} / {tasks.length}
                                     </Text>
                                     <Text style={styles.kpiSub}>
                                         {tasks.filter(t => t.status === 'In Progress').length} in progress
@@ -515,25 +408,23 @@ export default function ProjectDetailScreen({
                                 <View style={styles.kpiItem}>
                                     <Text style={styles.kpiLabel}>EFFORT BURN</Text>
                                     <Text style={styles.kpiValue}>
-                                        {progressReport?.effortBurnedHours || project.totalLoggedHours || 0}h / {project.budgetHours || 650}h
+                                        {progressReport?.effortBurnedHours ?? project.totalLoggedHours ?? 0}h / {project.budgetHours || 650}h
                                     </Text>
                                     <Text style={styles.kpiSub}>
-                                        {progressReport?.effortBurnPercentage || Math.min(100, Math.round(((project.totalLoggedHours || 0) / (project.budgetHours || 650)) * 100))}% burned
+                                        {progressReport?.effortBurnPercentage ?? 0}% burned
                                     </Text>
                                 </View>
 
                                 <View style={styles.kpiItem}>
-                                    <Text style={styles.kpiLabel}>MILESTONES</Text>
-                                    <Text style={styles.kpiValue}>
-                                        {progressReport?.completedMilestones || milestones.filter(m => m.status === 'Done').length} / {milestones.length}
-                                    </Text>
-                                    <Text style={styles.kpiSub}>Next: {project.nextMilestoneText}</Text>
+                                    <Text style={styles.kpiLabel}>START DATE</Text>
+                                    <Text style={styles.kpiValue}>{project.startDate || 'Not set'}</Text>
+                                    <Text style={styles.kpiSub}>Baseline start</Text>
                                 </View>
 
                                 <View style={styles.kpiItem}>
                                     <Text style={styles.kpiLabel}>TARGET DATE</Text>
-                                    <Text style={styles.kpiValue}>{project.targetEndDate || '2026-12-15'}</Text>
-                                    <Text style={styles.kpiSub}>Started {project.startDate || '2026-09-01'}</Text>
+                                    <Text style={styles.kpiValue}>{project.targetEndDate || 'Not set'}</Text>
+                                    <Text style={styles.kpiSub}>Target completion</Text>
                                 </View>
                             </View>
 
@@ -640,239 +531,7 @@ export default function ProjectDetailScreen({
                     </View>
                 )}
 
-                {/* TAB 2: % COMPLETION VS. MONTH TIMELINE */}
-                {activeTab === 'Timeline' && (
-                    <View>
-                        {/* 1. Overall Progress Header Card */}
-                        <View style={styles.monthTimelineHeaderCard}>
-                            <View style={styles.monthHeaderTopRow}>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.monthHeaderTitle}>% COMPLETION VS. MONTH TIMELINE</Text>
-                                    <Text style={styles.monthHeaderSub}>
-                                        Project timeframe: {project.startDate || 'Sep 2026'} → {project.targetEndDate || 'Dec 2026'}
-                                    </Text>
-                                </View>
-                                <View style={[
-                                    styles.overallVariancePill,
-                                    (project.actualProgress || 0) >= (project.plannedProgress || 0)
-                                        ? { backgroundColor: '#dcfce7', borderColor: '#86efac' }
-                                        : { backgroundColor: '#fee2e2', borderColor: '#fca5a5' }
-                                ]}>
-                                    <Text style={[
-                                        styles.overallVariancePillText,
-                                        (project.actualProgress || 0) >= (project.plannedProgress || 0)
-                                            ? { color: '#166534' }
-                                            : { color: '#991b1b' }
-                                    ]}>
-                                        {(project.actualProgress || 0) >= (project.plannedProgress || 0)
-                                            ? '✓ On Schedule'
-                                            : `${(project.plannedProgress || 0) - (project.actualProgress || 0)}% Behind Plan`}
-                                    </Text>
-                                </View>
-                            </View>
-
-                            {/* Dual Completion Bar: Actual % vs Planned % */}
-                            <View style={styles.monthOverallBarContainer}>
-                                <View style={styles.monthOverallTrack}>
-                                    {/* Planned target fill */}
-                                    <View
-                                        style={[
-                                            styles.monthPlannedTargetFill,
-                                            { width: `${Math.min(100, Math.max(5, project.plannedProgress || 0))}%` },
-                                        ]}
-                                    />
-                                    {/* Actual completion fill */}
-                                    <View
-                                        style={[
-                                            styles.monthActualProgressFill,
-                                            {
-                                                width: `${Math.min(100, Math.max(5, project.actualProgress || 0))}%`,
-                                                backgroundColor:
-                                                    (project.health || '').toLowerCase() === 'red'
-                                                        ? '#dc2626'
-                                                        : (project.health || '').toLowerCase() === 'amber'
-                                                            ? '#d97706'
-                                                            : '#16a34a',
-                                            },
-                                        ]}
-                                    />
-                                </View>
-                                <View style={styles.monthBarLegendRow}>
-                                    <View style={styles.monthBarLegendItem}>
-                                        <View style={[styles.legendDot, { backgroundColor: '#16a34a' }]} />
-                                        <Text style={styles.legendLabel}>
-                                            Actual Progress: <Text style={{ fontWeight: '800', color: '#09090b' }}>{project.actualProgress || 0}%</Text>
-                                        </Text>
-                                    </View>
-                                    <View style={styles.monthBarLegendItem}>
-                                        <View style={[styles.legendDot, { backgroundColor: '#93c5fd' }]} />
-                                        <Text style={styles.legendLabel}>
-                                            Planned Target: <Text style={{ fontWeight: '800', color: '#09090b' }}>{project.plannedProgress || 0}%</Text>
-                                        </Text>
-                                    </View>
-                                </View>
-                            </View>
-
-                            {/* 3 Quick Stats: Active Month, Next Milestone, Effort Burn */}
-                            <View style={styles.monthQuickStatsRow}>
-                                <View style={styles.monthQuickStatBox}>
-                                    <Text style={styles.quickStatLabel}>CURRENT MONTH</Text>
-                                    <Text style={styles.quickStatValue}>
-                                        {effectiveMonthTimeline.find(m => m.isCurrentMonth)?.month || 'Active'}
-                                    </Text>
-                                </View>
-                                <View style={styles.monthQuickStatBox}>
-                                    <Text style={styles.quickStatLabel}>NEXT MILESTONE</Text>
-                                    <Text style={styles.quickStatValue} numberOfLines={1}>
-                                        {project.nextMilestoneText || 'In Progress'}
-                                    </Text>
-                                </View>
-                                <View style={styles.monthQuickStatBox}>
-                                    <Text style={styles.quickStatLabel}>EFFORT BURN</Text>
-                                    <Text style={styles.quickStatValue}>
-                                        {project.totalLoggedHours || 0}h / {project.budgetHours || 650}h
-                                    </Text>
-                                </View>
-                            </View>
-                        </View>
-
-                        {/* 2. Month Filter / Selector Ribbon */}
-                        <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.monthRibbonContent}
-                            style={styles.monthRibbonScroll}
-                        >
-                            <TouchableOpacity
-                                style={[styles.monthRibbonChip, selectedMonthFilter === 'all' && styles.monthRibbonChipActive]}
-                                onPress={() => setSelectedMonthFilter('all')}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={[styles.monthRibbonChipText, selectedMonthFilter === 'all' && styles.monthRibbonChipTextActive]}>
-                                    All Months ({effectiveMonthTimeline.length})
-                                </Text>
-                            </TouchableOpacity>
-
-                            {effectiveMonthTimeline.map((item) => {
-                                const isSelected = selectedMonthFilter === item.yearMonth;
-                                return (
-                                    <TouchableOpacity
-                                        key={item.yearMonth}
-                                        style={[
-                                            styles.monthRibbonChip,
-                                            isSelected && styles.monthRibbonChipActive,
-                                            item.isCurrentMonth && !isSelected && styles.monthRibbonChipCurrent,
-                                        ]}
-                                        onPress={() => setSelectedMonthFilter(item.yearMonth)}
-                                        activeOpacity={0.7}
-                                    >
-                                        <Text style={[
-                                            styles.monthRibbonChipText,
-                                            isSelected && styles.monthRibbonChipTextActive,
-                                            item.isCurrentMonth && !isSelected && { color: '#0284c7', fontWeight: '700' },
-                                        ]}>
-                                            {item.month} ({item.actualPercent}%)
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </ScrollView>
-
-                        {/* 3. Month-by-Month Progress Timeline Cards */}
-                        <View style={styles.monthCardsList}>
-                            {effectiveMonthTimeline
-                                .filter(item => selectedMonthFilter === 'all' || selectedMonthFilter === item.yearMonth)
-                                .map((item, idx) => {
-                                    const isDone = item.status === 'Completed';
-                                    const isCurrent = item.isCurrentMonth;
-                                    const statusBg = isDone ? '#dcfce7' : isCurrent ? '#dbeafe' : '#f1f5f9';
-                                    const statusColor = isDone ? '#15803d' : isCurrent ? '#1d4ed8' : '#64748b';
-                                    const statusLabel = isDone ? '✓ Completed' : isCurrent ? '⚡ Current Month' : 'Upcoming Target';
-
-                                    return (
-                                        <View key={item.yearMonth || idx} style={styles.monthCard}>
-                                            {/* Header */}
-                                            <View style={styles.monthCardTop}>
-                                                <View style={styles.monthCardHeaderLeft}>
-                                                    <View style={[
-                                                        styles.monthStatusDot,
-                                                        { backgroundColor: isDone ? '#16a34a' : isCurrent ? '#2563eb' : '#94a3b8' }
-                                                    ]} />
-                                                    <Text style={styles.monthCardTitle}>{item.fullMonth || item.month}</Text>
-                                                </View>
-                                                <View style={styles.monthCardBadgesRight}>
-                                                    <View style={[styles.monthStatusBadge, { backgroundColor: statusBg }]}>
-                                                        <Text style={[styles.monthStatusBadgeText, { color: statusColor }]}>
-                                                            {statusLabel}
-                                                        </Text>
-                                                    </View>
-                                                    <View style={styles.monthVariancePill}>
-                                                        <Text style={styles.monthVarianceText}>{item.varianceText}</Text>
-                                                    </View>
-                                                </View>
-                                            </View>
-
-                                            {/* % Completion vs Timeline Dual Progress Bar */}
-                                            <View style={styles.monthCardProgressSection}>
-                                                <View style={styles.monthCardBarTrack}>
-                                                    {/* Planned target mark */}
-                                                    <View
-                                                        style={[
-                                                            styles.monthCardPlannedFill,
-                                                            { width: `${Math.min(100, Math.max(5, item.plannedPercent))}%` },
-                                                        ]}
-                                                    />
-                                                    {/* Actual completion fill */}
-                                                    <View
-                                                        style={[
-                                                            styles.monthCardActualFill,
-                                                            {
-                                                                width: `${Math.min(100, Math.max(0, item.actualPercent))}%`,
-                                                                backgroundColor: isDone ? '#16a34a' : isCurrent ? '#2563eb' : '#94a3b8',
-                                                            },
-                                                        ]}
-                                                    />
-                                                </View>
-
-                                                <View style={styles.monthCardNumberRow}>
-                                                    <Text style={styles.monthActualPercentText}>
-                                                        Actual: <Text style={{ fontWeight: '800', color: isDone ? '#16a34a' : isCurrent ? '#1d4ed8' : '#334155' }}>{item.actualPercent}%</Text>
-                                                    </Text>
-                                                    <Text style={styles.monthPlannedPercentText}>
-                                                        Target: <Text style={{ fontWeight: '700', color: '#475569' }}>{item.plannedPercent}%</Text>
-                                                    </Text>
-                                                </View>
-                                            </View>
-
-                                            {/* Milestones in this month */}
-                                            {item.milestones && item.milestones.length > 0 && (
-                                                <View style={styles.monthMilestonesBox}>
-                                                    <Text style={styles.monthSectionSubTitle}>DELIVERABLES & MILESTONES</Text>
-                                                    {item.milestones.map((ms, msIdx) => (
-                                                        <View key={msIdx} style={styles.monthMilestoneItem}>
-                                                            <View style={styles.monthMsDiamond} />
-                                                            <Text style={styles.monthMsText}>{ms}</Text>
-                                                        </View>
-                                                    ))}
-                                                </View>
-                                            )}
-
-                                            {/* Tasks summary in this month */}
-                                            {item.tasksCount > 0 && (
-                                                <View style={styles.monthTasksSummaryRow}>
-                                                    <Text style={styles.monthTasksCountText}>
-                                                        Tasks: {item.tasksCompleted} of {item.tasksCount} completed ({Math.round((item.tasksCompleted / item.tasksCount) * 100)}%)
-                                                    </Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                    );
-                                })}
-                        </View>
-                    </View>
-                )}
-
-                {/* TAB 3: TASKS */}
+                {/* TAB 2: TASKS */}
                 {activeTab === 'Tasks' && (
                     <View style={styles.tabContentCard}>
                         <View style={styles.sectionHeaderRowInline}>

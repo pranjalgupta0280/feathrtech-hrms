@@ -406,14 +406,14 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                                 <View
                                                     style={[
                                                         styles.progressPlannedBar,
-                                                        { width: `${Math.min(100, Math.max(5, proj.plannedProgress))}%` },
+                                                        { width: `${Math.min(100, Math.max(0, proj.plannedProgress))}%` },
                                                     ]}
                                                 />
                                                 <View
                                                     style={[
                                                         styles.progressActualBar,
                                                         {
-                                                            width: `${Math.min(100, Math.max(5, proj.actualProgress))}%`,
+                                                            width: `${Math.min(100, Math.max(0, proj.actualProgress))}%`,
                                                             backgroundColor: barColor,
                                                         },
                                                     ]}
@@ -438,7 +438,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                                 )}
                                                 <View style={[styles.statChip, { backgroundColor: '#f1f5f9' }]}>
                                                     <Text style={styles.statChipText} numberOfLines={1}>
-                                                        🎯 {proj.nextMilestoneText}
+                                                        {proj.targetEndDate ? `📅 Target: ${proj.targetEndDate}` : '📅 Ongoing'}
                                                     </Text>
                                                 </View>
                                             </View>
@@ -454,43 +454,6 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                     </TouchableOpacity>
                                 );
                             })
-                        )}
-                    </View>
-                </View>
-
-                {/* 6. UPCOMING MILESTONES (NEXT 30 DAYS) */}
-                <View style={styles.sectionCard}>
-                    <View style={styles.sectionHeaderRow}>
-                        <View>
-                            <Text style={styles.sectionHeading}>Upcoming Milestones (30 Days)</Text>
-                            <Text style={styles.sectionSubHeading}>Target milestone deadlines across all projects</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.milestonesList}>
-                        {milestones.length === 0 ? (
-                            <Text style={styles.emptyMilestoneText}>No pending milestones in the next 30 days.</Text>
-                        ) : (
-                            milestones.map((ms, idx) => (
-                                <View key={ms.id || idx} style={[styles.milestoneRow, idx > 0 && styles.milestoneRowBorder]}>
-                                    <View style={styles.milestoneTextCol}>
-                                        <Text style={styles.milestoneLabel} numberOfLines={1}>
-                                            {ms.fullLabel}
-                                        </Text>
-                                        <Text style={styles.milestoneProjectSub}>{ms.projectName}</Text>
-                                    </View>
-                                    <View style={[styles.milestoneBadge, ms.isMissed && styles.milestoneBadgeMissed]}>
-                                        <Text
-                                            style={[
-                                                styles.milestoneDate,
-                                                ms.isMissed && styles.milestoneDateMissed,
-                                            ]}
-                                        >
-                                            {ms.dateLabel}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))
                         )}
                     </View>
                 </View>

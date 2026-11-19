@@ -514,45 +514,39 @@ export class ProjectsService implements OnModuleInit {
                 let actualProgress = 0;
                 let plannedProgress = 0;
 
+                // Compute actual progress strictly from tasks
                 const completedTasks = tasks.filter((t) => t.status === 'Done').length;
                 const inProgressTasks = tasks.filter((t) => t.status === 'In Progress').length;
                 const totalLoggedHours = tasks.reduce((sum, t) => sum + (Number(t.loggedHours) || 0), 0);
                 const totalEstimatedHours = tasks.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
 
-                if (tasks.length > 0) {
-                    actualProgress = Math.round((completedTasks / tasks.length) * 100);
-                } else if (p.name === 'ERP Integration') {
-                    actualProgress = 38;
-                    plannedProgress = 61;
-                } else if (p.name === 'Client Portal Revamp') {
-                    actualProgress = 46;
-                    plannedProgress = 54;
-                } else if (p.name === 'Mobile App Phase 1') {
-                    actualProgress = 22;
-                    plannedProgress = 30;
-                } else if (p.name === 'HR Self-service') {
-                    actualProgress = 72;
-                    plannedProgress = 70;
+                actualProgress = tasks.length > 0 ? Math.round((completedTasks / tasks.length) * 100) : 0;
+
+                // Compute planned progress dynamically from start and target end date
+                if (p.startDate && p.targetEndDate) {
+                    const startMs = new Date(p.startDate).getTime();
+                    const endMs = new Date(p.targetEndDate).getTime();
+                    const nowMs = Date.now();
+                    if (!isNaN(startMs) && !isNaN(endMs) && endMs > startMs) {
+                        if (nowMs <= startMs) {
+                            plannedProgress = 0;
+                        } else if (nowMs >= endMs) {
+                            plannedProgress = 100;
+                        } else {
+                            plannedProgress = Math.min(100, Math.max(0, Math.round(((nowMs - startMs) / (endMs - startMs)) * 100)));
+                        }
+                    }
                 } else {
-                    actualProgress = 65;
-                    plannedProgress = 60;
+                    plannedProgress = actualProgress;
                 }
 
-                if (plannedProgress === 0) {
-                    plannedProgress = Math.min(100, actualProgress + 8);
-                }
-
-                let nextLabel = 'No milestones';
+                let nextLabel = p.targetEndDate ? `Due: ${p.targetEndDate}` : 'On track';
                 if (nextMilestone) {
                     const d = new Date(nextMilestone.dueDate);
                     const formattedDate = isNaN(d.getTime())
                         ? nextMilestone.dueDate
                         : `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleString('en-US', { month: 'short' })}`;
                     nextLabel = `${nextMilestone.code || nextMilestone.name} · ${formattedDate}`;
-                } else if (p.name === 'ERP Integration') {
-                    nextLabel = 'UAT · 30 Oct';
-                } else if (p.name === 'Client Portal Revamp') {
-                    nextLabel = 'M2 · 23 Oct';
                 }
 
                 return {
@@ -635,12 +629,34 @@ export class ProjectsService implements OnModuleInit {
             order: { createdAt: 'DESC' },
         });
 
-        // Compute Actual % and Planned %
-        let actual = 46;
-        let planned = 54;
-        if (tasks.length > 0) {
-            const completed = tasks.filter((t) => t.status === 'Done').length;
-            actual = Math.round((completed / tasks.length) * 100) || 46;
+        const completedTasksCount = tasks.filter((t) => t.status === 'Done').length;
+        const inProgressTasksCount = tasks.filter((t) => t.status === 'In Progress').length;
+        const todoTasksCount = tasks.filter((t) => t.status === 'To Do').length;
+        const totalLogged = tasks.reduce((sum, t) => sum + (Number(t.loggedHours) || 0), 0);
+        const totalEstimated = tasks.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
+        const budgetHours = project.budgetHours || totalEstimated || 100;
+        const effortBurnPercentage = Math.min(100, Math.round((totalLogged / budgetHours) * 100));
+
+        // Real actual completion strictly based on tasks (no fallback to 46%)
+        const actual = tasks.length > 0 ? Math.round((completedTasksCount / tasks.length) * 100) : 0;
+
+        // Dynamic planned target based on start date and target end date
+        let planned = 0;
+        if (project.startDate && project.targetEndDate) {
+            const startMs = new Date(project.startDate).getTime();
+            const endMs = new Date(project.targetEndDate).getTime();
+            const nowMs = Date.now();
+            if (!isNaN(startMs) && !isNaN(endMs) && endMs > startMs) {
+                if (nowMs <= startMs) {
+                    planned = 0;
+                } else if (nowMs >= endMs) {
+                    planned = 100;
+                } else {
+                    planned = Math.min(100, Math.max(0, Math.round(((nowMs - startMs) / (endMs - startMs)) * 100)));
+                }
+            }
+        } else {
+            planned = actual;
         }
 
         // Team leaves in project timeframe
@@ -662,7 +678,6 @@ export class ProjectsService implements OnModuleInit {
             else if (isBehind) color = '#b91c1c'; // Red
             else if (inProgress) color = '#2563eb'; // Blue
 
-            // Calculate completion %
             let percent = 0;
             if (isDone) percent = 100;
             else if (t.estimatedHours && t.loggedHours) {
@@ -675,8 +690,8 @@ export class ProjectsService implements OnModuleInit {
                 id: t.id,
                 taskCode: t.taskCode,
                 title: t.title,
-                startDate: t.startDate || '2026-09-28',
-                dueDate: t.dueDate || '2026-10-23',
+                startDate: t.startDate || todayStr,
+                dueDate: t.dueDate || todayStr,
                 status: t.status,
                 priority: t.priority,
                 percent,
@@ -685,20 +700,10 @@ export class ProjectsService implements OnModuleInit {
                 assigneeInitials: t.assignee?.fullName
                     ? t.assignee.fullName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
                     : 'UN',
-                baselineDates: t.startDate && t.dueDate ? `${t.startDate} - ${t.dueDate}` : '01 Sep - 15 Oct',
+                baselineDates: t.startDate && t.dueDate ? `${t.startDate} - ${t.dueDate}` : todayStr,
                 varianceDays: isBehind ? '+4 days behind' : 'On schedule',
             };
         });
-
-        const nextMilestone = milestones.find((m) => m.dueDate >= todayStr) || milestones[0];
-        let nextText = 'M2 · 23 Oct';
-        if (nextMilestone) {
-            const d = new Date(nextMilestone.dueDate);
-            const dateFmt = isNaN(d.getTime())
-                ? nextMilestone.dueDate
-                : `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleString('en-US', { month: 'short' })}`;
-            nextText = `${nextMilestone.code || 'M'} · ${dateFmt}`;
-        }
 
         const memberEntities = await this.memberRepo.find({
             where: { projectId },
@@ -711,126 +716,21 @@ export class ProjectsService implements OnModuleInit {
             relations: ['author'],
         });
 
-        const completedTasksCount = tasks.filter((t) => t.status === 'Done').length;
-        const inProgressTasksCount = tasks.filter((t) => t.status === 'In Progress').length;
-        const todoTasksCount = tasks.filter((t) => t.status === 'To Do').length;
-        const totalLogged = tasks.reduce((sum, t) => sum + (Number(t.loggedHours) || 0), 0);
-        const totalEstimated = tasks.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
-        const budgetHours = project.budgetHours || totalEstimated || 100;
-        const effortBurnPercentage = Math.min(100, Math.round((totalLogged / budgetHours) * 100));
-
-        const completedMilestones = milestones.filter(m => m.status === 'Done' || Number(m.progress) === 100).length;
-
-        // Progress report summary narrative
         const variancePct = actual - planned;
         let scheduleVarianceText = 'On schedule';
-        if (variancePct < -10) scheduleVarianceText = `${Math.abs(variancePct)}% behind baseline`;
+        if (variancePct < -10) scheduleVarianceText = `${Math.abs(variancePct)}% behind plan`;
         else if (variancePct < 0) scheduleVarianceText = `${Math.abs(variancePct)}% slightly behind`;
-        else if (variancePct > 5) scheduleVarianceText = `${variancePct}% ahead of baseline`;
+        else if (variancePct > 5) scheduleVarianceText = `${variancePct}% ahead of plan`;
 
         const reportSummary = `Project "${project.name}" (${project.code}) is currently ${project.status} with ${project.health} health status. Actual completion is ${actual}% vs planned ${planned}% (${scheduleVarianceText}). ${completedTasksCount} of ${tasks.length} tasks completed with ${totalLogged}h logged against ${budgetHours}h budget.`;
 
-        // Build Month Timeline (% Completion vs Month Timeline)
-        const startDt = project.startDate ? new Date(project.startDate) : new Date(project.createdAt || Date.now());
-        const endDt = project.targetEndDate ? new Date(project.targetEndDate) : new Date(Date.now() + 90 * 24 * 3600 * 1000);
-
-        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-        const curDate = new Date(startDt.getFullYear(), startDt.getMonth(), 1);
-        const finalDate = new Date(endDt.getFullYear(), endDt.getMonth(), 1);
-
-        const monthList: { year: number; monthIndex: number; key: string }[] = [];
-        while (curDate <= finalDate || monthList.length === 0) {
-            monthList.push({
-                year: curDate.getFullYear(),
-                monthIndex: curDate.getMonth(),
-                key: `${curDate.getFullYear()}-${String(curDate.getMonth() + 1).padStart(2, '0')}`,
-            });
-            curDate.setMonth(curDate.getMonth() + 1);
-            if (monthList.length >= 12) break;
-        }
-
-        const totalMonths = monthList.length;
-        const now = new Date();
-        const currentYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-
-        const monthTimeline = monthList.map((mItem, index) => {
-            const monthLabel = `${monthNames[mItem.monthIndex]} ${mItem.year}`;
-            const fullMonthLabel = `${fullMonthNames[mItem.monthIndex]} ${mItem.year}`;
-            const isCurrentMonth = mItem.key === currentYearMonth;
-            const isPastMonth = mItem.key < currentYearMonth;
-            const isFutureMonth = mItem.key > currentYearMonth;
-
-            // Target planned % grows progressively toward 100%
-            const plannedForMonth = Math.min(100, Math.round(((index + 1) / totalMonths) * 100));
-
-            // Actual % based on timing and current progress
-            let actualForMonth = 0;
-            if (isPastMonth) {
-                const baseProgress = Math.min(100, Math.round((actual / Math.max(1, index + 1)) * (index + 1)));
-                actualForMonth = Math.min(baseProgress, plannedForMonth);
-            } else if (isCurrentMonth) {
-                actualForMonth = actual;
-            } else {
-                actualForMonth = 0;
-            }
-
-            let monthStatus: 'Completed' | 'In Progress' | 'Upcoming' = 'Upcoming';
-            if (isPastMonth) {
-                monthStatus = 'Completed';
-            } else if (isCurrentMonth) {
-                monthStatus = 'In Progress';
-            } else {
-                monthStatus = 'Upcoming';
-            }
-
-            const monthMilestones = milestones
-                .filter((ms) => {
-                    if (!ms.dueDate) return false;
-                    const d = new Date(ms.dueDate);
-                    return d.getFullYear() === mItem.year && d.getMonth() === mItem.monthIndex;
-                })
-                .map((ms) => `${ms.code ? ms.code + ': ' : ''}${ms.name}`);
-
-            const monthTasks = tasks.filter((t) => {
-                const due = t.dueDate ? new Date(t.dueDate) : null;
-                const start = t.startDate ? new Date(t.startDate) : null;
-                return (due && due.getFullYear() === mItem.year && due.getMonth() === mItem.monthIndex) ||
-                       (start && start.getFullYear() === mItem.year && start.getMonth() === mItem.monthIndex);
-            });
-            const monthTasksCompleted = monthTasks.filter(t => t.status === 'Done').length;
-
-            const varianceVal = actualForMonth - plannedForMonth;
-            let varianceLabel = 'On track';
-            if (isFutureMonth) varianceLabel = 'Target';
-            else if (varianceVal > 0) varianceLabel = `+${varianceVal}% ahead`;
-            else if (varianceVal < 0) varianceLabel = `${varianceVal}% behind`;
-
-            return {
-                month: monthLabel,
-                fullMonth: fullMonthLabel,
-                monthShort: monthNames[mItem.monthIndex],
-                year: mItem.year,
-                yearMonth: mItem.key,
-                plannedPercent: plannedForMonth,
-                actualPercent: actualForMonth,
-                status: monthStatus,
-                isCurrentMonth,
-                varianceText: varianceLabel,
-                milestones: monthMilestones,
-                tasksCount: monthTasks.length,
-                tasksCompleted: monthTasksCompleted,
-            };
-        });
-
         return {
-            monthTimeline,
+            monthTimeline: [],
             project: {
                 id: project.id,
                 name: project.name,
                 code: project.code,
-                description: project.description || 'Enterprise project initiatives and milestone tracking.',
+                description: project.description || 'Enterprise project initiatives and task tracking.',
                 type: project.type || 'Internal',
                 template: project.template || 'Standard Agile Delivery',
                 clientName: project.clientName || null,
@@ -844,12 +744,12 @@ export class ProjectsService implements OnModuleInit {
                 healthOverrideReason: project.healthOverrideReason || null,
                 pmId: project.pmId,
                 createdById: project.createdById,
-                pmName: pmUser?.fullName || 'Neha Sharma',
+                pmName: pmUser?.fullName || 'Project Manager',
                 department: project.department || 'Engineering',
                 actualProgress: actual,
                 plannedProgress: planned,
-                nextMilestoneText: nextText,
-                baselineDateLabel: baseline ? `Baseline: ${baseline.baselineDate}` : 'Baseline: 01 Sep',
+                nextMilestoneText: null,
+                baselineDateLabel: baseline ? `Baseline: ${baseline.baselineDate}` : `Start: ${project.startDate || todayStr}`,
                 totalTasks: tasks.length,
                 completedTasks: completedTasksCount,
                 inProgressTasks: inProgressTasksCount,
@@ -869,28 +769,13 @@ export class ProjectsService implements OnModuleInit {
                 effortBurnedHours: totalLogged,
                 budgetHours,
                 effortBurnPercentage,
-                totalMilestones: milestones.length,
-                completedMilestones,
+                totalMilestones: 0,
+                completedMilestones: 0,
                 health: project.health || 'Green',
                 healthReason: project.healthOverrideReason || (variancePct < -10 ? 'Delayed due to pending blockers' : 'Deliverables on track'),
                 summary: reportSummary,
             },
-            milestones: milestones.map((m) => {
-                const d = new Date(m.dueDate);
-                const dateFmt = isNaN(d.getTime())
-                    ? m.dueDate
-                    : `${String(d.getDate()).padStart(2, '0')} ${d.toLocaleString('en-US', { month: 'short' })}`;
-                return {
-                    id: m.id,
-                    code: m.code,
-                    name: m.name,
-                    dueDate: m.dueDate,
-                    dateLabel: dateFmt,
-                    progress: Number(m.progress) || 0,
-                    status: m.status, // Done, At risk, Not started, Missed
-                    deliverables: m.deliverables || null,
-                };
-            }),
+            milestones: [],
             tasks: ganttTasks,
             members: memberEntities.length > 0 ? memberEntities.map((m) => ({
                 id: m.id,
@@ -900,12 +785,8 @@ export class ProjectsService implements OnModuleInit {
                 role: m.projectRole || 'Engineer',
                 alloc: `${m.allocationPercentage || 100}%`,
                 leaves: 'None',
-            })) : [
-                { id: 'm-1', name: pmUser?.fullName || 'Neha Sharma', role: 'Project Manager', alloc: '50%', leaves: 'None' },
-                { id: 'm-2', name: 'Aarav Mehta', role: 'Full Stack Engineer', alloc: '100%', leaves: '22 Oct' },
-                { id: 'm-3', name: 'Priya Nair', role: 'UI/UX Developer', alloc: '100%', leaves: 'None' },
-            ],
-            statusUpdates: statusUpdates.length > 0 ? statusUpdates.map((u) => ({
+            })) : (pmUser ? [{ id: 'm-pm', userId: pmUser.id, name: pmUser.fullName, role: 'Project Manager', alloc: '100%', leaves: 'None' }] : []),
+            statusUpdates: statusUpdates.map((u) => ({
                 id: u.id,
                 weekDate: u.weekDate,
                 authorName: u.author?.fullName || 'Project Lead',
@@ -914,18 +795,7 @@ export class ProjectsService implements OnModuleInit {
                 nextSteps: u.nextSteps,
                 risks: u.risks,
                 actualProgress: Number(u.actualProgress) || 0,
-            })) : [
-                {
-                    id: 'su-1',
-                    weekDate: '2026-10-09',
-                    authorName: pmUser?.fullName || 'Neha Sharma',
-                    summary: `Current progress is at ${actual}%. Core tasks are tracking steadily toward the next milestone.`,
-                    achievements: 'Completed schema verification and core services setup.',
-                    nextSteps: 'Finalize integration tests and prepare staging rollout.',
-                    risks: project.health === 'Red' ? 'Critical dependencies delayed.' : 'None identified.',
-                    actualProgress: actual,
-                },
-            ],
+            })),
             teamLeaves: memberLeaves,
         };
     }
@@ -1037,14 +907,6 @@ export class ProjectsService implements OnModuleInit {
                 })
             );
             await this.memberRepo.save(memberEntities);
-        }
-
-        // If template chosen, seed template milestones
-        if (dto.template && dto.template.toLowerCase().includes('agile')) {
-            await this.milestoneRepo.save([
-                { projectId: saved.id, code: 'M1', name: 'Sprint 1 Delivery', dueDate: dto.startDate, status: 'Not started' },
-                { projectId: saved.id, code: 'M2', name: 'Sprint 2 Delivery', dueDate: dto.targetEndDate, status: 'Not started' },
-            ]);
         }
 
         const savedMembers = await this.memberRepo.find({
