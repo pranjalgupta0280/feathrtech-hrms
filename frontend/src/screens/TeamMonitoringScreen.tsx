@@ -376,47 +376,43 @@ ${employees
                 </View>
 
                 {/* 2. FILTER PILLS ROW: [This week] [All projects ▼] [Direct reports ▼] */}
-                <View style={styles.filterPillsRow}>
-                    {/* Period Pills */}
+                {/* MODAL: PROJECT FILTER */}
+                {/* <Modal
+                    visible={isProjectModalVisible}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setIsProjectModalVisible(false)}
+                >
                     <TouchableOpacity
-                        style={[styles.filterPill, period === 'this_week' && styles.filterPillActive]}
-                        onPress={() => setPeriod(period === 'this_week' ? 'next_7_days' : 'this_week')}
-                        activeOpacity={0.8}
-                    >
-                        <Text
-                            style={[
-                                styles.filterPillText,
-                                period === 'this_week' && styles.filterPillTextActive,
-                            ]}
-                        >
-                            {period === 'this_week' ? 'This week' : 'Next 7 days'}
-                        </Text>
-                    </TouchableOpacity>
+                        style={styles.modalOverlay}
+                        activeOpacity={1}
+                        onPress={() => setIsProjectModalVisible(!isProjectModalVisible)}
+                    > */}
+                {/* <View style={styles.pickerModalContent}>
+                            <Text style={styles.modalHeading}>Select Project Filter</Text>
+                            {projects.map((proj) => (
+                                <TouchableOpacity
+                                    key={proj.id}
+                                    style={[styles.modalOptionRow, selectedProjectId === proj.id && styles.modalOptionActive]}
+                                    onPress={() => {
+                                        setSelectedProjectId(proj.id);
+                                        // setIsProjectModalVisible(false);
+                                    }}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.modalOptionText,
+                                            selectedProjectId === proj.id && styles.modalOptionTextActive,
+                                        ]}
+                                    >
+                                        {proj.name}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View> */}
+                {/* </TouchableOpacity>
+                </Modal> */}
 
-                    {/* All Projects Dropdown */}
-                    <TouchableOpacity
-                        style={styles.filterDropdownPill}
-                        onPress={() => setIsProjectModalVisible(true)}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.filterDropdownText} numberOfLines={1}>
-                            {selectedProjectName}
-                        </Text>
-                        <Text style={styles.dropdownArrow}>▼</Text>
-                    </TouchableOpacity>
-
-                    {/* Direct Reports Dropdown */}
-                    <TouchableOpacity
-                        style={styles.filterDropdownPill}
-                        onPress={() => setIsScopeModalVisible(true)}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.filterDropdownText} numberOfLines={1}>
-                            {scopeLabel}
-                        </Text>
-                        <Text style={styles.dropdownArrow}>▼</Text>
-                    </TouchableOpacity>
-                </View>
 
                 {/* 3. 3-CARD ROW: Open, Overdue, On-time */}
                 <View style={styles.metricsRow}>
@@ -607,7 +603,7 @@ ${employees
                 <TouchableOpacity
                     style={styles.modalOverlay}
                     activeOpacity={1}
-                    onPress={() => setIsProjectModalVisible(false)}
+                    onPress={() => setIsProjectModalVisible(!isProjectModalVisible)}
                 >
                     <View style={styles.pickerModalContent}>
                         <Text style={styles.modalHeading}>Select Project Filter</Text>
@@ -617,7 +613,7 @@ ${employees
                                 style={[styles.modalOptionRow, selectedProjectId === proj.id && styles.modalOptionActive]}
                                 onPress={() => {
                                     setSelectedProjectId(proj.id);
-                                    setIsProjectModalVisible(false);
+                                    // setIsProjectModalVisible(false);
                                 }}
                             >
                                 <Text

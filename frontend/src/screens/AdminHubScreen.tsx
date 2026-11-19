@@ -42,6 +42,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [empDOB, setEmpDOB] = useState('');
     const [empActive, setEmpActive] = useState(true);
     const [empRoles, setEmpRoles] = useState<string[]>([]);
+    const [empDirectPerms, setEmpDirectPerms] = useState<string[]>([]);
+    const [empDirectPermsOpen, setEmpDirectPermsOpen] = useState(false);
+    const [empDirectPermSearch, setEmpDirectPermSearch] = useState('');
 
     // Tab 3: Roles & Granular RBAC
     const [roles, setRoles] = useState<any[]>([]);
@@ -140,6 +143,12 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             ? emp.roles.map((r: any) => r.name || r)
             : (emp.role ? [emp.role] : ['Employee']);
         setEmpRoles(existingRoles);
+        const existingDirect = Array.isArray(emp.directPermissions)
+            ? emp.directPermissions.map((p: any) => p.key || p.id).filter(Boolean)
+            : [];
+        setEmpDirectPerms(existingDirect);
+        setEmpDirectPermsOpen(false);
+        setEmpDirectPermSearch('');
         setRoleDropdownVisible(false);
         setEmpModalVisible(true);
     };
@@ -161,6 +170,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 dateOfBirth: empDOB,
                 isActive: empActive,
                 roles: empRoles,
+                directPermissions: empDirectPerms,
             });
 
             Alert.alert('Success', res.data?.message || 'Employee profile updated');
@@ -971,6 +981,99 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             <View style={styles.toggleRow}>
                                 <Text style={styles.toggleTitle}>Active Employment Status</Text>
                                 <Switch value={empActive} onValueChange={setEmpActive} />
+                            </View>
+
+                            {/* INDIVIDUAL DIRECT PERMISSIONS (CUSTOM OVERRIDES) */}
+                            <View style={{ marginTop: 14 }}>
+                                <TouchableOpacity
+                                    style={{
+                                        flexDirection: 'row',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        backgroundColor: '#f8fafc',
+                                        padding: 12,
+                                        borderRadius: 8,
+                                        borderWidth: 1,
+                                        borderColor: '#e2e8f0',
+                                    }}
+                                    onPress={() => setEmpDirectPermsOpen(prev => !prev)}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>
+                                            Direct Individual Permissions
+                                        </Text>
+                                        <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                                            {empDirectPerms.length} specific permission override(s) active
+                                        </Text>
+                                    </View>
+                                    <Text style={{ fontSize: 13, color: '#3b82f6', fontWeight: '600' }}>
+                                        {empDirectPermsOpen ? '▲ Collapse' : '▼ Expand'}
+                                    </Text>
+                                </TouchableOpacity>
+
+                                {empDirectPermsOpen && (
+                                    <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 10 }}>
+                                        <TextInput
+                                            style={[styles.modalInput, { marginBottom: 8, height: 36, fontSize: 12 }]}
+                                            placeholder="Search permission (e.g. project.create)..."
+                                            placeholderTextColor="#94a3b8"
+                                            value={empDirectPermSearch}
+                                            onChangeText={setEmpDirectPermSearch}
+                                        />
+
+                                        <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled={true}>
+                                            {Object.entries(groupedPermissions).map(([mod, perms]) => {
+                                                const filtered = (perms || []).filter((p: any) =>
+                                                    !empDirectPermSearch.trim() ||
+                                                    (p.key && p.key.toLowerCase().includes(empDirectPermSearch.toLowerCase())) ||
+                                                    (p.description && p.description.toLowerCase().includes(empDirectPermSearch.toLowerCase()))
+                                                );
+                                                if (filtered.length === 0) return null;
+
+                                                return (
+                                                    <View key={mod} style={{ marginBottom: 10 }}>
+                                                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 4 }}>
+                                                            {mod}
+                                                        </Text>
+                                                        {filtered.map((p: any) => {
+                                                            const isChecked = empDirectPerms.includes(p.key) || empDirectPerms.includes(p.id);
+                                                            return (
+                                                                <TouchableOpacity
+                                                                    key={p.id || p.key}
+                                                                    style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked, { paddingVertical: 6 }]}
+                                                                    onPress={() => {
+                                                                        const permIdentifier = p.key;
+                                                                        setEmpDirectPerms(prev =>
+                                                                            prev.includes(permIdentifier) || prev.includes(p.id)
+                                                                                ? prev.filter(x => x !== permIdentifier && x !== p.id)
+                                                                                : [...prev, permIdentifier]
+                                                                        );
+                                                                    }}
+                                                                    activeOpacity={0.7}
+                                                                >
+                                                                    <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked, { width: 18, height: 18 }]}>
+                                                                        {isChecked && <Text style={[styles.checkboxCheckmark, { fontSize: 11 }]}>✓</Text>}
+                                                                    </View>
+                                                                    <View style={{ flex: 1, marginLeft: 8 }}>
+                                                                        <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked, { fontSize: 12 }]}>
+                                                                            {p.key}
+                                                                        </Text>
+                                                                        {p.description && (
+                                                                            <Text style={{ fontSize: 10, color: '#94a3b8' }} numberOfLines={1}>
+                                                                                {p.description}
+                                                                            </Text>
+                                                                        )}
+                                                                    </View>
+                                                                </TouchableOpacity>
+                                                            );
+                                                        })}
+                                                    </View>
+                                                );
+                                            })}
+                                        </ScrollView>
+                                    </View>
+                                )}
                             </View>
                         </ScrollView>
 

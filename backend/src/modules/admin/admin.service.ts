@@ -304,7 +304,7 @@ export class AdminService implements OnModuleInit {
     async updateEmployeeProfile(actor: User, id: string, dto: any) {
         const emp = await this.userRepo.findOne({
             where: { id },
-            relations: { roles: true },
+            relations: { roles: true, directPermissions: true },
         });
         if (!emp) throw new NotFoundException('Employee not found');
 
