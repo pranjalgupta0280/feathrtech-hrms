@@ -8,6 +8,7 @@ import {
     IsNumber,
     IsIn,
     Matches,
+    IsArray,
 } from 'class-validator';
 
 export class CreateProjectDto {
@@ -31,10 +32,16 @@ export class CreateProjectDto {
     @IsString()
     clientName?: string;
 
-    @ApiProperty({ description: 'Project Manager user UUID', example: 'uuid-pm-user' })
-    @IsNotEmpty()
+    @ApiPropertyOptional({ description: 'Project Manager user UUID', example: 'uuid-pm-user' })
+    @IsOptional()
     @IsUUID()
-    pmId: string;
+    pmId?: string;
+
+    @ApiPropertyOptional({ description: 'Initial project member user UUIDs', type: [String] })
+    @IsOptional()
+    @IsArray()
+    @IsUUID('4', { each: true })
+    memberIds?: string[];
 
     @ApiPropertyOptional({ description: 'Executive sponsor user UUID', example: 'uuid-sponsor-user' })
     @IsOptional()

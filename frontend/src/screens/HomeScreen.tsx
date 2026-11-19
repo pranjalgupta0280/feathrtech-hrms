@@ -51,12 +51,12 @@ export default function HomeScreen({
     const [refreshing, setRefreshing] = useState(false);
 
     // Dynamic stats
-    const [leavesLeft, setLeavesLeft] = useState<number>(14.5);
-    const [leavesPending, setLeavesPending] = useState<number>(3);
-    const [tasksDueToday, setTasksDueToday] = useState<number>(2);
-    const [tasksOverdue, setTasksOverdue] = useState<number>(1);
-    const [approvalsCount, setApprovalsCount] = useState<number>(3);
-    const [unreadNotificationCount, setUnreadNotificationCount] = useState<number>(3);
+    const [leavesLeft, setLeavesLeft] = useState<number>();
+    const [leavesPending, setLeavesPending] = useState<number>();
+    const [tasksDueToday, setTasksDueToday] = useState<number>();
+    const [tasksOverdue, setTasksOverdue] = useState<number>();
+    const [approvalsCount, setApprovalsCount] = useState<number>();
+    const [unreadNotificationCount, setUnreadNotificationCount] = useState<number>(0);
 
     // Attendance state
     const [isCheckedIn, setIsCheckedIn] = useState<boolean>(false);
@@ -524,8 +524,8 @@ export default function HomeScreen({
                             {isCheckedIn
                                 ? `Checked in ${checkInTime}`
                                 : isCompleted
-                                ? `Completed (${checkInTime} - ${checkOutTime || 'done'})`
-                                : 'Not checked in'}
+                                    ? `Completed (${checkInTime} - ${checkOutTime || 'done'})`
+                                    : 'Not checked in'}
                         </Text>
                         <Text style={styles.durationText}>
                             {durationText}

@@ -159,12 +159,12 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
         }, [selectedProjectId])
     );
 
-    // When create modal opens or dueDate changes, re-evaluate assignee availability
+    // When create modal opens, dueDate changes, or project changes, re-evaluate assignee availability
     useEffect(() => {
         if (createModalVisible && dueDate) {
-            fetchAssigneeAvailability(dueDate);
+            fetchAssigneeAvailability(dueDate, taskProjectId);
         }
-    }, [createModalVisible, dueDate]);
+    }, [createModalVisible, dueDate, taskProjectId]);
 
     const isManagerOrAdmin = useMemo(() => {
         if (!currentUser) return false;
@@ -191,15 +191,18 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
         }
     };
 
-    const fetchAssigneeAvailability = async (targetDate: string) => {
+    const fetchAssigneeAvailability = async (targetDate: string, targetProjectId?: string) => {
         if (!targetDate) return;
         try {
             setLoadingAvailability(true);
-            const res = await apiClient.get(`/tasks/assignees?date=${targetDate}`);
+            const pId = targetProjectId !== undefined ? targetProjectId : taskProjectId;
+            const params: Record<string, string> = { date: targetDate };
+            if (pId) params.projectId = pId;
+            const res = await apiClient.get('/tasks/assignees', { params });
             const data: UserBrief[] = Array.isArray(res.data) ? res.data : [];
             setAssigneeList(data);
 
-            // Re-validate already selected assignees on the new date
+            // Re-validate already selected assignees on the new date / project
             setSelectedAssignees((prev) => {
                 const updated: UserBrief[] = [];
                 prev.forEach((p) => {
@@ -342,9 +345,11 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
         } else {
             setSelectedAssignees([]);
         }
+        const initialProjId = selectedProjectId || '';
+        setTaskProjectId(initialProjId);
         setSelectedWatchers([]);
         setCreateModalVisible(true);
-        fetchAssigneeAvailability(defaultDue);
+        fetchAssigneeAvailability(defaultDue, initialProjId);
     };
 
     // Submit New Task Creation
@@ -497,7 +502,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
             </View>
 
             {/* 2. Project Filter Chips */}
-            <View style={styles.projectFilterBar}>
+            {/* <View style={styles.projectFilterBar}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.projectFilterContent}>
                     <TouchableOpacity
                         style={[styles.projChip, selectedProjectId === null && styles.projChipActive]}
@@ -525,7 +530,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                         );
                     })}
                 </ScrollView>
-            </View>
+            </View> */}
 
             {/* 3. Column Navigation Tabs */}
             <View style={styles.columnsTabBar}>
@@ -831,7 +836,11 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                             <View style={styles.chipRow}>
                                 <TouchableOpacity
                                     style={[styles.chip, taskProjectId === '' && styles.chipActive]}
-                                    onPress={() => setTaskProjectId('')}
+                                    onPress={() => {
+                                        setTaskProjectId('');
+                                        setSelectedAssignees([]);
+                                        fetchAssigneeAvailability(dueDate, '');
+                                    }}
                                 >
                                     <Text style={[styles.chipText, taskProjectId === '' && styles.chipTextActive]}>Standalone</Text>
                                 </TouchableOpacity>
@@ -839,7 +848,11 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                     <TouchableOpacity
                                         key={p.id}
                                         style={[styles.chip, taskProjectId === p.id && styles.chipActive]}
-                                        onPress={() => setTaskProjectId(p.id)}
+                                        onPress={() => {
+                                            setTaskProjectId(p.id);
+                                            setSelectedAssignees([]);
+                                            fetchAssigneeAvailability(dueDate, p.id);
+                                        }}
                                     >
                                         <Text style={[styles.chipText, taskProjectId === p.id && styles.chipTextActive]}>{p.code}</Text>
                                     </TouchableOpacity>
@@ -957,7 +970,14 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                                     onChangeText={setAssigneeSearchQuery}
                                                 />
                                                 <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
-                                                    {filteredAssignees.map((u) => {
+                                                    {filteredAssignees.length === 0 ? (
+                                                        <View style={{ padding: 14, alignItems: 'center' }}>
+                                                            <Text style={{ fontSize: 12, color: '#94a3b8' }}>
+                                                                {taskProjectId ? 'No team members assigned to this project yet.' : 'No team members found.'}
+                                                            </Text>
+                                                        </View>
+                                                    ) : (
+                                                        filteredAssignees.map((u) => {
                                                         const isSelected = selectedAssignees.some((a) => a.id === u.id);
                                                         const isFree = u.isFree !== false;
                                                         return (
@@ -993,7 +1013,8 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                                                 </Text>
                                                             </TouchableOpacity>
                                                         );
-                                                    })}
+                                                    })
+                                                    )}
                                                 </ScrollView>
                                             </View>
                                         )}

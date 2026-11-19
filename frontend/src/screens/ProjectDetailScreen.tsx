@@ -144,7 +144,7 @@ export default function ProjectDetailScreen({
         if (!currentUser || !project) return false;
         const isSuperAdmin = currentUser.role === 'Super Admin';
         const isCreator = (project.createdById && project.createdById === currentUser.id) ||
-                          (project.pmId && project.pmId === currentUser.id);
+            (project.pmId && project.pmId === currentUser.id);
         return isCreator || isSuperAdmin;
     }, [currentUser, project]);
 
@@ -153,6 +153,8 @@ export default function ProjectDetailScreen({
             setLoading(true);
             const res = await apiClient.get(`/projects/${projectId}/timeline`);
             if (res.data) {
+                console.log("time waste");
+                console.log(res.data);
                 if (res.data.project) setProject(res.data.project);
                 if (Array.isArray(res.data.milestones)) setMilestones(res.data.milestones);
                 if (Array.isArray(res.data.tasks)) setTasks(res.data.tasks);
@@ -221,8 +223,8 @@ export default function ProjectDetailScreen({
                 varianceText: isCurrentMonth
                     ? (actualForMonth >= plannedForMonth ? 'On track' : `${actualForMonth - plannedForMonth}% behind`)
                     : isPastMonth
-                    ? 'Completed'
-                    : 'Target',
+                        ? 'Completed'
+                        : 'Target',
                 milestones: milestones
                     .filter((ms) => {
                         if (!ms.dueDate) return false;
@@ -381,18 +383,20 @@ export default function ProjectDetailScreen({
 
                 {/* 2. 5 TABS ROW: [Overview] [Tasks] [Timeline] [Team] [Updates] */}
                 <View style={styles.tabsRow}>
-                    {(['Overview', 'Tasks', 'Timeline', 'Team', 'Updates'] as const).map((tab) => (
-                        <TouchableOpacity
-                            key={tab}
-                            style={[styles.tabPill, activeTab === tab && styles.tabPillActive]}
-                            onPress={() => setActiveTab(tab)}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={[styles.tabPillText, activeTab === tab && styles.tabPillTextActive]}>
-                                {tab === 'Timeline' ? '% Timeline' : tab}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        {(['Overview', 'Tasks', 'Timeline', 'Team', 'Updates'] as const).map((tab) => (
+                            <TouchableOpacity
+                                key={tab}
+                                style={[styles.tabPill, activeTab === tab && styles.tabPillActive]}
+                                onPress={() => setActiveTab(tab)}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={[styles.tabPillText, activeTab === tab && styles.tabPillTextActive]}>
+                                    {tab === 'Timeline' ? '% Timeline' : tab}
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
                 </View>
 
                 {/* TAB 1: OVERVIEW & PROGRESS REPORT */}
@@ -444,8 +448,8 @@ export default function ProjectDetailScreen({
                                         (project.health || '').toLowerCase() === 'red'
                                             ? 'Project has critical milestone delays requiring escalation.'
                                             : (project.health || '').toLowerCase() === 'amber'
-                                            ? 'Deliverables slightly behind baseline, monitoring sprint pace.'
-                                            : 'Project is progressing on schedule with all deliverables on track.'
+                                                ? 'Deliverables slightly behind baseline, monitoring sprint pace.'
+                                                : 'Project is progressing on schedule with all deliverables on track.'
                                     )}
                                 </Text>
                             </View>
@@ -484,8 +488,8 @@ export default function ProjectDetailScreen({
                                                     (project.health || '').toLowerCase() === 'red'
                                                         ? '#dc2626'
                                                         : (project.health || '').toLowerCase() === 'amber'
-                                                        ? '#d97706'
-                                                        : '#16a34a',
+                                                            ? '#d97706'
+                                                            : '#16a34a',
                                             },
                                         ]}
                                     />
@@ -533,12 +537,12 @@ export default function ProjectDetailScreen({
                                 </View>
                             </View>
 
-                            {/* Progress Narrative */}
+                            {/* Progress Narrative
                             {progressReport?.summary && (
                                 <View style={styles.narrativeBox}>
                                     <Text style={styles.narrativeText}>{progressReport.summary}</Text>
                                 </View>
-                            )}
+                            )} */}
                         </View>
 
                         {/* 3. PROJECT DETAILS & SPECIFICATIONS */}
@@ -573,7 +577,7 @@ export default function ProjectDetailScreen({
                         </View>
 
                         {/* 4. LATEST STATUS UPDATE */}
-                        <View style={styles.latestUpdateCard}>
+                        {/* <View style={styles.latestUpdateCard}>
                             <View style={styles.latestUpdateHeader}>
                                 <Text style={styles.tabSectionHeading}>LATEST STATUS UPDATE</Text>
                                 <TouchableOpacity
@@ -613,7 +617,7 @@ export default function ProjectDetailScreen({
                             ) : (
                                 <Text style={styles.noUpdatesText}>No weekly status updates posted yet.</Text>
                             )}
-                        </View>
+                        </View> */}
 
                         {/* 5. ACTION BUTTONS */}
                         <View style={styles.actionButtonsRow}>
@@ -687,8 +691,8 @@ export default function ProjectDetailScreen({
                                                     (project.health || '').toLowerCase() === 'red'
                                                         ? '#dc2626'
                                                         : (project.health || '').toLowerCase() === 'amber'
-                                                        ? '#d97706'
-                                                        : '#16a34a',
+                                                            ? '#d97706'
+                                                            : '#16a34a',
                                             },
                                         ]}
                                     />
@@ -924,7 +928,9 @@ export default function ProjectDetailScreen({
                                         <Text style={styles.teamMemberName}>{m.name}</Text>
                                         <Text style={styles.teamMemberRole}>{m.role} · Allocation: {m.alloc}</Text>
                                     </View>
-                                    {m.leaves && m.leaves !== 'None' ? (
+                                    {m.leaveDate &&
+                                        new Date(m.leaveDate.slice(0, 10) + 'T00:00:00') >=
+                                        new Date(new Date().setHours(0, 0, 0, 0)) ? (
                                         <View style={styles.memberLeaveTag}>
                                             <Text style={styles.memberLeaveTagText}>Leave {m.leaves}</Text>
                                         </View>
@@ -1097,12 +1103,10 @@ export default function ProjectDetailScreen({
                 onClose={() => setIsEditModalVisible(false)}
                 onProjectCreated={() => fetchTimelineData()}
                 initialData={{
-                    id: project.id,
-                    name: project.name,
-                    department: project.department,
-                    budgetHours: project.budgetHours,
-                    description: project.description,
+                    ...project,
+                    members,
                 }}
+                currentUser={currentUser}
             />
 
             {/* CLOSE PROJECT CONFIRMATION MODAL */}
@@ -1714,11 +1718,10 @@ const styles = StyleSheet.create({
         padding: 16,
     },
     tabSectionHeading: {
-        fontSize: 13,
-        fontWeight: '800',
+        fontSize: 16,
+        fontWeight: '700',
         color: '#64748b',
-        letterSpacing: 0.5,
-        marginBottom: 10,
+        flexShrink: 1,
     },
     tabDescText: {
         fontSize: 13,
@@ -2207,7 +2210,7 @@ const styles = StyleSheet.create({
     latestUpdateHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        gap: 10,
         marginBottom: 8,
     },
     postUpdateBtn: {

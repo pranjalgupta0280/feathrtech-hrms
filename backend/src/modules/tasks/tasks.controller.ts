@@ -85,17 +85,23 @@ export class TasksController {
     @Get('assignees')
     @ApiOperation({
         summary:
-            'List all active team members available for task assignment with date availability',
+            'List all active team members available for task assignment with date availability (optionally scoped to project members)',
     })
     @ApiQuery({
         name: 'date',
         required: false,
         description: 'Target due date to evaluate availability',
     })
+    @ApiQuery({
+        name: 'projectId',
+        required: false,
+        description: 'Optional project ID to filter assignees to project members',
+    })
     getAssignees(
         @Query('date') date?: string,
+        @Query('projectId') projectId?: string,
     ) {
-        return this.tasksService.getAssignees(date);
+        return this.tasksService.getAssignees(date, projectId);
     }
 
     // --------------------------------------------------

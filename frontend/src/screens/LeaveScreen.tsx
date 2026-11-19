@@ -39,6 +39,7 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
     // Apply Leave Modal State
     const [applyModalVisible, setApplyModalVisible] = useState(false);
     const [selectedTypeId, setSelectedTypeId] = useState('');
+    const [isLeaveTypeDropdownOpen, setIsLeaveTypeDropdownOpen] = useState(false);
     const [startDate, setStartDate] = useState('2026-11-10');
     const [endDate, setEndDate] = useState('2026-11-12');
     const [totalDays, setTotalDays] = useState('3');
@@ -202,6 +203,8 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
         }
     };
 
+    const selectedType = leaveTypes.find((t) => t.id === selectedTypeId) || leaveTypes[0];
+
     return (
         <SafeAreaView style={styles.safeArea}>
             {/* Top Bar */}
@@ -255,6 +258,7 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
                                 // console.log("end");
                                 const avail = Number(b.available ?? b.remainingDays ?? b.availableDays ?? 0);
                                 const allocated = Number(b.allocated ?? b.quotaDays ?? 0);
+                                const allocated2 = allocated;
                                 const consumed = Number(b.consumed ?? b.usedDays ?? 0);
                                 const pending = Number(b.pending ?? b.pendingDays ?? 0);
                                 const typeName = b.leaveTypeName || b.leaveType?.name || b.leaveTypeCode || 'Leave';
@@ -428,20 +432,68 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
                         <Text style={styles.modalSub}>Request time off with manager approval</Text>
 
                         <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
-                            {/* Leave Type Chips */}
+                            {/* Leave Type Dropdown */}
                             <Text style={styles.fieldLabel}>LEAVE TYPE *</Text>
-                            <View style={styles.chipRow}>
-                                {leaveTypes.map((lt) => (
-                                    <TouchableOpacity
-                                        key={lt.id}
-                                        style={[styles.chip, selectedTypeId === lt.id && styles.chipActive]}
-                                        onPress={() => setSelectedTypeId(lt.id)}
-                                    >
-                                        <Text style={[styles.chipText, selectedTypeId === lt.id && styles.chipTextActive]}>
-                                            {lt.name}
+                            <View style={styles.dropdownContainer}>
+                                <TouchableOpacity
+                                    style={[styles.dropdownTrigger, isLeaveTypeDropdownOpen && styles.dropdownTriggerActive]}
+                                    onPress={() => setIsLeaveTypeDropdownOpen(!isLeaveTypeDropdownOpen)}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={styles.dropdownLeft}>
+                                        <Text style={styles.dropdownSelectedText}>
+                                            {selectedType ? `${selectedType.name} (${selectedType.code})` : 'Select Leave Type...'}
                                         </Text>
-                                    </TouchableOpacity>
-                                ))}
+                                        {selectedType && (
+                                            <Text style={styles.dropdownSubtext}>
+                                                {selectedType.isPaid !== false ? 'Paid Leave' : 'Unpaid'} · Quota: {selectedType.daysPerYear || selectedType.annualQuota || 12} days/yr
+                                            </Text>
+                                        )}
+                                    </View>
+                                    <Text style={styles.dropdownChevron}>{isLeaveTypeDropdownOpen ? '▲' : '▼'}</Text>
+                                </TouchableOpacity>
+
+                                {isLeaveTypeDropdownOpen && (
+                                    <View style={styles.dropdownMenu}>
+                                        <ScrollView
+                                            style={styles.dropdownMenu}
+                                            nestedScrollEnabled={true}
+                                            showsVerticalScrollIndicator={true}
+                                            keyboardShouldPersistTaps="handled"
+                                        >
+                                            {leaveTypes.map((lt, idx) => {
+                                                const isSelected = selectedTypeId === lt.id;
+                                                return (
+                                                    <TouchableOpacity
+                                                        key={lt.id || idx}
+                                                        style={[
+                                                            styles.dropdownItem,
+                                                            isSelected && styles.dropdownItemActive,
+                                                            idx > 0 && styles.dropdownItemBorder,
+                                                        ]}
+                                                        onPress={() => {
+                                                            setSelectedTypeId(lt.id);
+                                                            setIsLeaveTypeDropdownOpen(false);
+                                                        }}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <View style={{ flex: 1 }}>
+                                                            <Text style={[styles.dropdownItemTitle, isSelected && styles.dropdownItemTitleActive]}>
+                                                                {lt.name} ({lt.code})
+                                                            </Text>
+                                                            <Text style={styles.dropdownItemDescription}>
+                                                                {lt.isPaid !== false ? 'Paid' : 'Unpaid'} · {lt.description || `Annual quota: ${lt.entitlement || lt.quota || 12} days`}
+                                                            </Text>
+                                                        </View>
+                                                        {isSelected && (
+                                                            <Text style={styles.dropdownItemCheck}>✓</Text>
+                                                        )}
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </ScrollView>
+                                    </View>
+                                )}
                             </View>
 
                             {/* Dates */}
@@ -955,6 +1007,89 @@ const styles = StyleSheet.create({
         color: colors.primaryText,
         fontSize: 13,
         fontWeight: '700',
+    },
+
+    // Dropdown styles
+    dropdownContainer: {
+        marginBottom: 12,
+    },
+    dropdownTrigger: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    dropdownTriggerActive: {
+        borderColor: colors.textPrimary,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+    },
+    dropdownLeft: {
+        flex: 1,
+        marginRight: 8,
+    },
+    dropdownSelectedText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    dropdownSubtext: {
+        fontSize: 10.5,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    dropdownChevron: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        fontWeight: '700',
+    },
+    dropdownMenu: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderTopWidth: 0,
+        borderColor: colors.border,
+        borderBottomLeftRadius: 10,
+        borderBottomRightRadius: 10,
+        maxHeight: 220,
+        overflow: 'hidden',
+    },
+    dropdownItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    dropdownItemBorder: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.borderSubtle,
+    },
+    dropdownItemActive: {
+        backgroundColor: colors.surfaceSubtle,
+    },
+    dropdownItemTitle: {
+        fontSize: 12.5,
+        fontWeight: '600',
+        color: colors.textPrimary,
+    },
+    dropdownItemTitleActive: {
+        fontWeight: '800',
+    },
+    dropdownItemDescription: {
+        fontSize: 10.5,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    dropdownItemCheck: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        marginLeft: 8,
     },
 });
 

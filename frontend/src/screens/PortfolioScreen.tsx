@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import CreateProjectModal from '../components/CreateProjectModal';
 
@@ -66,6 +67,19 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
     // Modal
     const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
     const [isDeptModalVisible, setIsDeptModalVisible] = useState(false);
+    const [user, setUser] = useState<any>(null);
+
+    useEffect(() => {
+        AsyncStorage.getItem('user').then((raw) => {
+            if (raw) {
+                try {
+                    setUser(JSON.parse(raw));
+                } catch {
+                    // ignore
+                }
+            }
+        });
+    }, []);
 
     const fetchPortfolio = useCallback(async () => {
         try {
@@ -191,38 +205,40 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 </View>
 
                 {/* 3. FILTER PILLS ROW: [All departments ▼] [Active / All status] [PM / Health Reset] */}
-                <View style={styles.filterPillsRow}>
-                    <TouchableOpacity
-                        style={[styles.filterPillDark]}
-                        onPress={() => setIsDeptModalVisible(true)}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.filterPillDarkText}>
-                            {departmentFilter === 'all' ? 'All departments' : departmentFilter}
-                        </Text>
-                        <Text style={styles.arrowIconWhite}>▼</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.filterPillLight, statusFilter === 'active' && styles.filterPillSelected]}
-                        onPress={() => setStatusFilter(statusFilter === 'active' ? 'all' : 'active')}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={[styles.filterPillLightText, statusFilter === 'active' && styles.filterPillSelectedText]}>
-                            {statusFilter === 'active' ? '● Ongoing (Active)' : 'All Statuses'}
-                        </Text>
-                    </TouchableOpacity>
-
-                    {selectedHealthFilter && (
+                <ScrollView>
+                    <View style={styles.filterPillsRow}>
                         <TouchableOpacity
-                            style={[styles.filterPillLight, styles.filterPillReset]}
-                            onPress={() => setSelectedHealthFilter(null)}
+                            style={[styles.filterPillDark]}
+                            onPress={() => setIsDeptModalVisible(true)}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.filterPillResetText}>✕ Clear {selectedHealthFilter}</Text>
+                            <Text style={styles.filterPillDarkText}>
+                                {departmentFilter === 'all' ? 'All departments' : departmentFilter}
+                            </Text>
+                            <Text style={styles.arrowIconWhite}>▼</Text>
                         </TouchableOpacity>
-                    )}
-                </View>
+
+                        <TouchableOpacity
+                            style={[styles.filterPillLight, statusFilter === 'active' && styles.filterPillSelected]}
+                            onPress={() => setStatusFilter(statusFilter === 'active' ? 'all' : 'active')}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={[styles.filterPillLightText, statusFilter === 'active' && styles.filterPillSelectedText]}>
+                                {statusFilter === 'active' ? '● Ongoing (Active)' : 'All Statuses'}
+                            </Text>
+                        </TouchableOpacity>
+
+                        {selectedHealthFilter && (
+                            <TouchableOpacity
+                                style={[styles.filterPillLight, styles.filterPillReset]}
+                                onPress={() => setSelectedHealthFilter(null)}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.filterPillResetText}>✕ Clear {selectedHealthFilter}</Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                </ScrollView>
 
                 {/* 4. HEALTH KPI SUMMARY CARDS */}
                 <View style={styles.healthCardsRow}>
@@ -487,6 +503,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 visible={isCreateModalVisible}
                 onClose={() => setIsCreateModalVisible(false)}
                 onProjectCreated={() => fetchPortfolio()}
+                currentUser={user}
             />
 
             {/* DEPARTMENT FILTER MODAL */}
@@ -907,20 +924,23 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     metaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
         marginBottom: 10,
+        gap: 4,
     },
     metaText: {
         fontSize: 12,
         fontWeight: '500',
         color: '#64748b',
+        width: '100%',
+        flexShrink: 1,
     },
     metaDueDate: {
         fontSize: 11,
         fontWeight: '600',
         color: '#475569',
+        flexShrink: 1,
     },
 
     // Progress Report inside card

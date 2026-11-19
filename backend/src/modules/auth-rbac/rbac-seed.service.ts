@@ -127,7 +127,7 @@ export const DEFAULT_ROLE_PERMISSIONS_MAP: Record<string, string[]> = {
         'attendance.checkin', 'attendance.checkout', 'attendance.view_own', 'attendance.view_team',
         'timesheet.log', 'timesheet.view_own', 'timesheet.view_team',
         'task.create', 'task.view_assigned', 'task.edit_assigned', 'task.assign',
-        'project.view_all',
+        'project.create', 'project.edit', 'project.assign_members', 'project.view_all',
         'user.view_directory',
     ],
 
@@ -239,6 +239,16 @@ export class RbacSeedService implements OnModuleInit {
                         role.permissions = allPermissions;
                         needsUpdate = true;
                         this.logger.log(`Updated Super Admin with all ${allPermissions.length} permissions.`);
+                    }
+                }
+
+                if (role.name === 'Reporting Manager') {
+                    const currentKeys = new Set((role.permissions || []).map(p => p.key));
+                    const missing = rolePermissions.filter(p => !currentKeys.has(p.key));
+                    if (missing.length > 0) {
+                        role.permissions = [...(role.permissions || []), ...missing];
+                        needsUpdate = true;
+                        this.logger.log(`Updated Reporting Manager with permissions: ${missing.map(p => p.key).join(', ')}`);
                     }
                 }
 

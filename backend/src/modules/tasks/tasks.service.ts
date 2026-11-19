@@ -11,6 +11,7 @@ import { Repository, In } from 'typeorm';
 import { Task } from './entities/task.entity';
 import { Subtask } from './entities/subtask.entity';
 import { Project } from './entities/project.entity';
+import { ProjectMember } from '../projects/entities/project-member.entity';
 import { User } from '../auth-rbac/entities/user.entity';
 import { LeaveRequest } from '../leave/entities/leave-request.entity';
 import { Holiday } from '../calendar/entities/holiday.entity';
@@ -26,6 +27,7 @@ export class TasksService implements OnModuleInit {
         @InjectRepository(Task) private taskRepo: Repository<Task>,
         @InjectRepository(Subtask) private subtaskRepo: Repository<Subtask>,
         @InjectRepository(Project) private projectRepo: Repository<Project>,
+        @InjectRepository(ProjectMember) private memberRepo: Repository<ProjectMember>,
         @InjectRepository(User) private userRepo: Repository<User>,
         @InjectRepository(LeaveRequest) private leaveRepo: Repository<LeaveRequest>,
         @InjectRepository(Holiday) private holidayRepo: Repository<Holiday>,
@@ -270,6 +272,24 @@ export class TasksService implements OnModuleInit {
         const assigneeEntities = await this.userRepo.findBy({ id: In(assigneeIds) });
         if (assigneeEntities.length !== assigneeIds.length) {
             throw new NotFoundException('One or more assignee users could not be found.');
+        }
+
+        // 5.1 Enforce Project Membership: Assignees must be members or PM of the selected project
+        if (dto.projectId) {
+            const projectMembers = await this.memberRepo.find({ where: { projectId: dto.projectId } });
+            const project = await this.projectRepo.findOne({ where: { id: dto.projectId } });
+            const validMemberIds = new Set<string>(projectMembers.map((m) => m.userId));
+            if (project?.pmId) validMemberIds.add(project.pmId);
+
+            if (validMemberIds.size > 0) {
+                const invalidAssignees = assigneeEntities.filter((u) => !validMemberIds.has(u.id));
+                if (invalidAssignees.length > 0) {
+                    const invalidNames = invalidAssignees.map((u) => u.fullName).join(', ');
+                    throw new BadRequestException(
+                        `The following assignees are not members of project ${project?.code || dto.projectId}: ${invalidNames}. Only project members can be assigned.`
+                    );
+                }
+            }
         }
 
         // 6. Verify all watchers exist
@@ -816,12 +836,31 @@ export class TasksService implements OnModuleInit {
     }
 
     // GET ASSIGNEES (TEAM MEMBERS WITH AVAILABILITY ON A TARGET DUE DATE)
-    async getAssignees(date?: string) {
-        const users = await this.userRepo.find({
+    async getAssignees(date?: string, projectId?: string) {
+        let allowedUserIds: Set<string> | null = null;
+
+        if (projectId && projectId.trim() && projectId !== 'all' && projectId !== 'standalone') {
+            const members = await this.memberRepo.find({ where: { projectId } });
+            const project = await this.projectRepo.findOne({ where: { id: projectId } });
+            allowedUserIds = new Set<string>();
+            members.forEach((m) => allowedUserIds!.add(m.userId));
+            if (project?.pmId) allowedUserIds.add(project.pmId);
+
+            // If project is specified but has no members and no PM assigned, return empty list
+            if (allowedUserIds.size === 0) {
+                return [];
+            }
+        }
+
+        let users = await this.userRepo.find({
             where: { isActive: true },
             select: ['id', 'fullName', 'designation', 'department', 'role', 'email'],
             order: { fullName: 'ASC' },
         });
+
+        if (allowedUserIds) {
+            users = users.filter((u) => allowedUserIds!.has(u.id));
+        }
 
         if (!date) {
             return users.map((u) => ({

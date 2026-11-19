@@ -35,6 +35,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
 
     // Apply Form State (Manager's own leaves)
     const [selectedTypeId, setSelectedTypeId] = useState('');
+    const [isLeaveTypeDropdownOpen, setIsLeaveTypeDropdownOpen] = useState(false);
     const [startDate, setStartDate] = useState('2026-11-05');
     const [endDate, setEndDate] = useState('2026-11-06');
     const [totalDays, setTotalDays] = useState('2');
@@ -135,6 +136,8 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
         await AsyncStorage.multiRemove(['token', 'user']);
         navigation.replace('Login');
     };
+
+    const selectedType = leaveTypes.find((t) => t.id === selectedTypeId) || leaveTypes[0];
 
     return (
         <SafeAreaView style={styles.safeArea}>
@@ -339,23 +342,61 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                     <View style={styles.formCard}>
                         <Text style={styles.sectionTitle}>Apply for Personal Leave</Text>
 
-                        <Text style={styles.fieldLabel}>LEAVE TYPE</Text>
-                        <View style={styles.chipRow}>
-                            {leaveTypes.map((t) => {
-                                const isSelected = selectedTypeId === t.id;
-                                return (
-                                    <TouchableOpacity
-                                        key={t.id}
-                                        style={[styles.chip, isSelected && styles.chipActive]}
-                                        onPress={() => setSelectedTypeId(t.id)}
-                                        activeOpacity={0.7}
-                                    >
-                                        <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                                            {t.code} ({t.name})
+                        {/* Type selector Dropdown */}
+                        <Text style={styles.fieldLabel}>LEAVE TYPE *</Text>
+                        <View style={styles.dropdownContainer}>
+                            <TouchableOpacity
+                                style={[styles.dropdownTrigger, isLeaveTypeDropdownOpen && styles.dropdownTriggerActive]}
+                                onPress={() => setIsLeaveTypeDropdownOpen(!isLeaveTypeDropdownOpen)}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.dropdownLeft}>
+                                    <Text style={styles.dropdownSelectedText}>
+                                        {selectedType ? `${selectedType.name} (${selectedType.code})` : 'Select Leave Type...'}
+                                    </Text>
+                                    {selectedType && (
+                                        <Text style={styles.dropdownSubtext}>
+                                            {selectedType.isPaid !== false ? 'Paid Leave' : 'Unpaid'} · Quota: {selectedType.daysPerYear || selectedType.annualQuota || 12} days/yr
                                         </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
+                                    )}
+                                </View>
+                                <Text style={styles.dropdownChevron}>{isLeaveTypeDropdownOpen ? '▲' : '▼'}</Text>
+                            </TouchableOpacity>
+
+                            {isLeaveTypeDropdownOpen && (
+                                <View style={styles.dropdownMenu}>
+                                    {leaveTypes.map((lt, idx) => {
+                                        const isSelected = selectedTypeId === lt.id;
+                                        return (
+                                            <TouchableOpacity
+                                                key={lt.id || idx}
+                                                style={[
+                                                    styles.dropdownItem,
+                                                    isSelected && styles.dropdownItemActive,
+                                                    idx > 0 && styles.dropdownItemBorder,
+                                                ]}
+                                                onPress={() => {
+                                                    setSelectedTypeId(lt.id);
+                                                    setIsLeaveTypeDropdownOpen(false);
+                                                }}
+                                                activeOpacity={0.7}
+                                            >
+                                                <View style={{ flex: 1 }}>
+                                                    <Text style={[styles.dropdownItemTitle, isSelected && styles.dropdownItemTitleActive]}>
+                                                        {lt.name} ({lt.code})
+                                                    </Text>
+                                                    <Text style={styles.dropdownItemDescription}>
+                                                        {lt.isPaid !== false ? 'Paid' : 'Unpaid'} · {lt.description || `Annual quota: ${lt.daysPerYear || lt.annualQuota || 12} days`}
+                                                    </Text>
+                                                </View>
+                                                {isSelected && (
+                                                    <Text style={styles.dropdownItemCheck}>✓</Text>
+                                                )}
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            )}
                         </View>
 
                         <View style={styles.row}>
@@ -859,5 +900,88 @@ const styles = StyleSheet.create({
         color: colors.primaryText,
         fontWeight: '700',
         fontSize: 14,
+    },
+
+    // Dropdown styles
+    dropdownContainer: {
+        marginBottom: 12,
+    },
+    dropdownTrigger: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    dropdownTriggerActive: {
+        borderColor: colors.textPrimary,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+    },
+    dropdownLeft: {
+        flex: 1,
+        marginRight: 8,
+    },
+    dropdownSelectedText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    dropdownSubtext: {
+        fontSize: 10.5,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    dropdownChevron: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        fontWeight: '700',
+    },
+    dropdownMenu: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderTopWidth: 0,
+        borderColor: colors.border,
+        borderBottomLeftRadius: 10,
+        borderBottomRightRadius: 10,
+        maxHeight: 200,
+        overflow: 'hidden',
+    },
+    dropdownItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    dropdownItemBorder: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.borderSubtle,
+    },
+    dropdownItemActive: {
+        backgroundColor: colors.surfaceSubtle,
+    },
+    dropdownItemTitle: {
+        fontSize: 12.5,
+        fontWeight: '600',
+        color: colors.textPrimary,
+    },
+    dropdownItemTitleActive: {
+        fontWeight: '800',
+    },
+    dropdownItemDescription: {
+        fontSize: 10.5,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    dropdownItemCheck: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        marginLeft: 8,
     },
 });

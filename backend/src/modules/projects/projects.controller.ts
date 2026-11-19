@@ -49,6 +49,12 @@ export class ProjectsController {
         return this.projectsService.getProjectTimeline(id, user);
     }
 
+    @Get(':id/members')
+    @ApiOperation({ summary: 'Get list of members assigned to a project' })
+    getProjectMembers(@CurrentUser() user: User, @Param('id') id: string) {
+        return this.projectsService.getProjectMembers(user, id);
+    }
+
     @Post()
     @HttpCode(201)
     @RequirePermission('project.create')

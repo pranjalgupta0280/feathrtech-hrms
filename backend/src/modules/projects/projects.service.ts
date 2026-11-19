@@ -832,6 +832,7 @@ export class ProjectsService implements OnModuleInit {
                 code: project.code,
                 description: project.description || 'Enterprise project initiatives and milestone tracking.',
                 type: project.type || 'Internal',
+                template: project.template || 'Standard Agile Delivery',
                 clientName: project.clientName || null,
                 status: project.status || 'Active',
                 priority: project.priority || 'Medium',
@@ -1013,6 +1014,31 @@ export class ProjectsService implements OnModuleInit {
 
         const saved = await this.projectRepo.save(project);
 
+        // Seed members if provided
+        const memberIdSet = new Set<string>();
+        if (dto.memberIds && Array.isArray(dto.memberIds)) {
+            dto.memberIds.forEach((id) => {
+                if (id && typeof id === 'string') memberIdSet.add(id);
+            });
+        }
+        // Ensure assigned PM is recorded as a member
+        const assignedPmId = dto.pmId || currentUser.id;
+        if (assignedPmId) {
+            memberIdSet.add(assignedPmId);
+        }
+
+        if (memberIdSet.size > 0) {
+            const memberEntities = Array.from(memberIdSet).map((userId) =>
+                this.memberRepo.create({
+                    projectId: saved.id,
+                    userId,
+                    projectRole: userId === assignedPmId ? 'Project Manager' : 'Contributor',
+                    allocationPercentage: 100,
+                })
+            );
+            await this.memberRepo.save(memberEntities);
+        }
+
         // If template chosen, seed template milestones
         if (dto.template && dto.template.toLowerCase().includes('agile')) {
             await this.milestoneRepo.save([
@@ -1021,7 +1047,63 @@ export class ProjectsService implements OnModuleInit {
             ]);
         }
 
-        return saved;
+        const savedMembers = await this.memberRepo.find({
+            where: { projectId: saved.id },
+            relations: ['user'],
+        });
+
+        return {
+            ...saved,
+            members: savedMembers.map((m) => ({
+                id: m.id,
+                userId: m.userId,
+                fullName: m.user?.fullName || 'Contributor',
+                email: m.user?.email,
+                projectRole: m.projectRole,
+                allocationPercentage: m.allocationPercentage,
+            })),
+        };
+    }
+
+    /**
+     * Get list of project members
+     */
+    async getProjectMembers(currentUser: User, projectId: string) {
+        const project = await this.projectRepo.findOne({ where: { id: projectId } });
+        if (!project) throw new NotFoundException('Project not found');
+
+        const memberEntities = await this.memberRepo.find({
+            where: { projectId },
+            relations: ['user'],
+            order: { createdAt: 'ASC' },
+        });
+
+        const list = memberEntities.map((m) => ({
+            id: m.id,
+            userId: m.userId,
+            fullName: m.user?.fullName || 'Contributor',
+            email: m.user?.email,
+            department: m.user?.department,
+            role: m.projectRole,
+            allocationPercentage: m.allocationPercentage,
+        }));
+
+        if (project.pmId && !memberEntities.some((m) => m.userId === project.pmId)) {
+            const pmUser = await this.userRepo.findOne({ where: { id: project.pmId } });
+            if (pmUser) {
+                list.unshift({
+                    id: `pm-${pmUser.id}`,
+                    userId: pmUser.id,
+                    fullName: pmUser.fullName,
+                    email: pmUser.email,
+                    department: pmUser.department,
+                    role: 'Project Manager',
+                    allocationPercentage: 100,
+                });
+            }
+        }
+
+        return list;
     }
 
     /**
@@ -1040,6 +1122,7 @@ export class ProjectsService implements OnModuleInit {
         }
 
         if (dto.type) project.type = dto.type;
+        if (dto.template !== undefined) project.template = dto.template;
         if (dto.clientName !== undefined) project.clientName = dto.clientName;
         if (dto.pmId) project.pmId = dto.pmId;
         if (dto.sponsorId !== undefined) project.sponsorId = dto.sponsorId;
@@ -1053,6 +1136,30 @@ export class ProjectsService implements OnModuleInit {
         if (dto.status) project.status = dto.status;
         if (dto.health) project.health = dto.health;
         if (dto.healthOverrideReason !== undefined) project.healthOverrideReason = dto.healthOverrideReason;
+
+        if (dto.memberIds && Array.isArray(dto.memberIds)) {
+            const existingMembers = await this.memberRepo.find({ where: { projectId: id } });
+            const existingUserIds = new Set(existingMembers.map((m) => m.userId));
+            const targetUserIds = new Set(dto.memberIds.filter(Boolean));
+
+            const toAdd = dto.memberIds.filter((uid) => uid && !existingUserIds.has(uid));
+            if (toAdd.length > 0) {
+                const newEntities = toAdd.map((userId) =>
+                    this.memberRepo.create({
+                        projectId: id,
+                        userId,
+                        projectRole: 'Contributor',
+                        allocationPercentage: 100,
+                    })
+                );
+                await this.memberRepo.save(newEntities);
+            }
+
+            const toRemove = existingMembers.filter((m) => !targetUserIds.has(m.userId));
+            if (toRemove.length > 0) {
+                await this.memberRepo.remove(toRemove);
+            }
+        }
 
         return this.projectRepo.save(project);
     }
