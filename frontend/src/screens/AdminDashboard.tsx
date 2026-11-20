@@ -337,7 +337,7 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
                                         </View>
 
                                         <Text style={styles.detailDates}>
-                                            📅 {rec.startDate} → {rec.endDate} ({rec.sessionType || 'Full Day'})
+                                            {rec.startDate} → {rec.endDate} ({rec.sessionType || 'Full Day'})
                                         </Text>
 
                                         {rec.reason ? (

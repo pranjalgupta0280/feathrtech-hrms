@@ -322,9 +322,21 @@ export class AdminService implements OnModuleInit {
         if (dto.designation !== undefined) emp.designation = dto.designation;
         if (dto.department !== undefined) emp.department = dto.department;
         if (dto.location !== undefined) emp.location = dto.location;
-        if (dto.reportingManagerId !== undefined) emp.reportingManagerId = dto.reportingManagerId;
-        if (dto.joiningDate !== undefined) emp.joiningDate = dto.joiningDate;
-        if (dto.dateOfBirth !== undefined) emp.dateOfBirth = dto.dateOfBirth;
+        if (dto.reportingManagerId !== undefined) {
+            emp.reportingManagerId = typeof dto.reportingManagerId === 'string' && dto.reportingManagerId.trim()
+                ? dto.reportingManagerId.trim()
+                : null;
+        }
+        if (dto.joiningDate !== undefined) {
+            emp.joiningDate = typeof dto.joiningDate === 'string' && dto.joiningDate.trim()
+                ? dto.joiningDate.trim().split('T')[0]
+                : emp.joiningDate;
+        }
+        if (dto.dateOfBirth !== undefined) {
+            emp.dateOfBirth = typeof dto.dateOfBirth === 'string' && dto.dateOfBirth.trim()
+                ? dto.dateOfBirth.trim().split('T')[0]
+                : null;
+        }
         if (dto.gender !== undefined) emp.gender = dto.gender;
         if (dto.employmentType !== undefined) emp.employmentType = dto.employmentType;
         if (dto.isActive !== undefined) emp.isActive = dto.isActive;

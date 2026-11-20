@@ -153,6 +153,48 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         setEmpModalVisible(true);
     };
 
+    // Fast mapping of all permissions already available from assigned role(s)
+    const rolePermissionsMap = useMemo(() => {
+        const map = new Map<string, string>(); // permKey -> roleName
+        if (!selectedEmployee) return map;
+
+        const currentRoleNames = empRoles.length > 0
+            ? empRoles
+            : (Array.isArray(selectedEmployee.roles) ? selectedEmployee.roles.map((r: any) => r.name || r) : [selectedEmployee.role]);
+
+        roles.forEach((r: any) => {
+            if (currentRoleNames.includes(r.name) || currentRoleNames.includes(r.id)) {
+                (r.permissions || []).forEach((p: any) => {
+                    const key = p.key || p.name;
+                    if (key && !map.has(key)) {
+                        map.set(key, r.name);
+                    }
+                    if (p.id && !map.has(p.id)) {
+                        map.set(p.id, r.name);
+                    }
+                });
+            }
+        });
+
+        if (Array.isArray(selectedEmployee.roles)) {
+            selectedEmployee.roles.forEach((r: any) => {
+                if (currentRoleNames.includes(r.name) || currentRoleNames.includes(r.id)) {
+                    (r.permissions || []).forEach((p: any) => {
+                        const key = p.key || p.name;
+                        if (key && !map.has(key)) {
+                            map.set(key, r.name);
+                        }
+                        if (p.id && !map.has(p.id)) {
+                            map.set(p.id, r.name);
+                        }
+                    });
+                }
+            });
+        }
+
+        return map;
+    }, [selectedEmployee, empRoles, roles]);
+
     const handleSaveEmployee = async () => {
         if (!selectedEmployee) return;
         if (empRoles.length === 0) {
@@ -162,12 +204,12 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         try {
             setLoading(true);
             const res = await apiClient.patch(`/admin/employees/${selectedEmployee.id}`, {
-                department: empDept,
-                designation: empDesig,
-                location: empLoc,
-                reportingManagerId: empManagerId || null,
-                joiningDate: empJoining,
-                dateOfBirth: empDOB,
+                department: empDept.trim() || undefined,
+                designation: empDesig.trim() || undefined,
+                location: empLoc.trim() || undefined,
+                reportingManagerId: empManagerId ? empManagerId : null,
+                joiningDate: empJoining.trim() ? empJoining.trim().split('T')[0] : (selectedEmployee.joiningDate ? selectedEmployee.joiningDate.split('T')[0] : undefined),
+                dateOfBirth: empDOB.trim() ? empDOB.trim().split('T')[0] : null,
                 isActive: empActive,
                 roles: empRoles,
                 directPermissions: empDirectPerms,
@@ -1004,16 +1046,32 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             Direct Individual Permissions
                                         </Text>
                                         <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                                            {empDirectPerms.length} specific permission override(s) active
+                                            {rolePermissionsMap.size} available in role • {empDirectPerms.length} direct override(s)
                                         </Text>
                                     </View>
-                                    <Text style={{ fontSize: 13, color: '#3b82f6', fontWeight: '600' }}>
+                                    <Text style={{ fontSize: 13, color: '#0284c7', fontWeight: '600' }}>
                                         {empDirectPermsOpen ? '▲ Collapse' : '▼ Expand'}
                                     </Text>
                                 </TouchableOpacity>
 
                                 {empDirectPermsOpen && (
                                     <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 10 }}>
+                                        {/* Status & Counts Header Banner */}
+                                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8, padding: 8, backgroundColor: '#f8fafc', borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16a34a' }} />
+                                                <Text style={{ fontSize: 11, fontWeight: '700', color: '#166534' }}>
+                                                    {rolePermissionsMap.size} in Assigned Role ({empRoles.join(', ') || 'Employee'})
+                                                </Text>
+                                            </View>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 }}>
+                                                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#2563eb' }} />
+                                                <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
+                                                    {empDirectPerms.length} Direct Custom Override(s)
+                                                </Text>
+                                            </View>
+                                        </View>
+
                                         <TextInput
                                             style={[styles.modalInput, { marginBottom: 8, height: 36, fontSize: 12 }]}
                                             placeholder="Search permission (e.g. project.create)..."
@@ -1022,7 +1080,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             onChangeText={setEmpDirectPermSearch}
                                         />
 
-                                        <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled={true}>
+                                        <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled={true}>
                                             {Object.entries(groupedPermissions).map(([mod, perms]) => {
                                                 const filtered = (perms || []).filter((p: any) =>
                                                     !empDirectPermSearch.trim() ||
@@ -1032,35 +1090,79 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                 if (filtered.length === 0) return null;
 
                                                 return (
-                                                    <View key={mod} style={{ marginBottom: 10 }}>
+                                                    <View key={mod} style={{ marginBottom: 12 }}>
                                                         <Text style={{ fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 4 }}>
                                                             {mod}
                                                         </Text>
                                                         {filtered.map((p: any) => {
-                                                            const isChecked = empDirectPerms.includes(p.key) || empDirectPerms.includes(p.id);
+                                                            const isDirectlyChecked = empDirectPerms.includes(p.key) || empDirectPerms.includes(p.id);
+                                                            const inheritedRole = rolePermissionsMap.get(p.key) || rolePermissionsMap.get(p.id);
+                                                            const isAlreadyAvailable = !!inheritedRole;
+
                                                             return (
                                                                 <TouchableOpacity
                                                                     key={p.id || p.key}
-                                                                    style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked, { paddingVertical: 6 }]}
+                                                                    style={[
+                                                                        styles.dropdownOptionRow,
+                                                                        (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionRowChecked,
+                                                                        { paddingVertical: 7, paddingHorizontal: 8, marginVertical: 2, borderRadius: 6 }
+                                                                    ]}
                                                                     onPress={() => {
                                                                         const permIdentifier = p.key;
-                                                                        setEmpDirectPerms(prev =>
-                                                                            prev.includes(permIdentifier) || prev.includes(p.id)
-                                                                                ? prev.filter(x => x !== permIdentifier && x !== p.id)
-                                                                                : [...prev, permIdentifier]
-                                                                        );
+                                                                        if (isDirectlyChecked) {
+                                                                            setEmpDirectPerms(prev => prev.filter(x => x !== permIdentifier && x !== p.id));
+                                                                        } else {
+                                                                            setEmpDirectPerms(prev => [...prev, permIdentifier]);
+                                                                        }
                                                                     }}
                                                                     activeOpacity={0.7}
                                                                 >
-                                                                    <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked, { width: 18, height: 18 }]}>
-                                                                        {isChecked && <Text style={[styles.checkboxCheckmark, { fontSize: 11 }]}>✓</Text>}
+                                                                    <View style={[
+                                                                        styles.checkboxBox,
+                                                                        isDirectlyChecked
+                                                                            ? styles.checkboxBoxChecked
+                                                                            : (isAlreadyAvailable ? { backgroundColor: '#dcfce7', borderColor: '#16a34a' } : null),
+                                                                        { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }
+                                                                    ]}>
+                                                                        {isDirectlyChecked ? (
+                                                                            <Text style={[styles.checkboxCheckmark, { fontSize: 11 }]}>✓</Text>
+                                                                        ) : isAlreadyAvailable ? (
+                                                                            <Text style={{ fontSize: 11, color: '#16a34a', fontWeight: 'bold' }}>✓</Text>
+                                                                        ) : null}
                                                                     </View>
                                                                     <View style={{ flex: 1, marginLeft: 8 }}>
-                                                                        <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked, { fontSize: 12 }]}>
-                                                                            {p.key}
-                                                                        </Text>
+                                                                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                                                                            <Text style={[
+                                                                                styles.dropdownOptionText,
+                                                                                (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionTextChecked,
+                                                                                {
+                                                                                    fontSize: 12,
+                                                                                    fontWeight: '700',
+                                                                                    color: isDirectlyChecked ? '#1d4ed8' : (isAlreadyAvailable ? '#166534' : '#0f172a')
+                                                                                }
+                                                                            ]}>
+                                                                                {p.key}
+                                                                            </Text>
+
+                                                                            {isAlreadyAvailable && (
+                                                                                <View style={{ backgroundColor: '#dcfce7', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                                                                                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#166534' }}>
+                                                                                        🛡️ In {inheritedRole}
+                                                                                    </Text>
+                                                                                </View>
+                                                                            )}
+
+                                                                            {isDirectlyChecked && (
+                                                                                <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                                                                                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#1d4ed8' }}>
+                                                                                        ⚡ Direct Override
+                                                                                    </Text>
+                                                                                </View>
+                                                                            )}
+                                                                        </View>
+
                                                                         {p.description && (
-                                                                            <Text style={{ fontSize: 10, color: '#94a3b8' }} numberOfLines={1}>
+                                                                            <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }} numberOfLines={2}>
                                                                                 {p.description}
                                                                             </Text>
                                                                         )}
