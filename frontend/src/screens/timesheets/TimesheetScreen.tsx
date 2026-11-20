@@ -16,7 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
-import apiClient from '../api/client';
+import apiClient from '../../api/client';
 
 interface DayHeader {
     date: string;

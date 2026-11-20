@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Animated } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import HomeScreen from './HomeScreen';
-import LeaveScreen from './LeaveScreen';
-import CompanyCalendarScreen from './CompanyCalendarScreen';
-import KanbanBoardScreen from './KanbanBoardScreen';
+import LeaveScreen from '../leaves/LeaveScreen';
+import CompanyCalendarScreen from '../calendar/CompanyCalendarScreen';
+import KanbanBoardScreen from '../tasks/KanbanBoardScreen';
 import MoreScreen from './MoreScreen';
 
 export type MainTabName = 'Home' | 'Leave' | 'Calendar' | 'Tasks' | 'More';

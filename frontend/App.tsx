@@ -3,27 +3,29 @@ import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 
-import LoginScreen from './src/screens/LoginScreen';
-import EmployeeDashboard from './src/screens/EmployeeDashboard';
-import ManagerDashboard from './src/screens/ManagerDashboard';
-import AdminDashboard from './src/screens/AdminDashboard';
-import TeamLeaveCalendarScreen from './src/screens/TeamLeaveCalendarScreen';
-import CompanyCalendarScreen from './src/screens/CompanyCalendarScreen';
-import LeaveDetailScreen from './src/screens/LeaveDetailScreen';
-import KanbanBoardScreen from './src/screens/KanbanBoardScreen';
-import TaskDetailScreen from './src/screens/TaskDetailScreen';
-import MainTabsScreen from './src/screens/MainTabsScreen';
-import TimesheetScreen from './src/screens/TimesheetScreen';
-import TeamMonitoringScreen from './src/screens/TeamMonitoringScreen';
-import PortfolioScreen from './src/screens/PortfolioScreen';
-import ProjectDetailScreen from './src/screens/ProjectDetailScreen';
-import ManageCalendarEventsScreen from './src/screens/ManageCalendarEventsScreen';
-import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
-import AdminHubScreen from './src/screens/AdminHubScreen';
-import CreateUserAccountScreen from './src/screens/CreateUserAccountScreen';
-import LeaveTypeManagementScreen from './src/screens/LeaveTypeManagementScreen';
-import EditLeaveTypeScreen from './src/screens/EditLeaveTypeScreen';
-import EditLeaveRequestScreen from './src/screens/EditLeaveRequestScreen';
+import {
+    LoginScreen,
+    EmployeeDashboard,
+    ManagerDashboard,
+    AdminDashboard,
+    TeamLeaveCalendarScreen,
+    CompanyCalendarScreen,
+    LeaveDetailScreen,
+    KanbanBoardScreen,
+    TaskDetailScreen,
+    MainTabsScreen,
+    TimesheetScreen,
+    TeamMonitoringScreen,
+    PortfolioScreen,
+    ProjectDetailScreen,
+    ManageCalendarEventsScreen,
+    NotificationCenterScreen,
+    AdminHubScreen,
+    CreateUserAccountScreen,
+    LeaveTypeManagementScreen,
+    EditLeaveTypeScreen,
+    EditLeaveRequestScreen,
+} from './src/screens';
 const Stack = createNativeStackNavigator();
 
 const appTheme = {

@@ -15,9 +15,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Circle, Polygon } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import apiClient from '../api/client';
-import CreateProjectModal from '../components/CreateProjectModal';
-import { hasPermission, isSuperAdmin } from '../utils/permissions';
+import apiClient from '../../api/client';
+import CreateProjectModal from '../../components/CreateProjectModal';
+import { hasPermission, isSuperAdmin } from '../../utils/permissions';
 
 export type ProjectTabName = 'Overview' | 'Tasks' | 'Team' | 'Updates';
 

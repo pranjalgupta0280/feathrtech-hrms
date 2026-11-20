@@ -1,0 +1,40 @@
+// frontend/src/screens/index.ts
+// Centralized barrel re-export of all screen modules categorized by functional domain
+
+// 1. Authentication
+export { default as LoginScreen } from './auth/LoginScreen';
+
+// 2. Tasks & Project Delivery
+export { default as KanbanBoardScreen } from './tasks/KanbanBoardScreen';
+export { default as TaskDetailScreen } from './tasks/TaskDetailScreen';
+export { default as PortfolioScreen } from './tasks/PortfolioScreen';
+export { default as ProjectDetailScreen } from './tasks/ProjectDetailScreen';
+
+// 3. Leave Management & Policy
+export { default as LeaveScreen } from './leaves/LeaveScreen';
+export { default as LeaveDetailScreen } from './leaves/LeaveDetailScreen';
+export { default as EditLeaveRequestScreen } from './leaves/EditLeaveRequestScreen';
+export { default as TeamLeaveCalendarScreen } from './leaves/TeamLeaveCalendarScreen';
+export { default as LeaveTypeManagementScreen } from './leaves/LeaveTypeManagementScreen';
+export { default as EditLeaveTypeScreen } from './leaves/EditLeaveTypeScreen';
+
+// 4. Administration & Governance
+export { default as AdminDashboard } from './admin/AdminDashboard';
+export { default as AdminHubScreen } from './admin/AdminHubScreen';
+export { default as CreateUserAccountScreen } from './admin/CreateUserAccountScreen';
+export { default as ManageCalendarEventsScreen } from './admin/ManageCalendarEventsScreen';
+export { default as EmployeeDashboard } from './admin/EmployeeDashboard';
+export { default as ManagerDashboard } from './admin/ManagerDashboard';
+
+// 5. Timesheets & Team Monitoring
+export { default as TimesheetScreen } from './timesheets/TimesheetScreen';
+export { default as TeamMonitoringScreen } from './timesheets/TeamMonitoringScreen';
+
+// 6. Company Calendar & Holidays
+export { default as CompanyCalendarScreen } from './calendar/CompanyCalendarScreen';
+
+// 7. Core Application Shell & Navigation
+export { default as HomeScreen } from './main/HomeScreen';
+export { default as MainTabsScreen } from './main/MainTabsScreen';
+export { default as MoreScreen } from './main/MoreScreen';
+export { default as NotificationCenterScreen } from './main/NotificationCenterScreen';

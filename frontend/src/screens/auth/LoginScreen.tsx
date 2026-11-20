@@ -11,8 +11,8 @@ import {
     ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import apiClient from '../api/client';
-import { colors } from '../constants/theme';
+import apiClient from '../../api/client';
+import { colors } from '../../constants/theme';
 
 export default function LoginScreen({ navigation }: { navigation: any }) {
     const [email, setEmail] = useState('');

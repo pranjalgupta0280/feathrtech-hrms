@@ -13,8 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
-import apiClient from '../api/client';
-import { colors } from '../constants/theme';
+import apiClient from '../../api/client';
+import { colors } from '../../constants/theme';
 
 interface TaskPreview {
     id: string;

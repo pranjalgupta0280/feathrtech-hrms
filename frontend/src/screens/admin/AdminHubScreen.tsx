@@ -14,9 +14,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import apiClient from '../api/client';
-import { colors } from '../constants/theme';
-import { hasPermission, isSuperAdmin } from '../utils/permissions';
+import apiClient from '../../api/client';
+import { colors } from '../../constants/theme';
+import { hasPermission, isSuperAdmin } from '../../utils/permissions';
 
 type AdminHubTab = 'policies' | 'directory' | 'roles' | 'operations' | 'settings';
 

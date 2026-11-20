@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import apiClient from '../api/client';
+import apiClient from '../../api/client';
 
 export default function EditLeaveTypeScreen({
     navigation,

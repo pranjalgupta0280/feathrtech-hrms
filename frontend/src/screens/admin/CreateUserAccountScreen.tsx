@@ -11,8 +11,8 @@ import {
     Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import apiClient from '../api/client';
-import { colors } from '../constants/theme';
+import apiClient from '../../api/client';
+import { colors } from '../../constants/theme';
 
 interface ApproverItem {
     id: string;

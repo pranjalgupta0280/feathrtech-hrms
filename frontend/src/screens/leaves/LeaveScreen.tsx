@@ -15,8 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
-import apiClient, { uploadLeaveAttachment } from '../api/client';
-import { colors } from '../constants/theme';
+import apiClient, { uploadLeaveAttachment } from '../../api/client';
+import { colors } from '../../constants/theme';
 import { useFocusEffect } from '@react-navigation/native';
 
 type LeaveFilter = 'All' | 'Pending' | 'Approved' | 'Rejected';

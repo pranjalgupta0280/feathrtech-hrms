@@ -13,10 +13,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import apiClient from '../api/client';
+import apiClient from '../../api/client';
 import * as DocumentPicker from 'expo-document-picker';
-import { uploadLeaveAttachment } from '../api/client';
-import { colors } from '../constants/theme';
+import { uploadLeaveAttachment } from '../../api/client';
+import { colors } from '../../constants/theme';
 
 export default function EmployeeDashboard({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);

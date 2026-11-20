@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import apiClient from '../api/client';
+import apiClient from '../../api/client';
 
 type LeaveType = {
     id: string;
