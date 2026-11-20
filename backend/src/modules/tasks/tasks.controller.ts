@@ -201,9 +201,9 @@ export class TasksController {
     // --------------------------------------------------
 
     @Patch(':id')
-    @RequirePermission('task.edit_all', 'task.edit_assigned')
+    @RequirePermission('task.edit_all', 'task.edit_assigned', 'project.create')
     @ApiOperation({
-        summary: 'Update full task details (PM & Management only)',
+        summary: 'Update full task details (PM, Creator & Management only)',
     })
     updateTask(
         @CurrentUser() user: User,

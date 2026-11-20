@@ -168,135 +168,146 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
 
     const isManagerOrAdmin = useMemo(() => {
         if (!currentUser) return false;
-        return ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(
+        const hasManagerRole = ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(
             currentUser.role
         );
-    }, [currentUser]);
-
-    const fetchProjects = async () => {
-        try {
-            const res = await apiClient.get('/tasks/projects');
-            setProjects(Array.isArray(res.data) ? res.data : []);
-        } catch {
-            // retain empty
+    if (hasManagerRole) return true;
+    if (Array.isArray(currentUser.permissions)) {
+        if (currentUser.permissions.includes('task.create') || currentUser.permissions.includes('project.create')) {
+            return true;
         }
-    };
+    }
+    if (projects.some((p: any) => p.createdById === currentUser.id || p.pmId === currentUser.id)) {
+        return true;
+    }
+    return false;
+}, [currentUser, projects]);
 
-    const fetchWatchers = async () => {
-        try {
-            const res = await apiClient.get('/tasks/watchers');
-            setWatcherList(Array.isArray(res.data) ? res.data : []);
-        } catch {
-            // retain empty
-        }
-    };
+const fetchProjects = async () => {
+    try {
+        const res = await apiClient.get('/tasks/projects');
+        setProjects(Array.isArray(res.data) ? res.data : []);
+    } catch {
+        // retain empty
+    }
+};
 
-    const fetchAssigneeAvailability = async (targetDate: string, targetProjectId?: string) => {
-        if (!targetDate) return;
-        try {
-            setLoadingAvailability(true);
-            const pId = targetProjectId !== undefined ? targetProjectId : taskProjectId;
-            const params: Record<string, string> = { date: targetDate };
-            if (pId) params.projectId = pId;
-            const res = await apiClient.get('/tasks/assignees', { params });
-            const data: UserBrief[] = Array.isArray(res.data) ? res.data : [];
-            setAssigneeList(data);
+const fetchWatchers = async () => {
+    try {
+        const res = await apiClient.get('/tasks/watchers');
+        setWatcherList(Array.isArray(res.data) ? res.data : []);
+    } catch {
+        // retain empty
+    }
+};
 
-            // Re-validate already selected assignees on the new date / project
-            setSelectedAssignees((prev) => {
-                const updated: UserBrief[] = [];
-                prev.forEach((p) => {
-                    const fresh = data.find((d) => d.id === p.id);
-                    if (fresh && fresh.isFree) {
-                        updated.push(fresh);
-                    }
-                });
-                return updated;
+const fetchAssigneeAvailability = async (targetDate: string, targetProjectId?: string) => {
+    if (!targetDate) return;
+    try {
+        setLoadingAvailability(true);
+        const pId = targetProjectId !== undefined ? targetProjectId : taskProjectId;
+        const params: Record<string, string> = { date: targetDate };
+        if (pId) params.projectId = pId;
+        const res = await apiClient.get('/tasks/assignees', { params });
+        const data: UserBrief[] = Array.isArray(res.data) ? res.data : [];
+        setAssigneeList(data);
+
+        // Re-validate already selected assignees on the new date / project
+        setSelectedAssignees((prev) => {
+            const updated: UserBrief[] = [];
+            prev.forEach((p) => {
+                const fresh = data.find((d) => d.id === p.id);
+                if (fresh && fresh.isFree) {
+                    updated.push(fresh);
+                }
             });
-        } catch {
-            // retain existing
-        } finally {
-            setLoadingAvailability(false);
+            return updated;
+        });
+    } catch {
+        // retain existing
+    } finally {
+        setLoadingAvailability(false);
+    }
+};
+
+const fetchKanbanBoard = useCallback(async (projId?: string | null) => {
+    try {
+        setLoading(true);
+        const targetProj = projId !== undefined ? projId : selectedProjectId;
+        const url = targetProj ? `/tasks/kanban?projectId=${targetProj}` : '/tasks/kanban';
+
+        const res = await apiClient.get(url);
+        if (res.data) {
+            setColumnsData(res.data.columns || {});
+            setCounts(res.data.counts || {});
         }
-    };
+    } catch (err: any) {
+        Alert.alert('Kanban Error', err.response?.data?.message || 'Could not load kanban tasks');
+    } finally {
+        setLoading(false);
+        setRefreshing(false);
+    }
+}, [selectedProjectId]);
 
-    const fetchKanbanBoard = useCallback(async (projId?: string | null) => {
-        try {
-            setLoading(true);
-            const targetProj = projId !== undefined ? projId : selectedProjectId;
-            const url = targetProj ? `/tasks/kanban?projectId=${targetProj}` : '/tasks/kanban';
+const handleFilterProject = (projId: string | null) => {
+    setSelectedProjectId(projId);
+    fetchKanbanBoard(projId);
+};
 
-            const res = await apiClient.get(url);
-            if (res.data) {
-                setColumnsData(res.data.columns || {});
-                setCounts(res.data.counts || {});
-            }
-        } catch (err: any) {
-            Alert.alert('Kanban Error', err.response?.data?.message || 'Could not load kanban tasks');
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-        }
-    }, [selectedProjectId]);
+// State Transition Handler
+const handleTransitionStatus = async (taskId: string, targetStatus: KanbanColumn, blockedReason?: string) => {
+    try {
+        setLoading(true);
+        const res = await apiClient.patch(`/tasks/${taskId}/status`, {
+            status: targetStatus,
+            blockedReason,
+        });
 
-    const handleFilterProject = (projId: string | null) => {
-        setSelectedProjectId(projId);
-        fetchKanbanBoard(projId);
-    };
-
-    // State Transition Handler
-    const handleTransitionStatus = async (taskId: string, targetStatus: KanbanColumn, blockedReason?: string) => {
-        try {
-            setLoading(true);
-            const res = await apiClient.patch(`/tasks/${taskId}/status`, {
-                status: targetStatus,
-                blockedReason,
-            });
-
-            if (res.data?.warning) {
-                Alert.alert('Availability Notice', res.data.warning);
-            }
-
-            fetchKanbanBoard();
-        } catch (err: any) {
-            Alert.alert('Status Change Failed', err.response?.data?.message || 'Transition not allowed');
-            setLoading(false);
-        }
-    };
-
-    // Toggle Assignee Selection in Creation Modal (Up to 10)
-    const handleToggleAssignee = (user: UserBrief) => {
-        if (!dueDate) {
-            Alert.alert('Due Date Required', 'Please select a Due Date first to evaluate team member availability.');
-            return;
+        if (res.data?.warning) {
+            Alert.alert('Availability Notice', res.data.warning);
         }
 
-        const isSelected = selectedAssignees.some((a) => a.id === user.id);
-        if (isSelected) {
-            setSelectedAssignees((prev) => prev.filter((a) => a.id !== user.id));
-            return;
-        }
+        fetchKanbanBoard();
+    } catch (err: any) {
+        Alert.alert('Status Change Failed', err.response?.data?.message || 'Transition not allowed');
+        setLoading(false);
+    }
+};
 
-        if (user.isFree === false) {
-            const leaveDesc = user.leaveInfo
-                ? `${user.leaveInfo.type} from ${user.leaveInfo.startDate} to ${user.leaveInfo.endDate}`
-                : 'an active leave';
-            Alert.alert(
-                'Assignee Unavailable',
-                `${user.fullName} is not free on ${dueDate} (${leaveDesc}). Assignees must be available on the selected due date.`
-            );
-            return;
-        }
+// Toggle Assignee Selection in Creation Modal (Up to 10)
+const handleToggleAssignee = (user: UserBrief) => {
+    if (!dueDate) {
+        Alert.alert('Due Date Required', 'Please select a Due Date first to evaluate team member availability.');
+        return;
+    }
 
-        if (selectedAssignees.length >= 10) {
-            Alert.alert('Limit Reached', 'You can select up to 10 assignees per task.');
-            return;
-        }
+    const isSelected = selectedAssignees.some((a) => a.id === user.id);
+    if (isSelected) {
+        setSelectedAssignees((prev) => prev.filter((a) => a.id !== user.id));
+        return;
+    }
 
-        if (!isManagerOrAdmin && user.id !== currentUser?.id) {
+    if (user.isFree === false) {
+        const leaveDesc = user.leaveInfo
+            ? `${user.leaveInfo.type} from ${user.leaveInfo.startDate} to ${user.leaveInfo.endDate}`
+            : 'an active leave';
+        Alert.alert(
+            'Assignee Unavailable',
+            `${user.fullName} is not free on ${dueDate} (${leaveDesc}). Assignees must be available on the selected due date.`
+        );
+        return;
+    }
+
+    if (selectedAssignees.length >= 10) {
+        Alert.alert('Limit Reached', 'You can select up to 10 assignees per task.');
+        return;
+    }
+
+        const isProjectCreator = projects.some((p: any) => p.id === taskProjectId && (p.createdById === currentUser?.id || p.pmId === currentUser?.id));
+        if (!isManagerOrAdmin && !isProjectCreator && user.id !== currentUser?.id) {
             Alert.alert(
                 'Permission Restricted',
-                'Regular employees can only assign tasks to themselves. Managers and Admins can assign other team members.'
+                'Regular employees can only assign tasks to themselves. Managers, Admins, and Project Creators can assign other team members.'
             );
             return;
         }
@@ -479,7 +490,7 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
             <View style={styles.header}>
                 <View style={styles.headerLeft}>
                     {navigation && (
-                        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
+                        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs', { initialTab: 'Home' })} activeOpacity={0.7}>
                             <Text style={styles.backBtnText}>‹ Back</Text>
                         </TouchableOpacity>
                     )}
@@ -489,8 +500,8 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                     </View>
                 </View>
 
-                {/* + New Task Button - Only for non-employees */}
-                {currentUser && currentUser.role !== 'Employee' && (
+                    {/* + New Task Button - For managers, project creators, and authorized users */ }
+                {currentUser && (isManagerOrAdmin || currentUser.role !== 'Employee') && (
                     <TouchableOpacity
                         style={styles.newTaskBtn}
                         onPress={handleOpenCreateModal}
@@ -978,42 +989,42 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
                                                         </View>
                                                     ) : (
                                                         filteredAssignees.map((u) => {
-                                                        const isSelected = selectedAssignees.some((a) => a.id === u.id);
-                                                        const isFree = u.isFree !== false;
-                                                        return (
-                                                            <TouchableOpacity
-                                                                key={u.id}
-                                                                style={[
-                                                                    styles.dropdownItemRow,
-                                                                    !isFree && styles.dropdownItemDisabled,
-                                                                    isSelected && styles.dropdownItemSelected,
-                                                                ]}
-                                                                onPress={() => handleToggleAssignee(u)}
-                                                                activeOpacity={0.7}
-                                                            >
-                                                                <View style={styles.dropdownItemLeft}>
-                                                                    <View
-                                                                        style={[
-                                                                            styles.statusDot,
-                                                                            isFree ? styles.statusDotGreen : styles.statusDotRed,
-                                                                        ]}
-                                                                    />
-                                                                    <View>
-                                                                        <Text style={styles.memberName}>{u.fullName}</Text>
-                                                                        <Text style={styles.memberSub}>
-                                                                            {u.designation || u.department || 'Team Member'}
-                                                                            {isFree
-                                                                                ? ' • 🟢 Free'
-                                                                                : ` • 🔴 On Leave (${u.leaveInfo?.type || 'Leave'})`}
-                                                                        </Text>
+                                                            const isSelected = selectedAssignees.some((a) => a.id === u.id);
+                                                            const isFree = u.isFree !== false;
+                                                            return (
+                                                                <TouchableOpacity
+                                                                    key={u.id}
+                                                                    style={[
+                                                                        styles.dropdownItemRow,
+                                                                        !isFree && styles.dropdownItemDisabled,
+                                                                        isSelected && styles.dropdownItemSelected,
+                                                                    ]}
+                                                                    onPress={() => handleToggleAssignee(u)}
+                                                                    activeOpacity={0.7}
+                                                                >
+                                                                    <View style={styles.dropdownItemLeft}>
+                                                                        <View
+                                                                            style={[
+                                                                                styles.statusDot,
+                                                                                isFree ? styles.statusDotGreen : styles.statusDotRed,
+                                                                            ]}
+                                                                        />
+                                                                        <View>
+                                                                            <Text style={styles.memberName}>{u.fullName}</Text>
+                                                                            <Text style={styles.memberSub}>
+                                                                                {u.designation || u.department || 'Team Member'}
+                                                                                {isFree
+                                                                                    ? ' • 🟢 Free'
+                                                                                    : ` • 🔴 On Leave (${u.leaveInfo?.type || 'Leave'})`}
+                                                                            </Text>
+                                                                        </View>
                                                                     </View>
-                                                                </View>
-                                                                <Text style={styles.checkIconText}>
-                                                                    {isSelected ? '☑️' : (isFree ? '⬜' : '🚫')}
-                                                                </Text>
-                                                            </TouchableOpacity>
-                                                        );
-                                                    })
+                                                                    <Text style={styles.checkIconText}>
+                                                                        {isSelected ? '☑️' : (isFree ? '⬜' : '🚫')}
+                                                                    </Text>
+                                                                </TouchableOpacity>
+                                                            );
+                                                        })
                                                     )}
                                                 </ScrollView>
                                             </View>

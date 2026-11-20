@@ -414,29 +414,42 @@ export default function HomeScreen({
     const handleToggleAttendance = async () => {
         if (attendanceLoading) return;
 
+        if (isCompleted) {
+            Alert.alert(
+                'Shift Completed',
+                'You have already checked out for today. You can check in again on the next day.'
+            );
+            return;
+        }
+
         if (isCheckedIn) {
-            Alert.alert('Check Out', 'Are you sure you want to check out for today?', [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Check Out',
-                    onPress: async () => {
-                        try {
-                            setAttendanceLoading(true);
-                            const res = await apiClient.post('/timesheets/attendance/check-out');
-                            const rec = res.data?.record;
-                            setIsCheckedIn(false);
-                            setIsCompleted(true);
-                            setCheckOutTime(rec?.checkOutTime || '');
-                            setDurationText(rec?.durationText || 'Shift completed');
-                            Alert.alert('Checked Out', res.data?.message || 'You have checked out successfully.');
-                        } catch (err: any) {
-                            Alert.alert('Error', err.response?.data?.message || 'Failed to check out');
-                        } finally {
-                            setAttendanceLoading(false);
-                        }
+            Alert.alert(
+                'Check Out',
+                'Are you sure you want to check out for today?\n\nOnce checked out, you will only be able to check in again on the next day.',
+                [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                        text: 'Check Out',
+                        style: 'destructive',
+                        onPress: async () => {
+                            try {
+                                setAttendanceLoading(true);
+                                const res = await apiClient.post('/timesheets/attendance/check-out');
+                                const rec = res.data?.record;
+                                setIsCheckedIn(false);
+                                setIsCompleted(true);
+                                setCheckOutTime(rec?.checkOutTime || '');
+                                setDurationText(rec?.durationText || 'Shift completed');
+                                Alert.alert('Checked Out', res.data?.message || 'You have checked out successfully for today.');
+                            } catch (err: any) {
+                                Alert.alert('Error', err.response?.data?.message || 'Failed to check out');
+                            } finally {
+                                setAttendanceLoading(false);
+                            }
+                        },
                     },
-                },
-            ]);
+                ]
+            );
         } else {
             try {
                 setAttendanceLoading(true);
@@ -533,16 +546,27 @@ export default function HomeScreen({
                     </View>
 
                     <TouchableOpacity
-                        style={[styles.checkInOutBtn, !isCheckedIn && styles.checkInOutBtnActive, attendanceLoading && { opacity: 0.6 }]}
+                        style={[
+                            styles.checkInOutBtn,
+                            !isCheckedIn && !isCompleted && styles.checkInOutBtnActive,
+                            isCompleted && styles.checkInOutBtnDisabled,
+                            attendanceLoading && { opacity: 0.6 }
+                        ]}
                         onPress={handleToggleAttendance}
-                        disabled={attendanceLoading}
-                        activeOpacity={0.8}
+                        disabled={attendanceLoading || isCompleted}
+                        activeOpacity={isCompleted ? 1 : 0.8}
                     >
                         {attendanceLoading ? (
                             <ActivityIndicator size="small" color={isCheckedIn ? '#0284c7' : '#ffffff'} />
                         ) : (
-                            <Text style={[styles.checkInOutBtnText, !isCheckedIn && styles.checkInOutBtnTextActive]}>
-                                {isCheckedIn ? 'Check out' : isCompleted ? 'Check in again' : 'Check in'}
+                            <Text
+                                style={[
+                                    styles.checkInOutBtnText,
+                                    !isCheckedIn && !isCompleted && styles.checkInOutBtnTextActive,
+                                    isCompleted && styles.checkInOutBtnTextDisabled
+                                ]}
+                            >
+                                {isCheckedIn ? 'Check out' : isCompleted ? 'Shift done' : 'Check in'}
                             </Text>
                         )}
                     </TouchableOpacity>
@@ -846,6 +870,13 @@ const styles = StyleSheet.create({
     },
     checkInOutBtnTextActive: {
         color: '#ffffff',
+    },
+    checkInOutBtnDisabled: {
+        backgroundColor: '#f1f5f9',
+        borderColor: '#cbd5e1',
+    },
+    checkInOutBtnTextDisabled: {
+        color: '#94a3b8',
     },
     metricsRow: {
         flexDirection: 'row',

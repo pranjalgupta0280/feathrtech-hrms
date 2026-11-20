@@ -113,7 +113,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             onPress={() => navigation?.navigate('AdminDashboard')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.itemEmoji}>🛡️</Text>
+                            {/* <Text style={styles.itemEmoji}>🛡️</Text> */}
                             <View style={styles.itemTextCol}>
                                 <Text style={styles.itemTitle}>Admin Console & Approvals</Text>
                                 <Text style={styles.itemSub}>Review leave requests & balance ledger</Text>
@@ -126,7 +126,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             onPress={() => navigation?.navigate('TeamLeaveCalendar')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.itemEmoji}>👥</Text>
+                            {/* <Text style={styles.itemEmoji}>👥</Text> */}
                             <View style={styles.itemTextCol}>
                                 <Text style={styles.itemTitle}>Team Leave Calendar</Text>
                                 <Text style={styles.itemSub}>View department schedule & overlaps</Text>
@@ -139,7 +139,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             onPress={() => navigation?.navigate('TeamMonitoring')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.itemEmoji}>📊</Text>
+                            {/* <Text style={styles.itemEmoji}>📊</Text> */}
                             <View style={styles.itemTextCol}>
                                 <Text style={styles.itemTitle}>Team Monitoring (SCR-TK-07)</Text>
                                 <Text style={styles.itemSub}>Workload %, Utilisation %, Overdue & Capacity</Text>
@@ -152,7 +152,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             onPress={() => navigation?.navigate('Portfolio')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.itemEmoji}>📁</Text>
+                            {/* <Text style={styles.itemEmoji}></Text> */}
                             <View style={styles.itemTextCol}>
                                 <Text style={styles.itemTitle}>Portfolio & Project Timeline</Text>
                                 <Text style={styles.itemSub}>Gantt charts, milestones & health (SCR-PJ-08 / 03)</Text>
@@ -166,7 +166,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 onPress={() => navigation?.navigate('LeaveTypeManagement', { initialTab: 'edit' })}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.itemEmoji}>⚙️</Text>
+                                {/* <Text style={styles.itemEmoji}>⚙️</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Leave Types & Policy Rules (SCR-AD-02)</Text>
                                     <Text style={styles.itemSub}>Edit quotas, accrual, carry-forward & workflow</Text>
@@ -181,7 +181,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 onPress={() => navigation?.navigate('ManageCalendarEvents')}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.itemEmoji}>🎉</Text>
+                                {/* <Text style={styles.itemEmoji}>🎉</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Manage Offs & Celebrations</Text>
                                     <Text style={styles.itemSub}>Declare company offs, holidays, birthdays & celebrations</Text>
@@ -196,7 +196,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 onPress={() => navigation?.navigate('AdminHub')}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.itemEmoji}>🏛️</Text>
+                                {/* <Text style={styles.itemEmoji}>🏛️</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Admin Hub & Governance (SCR-AD-01)</Text>
                                     <Text style={styles.itemSub}>Policies, workflows, HR profiles, year-end, imports & audit</Text>
@@ -241,7 +241,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'settings' })}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.itemEmoji}>📜</Text>
+                                {/* <Text style={styles.itemEmoji}>📜</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Work Settings, Templates & Audit Log</Text>
                                     <Text style={styles.itemSub}>Timesheet lock day, notification templates & change history</Text>
@@ -276,7 +276,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                         onPress={() => navigation?.navigate('Timesheet')}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.itemEmoji}>⏱️</Text>
+                        {/* <Text style={styles.itemEmoji}>⏱️</Text> */}
                         <View style={styles.itemTextCol}>
                             <Text style={styles.itemTitle}>Timesheet & Time Logging</Text>
                             <Text style={styles.itemSub}>Weekly logged hours, attended hours & log task time</Text>
@@ -294,7 +294,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                         onPress={() => navigation?.navigate('CompanyCalendar')}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.itemEmoji}>📅</Text>
+                        {/* <Text style={styles.itemEmoji}>📅</Text> */}
                         <View style={styles.itemTextCol}>
                             <Text style={styles.itemTitle}>Company Holiday Calendar</Text>
                             <Text style={styles.itemSub}>Official holidays and optional leaves</Text>
@@ -307,7 +307,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                         onPress={() => navigation?.navigate('KanbanBoard')}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.itemEmoji}>⚡</Text>
+                        {/* <Text style={styles.itemEmoji}>⚡</Text> */}
                         <View style={styles.itemTextCol}>
                             <Text style={styles.itemTitle}>Full Kanban Board</Text>
                             <Text style={styles.itemSub}>Sprint tasks, workload, and backlog</Text>
@@ -320,7 +320,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                         onPress={() => navigation?.navigate('Portfolio')}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.itemEmoji}>🗂️</Text>
+                        {/* <Text style={styles.itemEmoji}>🗂️</Text> */}
                         <View style={styles.itemTextCol}>
                             <Text style={styles.itemTitle}>Project Portfolio & Gantt Timeline</Text>
                             <Text style={styles.itemSub}>Track milestones, project health, and schedules</Text>
@@ -338,7 +338,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                         onPress={() => setChangePasswordVisible(true)}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.itemEmoji}>🔑</Text>
+                        {/* <Text style={styles.itemEmoji}>🔑</Text> */}
                         <View style={styles.itemTextCol}>
                             <Text style={styles.itemTitle}>Change Password</Text>
                             <Text style={styles.itemSub}>Update temporary password or set a new one</Text>
@@ -351,7 +351,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                 <View style={styles.sectionCard}>
                     <Text style={styles.sectionHeading}>SYSTEM</Text>
                     <View style={styles.itemRow}>
-                        <Text style={styles.itemEmoji}>ℹ️</Text>
+                        {/* <Text style={styles.itemEmoji}>ℹ️</Text> */}
                         <View style={styles.itemTextCol}>
                             <Text style={styles.itemTitle}>Feathr PMS Mobile</Text>
                             <Text style={styles.itemSub}>Version 3.2.0 · Enterprise Platform</Text>

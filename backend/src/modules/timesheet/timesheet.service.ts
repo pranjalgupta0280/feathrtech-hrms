@@ -610,6 +610,7 @@ export class TimesheetService implements OnModuleInit {
                 date: todayStr,
                 isCheckedIn: false,
                 isCompleted: false,
+                canCheckIn: true,
                 checkInTime: null,
                 checkOutTime: null,
                 attendedHours: 0,
@@ -630,10 +631,11 @@ export class TimesheetService implements OnModuleInit {
             date: record.date,
             isCheckedIn,
             isCompleted,
+            canCheckIn: !isCompleted,
             checkInTime: record.checkInTime,
             checkOutTime: record.checkOutTime,
             attendedHours: isCompleted ? Number(record.attendedHours) : attendedHours,
-            durationText,
+            durationText: isCompleted ? `Shift completed (${durationText})` : durationText,
             status: record.status || (isCompleted ? 'Present' : 'Active'),
         };
     }
@@ -658,6 +660,7 @@ export class TimesheetService implements OnModuleInit {
                     date: record.date,
                     isCheckedIn: true,
                     isCompleted: false,
+                    canCheckIn: false,
                     checkInTime: record.checkInTime,
                     checkOutTime: null,
                     attendedHours,
@@ -665,6 +668,11 @@ export class TimesheetService implements OnModuleInit {
                     status: record.status || 'Active',
                 },
             };
+        }
+
+        // Once checked out, user can only check in again on the next day
+        if (record && record.checkOutTime) {
+            throw new BadRequestException('You have already checked out for today. You can only check in again on the next day.');
         }
 
         if (!record) {
@@ -692,6 +700,7 @@ export class TimesheetService implements OnModuleInit {
                 date: saved.date,
                 isCheckedIn: true,
                 isCompleted: false,
+                canCheckIn: false,
                 checkInTime: saved.checkInTime,
                 checkOutTime: null,
                 attendedHours: 0,
@@ -716,6 +725,10 @@ export class TimesheetService implements OnModuleInit {
             throw new BadRequestException('You have not checked in today.');
         }
 
+        if (record.checkOutTime) {
+            throw new BadRequestException('You have already checked out for today. You can only check in again on the next day.');
+        }
+
         record.checkOutTime = timeStr;
         const { durationText, attendedHours } = this.calculateDuration(
             record.checkInTime,
@@ -734,6 +747,7 @@ export class TimesheetService implements OnModuleInit {
                 date: saved.date,
                 isCheckedIn: false,
                 isCompleted: true,
+                canCheckIn: false,
                 checkInTime: saved.checkInTime,
                 checkOutTime: saved.checkOutTime,
                 attendedHours: Number(saved.attendedHours),

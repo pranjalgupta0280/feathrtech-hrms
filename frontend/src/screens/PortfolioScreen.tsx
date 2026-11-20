@@ -87,14 +87,51 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
             const params: any = {
                 department: departmentFilter !== 'all' ? departmentFilter : undefined,
                 status: statusFilter !== 'all' ? statusFilter : undefined,
-                health: selectedHealthFilter || undefined,
+                // health: selectedHealthFilter || undefined,
             };
 
             const res = await apiClient.get('/projects/portfolio', { params });
+            console.log('========== ALL PROJECTS FROM API ==========');
+            console.log('Total Projects:', res.data.projects?.length);
+            console.log('Projects:', JSON.stringify(res.data.projects, null, 2));
+            console.log('============================================');
             if (res.data) {
-                if (res.data.counts) setCounts(res.data.counts);
-                if (Array.isArray(res.data.milestones)) setMilestones(res.data.milestones);
-                if (Array.isArray(res.data.projects)) setProjects(res.data.projects);
+                if (Array.isArray(res.data.milestones)) {
+                    setMilestones(res.data.milestones);
+                }
+
+                if (Array.isArray(res.data.projects)) {
+                    // const projectList = res.data.projects;
+
+
+
+                    const projectList: ProjectCardItem[] = res.data.projects;
+                    setProjects(projectList);
+                    const calculatedCounts = projectList.reduce<{
+                        green: number;
+                        amber: number;
+                        red: number;
+                        total: number;
+                    }>(
+                        (acc, project) => {
+                            const health = (project.health || '').toLowerCase();
+
+                            if (health === 'green') acc.green++;
+                            else if (health === 'amber') acc.amber++;
+                            else if (health === 'red') acc.red++;
+
+                            acc.total++;
+
+                            return acc;
+                        },
+                        { green: 0, amber: 0, red: 0, total: 0 }
+                    );
+
+
+                    setCounts(calculatedCounts);
+
+                    console.log('Calculated project health counts:', calculatedCounts);
+                }
             }
         } catch {
             // Keep existing state
@@ -102,7 +139,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [departmentFilter, statusFilter, selectedHealthFilter]);
+    }, [departmentFilter, statusFilter]);
 
     useEffect(() => {
         fetchPortfolio();
@@ -205,7 +242,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 </View>
 
                 {/* 3. FILTER PILLS ROW: [All departments ▼] [Active / All status] [PM / Health Reset] */}
-                <ScrollView>
+                {/* <ScrollView>
                     <View style={styles.filterPillsRow}>
                         <TouchableOpacity
                             style={[styles.filterPillDark]}
@@ -238,7 +275,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                             </TouchableOpacity>
                         )}
                     </View>
-                </ScrollView>
+                </ScrollView> */}
 
                 {/* 4. HEALTH KPI SUMMARY CARDS */}
                 <View style={styles.healthCardsRow}>
@@ -297,7 +334,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 {/* 5. ONGOING PROJECTS LIST (HERO SECTION) */}
                 <View style={styles.sectionCard}>
                     <View style={styles.sectionHeaderRow}>
-                        <View>
+                        <View style={{ flex: 1, marginRight: 8 }}>
                             <Text style={styles.sectionHeading}>
                                 Ongoing Projects ({filteredProjects.length})
                             </Text>
@@ -754,6 +791,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 10,
+        flexShrink: 0,
     },
     liveDot: {
         width: 6,
