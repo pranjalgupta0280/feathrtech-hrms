@@ -13,15 +13,98 @@ import {
     Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import { colors } from '../constants/theme';
+import { hasPermission, isSuperAdmin } from '../utils/permissions';
 
 type AdminHubTab = 'policies' | 'directory' | 'roles' | 'operations' | 'settings';
 
 export default function AdminHubScreen({ navigation, route }: { navigation: any; route?: any }) {
+    const [currentUser, setCurrentUser] = useState<any>(null);
     const [activeTab, setActiveTab] = useState<AdminHubTab>(route?.params?.initialTab || 'policies');
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
+
+    useEffect(() => {
+        AsyncStorage.getItem('user').then(raw => {
+            if (raw) setCurrentUser(JSON.parse(raw));
+        });
+        apiClient.get('/auth/me').then(res => {
+            if (res.data?.user) {
+                setCurrentUser(res.data.user);
+                AsyncStorage.setItem('user', JSON.stringify(res.data.user));
+            }
+        }).catch(() => {});
+    }, []);
+
+    // Tab & Feature Permissions
+    const canViewPolicies = useMemo(() => {
+        return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin' || hasPermission(currentUser, 'leave.manage_types');
+    }, [currentUser]);
+
+    const canViewDirectory = useMemo(() => {
+        return (
+            isSuperAdmin(currentUser) ||
+            currentUser?.role === 'HR Admin' ||
+            hasPermission(currentUser, ['user.view_directory', 'user.create', 'user.edit_profile'])
+        );
+    }, [currentUser]);
+
+    const canViewRoles = useMemo(() => {
+        return (
+            isSuperAdmin(currentUser) ||
+            hasPermission(currentUser, ['role.view', 'role.edit', 'role.create', 'role.assign_permissions'])
+        );
+    }, [currentUser]);
+
+    const canViewOperations = useMemo(() => {
+        return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin' || hasPermission(currentUser, 'leave.adjust_balance');
+    }, [currentUser]);
+
+    const canViewSettings = useMemo(() => {
+        return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin' || hasPermission(currentUser, 'audit.view');
+    }, [currentUser]);
+
+    const canCreateUser = useMemo(() => {
+        return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin' || hasPermission(currentUser, 'user.create');
+    }, [currentUser]);
+
+    const canAssignRoles = useMemo(() => {
+        return isSuperAdmin(currentUser) || hasPermission(currentUser, 'role.assign_to_user');
+    }, [currentUser]);
+
+    const canEditPermissions = useMemo(() => {
+        return isSuperAdmin(currentUser) || hasPermission(currentUser, 'user.edit_permissions');
+    }, [currentUser]);
+
+    const canCreateRole = useMemo(() => {
+        return isSuperAdmin(currentUser) || hasPermission(currentUser, 'role.create');
+    }, [currentUser]);
+
+    const canEditRole = useMemo(() => {
+        return isSuperAdmin(currentUser) || hasPermission(currentUser, ['role.edit', 'role.assign_permissions']);
+    }, [currentUser]);
+
+    const canDeleteRole = useMemo(() => {
+        return isSuperAdmin(currentUser) || hasPermission(currentUser, 'role.delete');
+    }, [currentUser]);
+
+    // Automatic tab fallback if user does not have permission for the current activeTab
+    useEffect(() => {
+        if (!currentUser) return;
+        if (activeTab === 'roles' && !canViewRoles) {
+            if (canViewDirectory) setActiveTab('directory');
+            else if (canViewPolicies) setActiveTab('policies');
+            else if (canViewOperations) setActiveTab('operations');
+            else if (canViewSettings) setActiveTab('settings');
+        } else if (activeTab === 'policies' && !canViewPolicies) {
+            if (canViewDirectory) setActiveTab('directory');
+            else if (canViewRoles) setActiveTab('roles');
+            else if (canViewOperations) setActiveTab('operations');
+            else if (canViewSettings) setActiveTab('settings');
+        }
+    }, [currentUser, activeTab, canViewRoles, canViewDirectory, canViewPolicies, canViewOperations, canViewSettings]);
 
     // Tab 1: Policies, Workflows & Weekly Offs
     const [policies, setPolicies] = useState<any[]>([]);
@@ -433,55 +516,65 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.topTabsScroll}
                 >
-                    <TouchableOpacity
-                        style={[styles.topTabBtn, activeTab === 'policies' && styles.topTabBtnActive]}
-                        onPress={() => setActiveTab('policies')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.topTabText, activeTab === 'policies' && styles.topTabTextActive]}>
-                            Policies
-                        </Text>
-                    </TouchableOpacity>
+                    {canViewPolicies && (
+                        <TouchableOpacity
+                            style={[styles.topTabBtn, activeTab === 'policies' && styles.topTabBtnActive]}
+                            onPress={() => setActiveTab('policies')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={[styles.topTabText, activeTab === 'policies' && styles.topTabTextActive]}>
+                                Policies
+                            </Text>
+                        </TouchableOpacity>
+                    )}
 
-                    <TouchableOpacity
-                        style={[styles.topTabBtn, activeTab === 'directory' && styles.topTabBtnActive]}
-                        onPress={() => setActiveTab('directory')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.topTabText, activeTab === 'directory' && styles.topTabTextActive]}>
-                            HR Directory
-                        </Text>
-                    </TouchableOpacity>
+                    {canViewDirectory && (
+                        <TouchableOpacity
+                            style={[styles.topTabBtn, activeTab === 'directory' && styles.topTabBtnActive]}
+                            onPress={() => setActiveTab('directory')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={[styles.topTabText, activeTab === 'directory' && styles.topTabTextActive]}>
+                                HR Directory
+                            </Text>
+                        </TouchableOpacity>
+                    )}
 
-                    <TouchableOpacity
-                        style={[styles.topTabBtn, activeTab === 'roles' && styles.topTabBtnActive]}
-                        onPress={() => setActiveTab('roles')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.topTabText, activeTab === 'roles' && styles.topTabTextActive]}>
-                            Roles & RBAC
-                        </Text>
-                    </TouchableOpacity>
+                    {canViewRoles && (
+                        <TouchableOpacity
+                            style={[styles.topTabBtn, activeTab === 'roles' && styles.topTabBtnActive]}
+                            onPress={() => setActiveTab('roles')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={[styles.topTabText, activeTab === 'roles' && styles.topTabTextActive]}>
+                                Roles & RBAC
+                            </Text>
+                        </TouchableOpacity>
+                    )}
 
-                    <TouchableOpacity
-                        style={[styles.topTabBtn, activeTab === 'operations' && styles.topTabBtnActive]}
-                        onPress={() => setActiveTab('operations')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.topTabText, activeTab === 'operations' && styles.topTabTextActive]}>
-                            Operations
-                        </Text>
-                    </TouchableOpacity>
+                    {canViewOperations && (
+                        <TouchableOpacity
+                            style={[styles.topTabBtn, activeTab === 'operations' && styles.topTabBtnActive]}
+                            onPress={() => setActiveTab('operations')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={[styles.topTabText, activeTab === 'operations' && styles.topTabTextActive]}>
+                                Operations
+                            </Text>
+                        </TouchableOpacity>
+                    )}
 
-                    <TouchableOpacity
-                        style={[styles.topTabBtn, activeTab === 'settings' && styles.topTabBtnActive]}
-                        onPress={() => setActiveTab('settings')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.topTabText, activeTab === 'settings' && styles.topTabTextActive]}>
-                            Settings & Logs
-                        </Text>
-                    </TouchableOpacity>
+                    {canViewSettings && (
+                        <TouchableOpacity
+                            style={[styles.topTabBtn, activeTab === 'settings' && styles.topTabBtnActive]}
+                            onPress={() => setActiveTab('settings')}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={[styles.topTabText, activeTab === 'settings' && styles.topTabTextActive]}>
+                                Settings & Logs
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                 </ScrollView>
             </View>
 
@@ -599,20 +692,22 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         {activeTab === 'directory' && (
                             <View>
                                 {/* Shortcut to Create Account */}
-                                <TouchableOpacity
-                                    style={styles.actionHeroCard}
-                                    onPress={() => navigation.navigate('CreateUserAccount')}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={styles.actionHeroLeft}>
-                                        <Text style={styles.actionHeroEmoji}>➕</Text>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.actionHeroTitle}>Create User Account (Super Admin)</Text>
-                                            <Text style={styles.actionHeroSub}>Provision new account with temporary password & approver</Text>
+                                {canCreateUser && (
+                                    <TouchableOpacity
+                                        style={styles.actionHeroCard}
+                                        onPress={() => navigation.navigate('CreateUserAccount')}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={styles.actionHeroLeft}>
+                                            <Text style={styles.actionHeroEmoji}>➕</Text>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.actionHeroTitle}>Create User Account</Text>
+                                                <Text style={styles.actionHeroSub}>Provision new account with temporary password & approver</Text>
+                                            </View>
                                         </View>
-                                    </View>
-                                    <Text style={styles.actionHeroArrow}>›</Text>
-                                </TouchableOpacity>
+                                        <Text style={styles.actionHeroArrow}>›</Text>
+                                    </TouchableOpacity>
+                                )}
 
                                 <Text style={styles.sectionHeading}>EMPLOYEE HR PROFILES & GOVERNANCE</Text>
                                 <TextInput
@@ -663,7 +758,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         )}
 
                         {/* TAB: ROLES & GRANULAR RBAC */}
-                        {activeTab === 'roles' && (
+                        {activeTab === 'roles' && canViewRoles && (
                             <View>
                                 {/* Hero Card: Create Role Action */}
                                 <View style={styles.actionHeroCard}>
@@ -676,13 +771,15 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             </Text>
                                         </View>
                                     </View>
-                                    <TouchableOpacity
-                                        style={[styles.btn, styles.btnPrimary, { paddingHorizontal: 12, flex: undefined }]}
-                                        onPress={handleOpenCreateRole}
-                                        activeOpacity={0.8}
-                                    >
-                                        <Text style={styles.btnPrimaryText}>+ New Role</Text>
-                                    </TouchableOpacity>
+                                    {canCreateRole && (
+                                        <TouchableOpacity
+                                            style={[styles.btn, styles.btnPrimary, { paddingHorizontal: 12, flex: undefined }]}
+                                            onPress={handleOpenCreateRole}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={styles.btnPrimaryText}>+ New Role</Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </View>
 
                                 <Text style={styles.sectionHeading}>CONFIGURED ROLES ({roles.length})</Text>
@@ -738,7 +835,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             </View>
 
                                             <View style={[styles.buttonRow, { marginTop: 10 }]}>
-                                                {!isSuperAdminRole && (
+                                                {!isSuperAdminRole && canEditRole && (
                                                     <TouchableOpacity
                                                         style={[styles.btn, styles.btnOutline]}
                                                         onPress={() => handleOpenEditRole(r)}
@@ -748,7 +845,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                     </TouchableOpacity>
                                                 )}
 
-                                                {!r.isSystem && (
+                                                {!r.isSystem && canDeleteRole && (
                                                     <TouchableOpacity
                                                         style={[styles.btn, { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fca5a5' }]}
                                                         onPress={() => handleDeleteRole(r)}
@@ -907,101 +1004,105 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                         <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
                             {/* MULTIPLE ROLES ASSIGNMENT */}
-                            <View style={styles.roleHeaderRow}>
-                                <Text style={styles.inputLabel}>ASSIGNED ROLES (MULTI-SELECT)</Text>
-                                <View style={styles.roleCountPill}>
-                                    <Text style={styles.roleCountPillText}>
-                                        {empRoles.length} {empRoles.length === 1 ? 'ROLE' : 'ROLES'}
-                                    </Text>
-                                </View>
-                            </View>
+                            {canAssignRoles && (
+                                <View>
+                                    <View style={styles.roleHeaderRow}>
+                                        <Text style={styles.inputLabel}>ASSIGNED ROLES (MULTI-SELECT)</Text>
+                                        <View style={styles.roleCountPill}>
+                                            <Text style={styles.roleCountPillText}>
+                                                {empRoles.length} {empRoles.length === 1 ? 'ROLE' : 'ROLES'}
+                                            </Text>
+                                        </View>
+                                    </View>
 
-                            {/* DROPDOWN TRIGGER BOX */}
-                            <TouchableOpacity
-                                style={[styles.dropdownBox, roleDropdownVisible && styles.dropdownBoxOpen]}
-                                onPress={() => setRoleDropdownVisible(prev => !prev)}
-                                activeOpacity={0.8}
-                            >
-                                <View style={styles.dropdownTriggerLeft}>
-                                    <View style={styles.selectedPillsContainer}>
-                                        {empRoles.map(r => (
-                                            <View key={r} style={styles.activeRolePill}>
-                                                <Text style={styles.activeRolePillText}>{r}</Text>
-                                                {empRoles.length > 1 && (
-                                                    <TouchableOpacity
-                                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                                        onPress={() => setEmpRoles(prev => prev.filter(x => x !== r))}
-                                                    >
-                                                        <Text style={styles.activeRolePillRemove}>✕</Text>
-                                                    </TouchableOpacity>
-                                                )}
+                                    {/* DROPDOWN TRIGGER BOX */}
+                                    <TouchableOpacity
+                                        style={[styles.dropdownBox, roleDropdownVisible && styles.dropdownBoxOpen]}
+                                        onPress={() => setRoleDropdownVisible(prev => !prev)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={styles.dropdownTriggerLeft}>
+                                            <View style={styles.selectedPillsContainer}>
+                                                {empRoles.map(r => (
+                                                    <View key={r} style={styles.activeRolePill}>
+                                                        <Text style={styles.activeRolePillText}>{r}</Text>
+                                                        {empRoles.length > 1 && (
+                                                            <TouchableOpacity
+                                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                                onPress={() => setEmpRoles(prev => prev.filter(x => x !== r))}
+                                                            >
+                                                                <Text style={styles.activeRolePillRemove}>✕</Text>
+                                                            </TouchableOpacity>
+                                                        )}
+                                                    </View>
+                                                ))}
                                             </View>
-                                        ))}
-                                    </View>
-                                    <Text style={styles.dropdownActionHint}>
-                                        {roleDropdownVisible ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select roles'}
-                                    </Text>
-                                </View>
-                                <View style={styles.chevronContainer}>
-                                    <Text style={styles.chevronIcon}>{roleDropdownVisible ? '▲' : '▼'}</Text>
-                                </View>
-                            </TouchableOpacity>
+                                            <Text style={styles.dropdownActionHint}>
+                                                {roleDropdownVisible ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select roles'}
+                                            </Text>
+                                        </View>
+                                        <View style={styles.chevronContainer}>
+                                            <Text style={styles.chevronIcon}>{roleDropdownVisible ? '▲' : '▼'}</Text>
+                                        </View>
+                                    </TouchableOpacity>
 
-                            {/* EXPANDABLE DROPDOWN MENU */}
-                            {roleDropdownVisible && (
-                                <View style={styles.dropdownMenuBox}>
-                                    <View style={styles.dropdownMenuHeader}>
-                                        <Text style={styles.dropdownMenuTitle}>Select Assigned Roles</Text>
-                                        <TouchableOpacity
-                                            style={styles.dropdownDoneBtn}
-                                            onPress={() => setRoleDropdownVisible(false)}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                    <ScrollView style={styles.dropdownList} nestedScrollEnabled={true}>
-                                        {roles.map(r => {
-                                            const rName = r.name || r;
-                                            const isChecked = empRoles.includes(rName);
-
-                                            return (
+                                    {/* EXPANDABLE DROPDOWN MENU */}
+                                    {roleDropdownVisible && (
+                                        <View style={styles.dropdownMenuBox}>
+                                            <View style={styles.dropdownMenuHeader}>
+                                                <Text style={styles.dropdownMenuTitle}>Select Assigned Roles</Text>
                                                 <TouchableOpacity
-                                                    key={r.id || rName}
-                                                    style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
-                                                    onPress={() => {
-                                                        if (isChecked) {
-                                                            if (empRoles.length === 1) {
-                                                                Alert.alert('Role Required', 'Employee must keep at least one role assigned.');
-                                                                return;
-                                                            }
-                                                            setEmpRoles(prev => prev.filter(x => x !== rName));
-                                                        } else {
-                                                            setEmpRoles(prev => [...prev, rName]);
-                                                        }
-                                                    }}
+                                                    style={styles.dropdownDoneBtn}
+                                                    onPress={() => setRoleDropdownVisible(false)}
                                                     activeOpacity={0.7}
                                                 >
-                                                    <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
-                                                        {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
-                                                    </View>
-                                                    <View style={{ flex: 1, marginLeft: 10 }}>
-                                                        <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
-                                                            {rName}
-                                                        </Text>
-                                                        <Text style={styles.dropdownOptionSub}>
-                                                            {r.isSystem !== false ? 'System Role' : 'Custom Granular Role'}
-                                                        </Text>
-                                                    </View>
-                                                    {isChecked && (
-                                                        <View style={styles.optionAssignedBadge}>
-                                                            <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
-                                                        </View>
-                                                    )}
+                                                    <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
                                                 </TouchableOpacity>
-                                            );
-                                        })}
-                                    </ScrollView>
+                                            </View>
+                                            <ScrollView style={styles.dropdownList} nestedScrollEnabled={true}>
+                                                {roles.map(r => {
+                                                    const rName = r.name || r;
+                                                    const isChecked = empRoles.includes(rName);
+
+                                                    return (
+                                                        <TouchableOpacity
+                                                            key={r.id || rName}
+                                                            style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
+                                                            onPress={() => {
+                                                                if (isChecked) {
+                                                                    if (empRoles.length === 1) {
+                                                                        Alert.alert('Role Required', 'Employee must keep at least one role assigned.');
+                                                                        return;
+                                                                    }
+                                                                    setEmpRoles(prev => prev.filter(x => x !== rName));
+                                                                } else {
+                                                                    setEmpRoles(prev => [...prev, rName]);
+                                                                }
+                                                            }}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
+                                                                {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
+                                                            </View>
+                                                            <View style={{ flex: 1, marginLeft: 10 }}>
+                                                                <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
+                                                                    {rName}
+                                                                </Text>
+                                                                <Text style={styles.dropdownOptionSub}>
+                                                                    {r.isSystem !== false ? 'System Role' : 'Custom Granular Role'}
+                                                                </Text>
+                                                            </View>
+                                                            {isChecked && (
+                                                                <View style={styles.optionAssignedBadge}>
+                                                                    <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
+                                                                </View>
+                                                            )}
+                                                        </TouchableOpacity>
+                                                    );
+                                                })}
+                                            </ScrollView>
+                                        </View>
+                                    )}
                                 </View>
                             )}
 
@@ -1026,157 +1127,159 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             </View>
 
                             {/* INDIVIDUAL DIRECT PERMISSIONS (CUSTOM OVERRIDES) */}
-                            <View style={{ marginTop: 14 }}>
-                                <TouchableOpacity
-                                    style={{
-                                        flexDirection: 'row',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center',
-                                        backgroundColor: '#f8fafc',
-                                        padding: 12,
-                                        borderRadius: 8,
-                                        borderWidth: 1,
-                                        borderColor: '#e2e8f0',
-                                    }}
-                                    onPress={() => setEmpDirectPermsOpen(prev => !prev)}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>
-                                            Direct Individual Permissions
-                                        </Text>
-                                        <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                                            {rolePermissionsMap.size} available in role • {empDirectPerms.length} direct override(s)
-                                        </Text>
-                                    </View>
-                                    <Text style={{ fontSize: 13, color: '#0284c7', fontWeight: '600' }}>
-                                        {empDirectPermsOpen ? '▲ Collapse' : '▼ Expand'}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {empDirectPermsOpen && (
-                                    <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 10 }}>
-                                        {/* Status & Counts Header Banner */}
-                                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8, padding: 8, backgroundColor: '#f8fafc', borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16a34a' }} />
-                                                <Text style={{ fontSize: 11, fontWeight: '700', color: '#166534' }}>
-                                                    {rolePermissionsMap.size} in Assigned Role ({empRoles.join(', ') || 'Employee'})
-                                                </Text>
-                                            </View>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 }}>
-                                                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#2563eb' }} />
-                                                <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
-                                                    {empDirectPerms.length} Direct Custom Override(s)
-                                                </Text>
-                                            </View>
+                            {canEditPermissions && (
+                                <View style={{ marginTop: 14 }}>
+                                    <TouchableOpacity
+                                        style={{
+                                            flexDirection: 'row',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            backgroundColor: '#f8fafc',
+                                            padding: 12,
+                                            borderRadius: 8,
+                                            borderWidth: 1,
+                                            borderColor: '#e2e8f0',
+                                        }}
+                                        onPress={() => setEmpDirectPermsOpen(prev => !prev)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>
+                                                Direct Individual Permissions
+                                            </Text>
+                                            <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                                                {rolePermissionsMap.size} available in role • {empDirectPerms.length} direct override(s)
+                                            </Text>
                                         </View>
+                                        <Text style={{ fontSize: 13, color: '#0284c7', fontWeight: '600' }}>
+                                            {empDirectPermsOpen ? '▲ Collapse' : '▼ Expand'}
+                                        </Text>
+                                    </TouchableOpacity>
 
-                                        <TextInput
-                                            style={[styles.modalInput, { marginBottom: 8, height: 36, fontSize: 12 }]}
-                                            placeholder="Search permission (e.g. project.create)..."
-                                            placeholderTextColor="#94a3b8"
-                                            value={empDirectPermSearch}
-                                            onChangeText={setEmpDirectPermSearch}
-                                        />
+                                    {empDirectPermsOpen && (
+                                        <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 10 }}>
+                                            {/* Status & Counts Header Banner */}
+                                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8, padding: 8, backgroundColor: '#f8fafc', borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16a34a' }} />
+                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#166534' }}>
+                                                        {rolePermissionsMap.size} in Assigned Role ({empRoles.join(', ') || 'Employee'})
+                                                    </Text>
+                                                </View>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 }}>
+                                                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#2563eb' }} />
+                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
+                                                        {empDirectPerms.length} Direct Custom Override(s)
+                                                    </Text>
+                                                </View>
+                                            </View>
 
-                                        <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled={true}>
-                                            {Object.entries(groupedPermissions).map(([mod, perms]) => {
-                                                const filtered = (perms || []).filter((p: any) =>
-                                                    !empDirectPermSearch.trim() ||
-                                                    (p.key && p.key.toLowerCase().includes(empDirectPermSearch.toLowerCase())) ||
-                                                    (p.description && p.description.toLowerCase().includes(empDirectPermSearch.toLowerCase()))
-                                                );
-                                                if (filtered.length === 0) return null;
+                                            <TextInput
+                                                style={[styles.modalInput, { marginBottom: 8, height: 36, fontSize: 12 }]}
+                                                placeholder="Search permission (e.g. project.create)..."
+                                                placeholderTextColor="#94a3b8"
+                                                value={empDirectPermSearch}
+                                                onChangeText={setEmpDirectPermSearch}
+                                            />
 
-                                                return (
-                                                    <View key={mod} style={{ marginBottom: 12 }}>
-                                                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 4 }}>
-                                                            {mod}
-                                                        </Text>
-                                                        {filtered.map((p: any) => {
-                                                            const isDirectlyChecked = empDirectPerms.includes(p.key) || empDirectPerms.includes(p.id);
-                                                            const inheritedRole = rolePermissionsMap.get(p.key) || rolePermissionsMap.get(p.id);
-                                                            const isAlreadyAvailable = !!inheritedRole;
+                                            <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled={true}>
+                                                {Object.entries(groupedPermissions).map(([mod, perms]) => {
+                                                    const filtered = (perms || []).filter((p: any) =>
+                                                        !empDirectPermSearch.trim() ||
+                                                        (p.key && p.key.toLowerCase().includes(empDirectPermSearch.toLowerCase())) ||
+                                                        (p.description && p.description.toLowerCase().includes(empDirectPermSearch.toLowerCase()))
+                                                    );
+                                                    if (filtered.length === 0) return null;
 
-                                                            return (
-                                                                <TouchableOpacity
-                                                                    key={p.id || p.key}
-                                                                    style={[
-                                                                        styles.dropdownOptionRow,
-                                                                        (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionRowChecked,
-                                                                        { paddingVertical: 7, paddingHorizontal: 8, marginVertical: 2, borderRadius: 6 }
-                                                                    ]}
-                                                                    onPress={() => {
-                                                                        const permIdentifier = p.key;
-                                                                        if (isDirectlyChecked) {
-                                                                            setEmpDirectPerms(prev => prev.filter(x => x !== permIdentifier && x !== p.id));
-                                                                        } else {
-                                                                            setEmpDirectPerms(prev => [...prev, permIdentifier]);
-                                                                        }
-                                                                    }}
-                                                                    activeOpacity={0.7}
-                                                                >
-                                                                    <View style={[
-                                                                        styles.checkboxBox,
-                                                                        isDirectlyChecked
-                                                                            ? styles.checkboxBoxChecked
-                                                                            : (isAlreadyAvailable ? { backgroundColor: '#dcfce7', borderColor: '#16a34a' } : null),
-                                                                        { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }
-                                                                    ]}>
-                                                                        {isDirectlyChecked ? (
-                                                                            <Text style={[styles.checkboxCheckmark, { fontSize: 11 }]}>✓</Text>
-                                                                        ) : isAlreadyAvailable ? (
-                                                                            <Text style={{ fontSize: 11, color: '#16a34a', fontWeight: 'bold' }}>✓</Text>
-                                                                        ) : null}
-                                                                    </View>
-                                                                    <View style={{ flex: 1, marginLeft: 8 }}>
-                                                                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                                                                            <Text style={[
-                                                                                styles.dropdownOptionText,
-                                                                                (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionTextChecked,
-                                                                                {
-                                                                                    fontSize: 12,
-                                                                                    fontWeight: '700',
-                                                                                    color: isDirectlyChecked ? '#1d4ed8' : (isAlreadyAvailable ? '#166534' : '#0f172a')
-                                                                                }
-                                                                            ]}>
-                                                                                {p.key}
-                                                                            </Text>
+                                                    return (
+                                                        <View key={mod} style={{ marginBottom: 12 }}>
+                                                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 4 }}>
+                                                                {mod}
+                                                            </Text>
+                                                            {filtered.map((p: any) => {
+                                                                const isDirectlyChecked = empDirectPerms.includes(p.key) || empDirectPerms.includes(p.id);
+                                                                const inheritedRole = rolePermissionsMap.get(p.key) || rolePermissionsMap.get(p.id);
+                                                                const isAlreadyAvailable = !!inheritedRole;
 
-                                                                            {isAlreadyAvailable && (
-                                                                                <View style={{ backgroundColor: '#dcfce7', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                                                                                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#166534' }}>
-                                                                                        🛡️ In {inheritedRole}
-                                                                                    </Text>
-                                                                                </View>
-                                                                            )}
+                                                                return (
+                                                                    <TouchableOpacity
+                                                                        key={p.id || p.key}
+                                                                        style={[
+                                                                            styles.dropdownOptionRow,
+                                                                            (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionRowChecked,
+                                                                            { paddingVertical: 7, paddingHorizontal: 8, marginVertical: 2, borderRadius: 6 }
+                                                                        ]}
+                                                                        onPress={() => {
+                                                                            const permIdentifier = p.key;
+                                                                            if (isDirectlyChecked) {
+                                                                                setEmpDirectPerms(prev => prev.filter(x => x !== permIdentifier && x !== p.id));
+                                                                            } else {
+                                                                                setEmpDirectPerms(prev => [...prev, permIdentifier]);
+                                                                            }
+                                                                        }}
+                                                                        activeOpacity={0.7}
+                                                                    >
+                                                                        <View style={[
+                                                                            styles.checkboxBox,
+                                                                            isDirectlyChecked
+                                                                                ? styles.checkboxBoxChecked
+                                                                                : (isAlreadyAvailable ? { backgroundColor: '#dcfce7', borderColor: '#16a34a' } : null),
+                                                                            { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }
+                                                                        ]}>
+                                                                            {isDirectlyChecked ? (
+                                                                                <Text style={[styles.checkboxCheckmark, { fontSize: 11 }]}>✓</Text>
+                                                                            ) : isAlreadyAvailable ? (
+                                                                                <Text style={{ fontSize: 11, color: '#16a34a', fontWeight: 'bold' }}>✓</Text>
+                                                                            ) : null}
+                                                                        </View>
+                                                                        <View style={{ flex: 1, marginLeft: 8 }}>
+                                                                            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                                                                                <Text style={[
+                                                                                    styles.dropdownOptionText,
+                                                                                    (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionTextChecked,
+                                                                                    {
+                                                                                        fontSize: 12,
+                                                                                        fontWeight: '700',
+                                                                                        color: isDirectlyChecked ? '#1d4ed8' : (isAlreadyAvailable ? '#166534' : '#0f172a')
+                                                                                    }
+                                                                                ]}>
+                                                                                    {p.key}
+                                                                                </Text>
 
-                                                                            {isDirectlyChecked && (
-                                                                                <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                                                                                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#1d4ed8' }}>
-                                                                                        ⚡ Direct Override
-                                                                                    </Text>
-                                                                                </View>
+                                                                                {isAlreadyAvailable && (
+                                                                                    <View style={{ backgroundColor: '#dcfce7', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                                                                                        <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#166534' }}>
+                                                                                            🛡️ In {inheritedRole}
+                                                                                        </Text>
+                                                                                    </View>
+                                                                                )}
+
+                                                                                {isDirectlyChecked && (
+                                                                                    <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                                                                                        <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#1d4ed8' }}>
+                                                                                            ⚡ Direct Override
+                                                                                        </Text>
+                                                                                    </View>
+                                                                                )}
+                                                                            </View>
+
+                                                                            {p.description && (
+                                                                                <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }} numberOfLines={2}>
+                                                                                    {p.description}
+                                                                                </Text>
                                                                             )}
                                                                         </View>
-
-                                                                        {p.description && (
-                                                                            <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }} numberOfLines={2}>
-                                                                                {p.description}
-                                                                            </Text>
-                                                                        )}
-                                                                    </View>
-                                                                </TouchableOpacity>
-                                                            );
-                                                        })}
-                                                    </View>
-                                                );
-                                            })}
-                                        </ScrollView>
-                                    </View>
-                                )}
-                            </View>
+                                                                    </TouchableOpacity>
+                                                                );
+                                                            })}
+                                                        </View>
+                                                    );
+                                                })}
+                                            </ScrollView>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
                         </ScrollView>
 
                         <View style={styles.modalActions}>

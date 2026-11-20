@@ -18,6 +18,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import { colors } from '../constants/theme';
+import { hasPermission, isSuperAdmin, canEditTask } from '../utils/permissions';
 
 type KanbanColumn = 'To Do' | 'In Progress' | 'In Review' | 'Done' | 'Blocked';
 
@@ -531,7 +532,7 @@ export default function KanbanBoardScreen({ navigation, onTabSelect }: { navigat
                 </View>
 
                 {/* + New Task Button - For managers, project creators, and authorized users */}
-                {currentUser && (isManagerOrAdmin || currentUser.role !== 'Employee') && (
+                {currentUser && (isManagerOrAdmin || hasPermission(currentUser, 'task.create') || currentUser.role !== 'Employee') && (
                     <TouchableOpacity
                         style={styles.newTaskBtn}
                         onPress={handleOpenCreateModal}
@@ -755,78 +756,80 @@ export default function KanbanBoardScreen({ navigation, onTabSelect }: { navigat
                                     </View>
                                 </View>
 
-                                {/* Quick Action State Advancement Buttons */}
-                                <View style={styles.actionRow}>
-                                    {task.status === 'To Do' && (
-                                        <TouchableOpacity
-                                            style={[styles.quickBtn, styles.quickBtnStart]}
-                                            onPress={() => handleTransitionStatus(task.id, 'In Progress')}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={styles.quickBtnText}>Start →</Text>
-                                        </TouchableOpacity>
-                                    )}
-
-                                    {task.status === 'In Progress' && (
-                                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                                {/* Quick Action State Advancement Buttons - Gated by assignee / creator / PM / task.edit_all */}
+                                {canEditTask(currentUser, task) && (
+                                    <View style={styles.actionRow}>
+                                        {task.status === 'To Do' && (
                                             <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnBlock]}
-                                                onPress={() => {
-                                                    setBlockingTaskId(task.id);
-                                                    setBlockModalVisible(true);
-                                                }}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text style={[styles.quickBtnText, { color: '#991b1b' }]}>Block</Text>
-                                            </TouchableOpacity>
-
-                                            <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnReview]}
-                                                onPress={() => handleTransitionStatus(task.id, 'In Review')}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text style={[styles.quickBtnText, styles.quickBtnReviewText]}>Review →</Text>
-                                            </TouchableOpacity>
-
-                                            <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnDone]}
-                                                onPress={() => handleTransitionStatus(task.id, 'Done')}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text style={styles.quickBtnText}>✔ Done</Text>
-                                            </TouchableOpacity>
-                                        </View>
-                                    )}
-
-                                    {task.status === 'In Review' && (
-                                        <View style={{ flexDirection: 'row', gap: 6 }}>
-                                            <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnReturn]}
+                                                style={[styles.quickBtn, styles.quickBtnStart]}
                                                 onPress={() => handleTransitionStatus(task.id, 'In Progress')}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={[styles.quickBtnText, { color: colors.textPrimary }]}>↩ Return</Text>
+                                                <Text style={styles.quickBtnText}>Start →</Text>
                                             </TouchableOpacity>
+                                        )}
+
+                                        {task.status === 'In Progress' && (
+                                            <View style={{ flexDirection: 'row', gap: 6 }}>
+                                                <TouchableOpacity
+                                                    style={[styles.quickBtn, styles.quickBtnBlock]}
+                                                    onPress={() => {
+                                                        setBlockingTaskId(task.id);
+                                                        setBlockModalVisible(true);
+                                                    }}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={[styles.quickBtnText, { color: '#991b1b' }]}>Block</Text>
+                                                </TouchableOpacity>
+
+                                                <TouchableOpacity
+                                                    style={[styles.quickBtn, styles.quickBtnReview]}
+                                                    onPress={() => handleTransitionStatus(task.id, 'In Review')}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={[styles.quickBtnText, styles.quickBtnReviewText]}>Review →</Text>
+                                                </TouchableOpacity>
+
+                                                <TouchableOpacity
+                                                    style={[styles.quickBtn, styles.quickBtnDone]}
+                                                    onPress={() => handleTransitionStatus(task.id, 'Done')}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={styles.quickBtnText}>✔ Done</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        )}
+
+                                        {task.status === 'In Review' && (
+                                            <View style={{ flexDirection: 'row', gap: 6 }}>
+                                                <TouchableOpacity
+                                                    style={[styles.quickBtn, styles.quickBtnReturn]}
+                                                    onPress={() => handleTransitionStatus(task.id, 'In Progress')}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={[styles.quickBtnText, { color: colors.textPrimary }]}>↩ Return</Text>
+                                                </TouchableOpacity>
+                                                <TouchableOpacity
+                                                    style={[styles.quickBtn, styles.quickBtnDone]}
+                                                    onPress={() => handleTransitionStatus(task.id, 'Done')}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={styles.quickBtnText}>Approve ✔</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        )}
+
+                                        {task.status === 'Blocked' && (
                                             <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnDone]}
-                                                onPress={() => handleTransitionStatus(task.id, 'Done')}
+                                                style={[styles.quickBtn, styles.quickBtnStart]}
+                                                onPress={() => handleTransitionStatus(task.id, 'In Progress')}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={styles.quickBtnText}>Approve ✔</Text>
+                                                <Text style={styles.quickBtnText}>Unblock 🔓</Text>
                                             </TouchableOpacity>
-                                        </View>
-                                    )}
-
-                                    {task.status === 'Blocked' && (
-                                        <TouchableOpacity
-                                            style={[styles.quickBtn, styles.quickBtnStart]}
-                                            onPress={() => handleTransitionStatus(task.id, 'In Progress')}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={styles.quickBtnText}>Unblock 🔓</Text>
-                                        </TouchableOpacity>
-                                    )}
-                                </View>
+                                        )}
+                                    </View>
+                                )}
                             </TouchableOpacity>
                         );
                     })

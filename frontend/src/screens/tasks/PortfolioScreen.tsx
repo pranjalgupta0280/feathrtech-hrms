@@ -16,6 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import CreateProjectModal from '../components/CreateProjectModal';
+import { hasPermission, isSuperAdmin } from '../utils/permissions';
 
 interface MilestoneItem {
     id: string;
@@ -80,6 +81,14 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
             }
         });
     }, []);
+
+    const canCreateProject = useMemo(() => {
+        return (
+            isSuperAdmin(user) ||
+            ['Project Manager', 'Super Admin', 'Management'].includes(user?.role) ||
+            hasPermission(user, 'project.create')
+        );
+    }, [user]);
 
     const fetchPortfolio = useCallback(async () => {
         try {
@@ -208,16 +217,18 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                         </View>
                     </View>
 
-                    <TouchableOpacity
-                        style={styles.newProjectBtn}
-                        onPress={() => setIsCreateModalVisible(true)}
-                        activeOpacity={0.8}
-                    >
-                        <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M12 5v14M5 12h14" />
-                        </Svg>
-                        <Text style={styles.newProjectBtnText}>New Project</Text>
-                    </TouchableOpacity>
+                    {canCreateProject && (
+                        <TouchableOpacity
+                            style={styles.newProjectBtn}
+                            onPress={() => setIsCreateModalVisible(true)}
+                            activeOpacity={0.8}
+                        >
+                            <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                                <Path d="M12 5v14M5 12h14" />
+                            </Svg>
+                            <Text style={styles.newProjectBtnText}>New Project</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
 
                 {/* 2. REAL-TIME SEARCH BAR */}
@@ -334,11 +345,11 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 {/* 5. ONGOING PROJECTS LIST (HERO SECTION) */}
                 <View style={styles.sectionCard}>
                     <View style={styles.sectionHeaderRow}>
-                        <View style={{ flex: 1, marginRight: 8 }}>
-                            <Text style={styles.sectionHeading}>
+                        <View style={{ flex: 1, marginRight: 8, flexShrink: 1 }}>
+                            <Text style={styles.sectionHeading} numberOfLines={1}>
                                 Ongoing Projects ({filteredProjects.length})
                             </Text>
-                            <Text style={styles.sectionSubHeading}>
+                            <Text style={styles.sectionSubHeading} numberOfLines={2}>
                                 Tap any project to open detailed status & progress report
                             </Text>
                         </View>

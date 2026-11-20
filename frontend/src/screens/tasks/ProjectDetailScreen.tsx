@@ -17,6 +17,7 @@ import Svg, { Path, Rect, Circle, Polygon } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import CreateProjectModal from '../components/CreateProjectModal';
+import { hasPermission, isSuperAdmin } from '../utils/permissions';
 
 export type ProjectTabName = 'Overview' | 'Tasks' | 'Team' | 'Updates';
 
@@ -116,6 +117,11 @@ export default function ProjectDetailScreen({
             (project.pmId && project.pmId === currentUser.id);
         return isCreator || isSuperAdmin;
     }, [currentUser, project]);
+
+    const canEditProject = useMemo(() => {
+        if (!currentUser || !project) return false;
+        return isProjectCreator || hasPermission(currentUser, 'project.edit');
+    }, [currentUser, project, isProjectCreator]);
 
     const fetchTimelineData = useCallback(async () => {
         try {
@@ -713,32 +719,36 @@ export default function ProjectDetailScreen({
                     onPress={() => setIsMenuVisible(false)}
                 >
                     <View style={styles.menuCard}>
-                        <TouchableOpacity
-                            style={styles.menuItem}
-                            onPress={() => {
-                                setIsMenuVisible(false);
-                                setIsEditModalVisible(true);
-                            }}
-                        >
-                            <Text style={styles.menuItemText}>✏️ Edit Project Details</Text>
-                        </TouchableOpacity>
+                        {canEditProject && (
+                            <>
+                                <TouchableOpacity
+                                    style={styles.menuItem}
+                                    onPress={() => {
+                                        setIsMenuVisible(false);
+                                        setIsEditModalVisible(true);
+                                    }}
+                                >
+                                    <Text style={styles.menuItemText}>✏️ Edit Project Details</Text>
+                                </TouchableOpacity>
 
-                        <TouchableOpacity
-                            style={styles.menuItem}
-                            onPress={handleSaveBaseline}
-                        >
-                            <Text style={styles.menuItemText}>📐 Save Plan Baseline</Text>
-                        </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={styles.menuItem}
+                                    onPress={handleSaveBaseline}
+                                >
+                                    <Text style={styles.menuItemText}>📐 Save Plan Baseline</Text>
+                                </TouchableOpacity>
 
-                        <TouchableOpacity
-                            style={[styles.menuItem, { borderTopWidth: 1, borderTopColor: '#f1f5f9' }]}
-                            onPress={() => {
-                                setIsMenuVisible(false);
-                                setIsCloseModalVisible(true);
-                            }}
-                        >
-                            <Text style={[styles.menuItemText, { color: '#dc2626' }]}>🔒 Close Project</Text>
-                        </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.menuItem, { borderTopWidth: 1, borderTopColor: '#f1f5f9' }]}
+                                    onPress={() => {
+                                        setIsMenuVisible(false);
+                                        setIsCloseModalVisible(true);
+                                    }}
+                                >
+                                    <Text style={[styles.menuItemText, { color: '#dc2626' }]}>🔒 Close Project</Text>
+                                </TouchableOpacity>
+                            </>
+                        )}
 
                         {/* Creator-only Delete Project Option */}
                         {isProjectCreator && (

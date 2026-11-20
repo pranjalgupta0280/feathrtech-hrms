@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     StyleSheet,
     Text,
@@ -14,22 +14,135 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import { colors } from '../constants/theme';
+import { hasPermission, isSuperAdmin } from '../utils/permissions';
 
 export default function MoreScreen({ navigation, onTabSelect }: { navigation?: any; onTabSelect?: (tab: string) => void }) {
     const [user, setUser] = useState<any>(null);
 
-    useEffect(() => {
-        AsyncStorage.getItem('user').then((raw) => {
+    const refreshUser = useCallback(async () => {
+        try {
+            const raw = await AsyncStorage.getItem('user');
             if (raw) setUser(JSON.parse(raw));
-        });
+
+            // Silently sync latest permissions and profile from /auth/me
+            const res = await apiClient.get('/auth/me');
+            if (res.data?.user) {
+                setUser(res.data.user);
+                await AsyncStorage.setItem('user', JSON.stringify(res.data.user));
+            }
+        } catch {
+            // retain existing user state if offline
+        }
     }, []);
 
-    const isManagerOrAdmin = ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(
-        user?.role
-    );
+    useEffect(() => {
+        refreshUser();
+    }, [refreshUser]);
 
-    const isSuperOrHrAdmin = ['HR Admin', 'Super Admin'].includes(user?.role);
-    const isSuperAdmin = user?.role === 'Super Admin';
+    // Permission gates for Management Console features
+    const canViewAdminConsole = useMemo(() => {
+        return (
+            isSuperAdmin(user) ||
+            hasPermission(user, ['leave.approve_manager', 'leave.approve_hr', 'leave.view_all']) ||
+            ['Reporting Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user?.role)
+        );
+    }, [user]);
+
+    const canViewTeamLeaveCalendar = useMemo(() => {
+        return (
+            isSuperAdmin(user) ||
+            hasPermission(user, ['leave.view_team', 'leave.view_all']) ||
+            ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user?.role)
+        );
+    }, [user]);
+
+    const canViewTeamMonitoring = useMemo(() => {
+        return (
+            isSuperAdmin(user) ||
+            hasPermission(user, ['attendance.view_team', 'attendance.view_all', 'timesheet.view_team']) ||
+            ['Reporting Manager', 'Project Manager', 'Management', 'Super Admin'].includes(user?.role)
+        );
+    }, [user]);
+
+    const canViewPortfolio = useMemo(() => {
+        return (
+            isSuperAdmin(user) ||
+            hasPermission(user, ['project.view_all', 'project.create']) ||
+            ['Project Manager', 'Super Admin', 'Management'].includes(user?.role)
+        );
+    }, [user]);
+
+    const canManageLeaveTypes = useMemo(() => {
+        return isSuperAdmin(user) || hasPermission(user, 'leave.manage_types') || user?.role === 'HR Admin';
+    }, [user]);
+
+    const canManageCalendarEvents = useMemo(() => {
+        return isSuperAdmin(user) || hasPermission(user, 'calendar.manage_holidays') || user?.role === 'HR Admin';
+    }, [user]);
+
+    const canAccessAdminHub = useMemo(() => {
+        return (
+            isSuperAdmin(user) ||
+            user?.role === 'HR Admin' ||
+            hasPermission(user, [
+                'role.view',
+                'role.edit',
+                'user.view_directory',
+                'user.create',
+                'user.edit_profile',
+                'audit.view',
+                'leave.manage_types',
+            ])
+        );
+    }, [user]);
+
+    const canViewHrProfiles = useMemo(() => {
+        return (
+            isSuperAdmin(user) ||
+            user?.role === 'HR Admin' ||
+            hasPermission(user, ['user.view_directory', 'user.edit_profile', 'user.create'])
+        );
+    }, [user]);
+
+    const canProcessYearEnd = useMemo(() => {
+        return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, 'leave.adjust_balance');
+    }, [user]);
+
+    const canViewAuditLogs = useMemo(() => {
+        return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, 'audit.view');
+    }, [user]);
+
+    const canCreateUser = useMemo(() => {
+        return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, 'user.create');
+    }, [user]);
+
+    const hasAnyManagementAccess = useMemo(() => {
+        return (
+            canViewAdminConsole ||
+            canViewTeamLeaveCalendar ||
+            canViewTeamMonitoring ||
+            canViewPortfolio ||
+            canManageLeaveTypes ||
+            canManageCalendarEvents ||
+            canAccessAdminHub ||
+            canViewHrProfiles ||
+            canProcessYearEnd ||
+            canViewAuditLogs ||
+            canCreateUser
+        );
+    }, [
+        canViewAdminConsole,
+        canViewTeamLeaveCalendar,
+        canViewTeamMonitoring,
+        canViewPortfolio,
+        canManageLeaveTypes,
+        canManageCalendarEvents,
+        canAccessAdminHub,
+        canViewHrProfiles,
+        canProcessYearEnd,
+        canViewAuditLogs,
+        canCreateUser,
+    ]);
 
     // Change Password State
     const [changePasswordVisible, setChangePasswordVisible] = useState(false);
@@ -104,69 +217,72 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                 </View>
 
                 {/* Manager / Admin shortcuts */}
-                {isManagerOrAdmin && (
+                {hasAnyManagementAccess && (
                     <View style={styles.sectionCard}>
                         <Text style={styles.sectionHeading}>MANAGEMENT CONSOLE</Text>
 
-                        <TouchableOpacity
-                            style={styles.itemRow}
-                            onPress={() => navigation?.navigate('AdminDashboard')}
-                            activeOpacity={0.7}
-                        >
-                            {/* <Text style={styles.itemEmoji}>🛡️</Text> */}
-                            <View style={styles.itemTextCol}>
-                                <Text style={styles.itemTitle}>Admin Console & Approvals</Text>
-                                <Text style={styles.itemSub}>Review leave requests & balance ledger</Text>
-                            </View>
-                            <Text style={styles.itemChevron}>›</Text>
-                        </TouchableOpacity>
+                        {canViewAdminConsole && (
+                            <TouchableOpacity
+                                style={styles.itemRow}
+                                onPress={() => navigation?.navigate('AdminDashboard')}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Admin Console & Approvals</Text>
+                                    <Text style={styles.itemSub}>Review leave requests & balance ledger</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
 
-                        <TouchableOpacity
-                            style={[styles.itemRow, styles.itemRowBorder]}
-                            onPress={() => navigation?.navigate('TeamLeaveCalendar')}
-                            activeOpacity={0.7}
-                        >
-                            {/* <Text style={styles.itemEmoji}>👥</Text> */}
-                            <View style={styles.itemTextCol}>
-                                <Text style={styles.itemTitle}>Team Leave Calendar</Text>
-                                <Text style={styles.itemSub}>View department schedule & overlaps</Text>
-                            </View>
-                            <Text style={styles.itemChevron}>›</Text>
-                        </TouchableOpacity>
+                        {canViewTeamLeaveCalendar && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('TeamLeaveCalendar')}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Team Leave Calendar</Text>
+                                    <Text style={styles.itemSub}>View department schedule & overlaps</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
 
-                        <TouchableOpacity
-                            style={[styles.itemRow, styles.itemRowBorder]}
-                            onPress={() => navigation?.navigate('TeamMonitoring')}
-                            activeOpacity={0.7}
-                        >
-                            {/* <Text style={styles.itemEmoji}>📊</Text> */}
-                            <View style={styles.itemTextCol}>
-                                <Text style={styles.itemTitle}>Team Monitoring </Text>
-                                <Text style={styles.itemSub}>Workload %, Utilisation %, Overdue & Capacity</Text>
-                            </View>
-                            <Text style={styles.itemChevron}>›</Text>
-                        </TouchableOpacity>
+                        {canViewTeamMonitoring && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('TeamMonitoring')}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Team Monitoring </Text>
+                                    <Text style={styles.itemSub}>Workload %, Utilisation %, Overdue & Capacity</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
 
-                        <TouchableOpacity
-                            style={[styles.itemRow, styles.itemRowBorder]}
-                            onPress={() => navigation?.navigate('Portfolio')}
-                            activeOpacity={0.7}
-                        >
-                            {/* <Text style={styles.itemEmoji}></Text> */}
-                            <View style={styles.itemTextCol}>
-                                <Text style={styles.itemTitle}>Portfolio & Project Timeline</Text>
-                                <Text style={styles.itemSub}>Gantt charts, milestones & health </Text>
-                            </View>
-                            <Text style={styles.itemChevron}>›</Text>
-                        </TouchableOpacity>
+                        {canViewPortfolio && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('Portfolio')}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Portfolio & Project Timeline</Text>
+                                    <Text style={styles.itemSub}>Gantt charts, milestones & health </Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
 
-                        {isSuperOrHrAdmin && (
+                        {canManageLeaveTypes && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('LeaveTypeManagement', { initialTab: 'edit' })}
                                 activeOpacity={0.7}
                             >
-                                {/* <Text style={styles.itemEmoji}>⚙️</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Leave Types & Policy Rules</Text>
                                     <Text style={styles.itemSub}>Edit quotas, accrual, carry-forward & workflow</Text>
@@ -175,13 +291,12 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {isSuperOrHrAdmin && (
+                        {canManageCalendarEvents && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('ManageCalendarEvents')}
                                 activeOpacity={0.7}
                             >
-                                {/* <Text style={styles.itemEmoji}>🎉</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Manage Offs & Celebrations</Text>
                                     <Text style={styles.itemSub}>Declare company offs, holidays, birthdays & celebrations</Text>
@@ -190,13 +305,12 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {isSuperOrHrAdmin && (
+                        {canAccessAdminHub && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('AdminHub')}
                                 activeOpacity={0.7}
                             >
-                                {/* <Text style={styles.itemEmoji}>🏛️</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Admin Hub & Governance </Text>
                                     <Text style={styles.itemSub}>Policies, workflows, HR profiles, year-end, imports & audit</Text>
@@ -205,13 +319,12 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {isSuperOrHrAdmin && (
+                        {canViewHrProfiles && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'directory' })}
                                 activeOpacity={0.7}
                             >
-                                {/* <Text style={styles.itemEmoji}>👤</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Employee HR Profiles (Table 12)</Text>
                                     <Text style={styles.itemSub}>Edit joining date, DOB, department, manager & active status</Text>
@@ -220,13 +333,12 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {isSuperOrHrAdmin && (
+                        {canProcessYearEnd && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'operations' })}
                                 activeOpacity={0.7}
                             >
-                                {/* <Text style={styles.itemEmoji}>🔄</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Year-End Processing & Imports</Text>
                                     <Text style={styles.itemSub}>Preview carry-forward, lapse, encashment & spreadsheet imports</Text>
@@ -235,13 +347,12 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {isSuperOrHrAdmin && (
+                        {canViewAuditLogs && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'settings' })}
                                 activeOpacity={0.7}
                             >
-                                {/* <Text style={styles.itemEmoji}>📜</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Work Settings, Templates & Audit Log</Text>
                                     <Text style={styles.itemSub}>Timesheet lock day, notification templates & change history</Text>
@@ -250,15 +361,14 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {isSuperAdmin && (
+                        {canCreateUser && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('CreateUserAccount')}
                                 activeOpacity={0.7}
                             >
-                                {/* <Text style={styles.itemEmoji}>👤➕</Text> */}
                                 <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Create User Account (Super Admin)</Text>
+                                    <Text style={styles.itemTitle}>Create User Account</Text>
                                     <Text style={styles.itemSub}>Provision accounts, assign approvers & set temp passwords</Text>
                                 </View>
                                 <Text style={styles.itemChevron}>›</Text>

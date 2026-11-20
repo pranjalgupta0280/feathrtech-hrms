@@ -59,12 +59,14 @@ export class AdminController {
 
     // 4. Employee HR Profiles
     @Get('employees')
+    @RequirePermission('user.view_directory', 'user.create', 'user.edit_profile')
     @ApiOperation({ summary: 'List all employee HR records for profile management' })
     getEmployees() {
         return this.adminService.getEmployees();
     }
 
     @Patch('employees/:id')
+    @RequirePermission('user.edit_profile', 'user.edit_permissions', 'role.assign_to_user')
     @ApiOperation({ summary: 'Update employee HR profile (joining date, DOB, manager, status)' })
     updateEmployeeProfile(@CurrentUser() actor: User, @Param('id') id: string, @Body() dto: any) {
         return this.adminService.updateEmployeeProfile(actor, id, dto);
@@ -124,17 +126,17 @@ export class AdminController {
         return this.adminService.getAuditLogs();
     }
 
-    // 10. Approvers & Super Admin Account Creation
+    // 10. Approvers & User Account Creation
     @Get('approvers')
+    @RequirePermission('user.create', 'user.edit_profile', 'user.view_directory')
     @ApiOperation({ summary: 'Get list of available approvers for employee assignment' })
     getAvailableApprovers() {
         return this.adminService.getAvailableApprovers();
     }
 
     @Post('create-user')
-    @Roles(UserRole.SUPER_ADMIN)
     @RequirePermission('user.create')
-    @ApiOperation({ summary: 'Create user account by Super Admin (Conditional Approver for Employee)' })
+    @ApiOperation({ summary: 'Create user account (Authorized HR / Super Admin / user.create permission)' })
     createUserAccount(@CurrentUser() actor: User, @Body() dto: any) {
         return this.adminService.createUserAccount(actor, dto);
     }
