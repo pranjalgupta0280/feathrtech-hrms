@@ -10,6 +10,8 @@ import {
     RefreshControl,
     Modal,
     TextInput,
+    KeyboardAvoidingView,
+    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -84,7 +86,7 @@ const getFormattedDate = (daysAhead: number = 0) => {
     return `${yyyy}-${mm}-${dd}`;
 };
 
-export default function KanbanBoardScreen({ navigation }: { navigation?: any }) {
+export default function KanbanBoardScreen({ navigation, onTabSelect }: { navigation?: any; onTabSelect?: (tab: string) => void }) {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
@@ -111,6 +113,8 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [taskProjectId, setTaskProjectId] = useState('');
+    const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
+    const [projectSearchQuery, setProjectSearchQuery] = useState('');
     const [priority, setPriority] = useState('Medium');
     const [estimatedHours, setEstimatedHours] = useState('8');
     const [creatingTask, setCreatingTask] = useState(false);
@@ -171,137 +175,137 @@ export default function KanbanBoardScreen({ navigation }: { navigation?: any }) 
         const hasManagerRole = ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(
             currentUser.role
         );
-    if (hasManagerRole) return true;
-    if (Array.isArray(currentUser.permissions)) {
-        if (currentUser.permissions.includes('task.create') || currentUser.permissions.includes('project.create')) {
+        if (hasManagerRole) return true;
+        if (Array.isArray(currentUser.permissions)) {
+            if (currentUser.permissions.includes('task.create') || currentUser.permissions.includes('project.create')) {
+                return true;
+            }
+        }
+        if (projects.some((p: any) => p.createdById === currentUser.id || p.pmId === currentUser.id)) {
             return true;
         }
-    }
-    if (projects.some((p: any) => p.createdById === currentUser.id || p.pmId === currentUser.id)) {
-        return true;
-    }
-    return false;
-}, [currentUser, projects]);
+        return false;
+    }, [currentUser, projects]);
 
-const fetchProjects = async () => {
-    try {
-        const res = await apiClient.get('/tasks/projects');
-        setProjects(Array.isArray(res.data) ? res.data : []);
-    } catch {
-        // retain empty
-    }
-};
+    const fetchProjects = async () => {
+        try {
+            const res = await apiClient.get('/tasks/projects');
+            setProjects(Array.isArray(res.data) ? res.data : []);
+        } catch {
+            // retain empty
+        }
+    };
 
-const fetchWatchers = async () => {
-    try {
-        const res = await apiClient.get('/tasks/watchers');
-        setWatcherList(Array.isArray(res.data) ? res.data : []);
-    } catch {
-        // retain empty
-    }
-};
+    const fetchWatchers = async () => {
+        try {
+            const res = await apiClient.get('/tasks/watchers');
+            setWatcherList(Array.isArray(res.data) ? res.data : []);
+        } catch {
+            // retain empty
+        }
+    };
 
-const fetchAssigneeAvailability = async (targetDate: string, targetProjectId?: string) => {
-    if (!targetDate) return;
-    try {
-        setLoadingAvailability(true);
-        const pId = targetProjectId !== undefined ? targetProjectId : taskProjectId;
-        const params: Record<string, string> = { date: targetDate };
-        if (pId) params.projectId = pId;
-        const res = await apiClient.get('/tasks/assignees', { params });
-        const data: UserBrief[] = Array.isArray(res.data) ? res.data : [];
-        setAssigneeList(data);
+    const fetchAssigneeAvailability = async (targetDate: string, targetProjectId?: string) => {
+        if (!targetDate) return;
+        try {
+            setLoadingAvailability(true);
+            const pId = targetProjectId !== undefined ? targetProjectId : taskProjectId;
+            const params: Record<string, string> = { date: targetDate };
+            if (pId) params.projectId = pId;
+            const res = await apiClient.get('/tasks/assignees', { params });
+            const data: UserBrief[] = Array.isArray(res.data) ? res.data : [];
+            setAssigneeList(data);
 
-        // Re-validate already selected assignees on the new date / project
-        setSelectedAssignees((prev) => {
-            const updated: UserBrief[] = [];
-            prev.forEach((p) => {
-                const fresh = data.find((d) => d.id === p.id);
-                if (fresh && fresh.isFree) {
-                    updated.push(fresh);
-                }
+            // Re-validate already selected assignees on the new date / project
+            setSelectedAssignees((prev) => {
+                const updated: UserBrief[] = [];
+                prev.forEach((p) => {
+                    const fresh = data.find((d) => d.id === p.id);
+                    if (fresh && fresh.isFree) {
+                        updated.push(fresh);
+                    }
+                });
+                return updated;
             });
-            return updated;
-        });
-    } catch {
-        // retain existing
-    } finally {
-        setLoadingAvailability(false);
-    }
-};
-
-const fetchKanbanBoard = useCallback(async (projId?: string | null) => {
-    try {
-        setLoading(true);
-        const targetProj = projId !== undefined ? projId : selectedProjectId;
-        const url = targetProj ? `/tasks/kanban?projectId=${targetProj}` : '/tasks/kanban';
-
-        const res = await apiClient.get(url);
-        if (res.data) {
-            setColumnsData(res.data.columns || {});
-            setCounts(res.data.counts || {});
+        } catch {
+            // retain existing
+        } finally {
+            setLoadingAvailability(false);
         }
-    } catch (err: any) {
-        Alert.alert('Kanban Error', err.response?.data?.message || 'Could not load kanban tasks');
-    } finally {
-        setLoading(false);
-        setRefreshing(false);
-    }
-}, [selectedProjectId]);
+    };
 
-const handleFilterProject = (projId: string | null) => {
-    setSelectedProjectId(projId);
-    fetchKanbanBoard(projId);
-};
+    const fetchKanbanBoard = useCallback(async (projId?: string | null) => {
+        try {
+            setLoading(true);
+            const targetProj = projId !== undefined ? projId : selectedProjectId;
+            const url = targetProj ? `/tasks/kanban?projectId=${targetProj}` : '/tasks/kanban';
 
-// State Transition Handler
-const handleTransitionStatus = async (taskId: string, targetStatus: KanbanColumn, blockedReason?: string) => {
-    try {
-        setLoading(true);
-        const res = await apiClient.patch(`/tasks/${taskId}/status`, {
-            status: targetStatus,
-            blockedReason,
-        });
+            const res = await apiClient.get(url);
+            if (res.data) {
+                setColumnsData(res.data.columns || {});
+                setCounts(res.data.counts || {});
+            }
+        } catch (err: any) {
+            Alert.alert('Kanban Error', err.response?.data?.message || 'Could not load kanban tasks');
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, [selectedProjectId]);
 
-        if (res.data?.warning) {
-            Alert.alert('Availability Notice', res.data.warning);
+    const handleFilterProject = (projId: string | null) => {
+        setSelectedProjectId(projId);
+        fetchKanbanBoard(projId);
+    };
+
+    // State Transition Handler
+    const handleTransitionStatus = async (taskId: string, targetStatus: KanbanColumn, blockedReason?: string) => {
+        try {
+            setLoading(true);
+            const res = await apiClient.patch(`/tasks/${taskId}/status`, {
+                status: targetStatus,
+                blockedReason,
+            });
+
+            if (res.data?.warning) {
+                Alert.alert('Availability Notice', res.data.warning);
+            }
+
+            fetchKanbanBoard();
+        } catch (err: any) {
+            Alert.alert('Status Change Failed', err.response?.data?.message || 'Transition not allowed');
+            setLoading(false);
+        }
+    };
+
+    // Toggle Assignee Selection in Creation Modal (Up to 10)
+    const handleToggleAssignee = (user: UserBrief) => {
+        if (!dueDate) {
+            Alert.alert('Due Date Required', 'Please select a Due Date first to evaluate team member availability.');
+            return;
         }
 
-        fetchKanbanBoard();
-    } catch (err: any) {
-        Alert.alert('Status Change Failed', err.response?.data?.message || 'Transition not allowed');
-        setLoading(false);
-    }
-};
+        const isSelected = selectedAssignees.some((a) => a.id === user.id);
+        if (isSelected) {
+            setSelectedAssignees((prev) => prev.filter((a) => a.id !== user.id));
+            return;
+        }
 
-// Toggle Assignee Selection in Creation Modal (Up to 10)
-const handleToggleAssignee = (user: UserBrief) => {
-    if (!dueDate) {
-        Alert.alert('Due Date Required', 'Please select a Due Date first to evaluate team member availability.');
-        return;
-    }
+        if (user.isFree === false) {
+            const leaveDesc = user.leaveInfo
+                ? `${user.leaveInfo.type} from ${user.leaveInfo.startDate} to ${user.leaveInfo.endDate}`
+                : 'an active leave';
+            Alert.alert(
+                'Assignee Unavailable',
+                `${user.fullName} is not free on ${dueDate} (${leaveDesc}). Assignees must be available on the selected due date.`
+            );
+            return;
+        }
 
-    const isSelected = selectedAssignees.some((a) => a.id === user.id);
-    if (isSelected) {
-        setSelectedAssignees((prev) => prev.filter((a) => a.id !== user.id));
-        return;
-    }
-
-    if (user.isFree === false) {
-        const leaveDesc = user.leaveInfo
-            ? `${user.leaveInfo.type} from ${user.leaveInfo.startDate} to ${user.leaveInfo.endDate}`
-            : 'an active leave';
-        Alert.alert(
-            'Assignee Unavailable',
-            `${user.fullName} is not free on ${dueDate} (${leaveDesc}). Assignees must be available on the selected due date.`
-        );
-        return;
-    }
-
-    if (selectedAssignees.length >= 10) {
-        Alert.alert('Limit Reached', 'You can select up to 10 assignees per task.');
-        return;
-    }
+        if (selectedAssignees.length >= 10) {
+            Alert.alert('Limit Reached', 'You can select up to 10 assignees per task.');
+            return;
+        }
 
         const isProjectCreator = projects.some((p: any) => p.id === taskProjectId && (p.createdById === currentUser?.id || p.pmId === currentUser?.id));
         if (!isManagerOrAdmin && !isProjectCreator && user.id !== currentUser?.id) {
@@ -340,8 +344,10 @@ const handleToggleAssignee = (user: UserBrief) => {
         setNewSubtasks([]);
         setAssigneeDropdownOpen(false);
         setWatcherDropdownOpen(false);
+        setProjectDropdownOpen(false);
         setAssigneeSearchQuery('');
         setWatcherSearchQuery('');
+        setProjectSearchQuery('');
 
         if (currentUser) {
             setSelectedAssignees([
@@ -482,6 +488,20 @@ const handleToggleAssignee = (user: UserBrief) => {
         );
     }, [watcherList, assigneeList, watcherSearchQuery]);
 
+    const filteredProjects = useMemo(() => {
+        if (!projectSearchQuery.trim()) return projects;
+        const q = projectSearchQuery.toLowerCase();
+        return projects.filter(
+            (p) =>
+                p.code.toLowerCase().includes(q) ||
+                p.name.toLowerCase().includes(q)
+        );
+    }, [projects, projectSearchQuery]);
+
+    const selectedProject = useMemo(() => {
+        return projects.find((p) => p.id === taskProjectId);
+    }, [projects, taskProjectId]);
+
     const currentCards = columnsData[selectedColumn] || [];
 
     return (
@@ -489,8 +509,18 @@ const handleToggleAssignee = (user: UserBrief) => {
             {/* 1. Header Bar */}
             <View style={styles.header}>
                 <View style={styles.headerLeft}>
-                    {navigation && (
-                        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('MainTabs', { initialTab: 'Home' })} activeOpacity={0.7}>
+                    {(navigation || onTabSelect) && (
+                        <TouchableOpacity
+                            style={styles.backBtn}
+                            onPress={() => {
+                                if (onTabSelect) {
+                                    onTabSelect('Home');
+                                } else if (navigation) {
+                                    navigation.navigate('MainTabs', { initialTab: 'Home', timestamp: Date.now() });
+                                }
+                            }}
+                            activeOpacity={0.7}
+                        >
                             <Text style={styles.backBtnText}>‹ Back</Text>
                         </TouchableOpacity>
                     )}
@@ -500,7 +530,7 @@ const handleToggleAssignee = (user: UserBrief) => {
                     </View>
                 </View>
 
-                    {/* + New Task Button - For managers, project creators, and authorized users */ }
+                {/* + New Task Button - For managers, project creators, and authorized users */}
                 {currentUser && (isManagerOrAdmin || currentUser.role !== 'Employee') && (
                     <TouchableOpacity
                         style={styles.newTaskBtn}
@@ -591,7 +621,7 @@ const handleToggleAssignee = (user: UserBrief) => {
                     <ActivityIndicator size="large" color="#09090b" style={{ marginVertical: 30 }} />
                 ) : currentCards.length === 0 ? (
                     <View style={styles.emptyCard}>
-                        <Text style={styles.emptyEmoji}>📋</Text>
+                        {/* <Text style={styles.emptyEmoji}>📋</Text> */}
                         <Text style={styles.emptyTitle}>No tasks in '{selectedColumn}'</Text>
                         <Text style={styles.emptySub}>Tap '+ New Task' above or move deliverables here.</Text>
                     </View>
@@ -810,433 +840,526 @@ const handleToggleAssignee = (user: UserBrief) => {
                 animationType="fade"
                 onRequestClose={() => setCreateModalVisible(false)}
             >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.createModalBox}>
-                        <View style={styles.modalHeaderRow}>
-                            <Text style={styles.modalHeaderTitle}>Create New Task</Text>
-                            <TouchableOpacity onPress={() => setCreateModalVisible(false)}>
-                                <Text style={styles.closeIcon}>✕</Text>
-                            </TouchableOpacity>
-                        </View>
-                        <Text style={styles.modalHeaderSub}>Assign team members and track delivery</Text>
-
-                        <ScrollView style={{ maxHeight: 500 }} showsVerticalScrollIndicator={false}>
-                            {/* 1. Title */}
-                            <Text style={styles.fieldLabel}>TASK TITLE *</Text>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="e.g. Implement OAuth SSO authentication"
-                                placeholderTextColor="#a1a1aa"
-                                value={title}
-                                onChangeText={setTitle}
-                            />
-
-                            {/* 2. Description */}
-                            <Text style={styles.fieldLabel}>DESCRIPTION (OPTIONAL)</Text>
-                            <TextInput
-                                style={[styles.input, { height: 50 }]}
-                                placeholder="Task scope and deliverables..."
-                                placeholderTextColor="#a1a1aa"
-                                value={description}
-                                onChangeText={setDescription}
-                                multiline
-                            />
-
-                            {/* 3. Project Picker */}
-                            <Text style={styles.fieldLabel}>PROJECT</Text>
-                            <View style={styles.chipRow}>
-                                <TouchableOpacity
-                                    style={[styles.chip, taskProjectId === '' && styles.chipActive]}
-                                    onPress={() => {
-                                        setTaskProjectId('');
-                                        setSelectedAssignees([]);
-                                        fetchAssigneeAvailability(dueDate, '');
-                                    }}
-                                >
-                                    <Text style={[styles.chipText, taskProjectId === '' && styles.chipTextActive]}>Standalone</Text>
+                    <KeyboardAvoidingView
+                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        style={styles.modalOverlay}
+                    >
+                        <View style={styles.createModalBox}>
+                            <View style={styles.modalHeaderRow}>
+                                <Text style={styles.modalHeaderTitle}>Create New Task</Text>
+                                <TouchableOpacity onPress={() => setCreateModalVisible(false)}>
+                                    <Text style={styles.closeIcon}>✕</Text>
                                 </TouchableOpacity>
-                                {projects.map((p) => (
-                                    <TouchableOpacity
-                                        key={p.id}
-                                        style={[styles.chip, taskProjectId === p.id && styles.chipActive]}
-                                        onPress={() => {
-                                            setTaskProjectId(p.id);
-                                            setSelectedAssignees([]);
-                                            fetchAssigneeAvailability(dueDate, p.id);
-                                        }}
-                                    >
-                                        <Text style={[styles.chipText, taskProjectId === p.id && styles.chipTextActive]}>{p.code}</Text>
-                                    </TouchableOpacity>
-                                ))}
                             </View>
+                            <Text style={styles.modalHeaderSub}>Assign team members and track delivery</Text>
 
-                            {/* 4. Priority */}
-                            <Text style={styles.fieldLabel}>PRIORITY</Text>
-                            <View style={styles.chipRow}>
-                                {['Low', 'Medium', 'High', 'Critical'].map((p) => (
-                                    <TouchableOpacity
-                                        key={p}
-                                        style={[styles.chip, priority === p && styles.chipActive]}
-                                        onPress={() => setPriority(p)}
-                                    >
-                                        <Text style={[styles.chipText, priority === p && styles.chipTextActive]}>{p}</Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
+                                <ScrollView
+                                    style={{ flexShrink: 1 }}
+                                    contentContainerStyle={{ paddingBottom: 16 }}
+                                    showsVerticalScrollIndicator={false}
+                                    keyboardShouldPersistTaps="handled"
+                                >
+                                    {/* 1. Title */}
+                                    <Text style={styles.fieldLabel}>TASK TITLE *</Text>
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="e.g. Implement OAuth SSO authentication"
+                                        placeholderTextColor="#a1a1aa"
+                                        value={title}
+                                        onChangeText={setTitle}
+                                    />
 
-                            {/* 5. DUE DATE SELECTION */}
-                            <View style={styles.stepHighlightBox}>
-                                <View style={styles.stepTitleRow}>
-                                    <Text style={styles.stepBadge}>STEP 1</Text>
-                                    <Text style={styles.stepTitle}>SELECT TARGET DUE DATE *</Text>
-                                </View>
-                                <Text style={styles.stepExplainer}>
-                                    Assignee availability is evaluated against this due date to ensure assignees are free.
-                                </Text>
+                                    {/* 2. Description */}
+                                    <Text style={styles.fieldLabel}>DESCRIPTION (OPTIONAL)</Text>
+                                    <TextInput
+                                        style={[styles.input, { height: 50 }]}
+                                        placeholder="Task scope and deliverables..."
+                                        placeholderTextColor="#a1a1aa"
+                                        value={description}
+                                        onChangeText={setDescription}
+                                        multiline
+                                    />
 
-                                <View style={styles.quickDateRow}>
-                                    {[
-                                        { label: 'Today', days: 0 },
-                                        { label: 'Tomorrow', days: 1 },
-                                        { label: '+3 Days', days: 3 },
-                                        { label: '+1 Week', days: 7 },
-                                    ].map((btn) => {
-                                        const calculated = getFormattedDate(btn.days);
-                                        const isSelected = dueDate === calculated;
-                                        return (
+                                    {/* 3. Project Dropdown (Standalone or Project Code) */}
+                                    <Text style={styles.fieldLabel}>PROJECT</Text>
+                                        <View style={styles.dropdownContainer}>
                                             <TouchableOpacity
-                                                key={btn.label}
-                                                style={[styles.quickDateBtn, isSelected && styles.quickDateBtnActive]}
-                                                onPress={() => setDueDate(calculated)}
+                                                style={[
+                                                    styles.dropdownToggleBtn,
+                                                    projectDropdownOpen && styles.dropdownTriggerActive,
+                                                ]}
+                                                onPress={() => setProjectDropdownOpen(!projectDropdownOpen)}
+                                                activeOpacity={0.8}
                                             >
-                                                <Text style={[styles.quickDateText, isSelected && styles.quickDateTextActive]}>
-                                                    {btn.label}
+                                                <View style={{ flex: 1, marginRight: 8 }}>
+                                                    <Text style={styles.dropdownToggleText}>
+                                                        {selectedProject
+                                                            ? `📁 [${selectedProject.code}] ${selectedProject.name}`
+                                                            : '⚡ Standalone (No Project)'}
+                                                    </Text>
+                                                    <Text style={styles.dropdownSubtext}>
+                                                        {selectedProject
+                                                            ? 'Project-scoped task • Assignees filtered to project team'
+                                                            : 'Independent task • Available across organization'}
+                                                    </Text>
+                                                </View>
+                                                <Text style={styles.dropdownArrow}>
+                                                    {projectDropdownOpen ? '▲ Close' : '▼ Select'}
                                                 </Text>
                                             </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
 
-                                <TextInput
-                                    style={[styles.input, dueDate.length === 10 && dueDate < getFormattedDate(0) && { borderColor: '#ef4444', borderWidth: 1.5 }]}
-                                    value={dueDate}
-                                    onChangeText={setDueDate}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor="#a1a1aa"
-                                />
-
-                                {dueDate.length === 10 && dueDate < getFormattedDate(0) && (
-                                    <Text style={styles.pastDateWarning}>
-                                        ⚠️ Due date cannot be in the past ({dueDate}). Please choose today or a future date.
-                                    </Text>
-                                )}
-
-                                {loadingAvailability && (
-                                    <View style={styles.loadingRow}>
-                                        <ActivityIndicator size="small" color="#09090b" />
-                                        <Text style={styles.loadingText}>Checking team availability for {dueDate}...</Text>
-                                    </View>
-                                )}
-                            </View>
-
-                            {/* 6. ASSIGNEES DROPDOWN (UP TO 10) */}
-                            <View style={[styles.stepHighlightBox, { marginTop: 12 }]}>
-                                <View style={styles.stepTitleRow}>
-                                    <Text style={styles.stepBadge}>STEP 2</Text>
-                                    <Text style={styles.stepTitle}>
-                                        ASSIGNEES ({selectedAssignees.length}/10 SELECTED) *
-                                    </Text>
-                                </View>
-
-                                {!dueDate ? (
-                                    <View style={styles.lockedNotice}>
-                                        <Text style={styles.lockedNoticeText}>
-                                            🔒 Please select a Due Date above first to check assignee availability.
-                                        </Text>
-                                    </View>
-                                ) : (
-                                    <>
-                                        <TouchableOpacity
-                                            style={styles.dropdownToggleBtn}
-                                            onPress={() => setAssigneeDropdownOpen(!assigneeDropdownOpen)}
-                                            activeOpacity={0.8}
-                                        >
-                                            <Text style={styles.dropdownToggleText}>
-                                                👤 {selectedAssignees.length > 0
-                                                    ? `${selectedAssignees.length} Assignee(s) Selected (Max 10)`
-                                                    : 'Choose Assignees (Must be Free on Due Date)'}
-                                            </Text>
-                                            <Text style={styles.dropdownArrow}>
-                                                {assigneeDropdownOpen ? '▲ Close' : '▼ Select'}
-                                            </Text>
-                                        </TouchableOpacity>
-
-                                        {assigneeDropdownOpen && (
-                                            <View style={styles.dropdownListContainer}>
-                                                <TextInput
-                                                    style={styles.dropdownSearchInput}
-                                                    placeholder="Search team member..."
-                                                    placeholderTextColor="#a1a1aa"
-                                                    value={assigneeSearchQuery}
-                                                    onChangeText={setAssigneeSearchQuery}
-                                                />
-                                                <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
-                                                    {filteredAssignees.length === 0 ? (
-                                                        <View style={{ padding: 14, alignItems: 'center' }}>
-                                                            <Text style={{ fontSize: 12, color: '#94a3b8' }}>
-                                                                {taskProjectId ? 'No team members assigned to this project yet.' : 'No team members found.'}
+                                            {projectDropdownOpen && (
+                                                <View style={styles.dropdownListContainer}>
+                                                    {projects.length > 4 && (
+                                                        <TextInput
+                                                            style={styles.dropdownSearchInput}
+                                                            placeholder="Search project code or name..."
+                                                            placeholderTextColor="#a1a1aa"
+                                                            value={projectSearchQuery}
+                                                            onChangeText={setProjectSearchQuery}
+                                                        />
+                                                    )}
+                                                    <ScrollView
+                                                        style={{ maxHeight: 200 }}
+                                                        nestedScrollEnabled={true}
+                                                        keyboardShouldPersistTaps="handled"
+                                                    >
+                                                        {/* Option 1: Standalone */}
+                                                        <TouchableOpacity
+                                                            style={[
+                                                                styles.dropdownItemRow,
+                                                                taskProjectId === '' && styles.dropdownItemSelected,
+                                                            ]}
+                                                            onPress={() => {
+                                                                setTaskProjectId('');
+                                                                setSelectedAssignees([]);
+                                                                fetchAssigneeAvailability(dueDate, '');
+                                                                setProjectDropdownOpen(false);
+                                                            }}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <View style={styles.dropdownItemLeft}>
+                                                                <View style={styles.standaloneBadge}>
+                                                                    <Text style={styles.standaloneBadgeText}>STANDALONE</Text>
+                                                                </View>
+                                                                <View style={{ flex: 1 }}>
+                                                                    <Text style={styles.memberName}>Standalone</Text>
+                                                                    <Text style={styles.memberSub}>No project association</Text>
+                                                                </View>
+                                                            </View>
+                                                            <Text style={styles.checkIconText}>
+                                                                {taskProjectId === '' ? '☑️' : '⬜'}
                                                             </Text>
+                                                        </TouchableOpacity>
+
+                                                        {/* Option 2..N: Project Codes */}
+                                                        {filteredProjects.map((p) => {
+                                                            const isSelected = taskProjectId === p.id;
+                                                            return (
+                                                                <TouchableOpacity
+                                                                    key={p.id}
+                                                                    style={[
+                                                                        styles.dropdownItemRow,
+                                                                        isSelected && styles.dropdownItemSelected,
+                                                                    ]}
+                                                                    onPress={() => {
+                                                                        setTaskProjectId(p.id);
+                                                                        setSelectedAssignees([]);
+                                                                        fetchAssigneeAvailability(dueDate, p.id);
+                                                                        setProjectDropdownOpen(false);
+                                                                    }}
+                                                                    activeOpacity={0.7}
+                                                                >
+                                                                    <View style={styles.dropdownItemLeft}>
+                                                                        <View style={styles.projectCodeBadge}>
+                                                                            <Text style={styles.projectCodeBadgeText}>{p.code}</Text>
+                                                                        </View>
+                                                                        <View style={{ flex: 1 }}>
+                                                                            <Text style={styles.memberName} numberOfLines={1}>{p.name}</Text>
+                                                                            <Text style={styles.memberSub}>Code: {p.code}</Text>
+                                                                        </View>
+                                                                    </View>
+                                                                    <Text style={styles.checkIconText}>
+                                                                        {isSelected ? '☑️' : '⬜'}
+                                                                    </Text>
+                                                                </TouchableOpacity>
+                                                            );
+                                                        })}
+                                                    </ScrollView>
+                                                </View>
+                                            )}
+                                        </View>
+
+                                        {/* 4. Priority */}
+                                        <Text style={styles.fieldLabel}>PRIORITY</Text>
+                                        <View style={styles.chipRow}>
+                                            {['Low', 'Medium', 'High', 'Critical'].map((p) => (
+                                                <TouchableOpacity
+                                                    key={p}
+                                                    style={[styles.chip, priority === p && styles.chipActive]}
+                                                    onPress={() => setPriority(p)}
+                                                >
+                                                    <Text style={[styles.chipText, priority === p && styles.chipTextActive]}>{p}</Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+
+                                        {/* 5. DUE DATE SELECTION */}
+                                        <View style={styles.stepHighlightBox}>
+                                            <View style={styles.stepTitleRow}>
+                                                <Text style={styles.stepBadge}>STEP 1</Text>
+                                                <Text style={styles.stepTitle}>SELECT TARGET DUE DATE *</Text>
+                                            </View>
+                                            <Text style={styles.stepExplainer}>
+                                                Assignee availability is evaluated against this due date to ensure assignees are free.
+                                            </Text>
+
+                                            <View style={styles.quickDateRow}>
+                                                {[
+                                                    { label: 'Today', days: 0 },
+                                                    { label: 'Tomorrow', days: 1 },
+                                                    { label: '+3 Days', days: 3 },
+                                                    { label: '+1 Week', days: 7 },
+                                                ].map((btn) => {
+                                                    const calculated = getFormattedDate(btn.days);
+                                                    const isSelected = dueDate === calculated;
+                                                    return (
+                                                        <TouchableOpacity
+                                                            key={btn.label}
+                                                            style={[styles.quickDateBtn, isSelected && styles.quickDateBtnActive]}
+                                                            onPress={() => setDueDate(calculated)}
+                                                        >
+                                                            <Text style={[styles.quickDateText, isSelected && styles.quickDateTextActive]}>
+                                                                {btn.label}
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                    );
+                                                })}
+                                            </View>
+
+                                            <TextInput
+                                                style={[styles.input, dueDate.length === 10 && dueDate < getFormattedDate(0) && { borderColor: '#ef4444', borderWidth: 1.5 }]}
+                                                value={dueDate}
+                                                onChangeText={setDueDate}
+                                                placeholder="YYYY-MM-DD"
+                                                placeholderTextColor="#a1a1aa"
+                                            />
+
+                                            {dueDate.length === 10 && dueDate < getFormattedDate(0) && (
+                                                <Text style={styles.pastDateWarning}>
+                                                    ⚠️ Due date cannot be in the past ({dueDate}). Please choose today or a future date.
+                                                </Text>
+                                            )}
+
+                                            {loadingAvailability && (
+                                                <View style={styles.loadingRow}>
+                                                    <ActivityIndicator size="small" color="#09090b" />
+                                                    <Text style={styles.loadingText}>Checking team availability for {dueDate}...</Text>
+                                                </View>
+                                            )}
+                                        </View>
+
+                                        {/* 6. ASSIGNEES DROPDOWN (UP TO 10) */}
+                                        <View style={[styles.stepHighlightBox, { marginTop: 12 }]}>
+                                            <View style={styles.stepTitleRow}>
+                                                <Text style={styles.stepBadge}>STEP 2</Text>
+                                                <Text style={styles.stepTitle}>
+                                                    ASSIGNEES ({selectedAssignees.length}/10 SELECTED) *
+                                                </Text>
+                                            </View>
+
+                                            {!dueDate ? (
+                                                <View style={styles.lockedNotice}>
+                                                    <Text style={styles.lockedNoticeText}>
+                                                        🔒 Please select a Due Date above first to check assignee availability.
+                                                    </Text>
+                                                </View>
+                                            ) : (
+                                                <>
+                                                    <TouchableOpacity
+                                                        style={styles.dropdownToggleBtn}
+                                                        onPress={() => setAssigneeDropdownOpen(!assigneeDropdownOpen)}
+                                                        activeOpacity={0.8}
+                                                    >
+                                                        <Text style={styles.dropdownToggleText}>
+                                                            👤 {selectedAssignees.length > 0
+                                                                ? `${selectedAssignees.length} Assignee(s) Selected (Max 10)`
+                                                                : 'Choose Assignees (Must be Free on Due Date)'}
+                                                        </Text>
+                                                        <Text style={styles.dropdownArrow}>
+                                                            {assigneeDropdownOpen ? '▲ Close' : '▼ Select'}
+                                                        </Text>
+                                                    </TouchableOpacity>
+
+                                                    {assigneeDropdownOpen && (
+                                                        <View style={styles.dropdownListContainer}>
+                                                            <TextInput
+                                                                style={styles.dropdownSearchInput}
+                                                                placeholder="Search team member..."
+                                                                placeholderTextColor="#a1a1aa"
+                                                                value={assigneeSearchQuery}
+                                                                onChangeText={setAssigneeSearchQuery}
+                                                            />
+                                                            <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
+                                                                {filteredAssignees.length === 0 ? (
+                                                                    <View style={{ padding: 14, alignItems: 'center' }}>
+                                                                        <Text style={{ fontSize: 12, color: '#94a3b8' }}>
+                                                                            {taskProjectId ? 'No team members assigned to this project yet.' : 'No team members found.'}
+                                                                        </Text>
+                                                                    </View>
+                                                                ) : (
+                                                                    filteredAssignees.map((u) => {
+                                                                        const isSelected = selectedAssignees.some((a) => a.id === u.id);
+                                                                        const isFree = u.isFree !== false;
+                                                                        return (
+                                                                            <TouchableOpacity
+                                                                                key={u.id}
+                                                                                style={[
+                                                                                    styles.dropdownItemRow,
+                                                                                    !isFree && styles.dropdownItemDisabled,
+                                                                                    isSelected && styles.dropdownItemSelected,
+                                                                                ]}
+                                                                                onPress={() => handleToggleAssignee(u)}
+                                                                                activeOpacity={0.7}
+                                                                            >
+                                                                                <View style={styles.dropdownItemLeft}>
+                                                                                    <View
+                                                                                        style={[
+                                                                                            styles.statusDot,
+                                                                                            isFree ? styles.statusDotGreen : styles.statusDotRed,
+                                                                                        ]}
+                                                                                    />
+                                                                                    <View>
+                                                                                        <Text style={styles.memberName}>{u.fullName}</Text>
+                                                                                        <Text style={styles.memberSub}>
+                                                                                            {u.designation || u.department || 'Team Member'}
+                                                                                            {isFree
+                                                                                                ? ' • 🟢 Free'
+                                                                                                : ` • 🔴 On Leave (${u.leaveInfo?.type || 'Leave'})`}
+                                                                                        </Text>
+                                                                                    </View>
+                                                                                </View>
+                                                                                <Text style={styles.checkIconText}>
+                                                                                    {isSelected ? '☑️' : (isFree ? '⬜' : '🚫')}
+                                                                                </Text>
+                                                                            </TouchableOpacity>
+                                                                        );
+                                                                    })
+                                                                )}
+                                                            </ScrollView>
                                                         </View>
-                                                    ) : (
-                                                        filteredAssignees.map((u) => {
-                                                            const isSelected = selectedAssignees.some((a) => a.id === u.id);
-                                                            const isFree = u.isFree !== false;
+                                                    )}
+
+                                                    {selectedAssignees.length > 0 && (
+                                                        <View style={styles.selectedTagsContainer}>
+                                                            {selectedAssignees.map((a) => (
+                                                                <View key={a.id} style={styles.selectedTag}>
+                                                                    <Text style={styles.selectedTagText}>👤 {a.fullName}</Text>
+                                                                    <TouchableOpacity onPress={() => handleToggleAssignee(a)}>
+                                                                        <Text style={styles.selectedTagRemove}>✕</Text>
+                                                                    </TouchableOpacity>
+                                                                </View>
+                                                            ))}
+                                                        </View>
+                                                    )}
+                                                </>
+                                            )}
+                                        </View>
+
+                                        {/* 7. WATCHERS DROPDOWN (UP TO 10) */}
+                                        <View style={[styles.stepHighlightBox, { marginTop: 12 }]}>
+                                            <View style={styles.stepTitleRow}>
+                                                <Text style={[styles.stepBadge, { backgroundColor: '#3f3f46' }]}>WATCHERS</Text>
+                                                <Text style={styles.stepTitle}>
+                                                    WATCHERS ({selectedWatchers.length}/10 SELECTED)
+                                                </Text>
+                                            </View>
+
+                                            <TouchableOpacity
+                                                style={styles.dropdownToggleBtn}
+                                                onPress={() => setWatcherDropdownOpen(!watcherDropdownOpen)}
+                                                activeOpacity={0.8}
+                                            >
+                                                <Text style={styles.dropdownToggleText}>
+                                                    👁️ {selectedWatchers.length > 0
+                                                        ? `${selectedWatchers.length} Watcher(s) Selected (Max 10)`
+                                                        : 'Add Watchers (Optional, Max 10)'}
+                                                </Text>
+                                                <Text style={styles.dropdownArrow}>
+                                                    {watcherDropdownOpen ? '▲ Close' : '▼ Select'}
+                                                </Text>
+                                            </TouchableOpacity>
+
+                                            {watcherDropdownOpen && (
+                                                <View style={styles.dropdownListContainer}>
+                                                    <TextInput
+                                                        style={styles.dropdownSearchInput}
+                                                        placeholder="Search watchers..."
+                                                        placeholderTextColor="#a1a1aa"
+                                                        value={watcherSearchQuery}
+                                                        onChangeText={setWatcherSearchQuery}
+                                                    />
+                                                    <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
+                                                        {filteredWatchers.map((u) => {
+                                                            const isSelected = selectedWatchers.some((w) => w.id === u.id);
                                                             return (
                                                                 <TouchableOpacity
                                                                     key={u.id}
                                                                     style={[
                                                                         styles.dropdownItemRow,
-                                                                        !isFree && styles.dropdownItemDisabled,
                                                                         isSelected && styles.dropdownItemSelected,
                                                                     ]}
-                                                                    onPress={() => handleToggleAssignee(u)}
+                                                                    onPress={() => handleToggleWatcher(u)}
                                                                     activeOpacity={0.7}
                                                                 >
                                                                     <View style={styles.dropdownItemLeft}>
-                                                                        <View
-                                                                            style={[
-                                                                                styles.statusDot,
-                                                                                isFree ? styles.statusDotGreen : styles.statusDotRed,
-                                                                            ]}
-                                                                        />
+                                                                        <Text style={{ fontSize: 13 }}>👁️</Text>
                                                                         <View>
                                                                             <Text style={styles.memberName}>{u.fullName}</Text>
                                                                             <Text style={styles.memberSub}>
                                                                                 {u.designation || u.department || 'Team Member'}
-                                                                                {isFree
-                                                                                    ? ' • 🟢 Free'
-                                                                                    : ` • 🔴 On Leave (${u.leaveInfo?.type || 'Leave'})`}
                                                                             </Text>
                                                                         </View>
                                                                     </View>
                                                                     <Text style={styles.checkIconText}>
-                                                                        {isSelected ? '☑️' : (isFree ? '⬜' : '🚫')}
+                                                                        {isSelected ? '☑️' : '⬜'}
                                                                     </Text>
                                                                 </TouchableOpacity>
                                                             );
-                                                        })
-                                                    )}
-                                                </ScrollView>
-                                            </View>
-                                        )}
+                                                        })}
+                                                    </ScrollView>
+                                                </View>
+                                            )}
 
-                                        {selectedAssignees.length > 0 && (
-                                            <View style={styles.selectedTagsContainer}>
-                                                {selectedAssignees.map((a) => (
-                                                    <View key={a.id} style={styles.selectedTag}>
-                                                        <Text style={styles.selectedTagText}>👤 {a.fullName}</Text>
-                                                        <TouchableOpacity onPress={() => handleToggleAssignee(a)}>
-                                                            <Text style={styles.selectedTagRemove}>✕</Text>
-                                                        </TouchableOpacity>
-                                                    </View>
-                                                ))}
-                                            </View>
-                                        )}
-                                    </>
-                                )}
-                            </View>
-
-                            {/* 7. WATCHERS DROPDOWN (UP TO 10) */}
-                            <View style={[styles.stepHighlightBox, { marginTop: 12 }]}>
-                                <View style={styles.stepTitleRow}>
-                                    <Text style={[styles.stepBadge, { backgroundColor: '#3f3f46' }]}>WATCHERS</Text>
-                                    <Text style={styles.stepTitle}>
-                                        WATCHERS ({selectedWatchers.length}/10 SELECTED)
-                                    </Text>
-                                </View>
-
-                                <TouchableOpacity
-                                    style={styles.dropdownToggleBtn}
-                                    onPress={() => setWatcherDropdownOpen(!watcherDropdownOpen)}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text style={styles.dropdownToggleText}>
-                                        👁️ {selectedWatchers.length > 0
-                                            ? `${selectedWatchers.length} Watcher(s) Selected (Max 10)`
-                                            : 'Add Watchers (Optional, Max 10)'}
-                                    </Text>
-                                    <Text style={styles.dropdownArrow}>
-                                        {watcherDropdownOpen ? '▲ Close' : '▼ Select'}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                {watcherDropdownOpen && (
-                                    <View style={styles.dropdownListContainer}>
-                                        <TextInput
-                                            style={styles.dropdownSearchInput}
-                                            placeholder="Search watchers..."
-                                            placeholderTextColor="#a1a1aa"
-                                            value={watcherSearchQuery}
-                                            onChangeText={setWatcherSearchQuery}
-                                        />
-                                        <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled>
-                                            {filteredWatchers.map((u) => {
-                                                const isSelected = selectedWatchers.some((w) => w.id === u.id);
-                                                return (
-                                                    <TouchableOpacity
-                                                        key={u.id}
-                                                        style={[
-                                                            styles.dropdownItemRow,
-                                                            isSelected && styles.dropdownItemSelected,
-                                                        ]}
-                                                        onPress={() => handleToggleWatcher(u)}
-                                                        activeOpacity={0.7}
-                                                    >
-                                                        <View style={styles.dropdownItemLeft}>
-                                                            <Text style={{ fontSize: 13 }}>👁️</Text>
-                                                            <View>
-                                                                <Text style={styles.memberName}>{u.fullName}</Text>
-                                                                <Text style={styles.memberSub}>
-                                                                    {u.designation || u.department || 'Team Member'}
-                                                                </Text>
-                                                            </View>
+                                            {selectedWatchers.length > 0 && (
+                                                <View style={styles.selectedTagsContainer}>
+                                                    {selectedWatchers.map((w) => (
+                                                        <View key={w.id} style={styles.selectedTag}>
+                                                            <Text style={styles.selectedTagText}>👁️ {w.fullName}</Text>
+                                                            <TouchableOpacity onPress={() => handleToggleWatcher(w)}>
+                                                                <Text style={styles.selectedTagRemove}>✕</Text>
+                                                            </TouchableOpacity>
                                                         </View>
-                                                        <Text style={styles.checkIconText}>
-                                                            {isSelected ? '☑️' : '⬜'}
-                                                        </Text>
-                                                    </TouchableOpacity>
-                                                );
-                                            })}
-                                        </ScrollView>
-                                    </View>
-                                )}
+                                                    ))}
+                                                </View>
+                                            )}
+                                        </View>
 
-                                {selectedWatchers.length > 0 && (
-                                    <View style={styles.selectedTagsContainer}>
-                                        {selectedWatchers.map((w) => (
-                                            <View key={w.id} style={styles.selectedTag}>
-                                                <Text style={styles.selectedTagText}>👁️ {w.fullName}</Text>
-                                                <TouchableOpacity onPress={() => handleToggleWatcher(w)}>
-                                                    <Text style={styles.selectedTagRemove}>✕</Text>
+                                        {/* 8. Est. Hours */}
+                                        <Text style={styles.fieldLabel}>ESTIMATED HOURS</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            value={estimatedHours}
+                                            onChangeText={setEstimatedHours}
+                                            keyboardType="numeric"
+                                            placeholder="8"
+                                            placeholderTextColor="#a1a1aa"
+                                        />
+
+                                        {/* 9. Inline Subtasks Checklist */}
+                                        <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
+                                            CHECKLIST ITEMS ({newSubtasks.length})
+                                        </Text>
+                                        <View style={styles.row}>
+                                            <TextInput
+                                                style={[styles.input, styles.flex1]}
+                                                placeholder="Add subtask item..."
+                                                placeholderTextColor="#a1a1aa"
+                                                value={subtaskInput}
+                                                onChangeText={setSubtaskInput}
+                                            />
+                                            <TouchableOpacity style={styles.addSubtaskBtn} onPress={handleAddSubtaskDraft} activeOpacity={0.8}>
+                                                <Text style={styles.addSubtaskBtnText}>+ Add</Text>
+                                            </TouchableOpacity>
+                                        </View>
+
+                                        {newSubtasks.map((st, idx) => (
+                                            <View key={idx} style={styles.subtaskDraftItem}>
+                                                <Text style={styles.subtaskDraftText}>☑️ {st.title}</Text>
+                                                <TouchableOpacity onPress={() => handleRemoveSubtaskDraft(idx)}>
+                                                    <Text style={{ color: '#b91c1c', fontWeight: 'bold' }}>✕</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         ))}
-                                    </View>
-                                )}
-                            </View>
+                                </ScrollView>
 
-                            {/* 8. Est. Hours */}
-                            <Text style={styles.fieldLabel}>ESTIMATED HOURS</Text>
-                            <TextInput
-                                style={styles.input}
-                                value={estimatedHours}
-                                onChangeText={setEstimatedHours}
-                                keyboardType="numeric"
-                                placeholder="8"
-                                placeholderTextColor="#a1a1aa"
-                            />
+                                {/* Modal Action Buttons */}
+                                <View style={styles.modalActionRow}>
+                                    <TouchableOpacity
+                                        style={styles.modalCancelBtn}
+                                        onPress={() => setCreateModalVisible(false)}
+                                        disabled={creatingTask}
+                                    >
+                                        <Text style={styles.modalCancelText}>Cancel</Text>
+                                    </TouchableOpacity>
 
-                            {/* 9. Inline Subtasks Checklist */}
-                            <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
-                                CHECKLIST ITEMS ({newSubtasks.length})
-                            </Text>
-                            <View style={styles.row}>
-                                <TextInput
-                                    style={[styles.input, styles.flex1]}
-                                    placeholder="Add subtask item..."
-                                    placeholderTextColor="#a1a1aa"
-                                    value={subtaskInput}
-                                    onChangeText={setSubtaskInput}
-                                />
-                                <TouchableOpacity style={styles.addSubtaskBtn} onPress={handleAddSubtaskDraft} activeOpacity={0.8}>
-                                    <Text style={styles.addSubtaskBtnText}>+ Add</Text>
-                                </TouchableOpacity>
-                            </View>
-
-                            {newSubtasks.map((st, idx) => (
-                                <View key={idx} style={styles.subtaskDraftItem}>
-                                    <Text style={styles.subtaskDraftText}>☑️ {st.title}</Text>
-                                    <TouchableOpacity onPress={() => handleRemoveSubtaskDraft(idx)}>
-                                        <Text style={{ color: '#b91c1c', fontWeight: 'bold' }}>✕</Text>
+                                    <TouchableOpacity
+                                        style={styles.modalSubmitBtn}
+                                        onPress={handleCreateTask}
+                                        disabled={creatingTask}
+                                    >
+                                        {creatingTask ? (
+                                            <ActivityIndicator color="#ffffff" size="small" />
+                                        ) : (
+                                            <Text style={styles.modalSubmitText}>Create Task</Text>
+                                        )}
                                     </TouchableOpacity>
                                 </View>
-                            ))}
-                        </ScrollView>
-
-                        {/* Modal Action Buttons */}
-                        <View style={styles.modalActionRow}>
-                            <TouchableOpacity
-                                style={styles.modalCancelBtn}
-                                onPress={() => setCreateModalVisible(false)}
-                                disabled={creatingTask}
-                            >
-                                <Text style={styles.modalCancelText}>Cancel</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.modalSubmitBtn}
-                                onPress={handleCreateTask}
-                                disabled={creatingTask}
-                            >
-                                {creatingTask ? (
-                                    <ActivityIndicator color="#ffffff" size="small" />
-                                ) : (
-                                    <Text style={styles.modalSubmitText}>Create Task</Text>
-                                )}
-                            </TouchableOpacity>
                         </View>
-                    </View>
-                </View>
-            </Modal>
+            </KeyboardAvoidingView>
+        </Modal>
 
-            {/* BLOCK REASON MODAL */}
-            <Modal
-                visible={blockModalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setBlockModalVisible(false)}
+            {/* BLOCK REASON MODAL */ }
+    <Modal
+        visible={blockModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setBlockModalVisible(false)}
+    >
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                style={styles.modalOverlay}
             >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalBoxSmall}>
-                        <Text style={styles.modalHeaderTitle}>Mark Task as Blocked</Text>
-                        <Text style={styles.modalHeaderSub}>Specify the dependency or reason blocking this deliverable</Text>
-                        <TextInput
-                            style={[styles.input, { height: 60 }]}
-                            placeholder="e.g. Waiting on third-party API keys..."
-                            placeholderTextColor="#a1a1aa"
-                            value={blockReasonInput}
-                            onChangeText={setBlockReasonInput}
-                            multiline
-                        />
-                        <View style={styles.modalActionRow}>
-                            <TouchableOpacity
-                                style={styles.modalCancelBtn}
-                                onPress={() => {
+                <View style={styles.modalBoxSmall}>
+                    <Text style={styles.modalHeaderTitle}>Mark Task as Blocked</Text>
+                    <Text style={styles.modalHeaderSub}>Specify the dependency or reason blocking this deliverable</Text>
+                    <TextInput
+                        style={[styles.input, { height: 60 }]}
+                        placeholder="e.g. Waiting on third-party API keys..."
+                        placeholderTextColor="#a1a1aa"
+                        value={blockReasonInput}
+                        onChangeText={setBlockReasonInput}
+                        multiline
+                    />
+                    <View style={styles.modalActionRow}>
+                        <TouchableOpacity
+                            style={styles.modalCancelBtn}
+                            onPress={() => {
+                                setBlockModalVisible(false);
+                                setBlockingTaskId(null);
+                                setBlockReasonInput('');
+                            }}
+                        >
+                            <Text style={styles.modalCancelText}>Cancel</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={[styles.modalSubmitBtn, { backgroundColor: '#dc2626' }]}
+                            onPress={() => {
+                                if (blockingTaskId) {
+                                    handleTransitionStatus(blockingTaskId, 'Blocked', blockReasonInput);
                                     setBlockModalVisible(false);
                                     setBlockingTaskId(null);
                                     setBlockReasonInput('');
-                                }}
-                            >
-                                <Text style={styles.modalCancelText}>Cancel</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[styles.modalSubmitBtn, { backgroundColor: '#dc2626' }]}
-                                onPress={() => {
-                                    if (blockingTaskId) {
-                                        handleTransitionStatus(blockingTaskId, 'Blocked', blockReasonInput);
-                                        setBlockModalVisible(false);
-                                        setBlockingTaskId(null);
-                                        setBlockReasonInput('');
-                                    }
-                                }}
-                            >
-                                <Text style={styles.modalSubmitText}>Block Task</Text>
-                            </TouchableOpacity>
-                        </View>
+                                }
+                            }}
+                        >
+                            <Text style={styles.modalSubmitText}>Block Task</Text>
+                        </TouchableOpacity>
                     </View>
                 </View>
-            </Modal>
-        </SafeAreaView>
+    </KeyboardAvoidingView>
+            </Modal >
+        </SafeAreaView >
     );
 }
 
@@ -1642,12 +1765,14 @@ const styles = StyleSheet.create({
     },
     createModalBox: {
         width: '100%',
-        maxWidth: 460,
+        maxWidth: 480,
+        maxHeight: '90%',
         backgroundColor: colors.surface,
         borderRadius: 18,
         padding: 20,
         borderWidth: 1,
         borderColor: colors.border,
+        flexDirection: 'column',
     },
     modalBoxSmall: {
         width: '100%',
@@ -1808,6 +1933,9 @@ const styles = StyleSheet.create({
         color: '#991b1b',
         fontWeight: '600',
     },
+    dropdownContainer: {
+        marginBottom: 12,
+    },
     dropdownToggleBtn: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -1819,6 +1947,40 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         paddingVertical: 10,
         marginTop: 4,
+    },
+    dropdownTriggerActive: {
+        borderColor: colors.textPrimary,
+    },
+    dropdownSubtext: {
+        fontSize: 10.5,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    standaloneBadge: {
+        backgroundColor: '#f4f4f5',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        marginRight: 8,
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+    },
+    standaloneBadgeText: {
+        color: '#52525b',
+        fontSize: 9.5,
+        fontWeight: '800',
+    },
+    projectCodeBadge: {
+        backgroundColor: '#09090b',
+        paddingHorizontal: 7,
+        paddingVertical: 2.5,
+        borderRadius: 5,
+        marginRight: 8,
+    },
+    projectCodeBadgeText: {
+        color: '#ffffff',
+        fontSize: 10,
+        fontWeight: '800',
     },
     dropdownToggleText: {
         fontSize: 12,

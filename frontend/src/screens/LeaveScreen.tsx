@@ -21,7 +21,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 type LeaveFilter = 'All' | 'Pending' | 'Approved' | 'Rejected';
 
-export default function LeaveScreen({ navigation }: { navigation?: any }) {
+export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: any; onTabSelect?: (tab: string) => void }) {
     const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
@@ -379,7 +379,7 @@ export default function LeaveScreen({ navigation }: { navigation?: any }) {
                                     {/* Dates & duration */}
                                     <View style={styles.recordDateRow}>
                                         <Text style={styles.recordDates}>
-                                            📅 {rec.startDate} to {rec.endDate}
+                                            {rec.startDate} to {rec.endDate}
                                         </Text>
                                         <Text style={styles.recordDuration}>
                                             {rec.totalDays} {rec.totalDays === 1 ? 'day' : 'days'}

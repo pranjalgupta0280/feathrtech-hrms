@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
+import Svg, { Path, Circle } from 'react-native-svg';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = [
@@ -36,7 +37,7 @@ interface LeaveRecord {
     reason: string;
 }
 
-export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: any }) {
+export default function TeamLeaveCalendarScreen({ navigation, onTabSelect }: { navigation?: any; onTabSelect?: (tab: string) => void }) {
     const today = new Date();
     const [currentYear, setCurrentYear] = useState(today.getFullYear());
     const [currentMonth, setCurrentMonth] = useState(today.getMonth()); // 0-indexed
@@ -175,8 +176,9 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
     // Monthly summary metrics
     const monthStats = useMemo(() => {
         const approved = leaves.filter((l) => l.status === 'Approved').length;
-        const pending = leaves.filter((l) => l.status === 'Pending' || l.status === 'Pending HR').length;
-        return { total: leaves.length, approved, pending };
+        const pending = leaves.filter((l) => l.status === 'Pending').length;
+        const pendingHr = leaves.filter((l) => l.status === 'Pending HR').length;
+        return { total: leaves.length, approved, pending, pendingHr };
     }, [leaves]);
 
     const formattedSelectedDate = useMemo(() => {
@@ -196,9 +198,15 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
             {/* Header */}
             <View style={styles.header}>
                 <View style={styles.headerLeft}>
-                    {navigation && navigation.canGoBack() && (
-                        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                            <Text style={styles.backBtnText}>‹ Back</Text>
+                    {(navigation || onTabSelect) && (
+                        <TouchableOpacity
+                            style={styles.backButton}
+                            onPress={() => navigation.goBack()}
+                            activeOpacity={0.7}
+                        >
+                            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                                <Path d="M19 12H5M12 19l-7-7 7-7" />
+                            </Svg>
                         </TouchableOpacity>
                     )}
                     <View>
@@ -223,7 +231,7 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
                             setRefreshing(true);
                             fetchMonthLeaves(currentYear, currentMonth);
                         }}
-                        tintColor="#38bdf8"
+                        tintColor="#0284c7"
                     />
                 }
             >
@@ -238,10 +246,16 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
                             {MONTH_NAMES[currentMonth]} {currentYear}
                         </Text>
                         <View style={styles.summaryPillRow}>
-                            <View style={[styles.pillDot, { backgroundColor: '#22c55e' }]} />
-                            <Text style={styles.pillText}>{monthStats.approved} Appr</Text>
-                            <View style={[styles.pillDot, { backgroundColor: '#f59e0b', marginLeft: 8 }]} />
-                            <Text style={styles.pillText}>{monthStats.pending} Pend</Text>
+                            <View style={[styles.pillDot, { backgroundColor: '#16a34a' }]} />
+                            <Text style={styles.pillText}>{monthStats.approved} Approved</Text>
+                            <View style={[styles.pillDot, { backgroundColor: '#f97316', marginLeft: 8 }]} />
+                            <Text style={styles.pillText}>{monthStats.pending} Pending</Text>
+                            {monthStats.pendingHr > 0 && (
+                                <>
+                                    <View style={[styles.pillDot, { backgroundColor: '#8b5cf6', marginLeft: 8 }]} />
+                                    <Text style={styles.pillText}>{monthStats.pendingHr} HR Review</Text>
+                                </>
+                            )}
                         </View>
                     </View>
 
@@ -263,7 +277,7 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
 
                 {/* Calendar Grid */}
                 {loading && !refreshing ? (
-                    <ActivityIndicator size="large" color="#38bdf8" style={{ marginVertical: 30 }} />
+                    <ActivityIndicator size="large" color="#0284c7" style={{ marginVertical: 30 }} />
                 ) : (
                     <View style={styles.grid}>
                         {calendarGrid.map((item, index) => {
@@ -278,14 +292,20 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
                             const nowStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
                             const isToday = item.dateStr === nowStr;
 
-                            // Badge color logic based on leave status composition
+                            // Multi-color badge logic based on leave status composition:
+                            // Green = Approved, Orange = Pending, Purple = Pending HR / Mixed
                             const hasApproved = dayLeaves.some((l) => l.status === 'Approved');
-                            const hasPending = dayLeaves.some((l) => l.status === 'Pending' || l.status === 'Pending HR');
+                            const hasPending = dayLeaves.some((l) => l.status === 'Pending');
+                            const hasPendingHr = dayLeaves.some((l) => l.status === 'Pending HR');
 
-                            let badgeBg = '#334155';
-                            if (hasApproved && !hasPending) badgeBg = '#15803d'; // Green
-                            else if (hasPending && !hasApproved) badgeBg = '#b45309'; // Amber
-                            else if (hasApproved && hasPending) badgeBg = '#6366f1'; // Indigo (mixed)
+                            let badgeBg = '#16a34a'; // Green (Approved)
+                            if (hasPending && !hasApproved && !hasPendingHr) {
+                                badgeBg = '#f97316'; // Orange (Pending)
+                            } else if (hasPendingHr && !hasPending && !hasApproved) {
+                                badgeBg = '#8b5cf6'; // Purple (Pending HR)
+                            } else if (hasPending || hasPendingHr) {
+                                badgeBg = '#7c3aed'; // Deep Purple (Mixed leaves)
+                            }
 
                             return (
                                 <TouchableOpacity
@@ -422,8 +442,8 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
                                             </View>
                                         ) : null}
 
-                                        <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderColor: '#1e293b', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
-                                            <Text style={{ fontSize: 11, color: '#38bdf8', fontWeight: '600' }}>
+                                        <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderColor: '#e2e8f0', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                            <Text style={{ fontSize: 11, color: '#0284c7', fontWeight: '600' }}>
                                                 View Journey & Timeline →
                                             </Text>
                                         </View>
@@ -441,7 +461,7 @@ export default function TeamLeaveCalendarScreen({ navigation }: { navigation?: a
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#0b1120',
+        backgroundColor: '#f8fafc',
     },
     header: {
         flexDirection: 'row',
@@ -449,9 +469,9 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 16,
         paddingVertical: 12,
-        backgroundColor: '#111827',
+        backgroundColor: '#ffffff',
         borderBottomWidth: 1,
-        borderColor: '#1f2937',
+        borderColor: '#e2e8f0',
     },
     headerLeft: {
         flexDirection: 'row',
@@ -459,35 +479,33 @@ const styles = StyleSheet.create({
         gap: 10,
     },
     backBtn: {
-        backgroundColor: '#1f2937',
+        backgroundColor: '#f1f5f9',
         paddingHorizontal: 10,
         paddingVertical: 6,
         borderRadius: 8,
     },
     backBtnText: {
-        color: '#38bdf8',
+        color: '#09090b',
         fontWeight: 'bold',
         fontSize: 13,
     },
     headerTitle: {
-        color: '#f9fafb',
+        color: '#09090b',
         fontSize: 18,
         fontWeight: 'bold',
     },
     headerSub: {
-        color: '#9ca3af',
+        color: '#64748b',
         fontSize: 11,
     },
     todayBtn: {
-        backgroundColor: '#1e293b',
+        backgroundColor: '#09090b',
         paddingHorizontal: 12,
         paddingVertical: 6,
         borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#38bdf8',
     },
     todayBtnText: {
-        color: '#38bdf8',
+        color: '#ffffff',
         fontWeight: '700',
         fontSize: 12,
     },
@@ -502,24 +520,24 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        backgroundColor: '#111827',
+        backgroundColor: '#ffffff',
         paddingVertical: 10,
         paddingHorizontal: 14,
-        borderRadius: 12,
+        borderRadius: 14,
         borderWidth: 1,
-        borderColor: '#1f2937',
+        borderColor: '#e2e8f0',
         marginBottom: 12,
     },
     navArrowBtn: {
-        width: 38,
-        height: 38,
+        width: 36,
+        height: 36,
         borderRadius: 8,
-        backgroundColor: '#1f2937',
+        backgroundColor: '#f1f5f9',
         alignItems: 'center',
         justifyContent: 'center',
     },
     navArrowText: {
-        color: '#f9fafb',
+        color: '#09090b',
         fontSize: 20,
         fontWeight: 'bold',
     },
@@ -527,7 +545,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     monthTitleText: {
-        color: '#f9fafb',
+        color: '#09090b',
         fontSize: 16,
         fontWeight: 'bold',
     },
@@ -543,7 +561,7 @@ const styles = StyleSheet.create({
         marginRight: 4,
     },
     pillText: {
-        color: '#9ca3af',
+        color: '#64748b',
         fontSize: 11,
         fontWeight: '600',
     },
@@ -557,22 +575,22 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     weekText: {
-        color: '#9ca3af',
+        color: '#64748b',
         fontSize: 11,
         fontWeight: '700',
         textTransform: 'uppercase',
     },
     weekendText: {
-        color: '#f43f5e',
+        color: '#ef4444',
     },
     grid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        backgroundColor: '#111827',
-        borderRadius: 14,
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
         padding: 6,
         borderWidth: 1,
-        borderColor: '#1f2937',
+        borderColor: '#e2e8f0',
     },
     emptyDayCell: {
         width: '14.28%',
@@ -587,42 +605,43 @@ const styles = StyleSheet.create({
         padding: 2,
     },
     todayCell: {
+        backgroundColor: '#f0f9ff',
         borderWidth: 1.5,
-        borderColor: '#38bdf8',
+        borderColor: '#0284c7',
     },
     selectedDayCell: {
-        backgroundColor: '#1e293b',
+        backgroundColor: '#09090b',
         borderWidth: 1.5,
-        borderColor: '#60a5fa',
+        borderColor: '#09090b',
     },
     dayNumber: {
-        color: '#e2e8f0',
+        color: '#0f172a',
         fontSize: 13,
         fontWeight: '600',
     },
     todayNumber: {
-        color: '#38bdf8',
+        color: '#0284c7',
         fontWeight: 'bold',
     },
     selectedDayNumber: {
-        color: '#60a5fa',
+        color: '#ffffff',
         fontWeight: '800',
     },
     offBadge: {
-        paddingHorizontal: 4,
-        paddingVertical: 1,
-        borderRadius: 4,
+        paddingHorizontal: 5,
+        paddingVertical: 1.5,
+        borderRadius: 6,
         marginTop: 2,
         minWidth: 32,
         alignItems: 'center',
     },
     offBadgeText: {
         color: '#ffffff',
-        fontSize: 9,
-        fontWeight: 'bold',
+        fontSize: 9.5,
+        fontWeight: '700',
     },
     offBadgeEmpty: {
-        height: 14,
+        height: 15,
         marginTop: 2,
     },
     detailsContainer: {
@@ -636,76 +655,76 @@ const styles = StyleSheet.create({
         paddingHorizontal: 4,
     },
     detailsDateTitle: {
-        color: '#f9fafb',
+        color: '#09090b',
         fontSize: 15,
         fontWeight: 'bold',
     },
     detailsDateSubtitle: {
-        color: '#9ca3af',
+        color: '#64748b',
         fontSize: 12,
         marginTop: 1,
     },
     dateCountPill: {
-        backgroundColor: '#1e293b',
+        backgroundColor: '#f1f5f9',
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: '#38bdf8',
+        borderColor: '#e2e8f0',
     },
     dateCountText: {
-        color: '#38bdf8',
+        color: '#09090b',
         fontSize: 11,
         fontWeight: 'bold',
     },
     allClearCard: {
-        backgroundColor: '#111827',
-        borderRadius: 12,
+        backgroundColor: '#ffffff',
+        borderRadius: 14,
         padding: 22,
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: '#1f2937',
+        borderColor: '#e2e8f0',
     },
     allClearEmoji: {
         fontSize: 28,
         marginBottom: 6,
     },
     allClearTitle: {
-        color: '#f9fafb',
+        color: '#09090b',
         fontSize: 14,
         fontWeight: 'bold',
     },
     allClearSub: {
-        color: '#6b7280',
+        color: '#64748b',
         fontSize: 12,
         marginTop: 3,
         textAlign: 'center',
     },
     employeeCard: {
-        backgroundColor: '#111827',
-        borderRadius: 12,
-        padding: 12,
+        backgroundColor: '#ffffff',
+        borderRadius: 14,
+        padding: 14,
         marginBottom: 10,
         borderWidth: 1,
-        borderColor: '#1f2937',
+        borderColor: '#e2e8f0',
     },
     cardHeader: {
         flexDirection: 'row',
         alignItems: 'center',
     },
     empAvatar: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#1f2937',
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        backgroundColor: '#f1f5f9',
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 10,
         borderWidth: 1,
-        borderColor: '#374151',
+        borderColor: '#e2e8f0',
     },
     empAvatarText: {
-        color: '#38bdf8',
+        color: '#0f172a',
         fontWeight: 'bold',
         fontSize: 12,
     },
@@ -713,12 +732,12 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     empName: {
-        color: '#f9fafb',
+        color: '#09090b',
         fontSize: 14,
         fontWeight: 'bold',
     },
     empMeta: {
-        color: '#9ca3af',
+        color: '#64748b',
         fontSize: 11,
         marginTop: 1,
     },
@@ -728,45 +747,47 @@ const styles = StyleSheet.create({
         borderRadius: 6,
     },
     badgeApproved: {
-        backgroundColor: '#14532d',
+        backgroundColor: '#dcfce7',
     },
     badgeTextApproved: {
-        color: '#86efac',
+        color: '#166534',
     },
     badgePending: {
-        backgroundColor: '#78350f',
+        backgroundColor: '#ffedd5',
     },
     badgeTextPending: {
-        color: '#fde68a',
+        color: '#c2410c',
     },
     badgePendingHr: {
-        backgroundColor: '#581c87',
+        backgroundColor: '#f3e8ff',
     },
     badgeTextPendingHr: {
-        color: '#e9d5ff',
+        color: '#6b21a8',
     },
     statusText: {
         fontSize: 10,
         fontWeight: 'bold',
     },
     leaveDetailsBox: {
-        backgroundColor: '#0b1120',
-        borderRadius: 8,
+        backgroundColor: '#f8fafc',
+        borderRadius: 10,
         padding: 10,
         marginTop: 10,
         gap: 4,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
     },
     detailRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
     },
     detailKey: {
-        color: '#6b7280',
+        color: '#64748b',
         fontSize: 11,
         fontWeight: '600',
     },
     detailVal: {
-        color: '#e5e7eb',
+        color: '#0f172a',
         fontSize: 11,
         fontWeight: '600',
     },
@@ -774,9 +795,17 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     reasonVal: {
-        color: '#9ca3af',
+        color: '#475569',
         fontSize: 11,
         fontStyle: 'italic',
         marginTop: 2,
+    },
+    backButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 8,
+        backgroundColor: '#f1f5f9',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
 });

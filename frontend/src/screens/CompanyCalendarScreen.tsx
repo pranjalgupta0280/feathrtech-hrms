@@ -43,7 +43,7 @@ interface CelebrationRecord {
 
 type FilterType = 'all' | 'holiday' | 'optional' | 'event' | 'celebration';
 
-export default function CompanyCalendarScreen({ navigation }: { navigation?: any }) {
+export default function CompanyCalendarScreen({ navigation, onTabSelect }: { navigation?: any; onTabSelect?: (tab: string) => void }) {
     const today = new Date();
     const [currentYear, setCurrentYear] = useState(today.getFullYear());
     const [currentMonth, setCurrentMonth] = useState(today.getMonth()); // 0-indexed
@@ -241,8 +241,18 @@ export default function CompanyCalendarScreen({ navigation }: { navigation?: any
             {/* Header */}
             <View style={styles.header}>
                 <View style={styles.headerLeft}>
-                    {navigation && (
-                        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
+                    {(navigation || onTabSelect) && (
+                        <TouchableOpacity
+                            style={styles.backBtn}
+                            onPress={() => {
+                                if (onTabSelect) {
+                                    onTabSelect('Home');
+                                } else if (navigation) {
+                                    navigation.navigate('MainTabs', { initialTab: 'Home', timestamp: Date.now() });
+                                }
+                            }}
+                            activeOpacity={0.7}
+                        >
                             <Text style={styles.backBtnText}>‹ Back</Text>
                         </TouchableOpacity>
                     )}
@@ -935,4 +945,5 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
     },
+
 });

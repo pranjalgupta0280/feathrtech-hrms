@@ -419,7 +419,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                         {/* Row 3: Department & PM metadata */}
                                         <View style={styles.metaRow}>
                                             <Text style={styles.metaText}>
-                                                🏢 {proj.department}   ·   👤 PM: {proj.pmName}
+                                                {proj.department}   ·    PM: {proj.pmName}
                                             </Text>
                                             {proj.targetEndDate && (
                                                 <Text style={styles.metaDueDate}>Due: {proj.targetEndDate}</Text>
@@ -475,7 +475,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                                 )}
                                                 <View style={[styles.statChip, { backgroundColor: '#f1f5f9' }]}>
                                                     <Text style={styles.statChipText} numberOfLines={1}>
-                                                        {proj.targetEndDate ? `📅 Target: ${proj.targetEndDate}` : '📅 Ongoing'}
+                                                        {proj.targetEndDate ? ` Target: ${proj.targetEndDate}` : 'Ongoing'}
                                                     </Text>
                                                 </View>
                                             </View>

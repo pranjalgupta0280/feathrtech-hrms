@@ -378,7 +378,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         <Text style={styles.backBtnText}>‹ Back</Text>
                     </TouchableOpacity>
                     <View>
-                        <Text style={styles.headerTitle}>Admin Hub (SCR-AD-01)</Text>
+                        <Text style={styles.headerTitle}>Admin Hub </Text>
                         <Text style={styles.headerSub}>Governance, Policies & Settings</Text>
                     </View>
                 </View>
@@ -468,7 +468,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     <View style={styles.actionHeroLeft}>
                                         <Text style={styles.actionHeroEmoji}>⚙️</Text>
                                         <View style={{ flex: 1 }}>
-                                            <Text style={styles.actionHeroTitle}>Configure Leave Types (SCR-AD-02)</Text>
+                                            <Text style={styles.actionHeroTitle}>Configure Leave Types </Text>
                                             <Text style={styles.actionHeroSub}>Edit quotas, accrual, carry-forward cap & rules</Text>
                                         </View>
                                     </View>

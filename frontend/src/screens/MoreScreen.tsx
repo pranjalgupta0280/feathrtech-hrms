@@ -15,7 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
 import { colors } from '../constants/theme';
 
-export default function MoreScreen({ navigation }: { navigation?: any }) {
+export default function MoreScreen({ navigation, onTabSelect }: { navigation?: any; onTabSelect?: (tab: string) => void }) {
     const [user, setUser] = useState<any>(null);
 
     useEffect(() => {
@@ -141,7 +141,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                         >
                             {/* <Text style={styles.itemEmoji}>📊</Text> */}
                             <View style={styles.itemTextCol}>
-                                <Text style={styles.itemTitle}>Team Monitoring (SCR-TK-07)</Text>
+                                <Text style={styles.itemTitle}>Team Monitoring </Text>
                                 <Text style={styles.itemSub}>Workload %, Utilisation %, Overdue & Capacity</Text>
                             </View>
                             <Text style={styles.itemChevron}>›</Text>
@@ -155,7 +155,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             {/* <Text style={styles.itemEmoji}></Text> */}
                             <View style={styles.itemTextCol}>
                                 <Text style={styles.itemTitle}>Portfolio & Project Timeline</Text>
-                                <Text style={styles.itemSub}>Gantt charts, milestones & health (SCR-PJ-08 / 03)</Text>
+                                <Text style={styles.itemSub}>Gantt charts, milestones & health </Text>
                             </View>
                             <Text style={styles.itemChevron}>›</Text>
                         </TouchableOpacity>
@@ -168,7 +168,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             >
                                 {/* <Text style={styles.itemEmoji}>⚙️</Text> */}
                                 <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Leave Types & Policy Rules (SCR-AD-02)</Text>
+                                    <Text style={styles.itemTitle}>Leave Types & Policy Rules</Text>
                                     <Text style={styles.itemSub}>Edit quotas, accrual, carry-forward & workflow</Text>
                                 </View>
                                 <Text style={styles.itemChevron}>›</Text>
@@ -198,7 +198,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                             >
                                 {/* <Text style={styles.itemEmoji}>🏛️</Text> */}
                                 <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Admin Hub & Governance (SCR-AD-01)</Text>
+                                    <Text style={styles.itemTitle}>Admin Hub & Governance </Text>
                                     <Text style={styles.itemSub}>Policies, workflows, HR profiles, year-end, imports & audit</Text>
                                 </View>
                                 <Text style={styles.itemChevron}>›</Text>
@@ -211,7 +211,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'directory' })}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.itemEmoji}>👤</Text>
+                                {/* <Text style={styles.itemEmoji}>👤</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Employee HR Profiles (Table 12)</Text>
                                     <Text style={styles.itemSub}>Edit joining date, DOB, department, manager & active status</Text>
@@ -226,7 +226,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'operations' })}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.itemEmoji}>🔄</Text>
+                                {/* <Text style={styles.itemEmoji}>🔄</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Year-End Processing & Imports</Text>
                                     <Text style={styles.itemSub}>Preview carry-forward, lapse, encashment & spreadsheet imports</Text>
@@ -256,7 +256,7 @@ export default function MoreScreen({ navigation }: { navigation?: any }) {
                                 onPress={() => navigation?.navigate('CreateUserAccount')}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.itemEmoji}>👤➕</Text>
+                                {/* <Text style={styles.itemEmoji}>👤➕</Text> */}
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Create User Account (Super Admin)</Text>
                                     <Text style={styles.itemSub}>Provision accounts, assign approvers & set temp passwords</Text>

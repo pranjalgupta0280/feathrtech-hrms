@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { StyleSheet, View, Text, TouchableOpacity, Animated } from 'react-native';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import HomeScreen from './HomeScreen';
 import LeaveScreen from './LeaveScreen';
@@ -10,39 +10,115 @@ import MoreScreen from './MoreScreen';
 export type MainTabName = 'Home' | 'Leave' | 'Calendar' | 'Tasks' | 'More';
 
 export default function MainTabsScreen({ navigation, route }: { navigation: any; route?: any }) {
-    const initialTab = route?.params?.initialTab || 'Home';
+    const initialTab: MainTabName = route?.params?.initialTab || 'Home';
     const [activeTab, setActiveTab] = useState<MainTabName>(initialTab);
+    const [visitedTabs, setVisitedTabs] = useState<Record<MainTabName, boolean>>(() => ({
+        Home: true,
+        Leave: initialTab === 'Leave',
+        Calendar: initialTab === 'Calendar',
+        Tasks: initialTab === 'Tasks',
+        More: initialTab === 'More',
+    }));
+
+    const fadeAnim = useRef(new Animated.Value(1)).current;
+
+    const handleTabSelect = (tab: MainTabName) => {
+        if (tab === activeTab) return;
+        setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
+        fadeAnim.setValue(0.7);
+        setActiveTab(tab);
+        Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 120,
+            useNativeDriver: true,
+        }).start();
+    };
+
+    useEffect(() => {
+        if (route?.params?.initialTab) {
+            handleTabSelect(route.params.initialTab);
+        }
+    }, [route?.params?.initialTab, route?.params?.timestamp]);
 
     return (
         <View style={styles.container}>
-            {/* Active Screen View */}
-            <View style={styles.screenArea}>
-                {activeTab === 'Home' && (
+            {/* Active Screen View with Keep-Alive for 60fps instant transitions */}
+            <Animated.View style={[styles.screenArea, { opacity: fadeAnim }]}>
+                <View
+                    style={[
+                        styles.tabPane,
+                        { display: activeTab === 'Home' ? 'flex' : 'none' },
+                    ]}
+                >
                     <HomeScreen
                         navigation={navigation}
-                        onTabSelect={(tab) => setActiveTab(tab)}
+                        onTabSelect={(tab: any) => handleTabSelect(tab as MainTabName)}
                     />
+                </View>
+
+                {visitedTabs.Leave && (
+                    <View
+                        style={[
+                            styles.tabPane,
+                            { display: activeTab === 'Leave' ? 'flex' : 'none' },
+                        ]}
+                    >
+                        <LeaveScreen
+                            navigation={navigation}
+                            onTabSelect={(tab: any) => handleTabSelect(tab as MainTabName)}
+                        />
+                    </View>
                 )}
-                {activeTab === 'Leave' && (
-                    <LeaveScreen navigation={navigation} />
+
+                {visitedTabs.Calendar && (
+                    <View
+                        style={[
+                            styles.tabPane,
+                            { display: activeTab === 'Calendar' ? 'flex' : 'none' },
+                        ]}
+                    >
+                        <CompanyCalendarScreen
+                            navigation={navigation}
+                            onTabSelect={(tab: any) => handleTabSelect(tab as MainTabName)}
+                        />
+                    </View>
                 )}
-                {activeTab === 'Calendar' && (
-                    <CompanyCalendarScreen navigation={navigation} />
+
+                {visitedTabs.Tasks && (
+                    <View
+                        style={[
+                            styles.tabPane,
+                            { display: activeTab === 'Tasks' ? 'flex' : 'none' },
+                        ]}
+                    >
+                        <KanbanBoardScreen
+                            navigation={navigation}
+                            onTabSelect={(tab: any) => handleTabSelect(tab as MainTabName)}
+                        />
+                    </View>
                 )}
-                {activeTab === 'Tasks' && (
-                    <KanbanBoardScreen navigation={navigation} />
+
+                {visitedTabs.More && (
+                    <View
+                        style={[
+                            styles.tabPane,
+                            { display: activeTab === 'More' ? 'flex' : 'none' },
+                        ]}
+                    >
+                        <MoreScreen
+                            navigation={navigation}
+                            onTabSelect={(tab: any) => handleTabSelect(tab as MainTabName)}
+                        />
+                    </View>
                 )}
-                {activeTab === 'More' && (
-                    <MoreScreen navigation={navigation} />
-                )}
-            </View>
+            </Animated.View>
 
             {/* Bottom Tab Bar (Pixel-perfect match to design spec) */}
             <View style={styles.tabBar}>
                 {/* 1. Home */}
                 <TouchableOpacity
                     style={styles.tabItem}
-                    onPress={() => setActiveTab('Home')}
+                    onPress={() => handleTabSelect('Home')}
                     activeOpacity={0.7}
                 >
                     <Svg
@@ -66,7 +142,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
                 {/* 2. Leave */}
                 <TouchableOpacity
                     style={styles.tabItem}
-                    onPress={() => setActiveTab('Leave')}
+                    onPress={() => handleTabSelect('Leave')}
                     activeOpacity={0.7}
                 >
                     <Svg
@@ -90,7 +166,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
                 {/* 3. Calendar */}
                 <TouchableOpacity
                     style={styles.tabItem}
-                    onPress={() => setActiveTab('Calendar')}
+                    onPress={() => handleTabSelect('Calendar')}
                     activeOpacity={0.7}
                 >
                     <Svg
@@ -114,7 +190,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
                 {/* 4. Tasks */}
                 <TouchableOpacity
                     style={styles.tabItem}
-                    onPress={() => setActiveTab('Tasks')}
+                    onPress={() => handleTabSelect('Tasks')}
                     activeOpacity={0.7}
                 >
                     <Svg
@@ -138,7 +214,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
                 {/* 5. More */}
                 <TouchableOpacity
                     style={styles.tabItem}
-                    onPress={() => setActiveTab('More')}
+                    onPress={() => handleTabSelect('More')}
                     activeOpacity={0.7}
                 >
                     <Svg
@@ -171,6 +247,11 @@ const styles = StyleSheet.create({
     },
     screenArea: {
         flex: 1,
+    },
+    tabPane: {
+        flex: 1,
+        width: '100%',
+        height: '100%',
     },
     tabBar: {
         flexDirection: 'row',

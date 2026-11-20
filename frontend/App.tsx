@@ -47,11 +47,11 @@ export default function App() {
                 initialRouteName="Login"
                 screenOptions={{
                     headerShown: false,
-                    animation: 'fade',
+                    animation: 'slide_from_right',
                 }}
             >
-                <Stack.Screen name="Login" component={LoginScreen} />
-                <Stack.Screen name="MainTabs" component={MainTabsScreen} />
+                <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade' }} />
+                <Stack.Screen name="MainTabs" component={MainTabsScreen} options={{ animation: 'fade' }} />
                 <Stack.Screen name="EmployeeDashboard" component={EmployeeDashboard} />
                 <Stack.Screen name="ManagerDashboard" component={ManagerDashboard} />
                 <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
