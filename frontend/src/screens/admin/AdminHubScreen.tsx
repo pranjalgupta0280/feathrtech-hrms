@@ -35,7 +35,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 setCurrentUser(res.data.user);
                 AsyncStorage.setItem('user', JSON.stringify(res.data.user));
             }
-        }).catch(() => {});
+        }).catch(() => { });
     }, []);
 
     // Tab & Feature Permissions
@@ -747,9 +747,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         </View>
 
                                         <View style={styles.badgeRow}>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>📍 {emp.location || 'Noida'}</Text></View>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>📅 Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>🎂 DOB: {emp.dateOfBirth || '—'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> {emp.location || 'Noida'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> DOB: {emp.dateOfBirth || '—'}</Text></View>
                                         </View>
                                         <Text style={styles.editHintText}>Tap to edit HR details & manager ›</Text>
                                     </TouchableOpacity>
@@ -811,7 +811,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                                     { color: r.isSystem ? '#52525b' : '#1d4ed8' },
                                                                 ]}
                                                             >
-                                                                {r.isSystem ? '🔒 SYSTEM' : '⚙️ CUSTOM'}
+                                                                {r.isSystem ? ' SYSTEM' : ' CUSTOM'}
                                                             </Text>
                                                         </View>
                                                     </View>
@@ -824,12 +824,12 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             <View style={styles.badgeRow}>
                                                 <View style={styles.metaChip}>
                                                     <Text style={styles.metaChipText}>
-                                                        🔑 {isSuperAdminRole ? 'All Permissions (Bypass)' : `${permCount} Permissions`}
+                                                        {isSuperAdminRole ? 'All Permissions (Bypass)' : `${permCount} Permissions`}
                                                     </Text>
                                                 </View>
                                                 <View style={styles.metaChip}>
                                                     <Text style={styles.metaChipText}>
-                                                        👥 {userCount} {userCount === 1 ? 'User' : 'Users'} Assigned
+                                                        {userCount} {userCount === 1 ? 'User' : 'Users'} Assigned
                                                     </Text>
                                                 </View>
                                             </View>
