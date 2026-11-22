@@ -15,6 +15,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../api/client';
+import DatePickerField from './DatePickerField';
 
 interface CreateProjectModalProps {
     visible: boolean;
@@ -309,15 +310,15 @@ export default function CreateProjectModal({
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>PRIORITY *</Text>
                                 <View style={styles.chipsRow}>
-                                        {(['Critical', 'High', 'Medium', 'Low'] as const).map((p) => (
-                                            <TouchableOpacity
-                                                key={p}
-                                                style={[styles.chip, priority === p && styles.chipActive, { flex: 1, paddingHorizontal: 4 }]}
-                                                onPress={() => setPriority(p)}
-                                            >
-                                                <Text style={[styles.chipText, priority === p && styles.chipTextActive]} numberOfLines={1}>{p}</Text>
-                                            </TouchableOpacity>
-                                        ))}
+                                    {(['Critical', 'High', 'Medium', 'Low'] as const).map((p) => (
+                                        <TouchableOpacity
+                                            key={p}
+                                            style={[styles.chip, priority === p && styles.chipActive, { flex: 1, paddingHorizontal: 4 }]}
+                                            onPress={() => setPriority(p)}
+                                        >
+                                            <Text style={[styles.chipText, priority === p && styles.chipTextActive]} numberOfLines={1}>{p}</Text>
+                                        </TouchableOpacity>
+                                    ))}
                                 </View>
                             </View>
                         </View>
@@ -325,21 +326,20 @@ export default function CreateProjectModal({
                         {/* 6. Dates (Start & Target End) */}
                         <View style={styles.row2}>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>START DATE *</Text>
-                                <TextInput
-                                    style={styles.input}
+                                <DatePickerField
+                                    label="START DATE"
                                     value={startDate}
-                                    onChangeText={setStartDate}
-                                    placeholder="YYYY-MM-DD"
+                                    onChange={setStartDate}
+                                    required={true}
                                 />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>TARGET END DATE *</Text>
-                                <TextInput
-                                    style={styles.input}
+                                <DatePickerField
+                                    label="TARGET END DATE"
                                     value={targetEndDate}
-                                    onChangeText={setTargetEndDate}
-                                    placeholder="YYYY-MM-DD"
+                                    onChange={setTargetEndDate}
+                                    minDate={startDate}
+                                    required={true}
                                 />
                             </View>
                         </View>

@@ -17,6 +17,7 @@ import apiClient from '../../api/client';
 import * as DocumentPicker from 'expo-document-picker';
 import { uploadLeaveAttachment } from '../../api/client';
 import { colors } from '../../constants/theme';
+import DatePickerField from '../../components/DatePickerField';
 
 export default function EmployeeDashboard({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
@@ -295,23 +296,20 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
 
                     <View style={styles.row}>
                         <View style={styles.flex1}>
-                            <Text style={styles.fieldLabel}>FROM DATE</Text>
-                            <TextInput
-                                style={styles.input}
+                            <DatePickerField
+                                label="FROM DATE"
                                 value={startDate}
-                                onChangeText={setStartDate}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor="#a1a1aa"
+                                onChange={setStartDate}
+                                required={true}
                             />
                         </View>
                         <View style={styles.flex1}>
-                            <Text style={styles.fieldLabel}>TO DATE</Text>
-                            <TextInput
-                                style={styles.input}
+                            <DatePickerField
+                                label="TO DATE"
                                 value={endDate}
-                                onChangeText={setEndDate}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor="#a1a1aa"
+                                onChange={setEndDate}
+                                minDate={startDate}
+                                required={true}
                             />
                         </View>
                         <View style={{ width: 75 }}>

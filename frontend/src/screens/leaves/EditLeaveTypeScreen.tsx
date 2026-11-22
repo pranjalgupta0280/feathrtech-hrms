@@ -438,7 +438,7 @@ export default function EditLeaveTypeScreen({
                     style={styles.effectiveInput}
                     value={effectiveFrom}
                     onChangeText={setEffectiveFrom}
-                    placeholder="01 Jan 2027"
+                    placeholder="2027-01-01"
                     placeholderTextColor="#94a3b8"
                 />
 

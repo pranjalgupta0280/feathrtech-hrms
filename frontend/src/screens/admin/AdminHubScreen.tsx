@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
 import { hasPermission, isSuperAdmin } from '../../utils/permissions';
+import DatePickerField from '../../components/DatePickerField';
 
 type AdminHubTab = 'policies' | 'directory' | 'roles' | 'operations' | 'settings';
 
@@ -1115,11 +1116,17 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             <Text style={styles.inputLabel}>LOCATION / WORK SITE</Text>
                             <TextInput style={styles.modalInput} value={empLoc} onChangeText={setEmpLoc} />
 
-                            <Text style={styles.inputLabel}>JOINING DATE (YYYY-MM-DD)</Text>
-                            <TextInput style={styles.modalInput} value={empJoining} onChangeText={setEmpJoining} />
+                            <DatePickerField
+                                label="JOINING DATE"
+                                value={empJoining}
+                                onChange={setEmpJoining}
+                            />
 
-                            <Text style={styles.inputLabel}>DATE OF BIRTH (YYYY-MM-DD)</Text>
-                            <TextInput style={styles.modalInput} value={empDOB} onChangeText={setEmpDOB} />
+                            <DatePickerField
+                                label="DATE OF BIRTH"
+                                value={empDOB}
+                                onChange={setEmpDOB}
+                            />
 
                             <View style={styles.toggleRow}>
                                 <Text style={styles.toggleTitle}>Active Employment Status</Text>

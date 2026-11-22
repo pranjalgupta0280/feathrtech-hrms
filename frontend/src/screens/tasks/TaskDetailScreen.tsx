@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
+import DatePickerField from '../../components/DatePickerField';
 
 type KanbanColumn = 'To Do' | 'In Progress' | 'In Review' | 'Done' | 'Blocked';
 
@@ -776,15 +777,14 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                                     })}
                                 </View>
 
-                                <TextInput
-                                    style={styles.input}
+                                <DatePickerField
                                     value={dueDate}
-                                    onChangeText={(txt) => {
-                                        setDueDate(txt);
-                                        if (txt.length === 10) fetchAssigneeAvailability(txt);
+                                        onChange = {(txt) => {
+                                    setDueDate(txt);
+                                if (txt) fetchAssigneeAvailability(txt);
                                     }}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor="#a1a1aa"
+                                placeholder="YYYY-MM-DD"
+                                required={true}
                                 />
 
                                 {loadingAvailability && (

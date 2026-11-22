@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import apiClient, { uploadLeaveAttachment } from '../../api/client';
 import { colors } from '../../constants/theme';
+import DatePickerField from '../../components/DatePickerField';
 import { useFocusEffect } from '@react-navigation/native';
 
 type LeaveFilter = 'All' | 'Pending' | 'Approved' | 'Rejected';
@@ -499,21 +500,20 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             {/* Dates */}
                             <View style={styles.row}>
                                 <View style={styles.flex1}>
-                                    <Text style={styles.fieldLabel}>START DATE</Text>
-                                    <TextInput
-                                        style={styles.input}
+                                    <DatePickerField
+                                        label="START DATE"
                                         value={startDate}
-                                        onChangeText={setStartDate}
-                                        placeholder="YYYY-MM-DD"
+                                        onChange={setStartDate}
+                                        required={true}
                                     />
                                 </View>
                                 <View style={styles.flex1}>
-                                    <Text style={styles.fieldLabel}>END DATE</Text>
-                                    <TextInput
-                                        style={styles.input}
+                                    <DatePickerField
+                                        label="END DATE"
                                         value={endDate}
-                                        onChangeText={setEndDate}
-                                        placeholder="YYYY-MM-DD"
+                                        onChange={setEndDate}
+                                        minDate={startDate}
+                                        required={true}
                                     />
                                 </View>
                             </View>

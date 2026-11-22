@@ -16,6 +16,7 @@ import * as DocumentPicker from 'expo-document-picker';
 
 import apiClient, { uploadLeaveAttachment } from '../../api/client';
 import { colors } from '../../constants/theme';
+import DatePickerField from '../../components/DatePickerField';
 
 export default function EditLeaveRequestScreen({
     navigation,
@@ -270,20 +271,19 @@ export default function EditLeaveRequestScreen({
                     ))}
                 </View>
 
-                <Text style={styles.label}>START DATE *</Text>
-                <TextInput
-                    style={styles.input}
+                <DatePickerField
+                    label="START DATE"
                     value={startDate}
-                    onChangeText={setStartDate}
-                    placeholder="YYYY-MM-DD"
+                    onChange={setStartDate}
+                    required={true}
                 />
 
-                <Text style={styles.label}>END DATE *</Text>
-                <TextInput
-                    style={styles.input}
+                <DatePickerField
+                    label="END DATE"
                     value={endDate}
-                    onChangeText={setEndDate}
-                    placeholder="YYYY-MM-DD"
+                    onChange={setEndDate}
+                    minDate={startDate}
+                    required={true}
                 />
 
                 <Text style={styles.label}>TOTAL WORKING DAYS *</Text>

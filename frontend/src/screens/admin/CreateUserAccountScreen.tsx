@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
+import DatePickerField from '../../components/DatePickerField';
 
 interface ApproverItem {
     id: string;
@@ -79,7 +80,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                     setRoles(Array.from(new Set([...DEFAULT_ROLES, ...fetchedNames])));
                 }
             })
-            .catch(() => {});
+            .catch(() => { });
     }, []);
 
     // Fetch existing approvers from backend
@@ -574,26 +575,19 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
 
                         <View style={styles.row}>
                             <View style={{ flex: 1, marginRight: 8 }}>
-                                <Text style={styles.inputLabel}>JOINING DATE</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor="#9ca3af"
+                                <DatePickerField
+                                    label="JOINING DATE"
                                     value={joiningDate}
-                                    onChangeText={setJoiningDate}
+                                    onChange={setJoiningDate}
+                                    required={true}
                                 />
                             </View>
 
                             <View style={{ flex: 1, marginLeft: 8 }}>
-                                <Text style={styles.inputLabel}>DATE OF BIRTH (OPTIONAL)</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor="#9ca3af"
+                                <DatePickerField
+                                    label="DATE OF BIRTH (OPTIONAL)"
                                     value={dateOfBirth}
-                                    onChangeText={setDateOfBirth}
-                                    keyboardType="numbers-and-punctuation"
-                                    maxLength={10}
+                                    onChange={setDateOfBirth}
                                 />
                             </View>
                         </View>

@@ -19,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
 import { hasPermission, isSuperAdmin, canEditTask } from '../../utils/permissions';
+import DatePickerField from '../../components/DatePickerField';
 
 type KanbanColumn = 'To Do' | 'In Progress' | 'In Review' | 'Done' | 'Blocked';
 
@@ -1040,12 +1041,12 @@ export default function KanbanBoardScreen({ navigation, onTabSelect }: { navigat
                                     })}
                                 </View>
 
-                                <TextInput
-                                    style={[styles.input, dueDate.length === 10 && dueDate < getFormattedDate(0) && { borderColor: '#ef4444', borderWidth: 1.5 }]}
+                                <DatePickerField
                                     value={dueDate}
-                                    onChangeText={setDueDate}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor="#a1a1aa"
+                                    onChange={(dt) => setDueDate(dt)}
+                                    minDate={getFormattedDate(0)}
+                                    placeholder="Select task due date"
+                                    required={true}
                                 />
 
                                 {dueDate.length === 10 && dueDate < getFormattedDate(0) && (

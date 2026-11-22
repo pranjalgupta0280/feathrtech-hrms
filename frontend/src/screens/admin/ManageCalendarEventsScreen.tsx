@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
+import DatePickerField from '../../components/DatePickerField';
 
 interface CalendarEventItem {
     id: string;
@@ -386,13 +387,11 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                             onChangeText={setOffName}
                         />
 
-                        <Text style={styles.inputLabel}>DATE (YYYY-MM-DD) *</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="YYYY-MM-DD"
-                            placeholderTextColor="#9ca3af"
+                        <DatePickerField
+                            label="DATE *"
                             value={offDate}
-                            onChangeText={setOffDate}
+                            onChange={setOffDate}
+                            required={true}
                         />
 
                         {/* Quick date chips */}
@@ -519,13 +518,11 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                             onChangeText={setCelebTitle}
                         />
 
-                        <Text style={styles.inputLabel}>DATE (YYYY-MM-DD) *</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="YYYY-MM-DD"
-                            placeholderTextColor="#9ca3af"
+                        <DatePickerField
+                            label="DATE *"
                             value={celebDate}
-                            onChangeText={setCelebDate}
+                            onChange={setCelebDate}
+                            required={true}
                         />
 
                         <View style={styles.quickRow}>
