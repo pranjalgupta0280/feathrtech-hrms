@@ -1,5 +1,5 @@
 // frontend/src/screens/EditLeaveTypeScreen.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
     StyleSheet,
     Text,
@@ -12,10 +12,13 @@ import {
     Alert,
     Modal,
     Platform,
+    KeyboardAvoidingView,
+    Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import apiClient from '../../api/client';
+import DatePickerField from '../../components/DatePickerField';
 
 export default function EditLeaveTypeScreen({
     navigation,
@@ -24,6 +27,18 @@ export default function EditLeaveTypeScreen({
     navigation?: any;
     route?: any;
 }) {
+    const scrollViewRef = useRef<any>(null);
+
+    const scrollToInput = useCallback((yOffset?: number) => {
+        setTimeout(() => {
+            if (typeof yOffset === 'number') {
+                scrollViewRef.current?.scrollTo({ y: yOffset, animated: true });
+            } else {
+                scrollViewRef.current?.scrollToEnd({ animated: true });
+            }
+        }, 150);
+    }, []);
+
     const leaveTypeId = route?.params?.leaveTypeId as string | undefined;
 
     const isEditMode = Boolean(leaveTypeId);
@@ -49,7 +64,7 @@ export default function EditLeaveTypeScreen({
 
     // Workflow & Effective from
     const [approvalWorkflow, setApprovalWorkflow] = useState('RM; HR if more than 5 days');
-    const [effectiveFrom, setEffectiveFrom] = useState('01 Jan 2027');
+    const [effectiveFrom, setEffectiveFrom] = useState('yyyy-mm-dd');
 
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -85,10 +100,10 @@ export default function EditLeaveTypeScreen({
             setCode(d.code ?? '');
 
             // 2. Entitlement and accrual
-            setEntitlement(
-                String(d.entitlement ?? d.defaultQuota ?? 15)
-            );
-            setAccrual(d.accrual ?? 'Monthly');
+            // setEntitlement(
+            //     String(d.entitlement ?? d.defaultQuota ?? 15)
+            // );
+            // setAccrual(d.accrual ?? 'Monthly');
 
             // 3. Rules
             setIsPaid(d.isPaid ?? true);
@@ -155,7 +170,7 @@ export default function EditLeaveTypeScreen({
                 name: name.trim(),
                 code: code.trim(),
                 entitlement: parseFloat(entitlement) || 15,
-                accrual,
+                // accrual,
                 isPaid,
                 halfDayAllowed,
                 carryForward,
@@ -214,27 +229,34 @@ export default function EditLeaveTypeScreen({
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={0}
             >
-                {/* 1. TOP HEADER: Back arrow + Title + Subtitle */}
-                <View style={styles.headerRow}>
-                    <TouchableOpacity
-                        style={styles.backButton}
-                        onPress={() => navigation?.goBack()}
-                        activeOpacity={0.7}
-                    >
-                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M15 18l-6-6 6-6" />
-                        </Svg>
-                    </TouchableOpacity>
-                    <View style={styles.headerTitleBox}>
-                        <Text style={styles.headerTitle}>{isEditMode ? 'Edit leave type' : 'Create leave type'}</Text>
-                        <Text style={styles.headerSub}>Admin · Leave types</Text>
-                    </View>
-                    {/* {isEditMode && (
+                <ScrollView
+                    ref={scrollViewRef}
+                    style={styles.container}
+                    contentContainerStyle={[styles.scrollContent, { paddingBottom: 160 }]}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    {/* 1. TOP HEADER: Back arrow + Title + Subtitle */}
+                    <View style={styles.headerRow}>
+                        <TouchableOpacity
+                            style={styles.backButton}
+                            onPress={() => navigation?.goBack()}
+                            activeOpacity={0.7}
+                        >
+                            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                                <Path d="M15 18l-6-6 6-6" />
+                            </Svg>
+                        </TouchableOpacity>
+                        <View style={styles.headerTitleBox}>
+                            <Text style={styles.headerTitle}>{isEditMode ? 'Edit leave type' : 'Create leave type'}</Text>
+                            <Text style={styles.headerSub}>Admin · Leave types</Text>
+                        </View>
+                        {/* {isEditMode && (
                         <TouchableOpacity
                             style={styles.headerDeleteButton}
                             onPress={handleDelete}
@@ -246,287 +268,292 @@ export default function EditLeaveTypeScreen({
                             </Svg>
                         </TouchableOpacity>
                     )} */}
-                </View>
-
-                {/* 2. NOTICE CALLOUT BANNER (Soft blue container) */}
-                <View style={styles.noticeBanner}>
-                    <Text style={styles.noticeText}>
-                        Changes apply from the effective date. Approved requests are not recalculated.
-                    </Text>
-                </View>
-
-                {/* 3. SECTION: BASICS */}
-                <Text style={styles.sectionHeading}>BASICS</Text>
-
-                {/* Name & Code Row */}
-                <View style={styles.row2}>
-                    <View style={styles.colFlex2}>
-                        <Text style={styles.inputLabel}>NAME *</Text>
-                        <TextInput
-                            style={styles.textInput}
-                            value={name}
-                            onChangeText={setName}
-                            placeholder="Earned Leave"
-                            placeholderTextColor="#94a3b8"
-                        />
                     </View>
-                    <View style={styles.colFlex1}>
-                        <Text style={styles.inputLabel}>CODE *</Text>
-                        <TextInput
-                            style={styles.textInput}
-                            value={code}
-                            onChangeText={setCode}
-                            placeholder="EL"
-                            placeholderTextColor="#94a3b8"
-                            autoCapitalize="characters"
-                        />
-                    </View>
-                </View>
 
-                {/* Entitlement & Accrual Row */}
-                <View style={[styles.row2, { marginTop: 12 }]}>
-                    <View style={styles.colFlex1}>
-                        <Text style={styles.inputLabel}>ENTITLEMENT *</Text>
-                        <View style={styles.inputWithSuffix}>
+                    {/* 2. NOTICE CALLOUT BANNER (Soft blue container) */}
+                    <View style={styles.noticeBanner}>
+                        <Text style={styles.noticeText}>
+                            Changes apply from the effective date. Approved requests are not recalculated.
+                        </Text>
+                    </View>
+
+                    {/* 3. SECTION: BASICS */}
+                    <Text style={styles.sectionHeading}>BASICS</Text>
+
+                    {/* Name & Code Row */}
+                    <View style={styles.row2}>
+                        <View style={styles.colFlex2}>
+                            <Text style={styles.inputLabel}>NAME *</Text>
                             <TextInput
-                                style={styles.innerNumberInput}
-                                value={entitlement}
-                                onChangeText={setEntitlement}
-                                keyboardType="numeric"
-                                placeholder="15"
-                            />
-                            <Text style={styles.suffixText}>days / yr</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.colFlex1}>
-                        <Text style={styles.inputLabel}>ACCRUAL *</Text>
-                        <TouchableOpacity
-                            style={styles.dropdownBox}
-                            onPress={() => setIsAccrualModalVisible(true)}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={styles.dropdownValText}>{accrual}</Text>
-                            <Text style={styles.dropdownArrow}>▼</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                {/* 4. SECTION: RULES CARD */}
-                <Text style={[styles.sectionHeading, { marginTop: 20 }]}>RULES</Text>
-                <View style={styles.rulesCard}>
-                    {/* Rule 1: Paid */}
-                    <View style={styles.ruleRow}>
-                        <Text style={styles.ruleLabel}>Paid</Text>
-                        <Switch
-                            value={isPaid}
-                            onValueChange={setIsPaid}
-                            trackColor={{ false: '#e2e8f0', true: '#10b981' }}
-                            thumbColor="#ffffff"
-                        />
-                    </View>
-
-                    {/* Rule 2: Half-day allowed */}
-                    <View style={[styles.ruleRow, styles.ruleRowBorder]}>
-                        <Text style={styles.ruleLabel}>Half-day allowed</Text>
-                        <Switch
-                            value={halfDayAllowed}
-                            onValueChange={setHalfDayAllowed}
-                            trackColor={{ false: '#e2e8f0', true: '#10b981' }}
-                            thumbColor="#ffffff"
-                        />
-                    </View>
-
-                    {/* Rule 3: Carry forward */}
-                    <View style={[styles.ruleRow, styles.ruleRowBorder]}>
-                        <View>
-                            <Text style={styles.ruleLabel}>Carry forward</Text>
-                            <Text style={styles.ruleSubtext}>Cap {carryForwardCap} days</Text>
-                        </View>
-                        <Switch
-                            value={carryForward}
-                            onValueChange={setCarryForward}
-                            trackColor={{ false: '#e2e8f0', true: '#10b981' }}
-                            thumbColor="#ffffff"
-                        />
-                    </View>
-
-                    {/* Rule 4: Sandwich rule */}
-                    <View style={[styles.ruleRow, styles.ruleRowBorder]}>
-                        <Text style={styles.ruleLabel}>Sandwich rule</Text>
-                        <Switch
-                            value={sandwichRule}
-                            onValueChange={setSandwichRule}
-                            trackColor={{ false: '#e2e8f0', true: '#10b981' }}
-                            thumbColor="#ffffff"
-                        />
-                    </View>
-
-                    {/* Rule 5: Document required */}
-                    <View style={[styles.ruleRow, styles.ruleRowBorder]}>
-                        <Text style={styles.ruleLabel}>Document required</Text>
-                        <Switch
-                            value={documentRequired}
-                            onValueChange={setDocumentRequired}
-                            trackColor={{ false: '#e2e8f0', true: '#10b981' }}
-                            thumbColor="#ffffff"
-                        />
-                    </View>
-                </View>
-
-                {/* 5. NUMERIC LIMITS ROW: NOTICE, MAX/REQ, BACKDATE */}
-                <View style={styles.limitsRow}>
-                    {/* Notice */}
-                    <View style={styles.limitCol}>
-                        <Text style={styles.limitLabel}>NOTICE</Text>
-                        <View style={styles.inputWithSuffix}>
-                            <TextInput
-                                style={styles.innerNumberInput}
-                                value={noticeDays}
-                                onChangeText={setNoticeDays}
-                                keyboardType="numeric"
-                            />
-                            <Text style={styles.suffixText}>days</Text>
-                        </View>
-                    </View>
-
-                    {/* Max / Req */}
-                    <View style={styles.limitCol}>
-                        <Text style={styles.limitLabel}>MAX / REQ</Text>
-                        <View style={styles.inputWithSuffix}>
-                            <TextInput
-                                style={styles.innerNumberInput}
-                                value={maxPerReq}
-                                onChangeText={setMaxPerReq}
-                                keyboardType="numeric"
-                                placeholder="—"
+                                style={styles.textInput}
+                                value={name}
+                                onChangeText={setName}
+                                placeholder="Earned Leave"
                                 placeholderTextColor="#94a3b8"
                             />
-                            <Text style={styles.suffixText}>days</Text>
                         </View>
-                    </View>
-
-                    {/* Backdate */}
-                    <View style={styles.limitCol}>
-                        <Text style={styles.limitLabel}>BACKDATE</Text>
-                        <View style={styles.inputWithSuffix}>
+                        <View style={styles.colFlex1}>
+                            <Text style={styles.inputLabel}>CODE *</Text>
                             <TextInput
-                                style={styles.innerNumberInput}
-                                value={backdateDays}
-                                onChangeText={setBackdateDays}
-                                keyboardType="numeric"
+                                style={styles.textInput}
+                                value={code}
+                                onChangeText={setCode}
+                                placeholder="EL"
+                                placeholderTextColor="#94a3b8"
+                                autoCapitalize="characters"
                             />
-                            <Text style={styles.suffixText}>days</Text>
                         </View>
                     </View>
-                </View>
 
-                {/* 6. APPROVAL WORKFLOW */}
-                <Text style={[styles.sectionHeading, { marginTop: 18 }]}>APPROVAL WORKFLOW *</Text>
-                <TouchableOpacity
-                    style={styles.dropdownBoxFull}
-                    onPress={() => setIsWorkflowModalVisible(true)}
-                    activeOpacity={0.8}
-                >
-                    <Text style={styles.dropdownValTextFull}>{approvalWorkflow}</Text>
-                    <Text style={styles.dropdownArrow}>▼</Text>
-                </TouchableOpacity>
+                    {/* Entitlement & Accrual Row */}
+                    <View style={[styles.row2, { marginTop: 12 }]}>
+                        <View style={styles.colFlex1}>
+                            <Text style={styles.inputLabel}>ENTITLEMENT *</Text>
+                            <View style={styles.inputWithSuffix}>
+                                <TextInput
+                                    style={styles.innerNumberInput}
+                                    value={entitlement}
+                                    onChangeText={setEntitlement}
+                                    keyboardType="numeric"
+                                    placeholder="15"
+                                    onFocus={() => scrollToInput(120)}
+                                />
+                                <Text style={styles.suffixText}>days / yr</Text>
+                            </View>
+                        </View>
 
-                {/* 7. EFFECTIVE FROM */}
-                <Text style={[styles.sectionHeading, { marginTop: 18 }]}>EFFECTIVE FROM *</Text>
-                <TextInput
-                    style={styles.effectiveInput}
-                    value={effectiveFrom}
-                    onChangeText={setEffectiveFrom}
-                    placeholder="2027-01-01"
-                    placeholderTextColor="#94a3b8"
-                />
+                        {/* <View style={styles.colFlex1}>
+                            <Text style={styles.inputLabel}>ACCRUAL *</Text>
+                            <TouchableOpacity
+                                style={styles.dropdownBox}
+                                onPress={() => setIsAccrualModalVisible(true)}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.dropdownValText}>{accrual}</Text>
+                                <Text style={styles.dropdownArrow}>▼</Text>
+                            </TouchableOpacity>
+                        </View> */}
+                    </View>
 
-                {/* 7.5. DANGER ZONE: Delete Leave Type */}
-                {isEditMode && (
-                    <View style={styles.dangerSection}>
-                        <Text style={styles.dangerHeading}>DANGER ZONE</Text>
+                    {/* 4. SECTION: RULES CARD */}
+                    <Text style={[styles.sectionHeading, { marginTop: 20 }]}>RULES</Text>
+                    <View style={styles.rulesCard}>
+                        {/* Rule 1: Paid */}
+                        <View style={styles.ruleRow}>
+                            <Text style={styles.ruleLabel}>Paid</Text>
+                            <Switch
+                                value={isPaid}
+                                onValueChange={setIsPaid}
+                                trackColor={{ false: '#e2e8f0', true: '#10b981' }}
+                                thumbColor="#ffffff"
+                            />
+                        </View>
+
+                        {/* Rule 2: Half-day allowed */}
+                        <View style={[styles.ruleRow, styles.ruleRowBorder]}>
+                            <Text style={styles.ruleLabel}>Half-day allowed</Text>
+                            <Switch
+                                value={halfDayAllowed}
+                                onValueChange={setHalfDayAllowed}
+                                trackColor={{ false: '#e2e8f0', true: '#10b981' }}
+                                thumbColor="#ffffff"
+                            />
+                        </View>
+
+                        {/* Rule 3: Carry forward */}
+                        <View style={[styles.ruleRow, styles.ruleRowBorder]}>
+                            <View>
+                                <Text style={styles.ruleLabel}>Carry forward</Text>
+                                <Text style={styles.ruleSubtext}>Cap {carryForwardCap} days</Text>
+                            </View>
+                            <Switch
+                                value={carryForward}
+                                onValueChange={setCarryForward}
+                                trackColor={{ false: '#e2e8f0', true: '#10b981' }}
+                                thumbColor="#ffffff"
+                            />
+                        </View>
+
+                        {/* Rule 4: Sandwich rule */}
+                        <View style={[styles.ruleRow, styles.ruleRowBorder]}>
+                            <Text style={styles.ruleLabel}>Sandwich rule</Text>
+                            <Switch
+                                value={sandwichRule}
+                                onValueChange={setSandwichRule}
+                                trackColor={{ false: '#e2e8f0', true: '#10b981' }}
+                                thumbColor="#ffffff"
+                            />
+                        </View>
+
+                        {/* Rule 5: Document required */}
+                        <View style={[styles.ruleRow, styles.ruleRowBorder]}>
+                            <Text style={styles.ruleLabel}>Document required</Text>
+                            <Switch
+                                value={documentRequired}
+                                onValueChange={setDocumentRequired}
+                                trackColor={{ false: '#e2e8f0', true: '#10b981' }}
+                                thumbColor="#ffffff"
+                            />
+                        </View>
+                    </View>
+
+                    {/* 5. NUMERIC LIMITS ROW: NOTICE, MAX/REQ, BACKDATE */}
+                    <View style={styles.limitsRow}>
+                        {/* Notice */}
+                        <View style={styles.limitCol}>
+                            <Text style={styles.limitLabel}>NOTICE</Text>
+                            <View style={styles.inputWithSuffix}>
+                                <TextInput
+                                    style={styles.innerNumberInput}
+                                    value={noticeDays}
+                                    onChangeText={setNoticeDays}
+                                    keyboardType="numeric"
+                                    onFocus={() => scrollToInput(360)}
+                                />
+                                <Text style={styles.suffixText}>days</Text>
+                            </View>
+                        </View>
+
+                        {/* Max / Req */}
+                        <View style={styles.limitCol}>
+                            <Text style={styles.limitLabel}>MAX / REQ</Text>
+                            <View style={styles.inputWithSuffix}>
+                                <TextInput
+                                    style={styles.innerNumberInput}
+                                    value={maxPerReq}
+                                    onChangeText={setMaxPerReq}
+                                    keyboardType="numeric"
+                                    placeholder="—"
+                                    placeholderTextColor="#94a3b8"
+                                    onFocus={() => scrollToInput(360)}
+                                />
+                                <Text style={styles.suffixText}>days</Text>
+                            </View>
+                        </View>
+
+                        {/* Backdate */}
+                        <View style={styles.limitCol}>
+                            <Text style={styles.limitLabel}>BACKDATE</Text>
+                            <View style={styles.inputWithSuffix}>
+                                <TextInput
+                                    style={styles.innerNumberInput}
+                                    value={backdateDays}
+                                    onChangeText={setBackdateDays}
+                                    keyboardType="numeric"
+                                    onFocus={() => scrollToInput(360)}
+                                />
+                                <Text style={styles.suffixText}>days</Text>
+                            </View>
+                        </View>
+                    </View>
+
+                    {/* 6. APPROVAL WORKFLOW */}
+                    <Text style={[styles.sectionHeading, { marginTop: 18 }]}>APPROVAL WORKFLOW *</Text>
+                    <TouchableOpacity
+                        style={styles.dropdownBoxFull}
+                        onPress={() => setIsWorkflowModalVisible(true)}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.dropdownValTextFull}>{approvalWorkflow}</Text>
+                        <Text style={styles.dropdownArrow}>▼</Text>
+                    </TouchableOpacity>
+
+                    {/* 7. EFFECTIVE FROM */}
+                    <View style={{ marginTop: 18 }}>
+                        <DatePickerField
+                            label="EFFECTIVE FROM"
+                            value={effectiveFrom}
+                            onChange={setEffectiveFrom}
+                            required={true}
+                        />
+                    </View>
+
+                    {/* 7.5. DANGER ZONE: Delete Leave Type */}
+                    {isEditMode && (
+                        <View style={styles.dangerSection}>
+                            <Text style={styles.dangerHeading}>DANGER ZONE</Text>
+                            <TouchableOpacity
+                                style={[styles.dangerCard, deleting && { opacity: 0.6 }]}
+                                onPress={handleDelete}
+                                disabled={deleting}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.dangerTextContainer}>
+                                    <Text style={styles.dangerTitle}>Delete this leave type</Text>
+                                    <Text style={styles.dangerSub}>
+                                        Permanently remove {name || 'this leave type'} ({code}) and all its allocated quotas.
+                                    </Text>
+                                </View>
+                                {deleting ? (
+                                    <ActivityIndicator size="small" color="#ef4444" />
+                                ) : (
+                                    <View style={styles.deleteBadge}>
+                                        <Text style={styles.deleteBadgeText}>Delete</Text>
+                                    </View>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    )}
+
+                    {/* 8. BOTTOM ACTION BUTTONS: Cancel & Save */}
+                    <View style={styles.bottomButtonsRow}>
                         <TouchableOpacity
-                            style={[styles.dangerCard, deleting && { opacity: 0.6 }]}
-                            onPress={handleDelete}
-                            disabled={deleting}
+                            style={styles.cancelButton}
+                            onPress={() => navigation?.goBack()}
                             activeOpacity={0.8}
                         >
-                            <View style={styles.dangerTextContainer}>
-                                <Text style={styles.dangerTitle}>Delete this leave type</Text>
-                                <Text style={styles.dangerSub}>
-                                    Permanently remove {name || 'this leave type'} ({code}) and all its allocated quotas.
-                                </Text>
-                            </View>
-                            {deleting ? (
-                                <ActivityIndicator size="small" color="#ef4444" />
+                            <Text style={styles.cancelButtonText}>Cancel</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={[styles.saveButton, saving && { opacity: 0.7 }]}
+                            onPress={handleSave}
+                            disabled={saving}
+                            activeOpacity={0.8}
+                        >
+                            {saving ? (
+                                <ActivityIndicator color="#ffffff" />
                             ) : (
-                                <View style={styles.deleteBadge}>
-                                    <Text style={styles.deleteBadgeText}>Delete</Text>
-                                </View>
+                                <Text style={styles.saveButtonText}>{isEditMode ? 'Save changes' : 'Create leave type'}</Text>
                             )}
                         </TouchableOpacity>
                     </View>
-                )}
 
-                {/* 8. BOTTOM ACTION BUTTONS: Cancel & Save */}
-                <View style={styles.bottomButtonsRow}>
-                    <TouchableOpacity
-                        style={styles.cancelButton}
-                        onPress={() => navigation?.goBack()}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.cancelButtonText}>Cancel</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.saveButton, saving && { opacity: 0.7 }]}
-                        onPress={handleSave}
-                        disabled={saving}
-                        activeOpacity={0.8}
-                    >
-                        {saving ? (
-                            <ActivityIndicator color="#ffffff" />
-                        ) : (
-                            <Text style={styles.saveButtonText}>{isEditMode ? 'Save changes' : 'Create leave type'}</Text>
-                        )}
-                    </TouchableOpacity>
-                </View>
-
-                <View style={{ height: 30 }} />
-            </ScrollView>
+                    <View style={{ height: 30 }} />
+                </ScrollView>
+            </KeyboardAvoidingView>
 
             {/* ACCRUAL MODAL */}
-            <Modal
-                visible={isAccrualModalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setIsAccrualModalVisible(false)}
-            >
-                <TouchableOpacity
-                    style={styles.modalBackdrop}
-                    activeOpacity={1}
-                    onPress={() => setIsAccrualModalVisible(false)}
+            {/* <Modal
+                    visible={isAccrualModalVisible}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setIsAccrualModalVisible(false)}
                 >
-                    <View style={styles.pickerModalCard}>
-                        <Text style={styles.modalHeading}>Select Accrual Frequency</Text>
-                        {['Monthly', 'Yearly upfront', 'Quarterly', 'On event'].map((opt) => (
-                            <TouchableOpacity
-                                key={opt}
-                                style={[styles.pickerRow, accrual === opt && styles.pickerRowActive]}
-                                onPress={() => {
-                                    setAccrual(opt);
-                                    setIsAccrualModalVisible(false);
-                                }}
-                            >
-                                <Text style={[styles.pickerText, accrual === opt && styles.pickerTextActive]}>
-                                    {opt}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
-                    </View>
-                </TouchableOpacity>
-            </Modal>
+                    <TouchableOpacity
+                        style={styles.modalBackdrop}
+                        activeOpacity={1}
+                        onPress={() => setIsAccrualModalVisible(false)}
+                    >
+                        <View style={styles.pickerModalCard}>
+                            <Text style={styles.modalHeading}>Select Accrual Frequency</Text>
+                            {['Monthly', 'Yearly upfront', 'Quarterly', 'On event'].map((opt) => (
+                                <TouchableOpacity
+                                    key={opt}
+                                    style={[styles.pickerRow, accrual === opt && styles.pickerRowActive]}
+                                    onPress={() => {
+                                        setAccrual(opt);
+                                        setIsAccrualModalVisible(false);
+                                    }}
+                                >
+                                    <Text style={[styles.pickerText, accrual === opt && styles.pickerTextActive]}>
+                                        {opt}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    </TouchableOpacity>
+                </Modal> */}
 
             {/* WORKFLOW MODAL */}
             <Modal

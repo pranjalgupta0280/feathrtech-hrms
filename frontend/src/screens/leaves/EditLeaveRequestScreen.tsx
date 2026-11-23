@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -10,6 +10,9 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    KeyboardAvoidingView,
+    Platform,
+    Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
@@ -25,6 +28,7 @@ export default function EditLeaveRequestScreen({
     navigation: any;
     route: any;
 }) {
+    const scrollViewRef = useRef<any>(null);
     const leaveId = route.params?.leaveId || route.params?.leave?.id;
 
     const [loading, setLoading] = useState(true);
@@ -217,10 +221,17 @@ export default function EditLeaveRequestScreen({
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <ScrollView
-                contentContainerStyle={styles.container}
-                showsVerticalScrollIndicator={false}
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={0}
             >
+                <ScrollView
+                    ref={scrollViewRef}
+                    contentContainerStyle={[styles.container, { paddingBottom: 160 }]}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                >
                 <TouchableOpacity
                     onPress={() => navigation.goBack()}
                     style={styles.backButton}
@@ -303,6 +314,11 @@ export default function EditLeaveRequestScreen({
                     placeholder="Explain your reason for leave..."
                     multiline
                     textAlignVertical="top"
+                    onFocus={() => {
+                        setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                        }, 150);
+                    }}
                 />
 
                 <View style={styles.switchRow}>
@@ -352,7 +368,8 @@ export default function EditLeaveRequestScreen({
                         </Text>
                     )}
                 </TouchableOpacity>
-            </ScrollView>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }

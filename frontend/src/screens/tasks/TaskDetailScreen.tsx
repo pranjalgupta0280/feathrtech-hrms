@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
     StyleSheet,
     Text,
@@ -8,6 +8,9 @@ import {
     ActivityIndicator,
     Alert,
     TextInput,
+    KeyboardAvoidingView,
+    Platform,
+    Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -59,6 +62,32 @@ const getFormattedDate = (daysAhead: number = 0) => {
 };
 
 export default function TaskDetailScreen({ route, navigation }: { route: any; navigation: any }) {
+    const scrollViewRef = useRef<any>(null);
+    const isSubtaskFocusedRef = useRef(false);
+
+    const scrollSubtaskToView = useCallback(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+        setTimeout(() => {
+            scrollViewRef.current?.scrollToEnd({ animated: true });
+        }, 150);
+        setTimeout(() => {
+            scrollViewRef.current?.scrollToEnd({ animated: true });
+        }, 350);
+    }, []);
+
+    useEffect(() => {
+        const showSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            () => {
+                if (isSubtaskFocusedRef.current) {
+                    scrollSubtaskToView();
+                }
+            }
+        );
+        return () => {
+            showSub.remove();
+        };
+    }, [scrollSubtaskToView]);
     const initialTask = route.params?.task || {};
     const [task, setTask] = useState<any>(initialTask);
     const [currentUser, setCurrentUser] = useState<any>(route.params?.user || null);
@@ -542,11 +571,18 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                 </View>
             </View>
 
-            <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={0}
             >
+                <ScrollView
+                    ref={scrollViewRef}
+                    style={styles.container}
+                    contentContainerStyle={[styles.scrollContent, { paddingBottom: 160 }]}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                >
                 {loadingDetail && (
                     <View style={styles.loadingBanner}>
                         <ActivityIndicator size="small" color="#09090b" />
@@ -1126,6 +1162,15 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                                 placeholderTextColor="#a1a1aa"
                                 value={newSubtaskTitle}
                                 onChangeText={setNewSubtaskTitle}
+                                onFocus={() => {
+                                    isSubtaskFocusedRef.current = true;
+                                    scrollSubtaskToView();
+                                }}
+                                onBlur={() => {
+                                    isSubtaskFocusedRef.current = false;
+                                }}
+                                returnKeyType="done"
+                                onSubmitEditing={handleAddSubtask}
                             />
                             <TouchableOpacity
                                 style={styles.addSubtaskBtn}
@@ -1173,7 +1218,8 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                         </TouchableOpacity>
                     </View>
                 )}
-            </ScrollView>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }

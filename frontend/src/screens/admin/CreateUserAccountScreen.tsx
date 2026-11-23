@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
     StyleSheet,
     Text,
@@ -9,6 +9,9 @@ import {
     Alert,
     TextInput,
     Modal,
+    KeyboardAvoidingView,
+    Platform,
+    Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import apiClient from '../../api/client';
@@ -43,6 +46,18 @@ const DEPARTMENTS = [
 ];
 
 export default function CreateUserAccountScreen({ navigation }: { navigation: any }) {
+    const scrollViewRef = useRef<any>(null);
+
+    const scrollToInput = useCallback((yOffset?: number) => {
+        setTimeout(() => {
+            if (typeof yOffset === 'number') {
+                scrollViewRef.current?.scrollTo({ y: yOffset, animated: true });
+            } else {
+                scrollViewRef.current?.scrollToEnd({ animated: true });
+            }
+        }, 150);
+    }, []);
+
     // Form fields
     const [roles, setRoles] = useState<string[]>(DEFAULT_ROLES);
     const [selectedRoles, setSelectedRoles] = useState<string[]>(['Employee']);
@@ -261,11 +276,18 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                 </View>
             </View>
 
-            <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={0}
             >
+                <ScrollView
+                    ref={scrollViewRef}
+                    style={styles.container}
+                    contentContainerStyle={[styles.scrollContent, { paddingBottom: 160 }]}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                >
                 {/* SUCCESS CARD VIEW */}
                 {createdAccountResult ? (
                     <View style={styles.successCard}>
@@ -525,6 +547,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                         onChangeText={setTempPassword}
                                         secureTextEntry={!showPassword}
                                         autoCapitalize="none"
+                                        onFocus={() => scrollToInput(300)}
                                     />
                                     <TouchableOpacity
                                         style={styles.eyeBtn}
@@ -562,6 +585,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                             style={styles.input}
                             value={designation}
                             onChangeText={setDesignation}
+                            onFocus={() => scrollToInput(480)}
                         />
 
                         <Text style={styles.inputLabel}>LOCATION</Text>
@@ -571,6 +595,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                             placeholderTextColor="#9ca3af"
                             value={location}
                             onChangeText={setLocation}
+                            onFocus={() => scrollToInput()}
                         />
 
                         <View style={styles.row}>
@@ -609,7 +634,8 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                         </TouchableOpacity>
                     </View>
                 )}
-            </ScrollView>
+                </ScrollView>
+            </KeyboardAvoidingView>
 
             {/* APPROVER PICKER MODAL */}
             <Modal

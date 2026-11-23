@@ -1,0 +1,72 @@
+================================================================================
+ARCHITECTURE & IMPLEMENTATION PLAN: N-LEVEL LEAVE APPROVAL WORKFLOW (RM1 -> RM2 -> RM3)
+================================================================================
+
+1. N-LEVEL MULTI-TIER APPROVAL FLOW:
+The system supports flexible N-level reviewer chains (e.g., 3 reviewers: RM1 -> RM2 -> RM3).
+
++-----------------------------------------------------------------------------+
+|                          EMPLOYEE APPLIES FOR LEAVE                         |
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
+                     [Workflow Resolution: Role vs Individual]
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+| LEVEL 1: Primary Reviewer (RM1 / Direct Manager)                            |
+| Status: "Pending Level 1"                                                   |
+| Approver: Employee's Direct Reporting Manager (RM1)                         |
++-----------------------------------------------------------------------------+
+                                       |
+                   [Approved] ─────────┴───────── [Rejected] ──> Status: Rejected
+                       |                                          Return balance
+                       v
++-----------------------------------------------------------------------------+
+| LEVEL 2: Secondary Reviewer (RM2 / Dept Head / PM)                          |
+| Status: "Pending Level 2"                                                   |
+| Approver: Secondary Manager (RM2) or Specified Approver                     |
++-----------------------------------------------------------------------------+
+                                       |
+                   [Approved] ─────────┴───────── [Rejected] ──> Status: Rejected
+                       |
+                       v
++-----------------------------------------------------------------------------+
+| LEVEL 3: Tertiary / Final Reviewer (RM3 / Director / HR Admin)              |
+| Status: "Pending Level 3" (Final Sign-off)                                  |
+| Approver: Senior RM3, Executive Management, or HR Admin                     |
++-----------------------------------------------------------------------------+
+                                       |
+                   [Approved] ─────────┴───────── [Rejected] ──> Status: Rejected
+                       |
+                       v
++-----------------------------------------------------------------------------+
+| FINAL RESULT: APPROVED                                                      |
+| Deducts quota from available balance and updates calendar.                  |
++-----------------------------------------------------------------------------+
+
+================================================================================
+2. DATABASE ENHANCEMENT:
+================================================================================
+
+A. In `leave_approval_workflows`:
+- `steps` stores an extensible array of N stages:
+  [
+    { "level": 1, "name": "Direct RM (RM1)",  "approverType": "RM1", "mandatory": true },
+    { "level": 2, "name": "Dept Head (RM2)",  "approverType": "RM2", "mandatory": true },
+    { "level": 3, "name": "Senior RM / HR (RM3)", "approverType": "RM3", "mandatory": true }
+  ]
+
+B. In `leave_requests`:
+- `current_level`: INT (e.g. 1, 2, 3)
+- `total_levels`: INT (e.g. 3)
+- `current_approver_id`: UUID (points to the approver needed for the active level)
+- `approval_trail`: JSONB (logs timestamps, reviewer IDs, comments for L1, L2, L3)
+
+C. Approver Resolution for RM1, RM2, RM3:
+- In `users` table:
+  * `reporting_manager_id`: RM1 (Direct Manager)
+  * `second_reporting_manager_id`: RM2 (Secondary Approver / Dept Head)
+  * `third_reporting_manager_id` or specific assigned approver: RM3
+- Or explicit approver mapping directly configured in the Individual Workflow builder!
+================================================================================

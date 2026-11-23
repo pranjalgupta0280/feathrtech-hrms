@@ -18,8 +18,8 @@ export class LeaveType {
     @Column({ name: 'entitlement', type: 'decimal', precision: 5, scale: 2, default: 15 })
     entitlement: number; // e.g. 15 days / yr
 
-    @Column({ length: 32, default: 'Monthly' })
-    accrual: string; // 'Monthly', 'Yearly upfront', 'Quarterly', 'On event'
+    // @Column({ length: 32, default: 'Monthly' })
+    // accrual: string; // 'Monthly', 'Yearly upfront', 'Quarterly', 'On event'
 
     @Column({ name: 'is_paid', default: true })
     isPaid: boolean;

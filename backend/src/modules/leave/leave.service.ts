@@ -195,7 +195,7 @@ export class LeaveService implements OnModuleInit {
             defaultQuota: dto.entitlement,
             entitlement: dto.entitlement,
 
-            accrual: dto.accrual ?? 'Monthly',
+            // accrual: dto.accrual ?? 'Monthly',
 
             isPaid: dto.isPaid ?? true,
             halfDayAllowed: dto.halfDayAllowed ?? true,
