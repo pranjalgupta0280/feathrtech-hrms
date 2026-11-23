@@ -437,6 +437,19 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         </View>
                         <Text style={styles.itemChevron}>›</Text>
                     </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={styles.itemRow}
+                        onPress={() => navigation?.navigate('GanttChart')}
+                        activeOpacity={0.7}
+                    >
+                        {/* <Text style={styles.itemEmoji}>📊</Text> */}
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Gantt Chart & Bottlenecks</Text>
+                            <Text style={styles.itemSub}>Task-wise completion & critical delay tracking</Text>
+                        </View>
+                        <Text style={styles.itemChevron}>›</Text>
+                    </TouchableOpacity>
                 </View>
 
                 {/* Account & Security */}

@@ -28,6 +28,27 @@ export default function EditLeaveTypeScreen({
     route?: any;
 }) {
     const scrollViewRef = useRef<any>(null);
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+    useEffect(() => {
+        const showSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            (e) => {
+                const h = e?.endCoordinates ? e.endCoordinates.height : 320;
+                setKeyboardHeight(h);
+            }
+        );
+        const hideSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+            () => {
+                setKeyboardHeight(0);
+            }
+        );
+        return () => {
+            showSub.remove();
+            hideSub.remove();
+        };
+    }, []);
 
     const scrollToInput = useCallback((yOffset?: number) => {
         setTimeout(() => {
@@ -231,13 +252,16 @@ export default function EditLeaveTypeScreen({
         <SafeAreaView style={styles.safeArea}>
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                keyboardVerticalOffset={0}
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
             >
                 <ScrollView
                     ref={scrollViewRef}
                     style={styles.container}
-                    contentContainerStyle={[styles.scrollContent, { paddingBottom: 160 }]}
+                    contentContainerStyle={[
+                        styles.scrollContent,
+                        { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 100 : 160 }
+                    ]}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >

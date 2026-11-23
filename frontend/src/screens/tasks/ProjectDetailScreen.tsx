@@ -516,7 +516,29 @@ export default function ProjectDetailScreen({
                             )}
                         </View> */}
 
-                        {/* 5. ACTION BUTTONS */}
+                        {/* 5. GANTT TIMELINE TRIGGER */}
+                        <TouchableOpacity
+                            style={styles.ganttNavigateBtn}
+                            onPress={() => {
+                                navigation?.navigate('GanttChart', {
+                                    projectId: project.id,
+                                    projectName: project.name,
+                                    projectCode: project.code,
+                                });
+                            }}
+                            activeOpacity={0.8}
+                        >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                <Text style={{ fontSize: 20 }}>📊</Text>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.ganttNavigateBtnTitle}>Open Gantt Timeline & Bottlenecks</Text>
+                                    <Text style={styles.ganttNavigateBtnSub}>See task completion %, due dates & critical delays</Text>
+                                </View>
+                                <Text style={styles.ganttNavigateBtnArrow}>→</Text>
+                            </View>
+                        </TouchableOpacity>
+
+                        {/* 6. ACTION BUTTONS */}
                         <View style={styles.actionButtonsRow}>
                             <TouchableOpacity
                                 style={styles.actionBtnOutline}
@@ -542,6 +564,19 @@ export default function ProjectDetailScreen({
                     <View style={styles.tabContentCard}>
                         <View style={styles.sectionHeaderRowInline}>
                             <Text style={styles.tabSectionHeading}>PROJECT TASKS ({tasks.length})</Text>
+                            <TouchableOpacity
+                                style={styles.ganttHeaderPill}
+                                onPress={() => {
+                                    navigation?.navigate('GanttChart', {
+                                        projectId: project.id,
+                                        projectName: project.name,
+                                        projectCode: project.code,
+                                    });
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.ganttHeaderPillText}>📊 Gantt View</Text>
+                            </TouchableOpacity>
                         </View>
                         {tasks.length === 0 ? (
                             <Text style={styles.emptyCardText}>No tasks found for this project.</Text>
@@ -1019,6 +1054,43 @@ const styles = StyleSheet.create({
         color: '#09090b',
     },
 
+    ganttNavigateBtn: {
+        backgroundColor: '#eff6ff',
+        borderRadius: 12,
+        borderWidth: 1.5,
+        borderColor: '#bfdbfe',
+        padding: 14,
+        marginTop: 14,
+        marginBottom: 6,
+    },
+    ganttNavigateBtnTitle: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#1d4ed8',
+    },
+    ganttNavigateBtnSub: {
+        fontSize: 11,
+        color: '#3b82f6',
+        marginTop: 2,
+    },
+    ganttNavigateBtnArrow: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#1d4ed8',
+    },
+    ganttHeaderPill: {
+        backgroundColor: '#eff6ff',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+    },
+    ganttHeaderPillText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
     // Controls Row (Zoom toggles + Baseline)
     controlsRow: {
         flexDirection: 'row',

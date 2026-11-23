@@ -589,11 +589,17 @@ export class TasksService implements OnModuleInit {
                 const totalSubtasks = task.subtasks?.length || 0;
                 const completedSubtasks =
                     task.subtasks?.filter((subtask) => subtask.isCompleted).length || 0;
+                const isDone = ['done', 'completed'].includes((task.status || '').trim().toLowerCase());
+                const percent = totalSubtasks > 0
+                    ? Math.round((completedSubtasks / totalSubtasks) * 100)
+                    : (isDone ? 100 : 0);
 
                 return {
                     ...task,
                     totalSubtasks,
                     completedSubtasks,
+                    percent,
+                    completionPercentage: percent,
                     subtaskProgress:
                         totalSubtasks > 0
                             ? `${completedSubtasks}/${totalSubtasks}`
@@ -673,11 +679,17 @@ export class TasksService implements OnModuleInit {
 
             const totalSubtasks = task.subtasks?.length || 0;
             const completedSubtasks = task.subtasks?.filter((s) => s.isCompleted).length || 0;
+            const isDone = ['done', 'completed'].includes((task.status || '').trim().toLowerCase());
+            const percent = totalSubtasks > 0
+                ? Math.round((completedSubtasks / totalSubtasks) * 100)
+                : (isDone ? 100 : 0);
 
             return {
                 ...task,
                 totalSubtasks,
                 completedSubtasks,
+                percent,
+                completionPercentage: percent,
                 subtaskProgress: totalSubtasks > 0 ? `${completedSubtasks}/${totalSubtasks}` : null,
             };
         }

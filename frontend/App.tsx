@@ -18,6 +18,7 @@ import {
     TeamMonitoringScreen,
     PortfolioScreen,
     ProjectDetailScreen,
+    GanttChartScreen,
     ManageCalendarEventsScreen,
     NotificationCenterScreen,
     AdminHubScreen,
@@ -92,6 +93,11 @@ export default function App() {
                 <Stack.Screen
                     name="ProjectDetail"
                     component={ProjectDetailScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="GanttChart"
+                    component={GanttChartScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
                 <Stack.Screen

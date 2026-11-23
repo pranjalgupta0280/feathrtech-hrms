@@ -47,6 +47,27 @@ const DEPARTMENTS = [
 
 export default function CreateUserAccountScreen({ navigation }: { navigation: any }) {
     const scrollViewRef = useRef<any>(null);
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+    useEffect(() => {
+        const showSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            (e) => {
+                const h = e?.endCoordinates ? e.endCoordinates.height : 320;
+                setKeyboardHeight(h);
+            }
+        );
+        const hideSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+            () => {
+                setKeyboardHeight(0);
+            }
+        );
+        return () => {
+            showSub.remove();
+            hideSub.remove();
+        };
+    }, []);
 
     const scrollToInput = useCallback((yOffset?: number) => {
         setTimeout(() => {
@@ -278,362 +299,365 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
 
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                keyboardVerticalOffset={0}
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
             >
                 <ScrollView
                     ref={scrollViewRef}
                     style={styles.container}
-                    contentContainerStyle={[styles.scrollContent, { paddingBottom: 160 }]}
+                    contentContainerStyle={[
+                        styles.scrollContent,
+                        { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 100 : 160 }
+                    ]}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
-                {/* SUCCESS CARD VIEW */}
-                {createdAccountResult ? (
-                    <View style={styles.successCard}>
-                        <View style={styles.successIconBox}>
-                            <Text style={styles.successEmoji}>✓</Text>
-                        </View>
-                        <Text style={styles.successTitle}>Account Provisioned!</Text>
-                        <Text style={styles.successSub}>
-                            The account has been created with temporary credentials. The user can change their password anytime after login.
-                        </Text>
-
-                        <View style={styles.credBox}>
-                            <View style={styles.credRow}>
-                                <Text style={styles.credLabel}>EMPLOYEE ID</Text>
-                                <Text style={styles.credValue}>{createdAccountResult.user?.employeeCode}</Text>
+                    {/* SUCCESS CARD VIEW */}
+                    {createdAccountResult ? (
+                        <View style={styles.successCard}>
+                            <View style={styles.successIconBox}>
+                                <Text style={styles.successEmoji}>✓</Text>
                             </View>
+                            <Text style={styles.successTitle}>Account Provisioned!</Text>
+                            <Text style={styles.successSub}>
+                                The account has been created with temporary credentials. The user can change their password anytime after login.
+                            </Text>
 
-                            <View style={styles.credRow}>
-                                <Text style={styles.credLabel}>FULL NAME</Text>
-                                <Text style={styles.credValue}>{createdAccountResult.user?.fullName}</Text>
-                            </View>
-
-                            <View style={[styles.credRow, { alignItems: 'flex-start' }]}>
-                                <Text style={[styles.credLabel, { marginTop: 4 }]}>ASSIGNED ROLES</Text>
-                                <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4 }}>
-                                    {(createdAccountResult.user?.roles || [createdAccountResult.user?.role]).map((r: string) => (
-                                        <View key={r} style={styles.credRolePill}>
-                                            <Text style={styles.credRolePillText}>{r}</Text>
-                                        </View>
-                                    ))}
+                            <View style={styles.credBox}>
+                                <View style={styles.credRow}>
+                                    <Text style={styles.credLabel}>EMPLOYEE ID</Text>
+                                    <Text style={styles.credValue}>{createdAccountResult.user?.employeeCode}</Text>
                                 </View>
+
+                                <View style={styles.credRow}>
+                                    <Text style={styles.credLabel}>FULL NAME</Text>
+                                    <Text style={styles.credValue}>{createdAccountResult.user?.fullName}</Text>
+                                </View>
+
+                                <View style={[styles.credRow, { alignItems: 'flex-start' }]}>
+                                    <Text style={[styles.credLabel, { marginTop: 4 }]}>ASSIGNED ROLES</Text>
+                                    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4 }}>
+                                        {(createdAccountResult.user?.roles || [createdAccountResult.user?.role]).map((r: string) => (
+                                            <View key={r} style={styles.credRolePill}>
+                                                <Text style={styles.credRolePillText}>{r}</Text>
+                                            </View>
+                                        ))}
+                                    </View>
+                                </View>
+
+                                <View style={styles.credRow}>
+                                    <Text style={styles.credLabel}>LOGIN EMAIL</Text>
+                                    <Text style={styles.credValue}>{createdAccountResult.user?.email}</Text>
+                                </View>
+
+                                <View style={[styles.credRow, !createdAccountResult.user?.dateOfBirth && { borderBottomWidth: 0 }]}>
+                                    <Text style={styles.credLabel}>TEMP PASSWORD</Text>
+                                    <Text style={[styles.credValue, styles.credPassword]}>
+                                        {createdAccountResult.temporaryPassword}
+                                    </Text>
+                                </View>
+
+                                {createdAccountResult.user?.dateOfBirth && (
+                                    <View style={[styles.credRow, { borderBottomWidth: 0 }]}>
+                                        <Text style={styles.credLabel}>BIRTHDAY</Text>
+                                        <Text style={styles.credValue}>🎂 {createdAccountResult.user.dateOfBirth}</Text>
+                                    </View>
+                                )}
                             </View>
 
-                            <View style={styles.credRow}>
-                                <Text style={styles.credLabel}>LOGIN EMAIL</Text>
-                                <Text style={styles.credValue}>{createdAccountResult.user?.email}</Text>
-                            </View>
-
-                            <View style={[styles.credRow, !createdAccountResult.user?.dateOfBirth && { borderBottomWidth: 0 }]}>
-                                <Text style={styles.credLabel}>TEMP PASSWORD</Text>
-                                <Text style={[styles.credValue, styles.credPassword]}>
-                                    {createdAccountResult.temporaryPassword}
-                                </Text>
-                            </View>
-
-                            {createdAccountResult.user?.dateOfBirth && (
-                                <View style={[styles.credRow, { borderBottomWidth: 0 }]}>
-                                    <Text style={styles.credLabel}>BIRTHDAY</Text>
-                                    <Text style={styles.credValue}>🎂 {createdAccountResult.user.dateOfBirth}</Text>
+                            {createdAccountResult.user?.reportingManagerId && selectedApprover && (
+                                <View style={styles.approverTagBox}>
+                                    <Text style={styles.approverTagText}>
+                                        👥 Assigned Approver: <Text style={{ fontWeight: '700' }}>{selectedApprover.fullName}</Text> ({selectedApprover.role})
+                                    </Text>
                                 </View>
                             )}
-                        </View>
 
-                        {createdAccountResult.user?.reportingManagerId && selectedApprover && (
-                            <View style={styles.approverTagBox}>
-                                <Text style={styles.approverTagText}>
-                                    👥 Assigned Approver: <Text style={{ fontWeight: '700' }}>{selectedApprover.fullName}</Text> ({selectedApprover.role})
-                                </Text>
-                            </View>
-                        )}
+                            <View style={styles.successBtnRow}>
+                                <TouchableOpacity
+                                    style={[styles.btn, styles.btnOutline]}
+                                    onPress={handleCreateAnother}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={styles.btnOutlineText}>+ Create Another Account</Text>
+                                </TouchableOpacity>
 
-                        <View style={styles.successBtnRow}>
-                            <TouchableOpacity
-                                style={[styles.btn, styles.btnOutline]}
-                                onPress={handleCreateAnother}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={styles.btnOutlineText}>+ Create Another Account</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[styles.btn, styles.btnPrimary]}
-                                onPress={() => navigation.navigate('AdminHub', { initialTab: 'directory' })}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={styles.btnPrimaryText}>View Directory</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                ) : (
-                    /* FORM VIEW */
-                    <View>
-                        {/* 1. ROLE SELECTION WITH MULTI-SELECT DROPDOWN */}
-                        <View style={styles.roleHeaderRow}>
-                            <Text style={styles.sectionHeading}>ACCOUNT ROLES (MULTI-SELECT) *</Text>
-                            <View style={styles.roleCountPill}>
-                                <Text style={styles.roleCountPillText}>
-                                    {selectedRoles.length} {selectedRoles.length === 1 ? 'ROLE' : 'ROLES'} SELECTED
-                                </Text>
+                                <TouchableOpacity
+                                    style={[styles.btn, styles.btnPrimary]}
+                                    onPress={() => navigation.navigate('AdminHub', { initialTab: 'directory' })}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={styles.btnPrimaryText}>View Directory</Text>
+                                </TouchableOpacity>
                             </View>
                         </View>
+                    ) : (
+                        /* FORM VIEW */
+                        <View>
+                            {/* 1. ROLE SELECTION WITH MULTI-SELECT DROPDOWN */}
+                            <View style={styles.roleHeaderRow}>
+                                <Text style={styles.sectionHeading}>ACCOUNT ROLES (MULTI-SELECT) *</Text>
+                                <View style={styles.roleCountPill}>
+                                    <Text style={styles.roleCountPillText}>
+                                        {selectedRoles.length} {selectedRoles.length === 1 ? 'ROLE' : 'ROLES'} SELECTED
+                                    </Text>
+                                </View>
+                            </View>
 
-                        {/* DROPDOWN TRIGGER BOX */}
-                        <TouchableOpacity
-                            style={[styles.dropdownBox, roleDropdownOpen && styles.dropdownBoxOpen]}
-                            onPress={() => setRoleDropdownOpen(!roleDropdownOpen)}
-                            activeOpacity={0.8}
-                        >
-                            <View style={styles.dropdownTriggerLeft}>
-                                <View style={styles.selectedPillsContainer}>
-                                    {selectedRoles.map(r => (
-                                        <View key={r} style={styles.activeRolePill}>
-                                            <Text style={styles.activeRolePillText}>{r}</Text>
-                                            {selectedRoles.length > 1 && (
+                            {/* DROPDOWN TRIGGER BOX */}
+                            <TouchableOpacity
+                                style={[styles.dropdownBox, roleDropdownOpen && styles.dropdownBoxOpen]}
+                                onPress={() => setRoleDropdownOpen(!roleDropdownOpen)}
+                                activeOpacity={0.8}
+                            >
+                                <View style={styles.dropdownTriggerLeft}>
+                                    <View style={styles.selectedPillsContainer}>
+                                        {selectedRoles.map(r => (
+                                            <View key={r} style={styles.activeRolePill}>
+                                                <Text style={styles.activeRolePillText}>{r}</Text>
+                                                {selectedRoles.length > 1 && (
+                                                    <TouchableOpacity
+                                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                        onPress={() => toggleRole(r)}
+                                                    >
+                                                        <Text style={styles.activeRolePillRemove}>✕</Text>
+                                                    </TouchableOpacity>
+                                                )}
+                                            </View>
+                                        ))}
+                                    </View>
+                                    <Text style={styles.dropdownActionHint}>
+                                        {roleDropdownOpen ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select multiple roles'}
+                                    </Text>
+                                </View>
+                                <View style={styles.chevronContainer}>
+                                    <Text style={styles.chevronIcon}>{roleDropdownOpen ? '▲' : '▼'}</Text>
+                                </View>
+                            </TouchableOpacity>
+
+                            {/* EXPANDABLE DROPDOWN MENU */}
+                            {roleDropdownOpen && (
+                                <View style={styles.dropdownMenuBox}>
+                                    <View style={styles.dropdownMenuHeader}>
+                                        <Text style={styles.dropdownMenuTitle}>Select One or More Roles</Text>
+                                        <TouchableOpacity
+                                            style={styles.dropdownDoneBtn}
+                                            onPress={() => setRoleDropdownOpen(false)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                    <View style={styles.dropdownList}>
+                                        {roles.map(role => {
+                                            const isChecked = selectedRoles.includes(role);
+                                            return (
                                                 <TouchableOpacity
-                                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                                    onPress={() => toggleRole(r)}
+                                                    key={role}
+                                                    style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
+                                                    onPress={() => toggleRole(role)}
+                                                    activeOpacity={0.7}
                                                 >
-                                                    <Text style={styles.activeRolePillRemove}>✕</Text>
+                                                    <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
+                                                        {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
+                                                    </View>
+                                                    <View style={{ flex: 1, marginLeft: 10 }}>
+                                                        <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
+                                                            {role}
+                                                        </Text>
+                                                        <Text style={styles.dropdownOptionSub}>
+                                                            {DEFAULT_ROLES.includes(role) ? 'System Default Role' : 'Granular Custom Role'}
+                                                        </Text>
+                                                    </View>
+                                                    {isChecked && (
+                                                        <View style={styles.optionAssignedBadge}>
+                                                            <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
+                                                        </View>
+                                                    )}
                                                 </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
+                            )}
+
+                            {/* 2. CONDITIONAL APPROVER SELECTION (MANDATORY IF EMPLOYEE ROLE IS ASSIGNED) */}
+                            {selectedRoles.includes('Employee') ? (
+                                <View style={styles.approverContainer}>
+                                    <View style={styles.approverHeaderRow}>
+                                        <Text style={styles.approverSectionTitle}>ASSIGNED APPROVER / REPORTING MANAGER *</Text>
+                                        <View style={styles.requiredBadge}>
+                                            <Text style={styles.requiredBadgeText}>MANDATORY FOR EMPLOYEE</Text>
+                                        </View>
+                                    </View>
+                                    <Text style={styles.approverHint}>
+                                        Leave requests, comp-off approvals and task escalations will be routed to this approver.
+                                    </Text>
+
+                                    <TouchableOpacity
+                                        style={styles.approverSelectorBtn}
+                                        onPress={() => setApproverModalVisible(true)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={{ flex: 1 }}>
+                                            {selectedApprover ? (
+                                                <>
+                                                    <Text style={styles.selectedApproverName}>{selectedApprover.fullName}</Text>
+                                                    <Text style={styles.selectedApproverMeta}>
+                                                        {selectedApprover.employeeCode} · {selectedApprover.role} ({selectedApprover.department})
+                                                    </Text>
+                                                </>
+                                            ) : (
+                                                <Text style={styles.placeholderApproverText}>Select an existing approver from list...</Text>
                                             )}
                                         </View>
-                                    ))}
-                                </View>
-                                <Text style={styles.dropdownActionHint}>
-                                    {roleDropdownOpen ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select multiple roles'}
-                                </Text>
-                            </View>
-                            <View style={styles.chevronContainer}>
-                                <Text style={styles.chevronIcon}>{roleDropdownOpen ? '▲' : '▼'}</Text>
-                            </View>
-                        </TouchableOpacity>
-
-                        {/* EXPANDABLE DROPDOWN MENU */}
-                        {roleDropdownOpen && (
-                            <View style={styles.dropdownMenuBox}>
-                                <View style={styles.dropdownMenuHeader}>
-                                    <Text style={styles.dropdownMenuTitle}>Select One or More Roles</Text>
-                                    <TouchableOpacity
-                                        style={styles.dropdownDoneBtn}
-                                        onPress={() => setRoleDropdownOpen(false)}
-                                        activeOpacity={0.7}
-                                    >
-                                        <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
+                                        <Text style={styles.chevronDown}>▼</Text>
                                     </TouchableOpacity>
                                 </View>
-                                <View style={styles.dropdownList}>
-                                    {roles.map(role => {
-                                        const isChecked = selectedRoles.includes(role);
-                                        return (
-                                            <TouchableOpacity
-                                                key={role}
-                                                style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
-                                                onPress={() => toggleRole(role)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
-                                                    {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
-                                                </View>
-                                                <View style={{ flex: 1, marginLeft: 10 }}>
-                                                    <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
-                                                        {role}
-                                                    </Text>
-                                                    <Text style={styles.dropdownOptionSub}>
-                                                        {DEFAULT_ROLES.includes(role) ? 'System Default Role' : 'Granular Custom Role'}
-                                                    </Text>
-                                                </View>
-                                                {isChecked && (
-                                                    <View style={styles.optionAssignedBadge}>
-                                                        <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
-                                                    </View>
-                                                )}
-                                            </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
-                            </View>
-                        )}
-
-                        {/* 2. CONDITIONAL APPROVER SELECTION (MANDATORY IF EMPLOYEE ROLE IS ASSIGNED) */}
-                        {selectedRoles.includes('Employee') ? (
-                            <View style={styles.approverContainer}>
-                                <View style={styles.approverHeaderRow}>
-                                    <Text style={styles.approverSectionTitle}>ASSIGNED APPROVER / REPORTING MANAGER *</Text>
-                                    <View style={styles.requiredBadge}>
-                                        <Text style={styles.requiredBadgeText}>MANDATORY FOR EMPLOYEE</Text>
-                                    </View>
-                                </View>
-                                <Text style={styles.approverHint}>
-                                    Leave requests, comp-off approvals and task escalations will be routed to this approver.
-                                </Text>
-
-                                <TouchableOpacity
-                                    style={styles.approverSelectorBtn}
-                                    onPress={() => setApproverModalVisible(true)}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={{ flex: 1 }}>
-                                        {selectedApprover ? (
-                                            <>
-                                                <Text style={styles.selectedApproverName}>{selectedApprover.fullName}</Text>
-                                                <Text style={styles.selectedApproverMeta}>
-                                                    {selectedApprover.employeeCode} · {selectedApprover.role} ({selectedApprover.department})
-                                                </Text>
-                                            </>
-                                        ) : (
-                                            <Text style={styles.placeholderApproverText}>Select an existing approver from list...</Text>
-                                        )}
-                                    </View>
-                                    <Text style={styles.chevronDown}>▼</Text>
-                                </TouchableOpacity>
-                            </View>
-                        ) : (
-                            <View style={styles.noApproverNote}>
-                                <Text style={styles.noApproverEmoji}>ℹ️</Text>
-                                <Text style={styles.noApproverText}>
-                                    Approver selection is not required for account without Employee role ({selectedRoles.join(', ')}).
-                                </Text>
-                            </View>
-                        )}
-
-                        {/* 3. BASIC CREDENTIALS */}
-                        <Text style={styles.sectionHeading}>LOGIN CREDENTIALS & IDENTITY</Text>
-
-                        <Text style={styles.inputLabel}>FULL NAME *</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="e.g. Aarav Mehta, Ananya Sharma"
-                            placeholderTextColor="#9ca3af"
-                            value={fullName}
-                            onChangeText={setFullName}
-                        />
-
-                        <Text style={styles.inputLabel}>WORK EMAIL (LOGIN ID) *</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="e.g. name@feathrtech.internal"
-                            placeholderTextColor="#9ca3af"
-                            value={email}
-                            onChangeText={setEmail}
-                            autoCapitalize="none"
-                            keyboardType="email-address"
-                        />
-
-                        <View style={styles.row}>
-                            <View style={{ flex: 1, marginRight: 8 }}>
-                                <Text style={styles.inputLabel}>EMPLOYEE ID *</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    value={employeeCode}
-                                    onChangeText={setEmployeeCode}
-                                    autoCapitalize="characters"
-                                />
-                            </View>
-
-                            <View style={{ flex: 1, marginLeft: 8 }}>
-                                <View style={styles.passwordLabelRow}>
-                                    <Text style={styles.inputLabel}>TEMP PASSWORD *</Text>
-                                    <TouchableOpacity onPress={handleGeneratePassword}>
-                                        <Text style={styles.generateBtnText}>🎲 Generate</Text>
-                                    </TouchableOpacity>
-                                </View>
-                                <View style={styles.passwordInputBox}>
-                                    <TextInput
-                                        style={styles.passwordInput}
-                                        value={tempPassword}
-                                        onChangeText={setTempPassword}
-                                        secureTextEntry={!showPassword}
-                                        autoCapitalize="none"
-                                        onFocus={() => scrollToInput(300)}
-                                    />
-                                    <TouchableOpacity
-                                        style={styles.eyeBtn}
-                                        onPress={() => setShowPassword(!showPassword)}
-                                    >
-                                        <Text style={{ fontSize: 13 }}>{showPassword ? '🙈' : '👁️'}</Text>
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-                        </View>
-                        <Text style={styles.fieldNote}>
-                            Temporary password is sent to the user. They can change it in More → Profile after initial login.
-                        </Text>
-
-                        {/* 4. HR DETAILS */}
-                        <Text style={styles.sectionHeading}>ORGANIZATIONAL DETAILS</Text>
-
-                        <Text style={styles.inputLabel}>DEPARTMENT</Text>
-                        <View style={styles.deptChipRow}>
-                            {DEPARTMENTS.slice(0, 4).map(d => (
-                                <TouchableOpacity
-                                    key={d}
-                                    style={[styles.deptChip, department === d && styles.deptChipActive]}
-                                    onPress={() => setDepartment(d)}
-                                >
-                                    <Text style={[styles.deptChipText, department === d && styles.deptChipTextActive]}>
-                                        {d}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-
-                        <Text style={styles.inputLabel}>DESIGNATION</Text>
-                        <TextInput
-                            style={styles.input}
-                            value={designation}
-                            onChangeText={setDesignation}
-                            onFocus={() => scrollToInput(480)}
-                        />
-
-                        <Text style={styles.inputLabel}>LOCATION</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="e.g. Noida, Gurgaon, Remote"
-                            placeholderTextColor="#9ca3af"
-                            value={location}
-                            onChangeText={setLocation}
-                            onFocus={() => scrollToInput()}
-                        />
-
-                        <View style={styles.row}>
-                            <View style={{ flex: 1, marginRight: 8 }}>
-                                <DatePickerField
-                                    label="JOINING DATE"
-                                    value={joiningDate}
-                                    onChange={setJoiningDate}
-                                    required={true}
-                                />
-                            </View>
-
-                            <View style={{ flex: 1, marginLeft: 8 }}>
-                                <DatePickerField
-                                    label="DATE OF BIRTH (OPTIONAL)"
-                                    value={dateOfBirth}
-                                    onChange={setDateOfBirth}
-                                />
-                            </View>
-                        </View>
-
-                        {/* SUBMIT BUTTON */}
-                        <TouchableOpacity
-                            style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
-                            onPress={handleCreateAccount}
-                            disabled={submitting}
-                            activeOpacity={0.8}
-                        >
-                            {submitting ? (
-                                <ActivityIndicator color="#ffffff" size="small" />
                             ) : (
-                                <Text style={styles.submitBtnText}>
-                                    Create Account ({selectedRoles.join(' + ')})
-                                </Text>
+                                <View style={styles.noApproverNote}>
+                                    <Text style={styles.noApproverEmoji}>ℹ️</Text>
+                                    <Text style={styles.noApproverText}>
+                                        Approver selection is not required for account without Employee role ({selectedRoles.join(', ')}).
+                                    </Text>
+                                </View>
                             )}
-                        </TouchableOpacity>
-                    </View>
-                )}
+
+                            {/* 3. BASIC CREDENTIALS */}
+                            <Text style={styles.sectionHeading}>LOGIN CREDENTIALS & IDENTITY</Text>
+
+                            <Text style={styles.inputLabel}>FULL NAME *</Text>
+                            <TextInput
+                                style={styles.input}
+                                placeholder="e.g. Aarav Mehta, Ananya Sharma"
+                                placeholderTextColor="#9ca3af"
+                                value={fullName}
+                                onChangeText={setFullName}
+                            />
+
+                            <Text style={styles.inputLabel}>WORK EMAIL (LOGIN ID) *</Text>
+                            <TextInput
+                                style={styles.input}
+                                placeholder="e.g. name@feathrtech.internal"
+                                placeholderTextColor="#9ca3af"
+                                value={email}
+                                onChangeText={setEmail}
+                                autoCapitalize="none"
+                                keyboardType="email-address"
+                            />
+
+                            <View style={styles.row}>
+                                <View style={{ flex: 1, marginRight: 8 }}>
+                                    <Text style={styles.inputLabel}>EMPLOYEE ID *</Text>
+                                    <TextInput
+                                        style={styles.input}
+                                        value={employeeCode}
+                                        onChangeText={setEmployeeCode}
+                                        autoCapitalize="characters"
+                                    />
+                                </View>
+
+                                <View style={{ flex: 1, marginLeft: 8 }}>
+                                    <View style={styles.passwordLabelRow}>
+                                        <Text style={styles.inputLabel}>TEMP PASSWORD *</Text>
+                                        <TouchableOpacity onPress={handleGeneratePassword}>
+                                            <Text style={styles.generateBtnText}>🎲 Generate</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                    <View style={styles.passwordInputBox}>
+                                        <TextInput
+                                            style={styles.passwordInput}
+                                            value={tempPassword}
+                                            onChangeText={setTempPassword}
+                                            secureTextEntry={!showPassword}
+                                            autoCapitalize="none"
+                                            onFocus={() => scrollToInput(300)}
+                                        />
+                                        <TouchableOpacity
+                                            style={styles.eyeBtn}
+                                            onPress={() => setShowPassword(!showPassword)}
+                                        >
+                                            <Text style={{ fontSize: 13 }}>{showPassword ? '🙈' : '👁️'}</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+                            </View>
+                            <Text style={styles.fieldNote}>
+                                Temporary password is sent to the user. They can change it in More → Profile after initial login.
+                            </Text>
+
+                            {/* 4. HR DETAILS */}
+                            <Text style={styles.sectionHeading}>ORGANIZATIONAL DETAILS</Text>
+
+                            <Text style={styles.inputLabel}>DEPARTMENT</Text>
+                            <View style={styles.deptChipRow}>
+                                {DEPARTMENTS.slice(0, 4).map(d => (
+                                    <TouchableOpacity
+                                        key={d}
+                                        style={[styles.deptChip, department === d && styles.deptChipActive]}
+                                        onPress={() => setDepartment(d)}
+                                    >
+                                        <Text style={[styles.deptChipText, department === d && styles.deptChipTextActive]}>
+                                            {d}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+
+                            <Text style={styles.inputLabel}>DESIGNATION</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={designation}
+                                onChangeText={setDesignation}
+                                onFocus={() => scrollToInput(480)}
+                            />
+
+                            <Text style={styles.inputLabel}>LOCATION</Text>
+                            <TextInput
+                                style={styles.input}
+                                placeholder="e.g. Noida, Gurgaon, Remote"
+                                placeholderTextColor="#9ca3af"
+                                value={location}
+                                onChangeText={setLocation}
+                                onFocus={() => scrollToInput()}
+                            />
+
+                            <View style={styles.row}>
+                                <View style={{ flex: 1, marginRight: 8 }}>
+                                    <DatePickerField
+                                        label="JOINING DATE"
+                                        value={joiningDate}
+                                        onChange={setJoiningDate}
+                                        required={true}
+                                    />
+                                </View>
+
+                                <View style={{ flex: 1, marginLeft: 8 }}>
+                                    <DatePickerField
+                                        label="DATE OF BIRTH (OPTIONAL)"
+                                        value={dateOfBirth}
+                                        onChange={setDateOfBirth}
+                                    />
+                                </View>
+                            </View>
+
+                            {/* SUBMIT BUTTON */}
+                            <TouchableOpacity
+                                style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
+                                onPress={handleCreateAccount}
+                                disabled={submitting}
+                                activeOpacity={0.8}
+                            >
+                                {submitting ? (
+                                    <ActivityIndicator color="#ffffff" size="small" />
+                                ) : (
+                                    <Text style={styles.submitBtnText}>
+                                        Create Account ({selectedRoles.join(' + ')})
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    )}
                 </ScrollView>
             </KeyboardAvoidingView>
 
