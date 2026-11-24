@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -16,7 +16,7 @@ import { UserRole } from '../../common/constants/roles.enum';
 @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
 @ApiBearerAuth('jwt-auth')
 export class AdminController {
-    constructor(private readonly adminService: AdminService) {}
+    constructor(private readonly adminService: AdminService) { }
 
     // 1. Leave Policies
     @Get('leave-policies')
@@ -55,6 +55,13 @@ export class AdminController {
     @ApiOperation({ summary: 'Save weekly-off pattern for location' })
     saveWeeklyOff(@CurrentUser() actor: User, @Body() weeklyOff: any) {
         return this.adminService.saveWeeklyOff(actor, weeklyOff);
+    }
+
+    @Delete('weekly-offs/:identifier')
+    @RequirePermission('leave.manage_types')
+    @ApiOperation({ summary: 'Delete weekly-off pattern by id or location' })
+    deleteWeeklyOff(@CurrentUser() actor: User, @Param('identifier') identifier: string) {
+        return this.adminService.deleteWeeklyOff(actor, identifier);
     }
 
     // 4. Employee HR Profiles
@@ -116,14 +123,6 @@ export class AdminController {
     @ApiOperation({ summary: 'Save notification template toggle and message' })
     saveNotificationTemplate(@CurrentUser() actor: User, @Body() template: any) {
         return this.adminService.saveNotificationTemplate(actor, template);
-    }
-
-    // 9. Audit Logs
-    @Get('audit-logs')
-    @RequirePermission('audit.view')
-    @ApiOperation({ summary: 'Get system audit trail with before/after changes' })
-    getAuditLogs() {
-        return this.adminService.getAuditLogs();
     }
 
     // 10. Approvers & User Account Creation

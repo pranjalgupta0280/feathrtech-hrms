@@ -160,8 +160,8 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                 actionType === 'approve'
                     ? 'Approve Leave'
                     : actionType === 'reject'
-                    ? 'Reject Leave'
-                    : 'Return for Clarification';
+                        ? 'Reject Leave'
+                        : 'Return for Clarification';
 
             const msg =
                 actionType === 'approve'
@@ -169,8 +169,8 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                         ? 'Grant final approval for this leave request?'
                         : 'Approve this leave request and forward to HR for clearance?'
                     : actionType === 'reject'
-                    ? 'Are you sure you want to reject this leave request?'
-                    : 'Return this application to the employee for modification/clarification?';
+                        ? 'Are you sure you want to reject this leave request?'
+                        : 'Return this application to the employee for modification/clarification?';
 
             Alert.alert(title, msg, [
                 { text: 'Cancel', style: 'cancel' },
@@ -359,127 +359,127 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
 
                     {
                         isDirectToHr ? (
-                        /* DIRECT TO HR (PM, RM, APPROVERS: NO MIDDLE REVIEW STATE) */
-                        <View style={[styles.timelineItem, { marginBottom: 0 }]}>
-                            <View style={styles.timelineLeft}>
-                                <View
-                                    style={[
-                                        styles.circleDot,
-                                        leave.status === 'Approved'
-                                            ? { backgroundColor: '#18181b' }
+                            /* DIRECT TO HR (PM, RM, APPROVERS: NO MIDDLE REVIEW STATE) */
+                            <View style={[styles.timelineItem, { marginBottom: 0 }]}>
+                                <View style={styles.timelineLeft}>
+                                    <View
+                                        style={[
+                                            styles.circleDot,
+                                            leave.status === 'Approved'
+                                                ? { backgroundColor: '#18181b' }
+                                                : leave.status === 'Returned'
+                                                    ? { backgroundColor: '#d97706' }
+                                                    : leave.status === 'Rejected'
+                                                        ? { backgroundColor: '#b91c1c' }
+                                                        : { backgroundColor: '#71717a' },
+                                        ]}
+                                    />
+                                </View>
+                                <View style={styles.timelineRight}>
+                                    <Text style={styles.stepTitle}>
+                                        {leave.status === 'Approved'
+                                            ? 'Approved by HR Admin'
                                             : leave.status === 'Returned'
-                                                ? { backgroundColor: '#d97706' }
+                                                ? 'Returned by HR Admin'
                                                 : leave.status === 'Rejected'
-                                                    ? { backgroundColor: '#b91c1c' }
-                                                    : { backgroundColor: '#71717a' },
-                                    ]}
-                                />
-                            </View>
-                            <View style={styles.timelineRight}>
-                                <Text style={styles.stepTitle}>
-                                    {leave.status === 'Approved'
-                                        ? 'Approved by HR Admin'
-                                        : leave.status === 'Returned'
-                                            ? 'Returned by HR Admin'
-                                            : leave.status === 'Rejected'
-                                                ? 'Rejected by HR Admin'
-                                                : 'Awaiting Direct HR Approval'}
-                                </Text>
-                                <Text style={styles.stepSubtitle}>
-                                    HR Admin ·{' '}
-                                    {leave.status === 'Approved'
-                                        ? formattedAppliedTime
-                                        : leave.status === 'Returned'
-                                            ? 'Action required by applicant'
-                                            : 'Direct to HR (No middle review)'}
-                                </Text>
-                                {leave.managerComments ? (
-                                    <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
-                                ) : null}
-                            </View>
-                        </View>
-                    ) : (
-                    /* STANDARD 2-LEVEL EMPLOYEE JOURNEY */
-                    <>
-                        {/* Step 2: Manager Review */}
-                        <View style={styles.timelineItem}>
-                            <View style={styles.timelineLeft}>
-                                <View
-                                    style={[
-                                        styles.circleDot,
-                                        leave.status === 'Approved' || leave.status === 'Pending HR'
-                                            ? { backgroundColor: '#18181b' }
+                                                    ? 'Rejected by HR Admin'
+                                                    : 'Awaiting Direct HR Approval'}
+                                    </Text>
+                                    <Text style={styles.stepSubtitle}>
+                                        HR Admin ·{' '}
+                                        {leave.status === 'Approved'
+                                            ? formattedAppliedTime
                                             : leave.status === 'Returned'
-                                                ? { backgroundColor: '#d97706' }
-                                                : leave.status === 'Rejected'
-                                                    ? { backgroundColor: '#b91c1c' }
-                                                    : { backgroundColor: '#a1a1aa' },
-                                    ]}
-                                />
-                                <View style={styles.verticalLine} />
+                                                ? 'Action required by applicant'
+                                                : 'Direct to HR (No middle review)'}
+                                    </Text>
+                                    {leave.managerComments ? (
+                                        <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
+                                    ) : null}
+                                </View>
                             </View>
-                            <View style={styles.timelineRight}>
-                                <Text style={styles.stepTitle}>
-                                    {leave.status === 'Approved' || leave.status === 'Pending HR'
-                                        ? 'Approved by Reporting Manager'
-                                        : leave.status === 'Returned'
-                                            ? 'Returned for Clarification'
-                                            : leave.status === 'Rejected'
-                                                ? 'Rejected by Manager'
-                                                : 'Awaiting Manager Review'}
-                                </Text>
-                                <Text style={styles.stepSubtitle}>
-                                    {approverName} ·{' '}
-                                    {leave.status === 'Pending'
-                                        ? 'In Progress (SLA: 48 hours)'
-                                        : leave.status === 'Returned'
-                                            ? 'Action required by employee'
-                                            : formattedAppliedTime}
-                                </Text>
-                                {leave.managerComments ? (
-                                    <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
-                                ) : null}
-                            </View>
-                        </View>
+                        ) : (
+                            /* STANDARD 2-LEVEL EMPLOYEE JOURNEY */
+                            <>
+                                {/* Step 2: Manager Review */}
+                                <View style={styles.timelineItem}>
+                                    <View style={styles.timelineLeft}>
+                                        <View
+                                            style={[
+                                                styles.circleDot,
+                                                leave.status === 'Approved' || leave.status === 'Pending HR'
+                                                    ? { backgroundColor: '#18181b' }
+                                                    : leave.status === 'Returned'
+                                                        ? { backgroundColor: '#d97706' }
+                                                        : leave.status === 'Rejected'
+                                                            ? { backgroundColor: '#b91c1c' }
+                                                            : { backgroundColor: '#a1a1aa' },
+                                            ]}
+                                        />
+                                        <View style={styles.verticalLine} />
+                                    </View>
+                                    <View style={styles.timelineRight}>
+                                        <Text style={styles.stepTitle}>
+                                            {leave.status === 'Approved' || leave.status === 'Pending HR'
+                                                ? 'Approved by Reporting Manager'
+                                                : leave.status === 'Returned'
+                                                    ? 'Returned for Clarification'
+                                                    : leave.status === 'Rejected'
+                                                        ? 'Rejected by Manager'
+                                                        : 'Awaiting Manager Review'}
+                                        </Text>
+                                        <Text style={styles.stepSubtitle}>
+                                            {approverName} ·{' '}
+                                            {leave.status === 'Pending'
+                                                ? 'In Progress (SLA: 48 hours)'
+                                                : leave.status === 'Returned'
+                                                    ? 'Action required by employee'
+                                                    : formattedAppliedTime}
+                                        </Text>
+                                        {leave.managerComments ? (
+                                            <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
+                                        ) : null}
+                                    </View>
+                                </View>
 
-                        {/* Step 3: L2 HR Admin Review */}
-                        <View style={[styles.timelineItem, { marginBottom: 0 }]}>
-                            <View style={styles.timelineLeft}>
-                                <View
-                                    style={[
-                                        styles.circleDot,
-                                        leave.status === 'Approved'
-                                            ? { backgroundColor: '#18181b' }
-                                            : leave.status === 'Pending HR'
-                                                ? { backgroundColor: '#71717a' }
-                                                : leave.status === 'Rejected'
-                                                    ? { backgroundColor: '#b91c1c' }
-                                                    : { backgroundColor: '#e4e4e7' },
-                                    ]}
-                                />
-                            </View>
-                            <View style={styles.timelineRight}>
-                                <Text style={styles.stepTitle}>
-                                    {leave.status === 'Approved'
-                                        ? 'Approved'
-                                        : leave.status === 'Pending HR'
-                                            ? 'Pending HR Approval'
-                                            : leave.status === 'Rejected'
-                                                ? 'Rejected by HR'
-                                                : 'Awaiting HR Review'}
-                                </Text>
-                                <Text style={styles.stepSubtitle}>
-                                    HR Admin (L2) ·{' '}
-                                    {leave.status === 'Approved'
-                                        ? formattedAppliedTime
-                                        : leave.status === 'Pending HR'
-                                            ? 'Under review'
-                                            : 'Pending previous step'}
-                                </Text>
-                            </View>
-                        </View>
-                    </>
-                    )}
+                                {/* Step 3: L2 HR Admin Review */}
+                                <View style={[styles.timelineItem, { marginBottom: 0 }]}>
+                                    <View style={styles.timelineLeft}>
+                                        <View
+                                            style={[
+                                                styles.circleDot,
+                                                leave.status === 'Approved'
+                                                    ? { backgroundColor: '#18181b' }
+                                                    : leave.status === 'Pending HR'
+                                                        ? { backgroundColor: '#71717a' }
+                                                        : leave.status === 'Rejected'
+                                                            ? { backgroundColor: '#b91c1c' }
+                                                            : { backgroundColor: '#e4e4e7' },
+                                            ]}
+                                        />
+                                    </View>
+                                    <View style={styles.timelineRight}>
+                                        <Text style={styles.stepTitle}>
+                                            {leave.status === 'Approved'
+                                                ? 'Approved'
+                                                : leave.status === 'Pending HR'
+                                                    ? 'Pending HR Approval'
+                                                    : leave.status === 'Rejected'
+                                                        ? 'Rejected by HR'
+                                                        : 'Awaiting HR Review'}
+                                        </Text>
+                                        <Text style={styles.stepSubtitle}>
+                                            HR Admin (L2) ·{' '}
+                                            {leave.status === 'Approved'
+                                                ? formattedAppliedTime
+                                                : leave.status === 'Pending HR'
+                                                    ? 'Under review'
+                                                    : 'Pending previous step'}
+                                        </Text>
+                                    </View>
+                                </View>
+                            </>
+                        )}
                 </View>
 
                 {/* 3. ATTACHMENTS CARD */}

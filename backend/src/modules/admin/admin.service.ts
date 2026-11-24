@@ -1,7 +1,6 @@
 import { Injectable, OnModuleInit, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AuditLog } from './entities/audit-log.entity';
 import { AdminConfig } from './entities/admin-config.entity';
 import { User } from '../auth-rbac/entities/user.entity';
 import { Role } from '../auth-rbac/entities/role.entity';
@@ -13,8 +12,6 @@ import { UserRole } from '../../common/constants/roles.enum';
 @Injectable()
 export class AdminService implements OnModuleInit {
     constructor(
-        @InjectRepository(AuditLog)
-        private readonly auditLogRepo: Repository<AuditLog>,
         @InjectRepository(AdminConfig)
         private readonly configRepo: Repository<AdminConfig>,
         @InjectRepository(User)
@@ -27,7 +24,7 @@ export class AdminService implements OnModuleInit {
         private readonly balanceRepo: Repository<LeaveBalance>,
         @InjectRepository(LeaveType)
         private readonly leaveTypeRepo: Repository<LeaveType>,
-    ) {}
+    ) { }
 
     async onModuleInit() {
         await this.seedDefaults();
@@ -159,61 +156,6 @@ export class AdminService implements OnModuleInit {
                 ],
             });
         }
-
-        // 6. Seed Sample Audit Logs if empty
-        const auditCount = await this.auditLogRepo.count();
-        if (auditCount === 0) {
-            await this.auditLogRepo.save([
-                {
-                    actorName: 'Vikram Rathore',
-                    actorRole: 'Super Admin',
-                    action: 'UPDATE_LEAVE_POLICY',
-                    targetEntity: 'LeaveType:EL',
-                    targetId: 'EL',
-                    oldValue: 'Entitlement: 12 days / yr, Cap: 20 days',
-                    newValue: 'Entitlement: 15 days / yr, Cap: 30 days',
-                    details: 'Updated Earned Leave entitlement based on Board resolution',
-                    createdAt: new Date(Date.now() - 3 * 3600 * 1000),
-                },
-                {
-                    actorName: 'HR Officer 1',
-                    actorRole: 'HR Admin',
-                    action: 'WEEKLY_OFF_CONFIG',
-                    targetEntity: 'WeeklyOff:Bengaluru',
-                    targetId: 'BLR',
-                    oldValue: '5-Day Week',
-                    newValue: 'Alternate Saturdays (2nd & 4th Sat off)',
-                    details: 'Adjusted regional holiday & off roster for South zone',
-                    createdAt: new Date(Date.now() - 24 * 3600 * 1000),
-                },
-                {
-                    actorName: 'Vikram Rathore',
-                    actorRole: 'Super Admin',
-                    action: 'WORK_SETTINGS_UPDATE',
-                    targetEntity: 'WorkSettings',
-                    targetId: 'WS',
-                    oldValue: 'LockDay: Sunday',
-                    newValue: 'LockDay: Monday (11:59 PM)',
-                    details: 'Extended timesheet weekly submission window by 24h',
-                    createdAt: new Date(Date.now() - 48 * 3600 * 1000),
-                },
-            ]);
-        }
-    }
-
-    // Helper: log audit event
-    async logAudit(actor: User, action: string, targetEntity: string, targetId: string, oldValue: string, newValue: string, details: string) {
-        return this.auditLogRepo.save({
-            actorId: actor?.id || null,
-            actorName: actor?.fullName || 'HR Admin',
-            actorRole: actor?.role || 'HR Admin',
-            action,
-            targetEntity,
-            targetId,
-            oldValue,
-            newValue,
-            details,
-        });
     }
 
     // --- 1. Leave Policies ---
@@ -237,7 +179,6 @@ export class AdminService implements OnModuleInit {
         }
 
         await this.configRepo.save({ key: 'LEAVE_POLICIES', data: list });
-        await this.logAudit(actor, 'SAVE_LEAVE_POLICY', 'LeavePolicy', policy.id, oldVal, JSON.stringify(policy), `Saved leave policy: ${policy.name}`);
 
         return { message: 'Leave policy saved successfully', policies: list };
     }
@@ -263,7 +204,6 @@ export class AdminService implements OnModuleInit {
         }
 
         await this.configRepo.save({ key: 'APPROVAL_WORKFLOWS', data: list });
-        await this.logAudit(actor, 'SAVE_APPROVAL_WORKFLOW', 'ApprovalWorkflow', workflow.id, oldVal, JSON.stringify(workflow), `Updated approval workflow: ${workflow.name}`);
 
         return { message: 'Approval workflow saved successfully', workflows: list };
     }
@@ -278,19 +218,50 @@ export class AdminService implements OnModuleInit {
         let conf = await this.configRepo.findOne({ where: { key: 'WEEKLY_OFFS' } });
         let list: any[] = conf?.data || [];
 
-        const idx = list.findIndex(w => w.location === weeklyOff.location);
-        const oldVal = idx >= 0 ? JSON.stringify(list[idx]) : 'New Pattern';
+        const idToMatch = weeklyOff.id;
+        const locToMatch = (weeklyOff.location || '').trim().toLowerCase();
+
+        const idx = list.findIndex(
+            (w) =>
+                (idToMatch && w.id === idToMatch) ||
+                (locToMatch && (w.location || '').trim().toLowerCase() === locToMatch)
+        );
+
+        const cleanedDays = Array.isArray(weeklyOff.daysOff) ? weeklyOff.daysOff : ['Sunday', 'Saturday'];
+
+        const itemToSave = {
+            id: idToMatch || (idx >= 0 && list[idx]?.id ? list[idx].id : `wo-${Date.now()}`),
+            location: weeklyOff.location?.trim() || 'Company Default',
+            pattern: weeklyOff.pattern?.trim() || `${cleanedDays.join(' & ')} off`,
+            daysOff: cleanedDays,
+            isAlternateSat: Boolean(weeklyOff.isAlternateSat),
+            effectiveFrom: weeklyOff.effectiveFrom || '2026-01-01',
+            updatedAt: new Date().toISOString(),
+        };
 
         if (idx >= 0) {
-            list[idx] = { ...list[idx], ...weeklyOff };
+            list[idx] = { ...list[idx], ...itemToSave };
         } else {
-            list.push(weeklyOff);
+            list.push(itemToSave);
         }
 
         await this.configRepo.save({ key: 'WEEKLY_OFFS', data: list });
-        await this.logAudit(actor, 'SAVE_WEEKLY_OFF', 'WeeklyOff', weeklyOff.location, oldVal, JSON.stringify(weeklyOff), `Set weekly-off pattern for ${weeklyOff.location}`);
 
         return { message: 'Weekly-off pattern saved successfully', weeklyOffs: list };
+    }
+
+    async deleteWeeklyOff(actor: User, identifier: string) {
+        let conf = await this.configRepo.findOne({ where: { key: 'WEEKLY_OFFS' } });
+        let list: any[] = conf?.data || [];
+
+        const idLower = (identifier || '').trim().toLowerCase();
+        list = list.filter(
+            (w) => w.id !== identifier && (w.location || '').trim().toLowerCase() !== idLower
+        );
+
+        await this.configRepo.save({ key: 'WEEKLY_OFFS', data: list });
+
+        return { message: 'Weekly-off pattern removed successfully', weeklyOffs: list };
     }
 
     // --- 4. Employee HR Profiles ---
@@ -384,16 +355,6 @@ export class AdminService implements OnModuleInit {
 
         const saved = await this.userRepo.save(emp);
 
-        await this.logAudit(
-            actor,
-            'UPDATE_HR_PROFILE',
-            'User',
-            id,
-            oldVal,
-            JSON.stringify(dto),
-            `Updated HR profile for ${emp.fullName} (${emp.employeeCode})`
-        );
-
         return { message: 'HR profile updated successfully', employee: saved };
     }
 
@@ -454,16 +415,6 @@ export class AdminService implements OnModuleInit {
     async executeYearEnd(actor: User) {
         const preview = await this.previewYearEnd();
 
-        await this.logAudit(
-            actor,
-            'YEAR_END_PROCESSING',
-            'LeaveBalances:2027',
-            '2027',
-            '2026 Year-End',
-            `Processed for ${preview.totalEligibleEmployees} employees. Carried forward: ${preview.totalCarryForwardDays}d, Lapsed: ${preview.totalLapsedDays}d`,
-            'Executed annual leave balance roll-over for 2027'
-        );
-
         return {
             message: 'Year-end processing completed successfully. 2027 leave accounts opened.',
             details: preview,
@@ -512,16 +463,6 @@ export class AdminService implements OnModuleInit {
             }
         });
 
-        await this.logAudit(
-            actor,
-            'DATA_IMPORT',
-            `Import:${type}`,
-            type,
-            'Raw Template File',
-            `Imported: ${successCount}, Errors: ${errors.length}`,
-            `Imported ${type} spreadsheet with ${successCount} successful rows`
-        );
-
         return {
             importType: type,
             totalRows: rows.length,
@@ -540,12 +481,9 @@ export class AdminService implements OnModuleInit {
 
     async saveWorkSettings(actor: User, settings: any) {
         let conf = await this.configRepo.findOne({ where: { key: 'WORK_SETTINGS' } });
-        const oldVal = JSON.stringify(conf?.data || {});
 
         const updated = { ...(conf?.data || {}), ...settings };
         await this.configRepo.save({ key: 'WORK_SETTINGS', data: updated });
-
-        await this.logAudit(actor, 'UPDATE_WORK_SETTINGS', 'WorkSettings', 'WS', oldVal, JSON.stringify(updated), 'Updated organizational work and timesheet settings');
 
         return { message: 'Work settings saved successfully', settings: updated };
     }
@@ -561,7 +499,6 @@ export class AdminService implements OnModuleInit {
         let list: any[] = conf?.data || [];
 
         const idx = list.findIndex(t => t.key === template.key);
-        const oldVal = idx >= 0 ? JSON.stringify(list[idx]) : 'New Template';
 
         if (idx >= 0) {
             list[idx] = { ...list[idx], ...template };
@@ -570,17 +507,8 @@ export class AdminService implements OnModuleInit {
         }
 
         await this.configRepo.save({ key: 'NOTIFICATION_TEMPLATES', data: list });
-        await this.logAudit(actor, 'UPDATE_NOTIFICATION_TEMPLATE', 'NotificationTemplate', template.key, oldVal, JSON.stringify(template), `Updated notification template: ${template.name}`);
 
         return { message: 'Notification template saved successfully', templates: list };
-    }
-
-    // --- 9. Audit Logs ---
-    async getAuditLogs() {
-        return this.auditLogRepo.find({
-            order: { createdAt: 'DESC' },
-            take: 100,
-        });
     }
 
     // --- Available Approvers for Employee Assignment ---
@@ -727,18 +655,8 @@ export class AdminService implements OnModuleInit {
                     pending: 0,
                 })
             );
-            await this.balanceRepo.save(initialBalances).catch(() => {});
+            await this.balanceRepo.save(initialBalances).catch(() => { });
         }
-
-        await this.logAudit(
-            actor,
-            'CREATE_USER_ACCOUNT',
-            'User',
-            savedUser.id,
-            'None',
-            JSON.stringify({ code: savedUser.employeeCode, email: savedUser.email, role: savedUser.role, approver: assignedApproverId }),
-            `Super Admin created ${savedUser.role} account for ${savedUser.fullName} (${savedUser.employeeCode})`
-        );
 
         return {
             message: `Account created successfully for ${savedUser.fullName}`,

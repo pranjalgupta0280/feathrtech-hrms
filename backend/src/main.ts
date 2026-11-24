@@ -39,7 +39,7 @@ async function bootstrap() {
         .addTag('07. Team Monitoring & Workload Analytics', 'Burnout risk, utilization, and executive exports')
         .addTag('08. Project Management & Portfolio', 'Project health, milestones, baselines, and budgets')
         .addTag('09. Notifications', 'Isolated user notifications, badge unread count, and read status')
-        .addTag('10. Admin Hub & Settings', 'Admin areas (Table 12), user creation, policies, and audit logs')
+        .addTag('10. Admin Hub & Settings', 'Admin areas (Table 12), user creation, policies, and settings')
         .build();
 
     const document = SwaggerModule.createDocument(app, swaggerConfig);
