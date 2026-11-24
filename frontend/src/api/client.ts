@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 
 // Use local LAN IP so physical phone on same Wi-Fi can connect to laptop's NestJS server
 //office
-const API_BASE_URL = 'http://192.168.29.61:4000/api/v1';
+const API_BASE_URL = 'http://192.168.29.58:4000/api/v1';
 //pg
 // const API_BASE_URL = 'http://10.5.50.44:4000/api/v1';
 //home

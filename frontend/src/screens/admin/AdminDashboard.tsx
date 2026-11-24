@@ -557,7 +557,7 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
                             >
                                 <Text style={styles.toolIcon}>🏛️</Text>
                                 <Text style={styles.toolTitle}>Admin Hub & Governance</Text>
-                                <Text style={styles.toolSub}>Policies, workflows, HR profiles, year-end & audit</Text>
+                                <Text style={styles.toolSub}>Policies, workflows, HR profiles & year-end</Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity

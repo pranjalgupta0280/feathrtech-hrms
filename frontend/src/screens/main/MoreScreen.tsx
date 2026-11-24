@@ -108,8 +108,8 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
         return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, 'leave.adjust_balance');
     }, [user]);
 
-    const canViewAuditLogs = useMemo(() => {
-        return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, 'audit.view');
+    const canViewWorkSettings = useMemo(() => {
+        return isSuperAdmin(user) || user?.role === 'HR Admin';
     }, [user]);
 
     const canCreateUser = useMemo(() => {
@@ -127,7 +127,7 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
             canAccessAdminHub ||
             canViewHrProfiles ||
             canProcessYearEnd ||
-            canViewAuditLogs ||
+            canViewWorkSettings ||
             canCreateUser
         );
     }, [
@@ -140,7 +140,7 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
         canAccessAdminHub,
         canViewHrProfiles,
         canProcessYearEnd,
-        canViewAuditLogs,
+        canViewWorkSettings,
         canCreateUser,
     ]);
 
@@ -313,7 +313,7 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             >
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Admin Hub & Governance </Text>
-                                    <Text style={styles.itemSub}>Policies, workflows, HR profiles, year-end, imports & audit</Text>
+                                    <Text style={styles.itemSub}>Policies, workflows, HR profiles, year-end & imports</Text>
                                 </View>
                                 <Text style={styles.itemChevron}>›</Text>
                             </TouchableOpacity>
@@ -347,15 +347,15 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {canViewAuditLogs && (
+                        {canViewWorkSettings && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'settings' })}
                                 activeOpacity={0.7}
                             >
                                 <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Work Settings, Templates & Audit Log</Text>
-                                    <Text style={styles.itemSub}>Timesheet lock day, notification templates & change history</Text>
+                                    <Text style={styles.itemTitle}>Work Settings & Templates</Text>
+                                    <Text style={styles.itemSub}>Timesheet lock day & notification templates</Text>
                                 </View>
                                 <Text style={styles.itemChevron}>›</Text>
                             </TouchableOpacity>
