@@ -19,6 +19,16 @@ import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
 import DatePickerField from '../../components/DatePickerField';
 
+const ALL_WEEK_DAYS = [
+    { key: 'Monday', short: 'Mon' },
+    { key: 'Tuesday', short: 'Tue' },
+    { key: 'Wednesday', short: 'Wed' },
+    { key: 'Thursday', short: 'Thu' },
+    { key: 'Friday', short: 'Fri' },
+    { key: 'Saturday', short: 'Sat' },
+    { key: 'Sunday', short: 'Sun' },
+];
+
 interface CalendarEventItem {
     id: string;
     name: string;
@@ -29,18 +39,21 @@ interface CalendarEventItem {
     createdBy?: string;
 }
 
-type TabCategory = 'all' | 'offs' | 'celebrations';
+type TabCategory = 'all' | 'offs' | 'weekly' | 'celebrations';
 type CreationModalType = 'off' | 'celeb' | null;
 
 export default function ManageCalendarEventsScreen({ navigation }: { navigation?: any }) {
     const [events, setEvents] = useState<CalendarEventItem[]>([]);
+    const [weeklyOffs, setWeeklyOffs] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [activeTab, setActiveTab] = useState<TabCategory>('all');
 
     // Modal state
     const [modalType, setModalType] = useState<CreationModalType>(null);
+    const [weeklyOffModalVisible, setWeeklyOffModalVisible] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [savingWeeklyOff, setSavingWeeklyOff] = useState(false);
 
     // Form: Off / Holiday
     const [offName, setOffName] = useState('');
@@ -62,6 +75,14 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     const [celebType, setCelebType] = useState<'Birthday' | 'Anniversary' | 'Celebration' | 'Event'>('Birthday');
     const [celebDesc, setCelebDesc] = useState('');
     const [celebIsOff, setCelebIsOff] = useState(false);
+
+    // Form: Weekly Recurring Off
+    const [selectedWeeklyOff, setSelectedWeeklyOff] = useState<any>(null);
+    const [woLocation, setWoLocation] = useState('Company Default (All Locations)');
+    const [woSelectedDays, setWoSelectedDays] = useState<string[]>(['Saturday', 'Sunday']);
+    const [woPatternNote, setWoPatternNote] = useState('5-Day Week (Sat & Sun off)');
+    const [woEffectiveFrom, setWoEffectiveFrom] = useState('2026-01-01');
+    const [woAlternateSat, setWoAlternateSat] = useState(false);
 
     const CELEB_BOXES = useMemo(() => [
         {
@@ -105,9 +126,15 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     const fetchEvents = useCallback(async () => {
         try {
             setLoading(true);
-            const res = await apiClient.get('/calendar/holidays');
-            if (Array.isArray(res.data)) {
-                setEvents(res.data);
+            const [holidaysRes, weeklyRes] = await Promise.all([
+                apiClient.get('/calendar/holidays'),
+                apiClient.get('/admin/weekly-offs').catch(() => ({ data: [] })),
+            ]);
+            if (Array.isArray(holidaysRes.data)) {
+                setEvents(holidaysRes.data);
+            }
+            if (Array.isArray(weeklyRes.data)) {
+                setWeeklyOffs(weeklyRes.data);
             }
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Failed to load calendar events');
@@ -124,6 +151,126 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     const onRefresh = () => {
         setRefreshing(true);
         fetchEvents();
+    };
+
+    // Weekly Offs Handlers
+    const openAddWeeklyOff = () => {
+        setSelectedWeeklyOff(null);
+        setWoLocation('Company Default (All Locations)');
+        setWoSelectedDays(['Saturday', 'Sunday']);
+        setWoPatternNote('5-Day Week (Sat & Sun off)');
+        setWoEffectiveFrom('2026-01-01');
+        setWoAlternateSat(false);
+        setWeeklyOffModalVisible(true);
+    };
+
+    const openEditWeeklyOff = (wo: any) => {
+        setSelectedWeeklyOff(wo);
+        setWoLocation(wo.location || '');
+        const standardDays = Array.isArray(wo.daysOff)
+            ? wo.daysOff.filter((d: string) => ALL_WEEK_DAYS.some((w) => w.key.toLowerCase() === d.toLowerCase()))
+            : ['Sunday'];
+        setWoSelectedDays(standardDays);
+        const hasAlt = Boolean(
+            wo.isAlternateSat ||
+            (Array.isArray(wo.daysOff) && wo.daysOff.some((d: string) => d.includes('2nd') || d.includes('Alternate')))
+        );
+        setWoAlternateSat(hasAlt);
+        setWoPatternNote(wo.pattern || '');
+        setWoEffectiveFrom(wo.effectiveFrom || '2026-01-01');
+        setWeeklyOffModalVisible(true);
+    };
+
+    const toggleWeeklyOffDay = (dayKey: string) => {
+        setWoSelectedDays((prev) => {
+            const next = prev.includes(dayKey) ? prev.filter((d) => d !== dayKey) : [...prev, dayKey];
+            if (next.length === 0) {
+                setWoPatternNote('No Weekly Off (7-Day Working)');
+            } else if (next.length === 2 && next.includes('Saturday') && next.includes('Sunday')) {
+                setWoPatternNote('5-Day Week (Sat & Sun off)');
+            } else if (next.length === 1 && next.includes('Sunday')) {
+                setWoPatternNote('6-Day Week (Sun Only off)');
+            } else if (next.length === 2 && next.includes('Friday') && next.includes('Saturday')) {
+                setWoPatternNote('Middle East Standard (Fri & Sat off)');
+            } else {
+                setWoPatternNote(`${next.join(' & ')} regular off`);
+            }
+            return next;
+        });
+    };
+
+    const applyPreset = (preset: '5day' | '6day' | 'gulf' | 'clear') => {
+        if (preset === '5day') {
+            setWoSelectedDays(['Saturday', 'Sunday']);
+            setWoAlternateSat(false);
+            setWoPatternNote('5-Day Week (Sat & Sun off)');
+        } else if (preset === '6day') {
+            setWoSelectedDays(['Sunday']);
+            setWoAlternateSat(false);
+            setWoPatternNote('6-Day Week (Sun Only off)');
+        } else if (preset === 'gulf') {
+            setWoSelectedDays(['Friday', 'Saturday']);
+            setWoAlternateSat(false);
+            setWoPatternNote('Middle East Standard (Fri & Sat off)');
+        } else if (preset === 'clear') {
+            setWoSelectedDays([]);
+            setWoAlternateSat(false);
+            setWoPatternNote('Custom Working Schedule');
+        }
+    };
+
+    const handleSaveWeeklyOff = async () => {
+        if (!woLocation.trim()) {
+            Alert.alert('Location Required', 'Please enter a location or scope for this weekly off rule (e.g. "Company Default").');
+            return;
+        }
+        try {
+            setSavingWeeklyOff(true);
+            const daysToSave = [...woSelectedDays];
+            if (woAlternateSat && !daysToSave.includes('2nd Saturday')) {
+                daysToSave.push('2nd Saturday', '4th Saturday');
+            }
+
+            const payload = {
+                id: selectedWeeklyOff?.id,
+                location: woLocation.trim(),
+                pattern: woPatternNote.trim() || `${woSelectedDays.join(' & ')} off`,
+                daysOff: daysToSave,
+                isAlternateSat: woAlternateSat,
+                effectiveFrom: woEffectiveFrom || '2026-01-01',
+            };
+
+            const res = await apiClient.post('/admin/weekly-offs', payload);
+            Alert.alert('Weekly Off Saved', res.data?.message || 'Weekly off rule updated successfully');
+            setWeeklyOffModalVisible(false);
+            fetchEvents();
+        } catch (err: any) {
+            Alert.alert('Error', err.response?.data?.message || 'Failed to save weekly off rule');
+        } finally {
+            setSavingWeeklyOff(false);
+        }
+    };
+
+    const handleDeleteWeeklyOff = (wo: any) => {
+        Alert.alert(
+            'Delete Weekly Off Pattern',
+            `Are you sure you want to remove the weekly off rule for "${wo.location}"?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await apiClient.delete(`/admin/weekly-offs/${encodeURIComponent(wo.id || wo.location)}`);
+                            fetchEvents();
+                        } catch (err: any) {
+                            Alert.alert('Error', err.response?.data?.message || 'Failed to delete weekly off rule');
+                        }
+                    },
+                },
+            ]
+        );
     };
 
     // Quick Date Helpers
@@ -173,396 +320,543 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
     // Submit Celebration / Birthday / Event
     const handleSaveCelebration = async () => {
-            let resolvedTitle = '';
-            let resolvedDesc = celebDesc.trim();
+        let resolvedTitle = '';
+        let resolvedDesc = celebDesc.trim();
 
-            if (celebType === 'Event') {
-                if (!celebTitle.trim()) {
-                    Alert.alert('Required', 'Please enter a title for the company event');
-                    return;
-                }
-                resolvedTitle = celebTitle.trim();
-            } else if (celebType === 'Celebration') {
-                if (!celebTitle.trim()) {
-                    Alert.alert('Required', 'Please enter a title for the celebration');
-                    return;
-                }
-                resolvedTitle = celebTitle.trim();
-                if (celebPerson.trim()) {
-                    resolvedDesc = resolvedDesc
-                        ? `Organized by: ${celebPerson.trim()} | ${resolvedDesc}`
-                        : `Organized by: ${celebPerson.trim()}`;
-                }
-            } else if (celebType === 'Birthday') {
-                if (!celebPerson.trim() && !celebTitle.trim()) {
-                    Alert.alert('Required', 'Please enter the employee name for the birthday');
-                    return;
-                }
-                resolvedTitle = celebTitle.trim() || `${celebPerson.trim()}'s Birthday`;
-                if (celebPerson.trim() && !resolvedDesc) {
-                    resolvedDesc = `Birthday celebration for ${celebPerson.trim()}`;
-                }
-            } else if (celebType === 'Anniversary') {
-                if (!celebPerson.trim() && !celebTitle.trim()) {
-                    Alert.alert('Required', 'Please enter the employee name for the work anniversary');
-                    return;
-                }
-                resolvedTitle = celebTitle.trim() || `${celebPerson.trim()}'s Work Anniversary`;
-                if (celebPerson.trim() && !resolvedDesc) {
-                    resolvedDesc = `Work anniversary milestone for ${celebPerson.trim()}`;
-                }
-            }
-
-            if (!celebDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                Alert.alert('Invalid Date', 'Date must be formatted as YYYY-MM-DD');
+        if (celebType === 'Event') {
+            if (!celebTitle.trim()) {
+                Alert.alert('Required', 'Please enter a title for the company event');
                 return;
             }
-
-            try {
-                setSubmitting(true);
-                const res = await apiClient.post('/calendar/holidays', {
-                    name: resolvedTitle,
-                    date: celebDate,
-                    type: celebType,
-                    isMandatory: celebIsOff,
-                    description: resolvedDesc || undefined,
-                });
-
-                Alert.alert(
-                    'Success',
-                    res.data?.message || (celebIsOff ? `${celebType} scheduled & marked as Company Off` : `${celebType} scheduled successfully`)
-                );
-                setModalType(null);
-                setCelebTitle('');
-                setCelebPerson('');
-                setCelebDesc('');
-                setCelebIsOff(false);
-                fetchEvents();
-            } catch (err: any) {
-                Alert.alert('Error', err.response?.data?.message || `Failed to schedule ${celebType.toLowerCase()}`);
-            } finally {
-                setSubmitting(false);
+            resolvedTitle = celebTitle.trim();
+        } else if (celebType === 'Celebration') {
+            if (!celebTitle.trim()) {
+                Alert.alert('Required', 'Please enter a title for the celebration');
+                return;
             }
-        };
+            resolvedTitle = celebTitle.trim();
+            if (celebPerson.trim()) {
+                resolvedDesc = resolvedDesc
+                    ? `Organized by: ${celebPerson.trim()} | ${resolvedDesc}`
+                    : `Organized by: ${celebPerson.trim()}`;
+            }
+        } else if (celebType === 'Birthday') {
+            if (!celebPerson.trim() && !celebTitle.trim()) {
+                Alert.alert('Required', 'Please enter the employee name for the birthday');
+                return;
+            }
+            resolvedTitle = celebTitle.trim() || `${celebPerson.trim()}'s Birthday`;
+            if (celebPerson.trim() && !resolvedDesc) {
+                resolvedDesc = `Birthday celebration for ${celebPerson.trim()}`;
+            }
+        } else if (celebType === 'Anniversary') {
+            if (!celebPerson.trim() && !celebTitle.trim()) {
+                Alert.alert('Required', 'Please enter the employee name for the work anniversary');
+                return;
+            }
+            resolvedTitle = celebTitle.trim() || `${celebPerson.trim()}'s Work Anniversary`;
+            if (celebPerson.trim() && !resolvedDesc) {
+                resolvedDesc = `Work anniversary milestone for ${celebPerson.trim()}`;
+            }
+        }
 
-        // Delete Event
-        const handleDeleteEvent = (item: CalendarEventItem) => {
+        if (!celebDate.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            Alert.alert('Invalid Date', 'Date must be formatted as YYYY-MM-DD');
+            return;
+        }
+
+        try {
+            setSubmitting(true);
+            const res = await apiClient.post('/calendar/holidays', {
+                name: resolvedTitle,
+                date: celebDate,
+                type: celebType,
+                isMandatory: celebIsOff,
+                description: resolvedDesc || undefined,
+            });
+
             Alert.alert(
-                'Confirm Removal',
-                `Remove '${item.name}' from company calendar?`,
-                [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                        text: 'Remove',
-                        style: 'destructive',
-                        onPress: async () => {
-                            try {
-                                setLoading(true);
-                                await apiClient.delete(`/calendar/holidays/${item.id}`);
-                                Alert.alert('Removed', `'${item.name}' removed`);
-                                fetchEvents();
-                            } catch (err: any) {
-                                Alert.alert('Error', err.response?.data?.message || 'Failed to remove');
-                                setLoading(false);
-                            }
-                        },
-                    },
-                ]
+                'Success',
+                res.data?.message || (celebIsOff ? `${celebType} scheduled & marked as Company Off` : `${celebType} scheduled successfully`)
             );
-        };
+            setModalType(null);
+            setCelebTitle('');
+            setCelebPerson('');
+            setCelebDesc('');
+            setCelebIsOff(false);
+            fetchEvents();
+        } catch (err: any) {
+            Alert.alert('Error', err.response?.data?.message || `Failed to schedule ${celebType.toLowerCase()}`);
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
-        // Filtered lists
-        const filteredEvents = useMemo(() => {
-            return events.filter((e) => {
-                const isOff = ['Holiday', 'Optional Holiday'].includes(e.type);
-                const isCeleb = ['Celebration', 'Birthday', 'Anniversary', 'Event'].includes(e.type);
+    // Delete Event
+    const handleDeleteEvent = (item: CalendarEventItem) => {
+        Alert.alert(
+            'Confirm Removal',
+            `Remove '${item.name}' from company calendar?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Remove',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            setLoading(true);
+                            await apiClient.delete(`/calendar/holidays/${item.id}`);
+                            Alert.alert('Removed', `'${item.name}' removed`);
+                            fetchEvents();
+                        } catch (err: any) {
+                            Alert.alert('Error', err.response?.data?.message || 'Failed to remove');
+                            setLoading(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
 
-                if (activeTab === 'offs') return isOff;
-                if (activeTab === 'celebrations') return isCeleb;
-                return true;
-            });
-        }, [events, activeTab]);
+    // Filtered lists
+    const filteredEvents = useMemo(() => {
+        return events.filter((e) => {
+            const isOff = ['Holiday', 'Optional Holiday'].includes(e.type);
+            const isCeleb = ['Celebration', 'Birthday', 'Anniversary', 'Event'].includes(e.type);
 
-        const counts = useMemo(() => {
-            let offs = 0;
-            let celebs = 0;
-            events.forEach((e) => {
-                if (['Holiday', 'Optional Holiday'].includes(e.type)) offs++;
-                if (['Celebration', 'Birthday', 'Anniversary', 'Event'].includes(e.type)) celebs++;
-            });
-            return { total: events.length, offs, celebs };
-        }, [events]);
+            if (activeTab === 'offs') return isOff;
+            if (activeTab === 'celebrations') return isCeleb;
+            return true;
+        });
+    }, [events, activeTab]);
 
-        const getEventBadge = (type: string) => {
-            switch (type) {
-                case 'Holiday':
-                    return { label: 'Holiday', bg: '#eff6ff', text: '#1e40af', icon: '🏛️' };
-                case 'Optional Holiday':
-                    return { label: 'Optional Off', bg: '#f4f4f5', text: '#52525b', icon: '🗓️' };
-                case 'Birthday':
-                    return { label: 'Birthday', bg: '#fdf2f8', text: '#9d174d', icon: '🎂' };
-                case 'Anniversary':
-                    return { label: 'Anniversary', bg: '#fef3c7', text: '#92400e', icon: '🎉' };
-                case 'Celebration':
-                case 'Event':
-                default:
-                    return { label: 'Event', bg: '#f0fdf4', text: '#166534', icon: '🎈' };
-            }
-        };
+    const counts = useMemo(() => {
+        let offs = 0;
+        let celebs = 0;
+        events.forEach((e) => {
+            if (['Holiday', 'Optional Holiday'].includes(e.type)) offs++;
+            if (['Celebration', 'Birthday', 'Anniversary', 'Event'].includes(e.type)) celebs++;
+        });
+        return { total: events.length + weeklyOffs.length, offs, celebs, weekly: weeklyOffs.length };
+    }, [events, weeklyOffs]);
 
+    const getEventBadge = (type: string) => {
+        switch (type) {
+            case 'Holiday':
+                return { label: 'Holiday', bg: '#eff6ff', text: '#1e40af', icon: '🏛️' };
+            case 'Optional Holiday':
+                return { label: 'Optional Off', bg: '#f4f4f5', text: '#52525b', icon: '🗓️' };
+            case 'Birthday':
+                return { label: 'Birthday', bg: '#fdf2f8', text: '#9d174d', icon: '🎂' };
+            case 'Anniversary':
+                return { label: 'Anniversary', bg: '#fef3c7', text: '#92400e', icon: '🎉' };
+            case 'Celebration':
+            case 'Event':
+            default:
+                return { label: 'Event', bg: '#f0fdf4', text: '#166534', icon: '🎈' };
+        }
+    };
+
+    const renderWeeklyOffCard = (wo: any, idx: number) => {
+        const days = Array.isArray(wo.daysOff) ? wo.daysOff : [];
         return (
-            <SafeAreaView style={styles.safeArea}>
-                {/* Header */}
-                <View style={styles.header}>
-                    <View style={styles.headerLeft}>
-                        {navigation && (
-                            <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-                                <Text style={styles.backBtnText}>‹ Back</Text>
-                            </TouchableOpacity>
-                        )}
-                        <View>
-                            <Text style={styles.headerTitle}>Offs & Celebrations</Text>
-                            <Text style={styles.headerSub}>Admin Calendar Management</Text>
+            <View key={wo.id || idx} style={styles.weeklyCard}>
+                <View style={styles.cardHeaderRow}>
+                    <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text style={styles.weeklyCardTitle}>{wo.location}</Text>
+                            <View style={styles.recurringBadge}>
+                                <Text style={styles.recurringBadgeText}>🔁 RECURRING</Text>
+                            </View>
                         </View>
+                        <Text style={styles.weeklyCardSub}>{wo.pattern}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 30 }}>
+                        <TouchableOpacity
+                            style={styles.editPillBtn}
+                            onPress={() => openEditWeeklyOff(wo)}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.editPillBtnText}> Edit</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.deletePillBtn}
+                            onPress={() => handleDeleteWeeklyOff(wo)}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.deletePillBtnText}>🗑️</Text>
+                        </TouchableOpacity>
                     </View>
                 </View>
 
-                {/* Quick Action Buttons */}
-                <View style={styles.actionToolbar}>
-                    <TouchableOpacity
-                        style={[styles.actionBtn, styles.actionBtnPrimary]}
-                        onPress={() => setModalType('off')}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.actionBtnPrimaryText}>+ Declare Off</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.actionBtn, styles.actionBtnSecondary]}
-                        onPress={() => setModalType('celeb')}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.actionBtnSecondaryText}>+ Add Celebration</Text>
-                    </TouchableOpacity>
+                {/* 7-DAY VISUAL ROW */}
+                <View style={styles.sevenDayRow}>
+                    {ALL_WEEK_DAYS.map((d) => {
+                        const isOff = days.some(
+                            (dayName: string) => dayName.toLowerCase() === d.key.toLowerCase()
+                        );
+                        return (
+                            <View
+                                key={d.key}
+                                style={[
+                                    styles.dayDisplayPill,
+                                    isOff ? styles.dayDisplayPillOff : styles.dayDisplayPillWork,
+                                ]}
+                            >
+                                <Text
+                                    style={[
+                                        styles.dayDisplayDayText,
+                                        isOff ? styles.dayDisplayDayTextOff : styles.dayDisplayDayTextWork,
+                                    ]}
+                                >
+                                    {d.short}
+                                </Text>
+                                <Text
+                                    style={[
+                                        styles.dayDisplayStatusText,
+                                        isOff ? styles.dayDisplayStatusTextOff : styles.dayDisplayStatusTextWork,
+                                    ]}
+                                >
+                                    {isOff ? 'OFF' : 'WORK'}
+                                </Text>
+                            </View>
+                        );
+                    })}
                 </View>
 
-                {/* Segmented Filter Tabs */}
-                <View style={styles.tabsRow}>
-                    <TouchableOpacity
-                        style={[styles.tabBtn, activeTab === 'all' && styles.tabBtnActive]}
-                        onPress={() => setActiveTab('all')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>
-                            All ({counts.total})
-                        </Text>
-                    </TouchableOpacity>
+                {/* Badges */}
+                <View style={styles.badgeRow}>
+                    {days.map((d: string, dIdx: number) => (
+                        <View key={dIdx} style={[styles.metaChip, { backgroundColor: '#fef3c7' }]}>
+                            <Text style={[styles.metaChipText, { color: '#92400e' }]}>🗓️ {d}</Text>
+                        </View>
+                    ))}
+                    {wo.effectiveFrom && (
+                        <View style={[styles.metaChip, { backgroundColor: '#f1f5f9' }]}>
+                            <Text style={[styles.metaChipText, { color: '#475569' }]}>Eff: {wo.effectiveFrom}</Text>
+                        </View>
+                    )}
+                </View>
+            </View>
+        );
+    };
 
-                    <TouchableOpacity
-                        style={[styles.tabBtn, activeTab === 'offs' && styles.tabBtnActive]}
-                        onPress={() => setActiveTab('offs')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.tabText, activeTab === 'offs' && styles.tabTextActive]}>
-                            Company Offs ({counts.offs})
+    const renderEventCard = (item: CalendarEventItem) => {
+        const badge = getEventBadge(item.type);
+        return (
+            <View key={item.id} style={styles.eventCard}>
+                <View style={styles.cardHeader}>
+                    <View style={styles.iconCircle}>
+                        <Text style={styles.iconEmoji}>{badge.icon}</Text>
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                        <Text style={styles.eventName}>{item.name}</Text>
+                        <Text style={styles.eventDate}>📅 {item.date}</Text>
+                    </View>
+                    <View style={[styles.typeBadge, { backgroundColor: badge.bg }]}>
+                        <Text style={[styles.typeBadgeText, { color: badge.text }]}>
+                            {badge.label}
                         </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.tabBtn, activeTab === 'celebrations' && styles.tabBtnActive]}
-                        onPress={() => setActiveTab('celebrations')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.tabText, activeTab === 'celebrations' && styles.tabTextActive]}>
-                            Celebrations ({counts.celebs})
-                        </Text>
-                    </TouchableOpacity>
+                    </View>
                 </View>
 
-                {/* Content List */}
-                <ScrollView
-                    style={styles.container}
-                    contentContainerStyle={styles.scrollContent}
-                    refreshControl={
-                        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563eb" />
-                    }
-                    showsVerticalScrollIndicator={false}
+                {item.description ? (
+                    <Text style={styles.eventDesc}>{item.description}</Text>
+                ) : null}
+
+                <View style={styles.cardFooter}>
+                    <Text style={styles.mandateNotice}>
+                        {item.isMandatory ? 'Mandatory Off (Closed)' : 'Non-working / Celebration'}
+                    </Text>
+                    <TouchableOpacity
+                        style={styles.removeBtn}
+                        onPress={() => handleDeleteEvent(item)}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.removeBtnText}>Remove</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    };
+
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            {/* Header */}
+            <View style={styles.header}>
+                <View style={styles.headerLeft}>
+                    {navigation && (
+                        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
+                            <Text style={styles.backBtnText}>‹ Back</Text>
+                        </TouchableOpacity>
+                    )}
+                    <View>
+                        <Text style={styles.headerTitle}>Offs & Celebrations</Text>
+                        <Text style={styles.headerSub}>Admin Calendar Management</Text>
+                    </View>
+                </View>
+            </View>
+
+            {/* Quick Action Buttons */}
+            <View style={styles.actionToolbar}>
+                <TouchableOpacity
+                    style={[styles.actionBtn, styles.actionBtnPrimary]}
+                    onPress={() => setModalType('off')}
+                    activeOpacity={0.8}
                 >
-                    {loading && !refreshing ? (
-                        <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 40 }} />
-                    ) : filteredEvents.length === 0 ? (
+                    <Text style={styles.actionBtnPrimaryText}>+ Declare Off</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.actionBtn, styles.actionBtnWeekly]}
+                    onPress={openAddWeeklyOff}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.actionBtnWeeklyText}>+ Weekly Off</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.actionBtn, styles.actionBtnSecondary]}
+                    onPress={() => setModalType('celeb')}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.actionBtnSecondaryText}>+ Celebration</Text>
+                </TouchableOpacity>
+            </View>
+
+            {/* Segmented Filter Tabs */}
+            <View style={styles.tabsRow}>
+                <TouchableOpacity
+                    style={[styles.tabBtn, activeTab === 'all' && styles.tabBtnActive]}
+                    onPress={() => setActiveTab('all')}
+                    activeOpacity={0.7}
+                >
+                    <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>
+                        All ({counts.total})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.tabBtn, activeTab === 'offs' && styles.tabBtnActive]}
+                    onPress={() => setActiveTab('offs')}
+                    activeOpacity={0.7}
+                >
+                    <Text style={[styles.tabText, activeTab === 'offs' && styles.tabTextActive]}>
+                        Offs ({counts.offs})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.tabBtn, activeTab === 'weekly' && styles.tabBtnActive]}
+                    onPress={() => setActiveTab('weekly')}
+                    activeOpacity={0.7}
+                >
+                    <Text style={[styles.tabText, activeTab === 'weekly' && styles.tabTextActive]}>
+                        Weekly ({counts.weekly})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.tabBtn, activeTab === 'celebrations' && styles.tabBtnActive]}
+                    onPress={() => setActiveTab('celebrations')}
+                    activeOpacity={0.7}
+                >
+                    <Text style={[styles.tabText, activeTab === 'celebrations' && styles.tabTextActive]}>
+                        Celebrations ({counts.celebs})
+                    </Text>
+                </TouchableOpacity>
+            </View>
+
+            {/* Content List */}
+            <ScrollView
+                style={styles.container}
+                contentContainerStyle={styles.scrollContent}
+                refreshControl={
+                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563eb" />
+                }
+                showsVerticalScrollIndicator={false}
+            >
+                {loading && !refreshing ? (
+                    <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 40 }} />
+                ) : activeTab === 'weekly' ? (
+                    weeklyOffs.length === 0 ? (
+                        <View style={styles.emptyCard}>
+                            <Text style={styles.emptyIcon}>🗓️</Text>
+                            <Text style={styles.emptyTitle}>No Weekly Offs Configured</Text>
+                            <Text style={styles.emptySub}>
+                                Tap "+ Weekly Off" above to declare recurring non-working days (e.g. Sat & Sun).
+                            </Text>
+                        </View>
+                    ) : (
+                        weeklyOffs.map((wo, idx) => renderWeeklyOffCard(wo, idx))
+                    )
+                ) : activeTab === 'all' ? (
+                    counts.total === 0 ? (
                         <View style={styles.emptyCard}>
                             <Text style={styles.emptyIcon}>📅</Text>
                             <Text style={styles.emptyTitle}>No Entries Found</Text>
                             <Text style={styles.emptySub}>
-                                Tap above to declare a company off or add a birthday celebration.
+                                Tap above to declare a company off, weekly recurring off, or celebration.
                             </Text>
                         </View>
                     ) : (
-                        filteredEvents.map((item) => {
-                            const badge = getEventBadge(item.type);
-                            return (
-                                <View key={item.id} style={styles.eventCard}>
-                                    <View style={styles.cardHeader}>
-                                        <View style={styles.iconCircle}>
-                                            <Text style={styles.iconEmoji}>{badge.icon}</Text>
-                                        </View>
-                                        <View style={{ flex: 1, marginLeft: 12 }}>
-                                            <Text style={styles.eventName}>{item.name}</Text>
-                                            <Text style={styles.eventDate}>📅 {item.date}</Text>
-                                        </View>
-                                        <View style={[styles.typeBadge, { backgroundColor: badge.bg }]}>
-                                            <Text style={[styles.typeBadgeText, { color: badge.text }]}>
-                                                {badge.label}
-                                            </Text>
-                                        </View>
+                        <>
+                            {weeklyOffs.length > 0 && (
+                                <View style={{ marginBottom: 16 }}>
+                                    <View style={styles.sectionHeaderRow}>
+                                        <Text style={styles.sectionHeading}>WEEKLY RECURRING OFFS ({weeklyOffs.length})</Text>
                                     </View>
-
-                                    {item.description ? (
-                                        <Text style={styles.eventDesc}>{item.description}</Text>
-                                    ) : null}
-
-                                    <View style={styles.cardFooter}>
-                                        <Text style={styles.mandateNotice}>
-                                            {item.isMandatory ? 'Mandatory Off (Closed)' : 'Non-working / Celebration'}
-                                        </Text>
-                                        <TouchableOpacity
-                                            style={styles.removeBtn}
-                                            onPress={() => handleDeleteEvent(item)}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={styles.removeBtnText}>Remove</Text>
-                                        </TouchableOpacity>
-                                    </View>
+                                    {weeklyOffs.map((wo, idx) => renderWeeklyOffCard(wo, idx))}
                                 </View>
-                            );
-                        })
-                    )}
-                </ScrollView>
+                            )}
+                            {filteredEvents.length > 0 && (
+                                <View>
+                                    {weeklyOffs.length > 0 && (
+                                        <View style={styles.sectionHeaderRow}>
+                                            <Text style={styles.sectionHeading}>CALENDAR OFFS & CELEBRATIONS ({filteredEvents.length})</Text>
+                                        </View>
+                                    )}
+                                    {filteredEvents.map((item) => renderEventCard(item))}
+                                </View>
+                            )}
+                        </>
+                    )
+                ) : filteredEvents.length === 0 ? (
+                    <View style={styles.emptyCard}>
+                        <Text style={styles.emptyIcon}>📅</Text>
+                        <Text style={styles.emptyTitle}>No Entries Found</Text>
+                        <Text style={styles.emptySub}>
+                            Tap above to declare a company off or add a birthday celebration.
+                        </Text>
+                    </View>
+                ) : (
+                    filteredEvents.map((item) => renderEventCard(item))
+                )}
+            </ScrollView>
 
-                {/* MODAL 1: ADD COMPANY OFF / HOLIDAY */}
-                <Modal
-                    visible={modalType === 'off'}
-                    transparent
-                    animationType="fade"
-                    onRequestClose={() => setModalType(null)}
+            {/* MODAL 1: ADD COMPANY OFF / HOLIDAY */}
+            <Modal
+                visible={modalType === 'off'}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setModalType(null)}
+            >
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                    style={styles.modalOverlay}
                 >
-                        <KeyboardAvoidingView
-                            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                            style={styles.modalOverlay}
+                    <View style={styles.modalBox}>
+                        <ScrollView
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
+                            contentContainerStyle={{ paddingBottom: 16 }}
                         >
-                            <View style={styles.modalBox}>
-                                <ScrollView
-                                    showsVerticalScrollIndicator={false}
-                                    keyboardShouldPersistTaps="handled"
-                                    contentContainerStyle={{ paddingBottom: 16 }}
+                            <Text style={styles.modalHeader}>Declare Company Off</Text>
+                            <Text style={styles.modalSub}>Adds a public holiday or company shutdown day</Text>
+
+                            <Text style={styles.inputLabel}>OFF / HOLIDAY TITLE *</Text>
+                            <TextInput
+                                style={styles.modalInput}
+                                placeholder="e.g. Diwali Holiday, Founders Day Off"
+                                placeholderTextColor="#9ca3af"
+                                value={offName}
+                                onChangeText={setOffName}
+                            />
+
+                            <DatePickerField
+                                label="DATE *"
+                                value={offDate}
+                                onChange={setOffDate}
+                                required={true}
+                            />
+
+                            {/* Quick date chips */}
+                            <View style={styles.quickRow}>
+                                <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 0)}>
+                                    <Text style={styles.quickChipText}>Today</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 1)}>
+                                    <Text style={styles.quickChipText}>Tomorrow</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 7)}>
+                                    <Text style={styles.quickChipText}>+7 Days</Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            <Text style={styles.inputLabel}>OFF TYPE</Text>
+                            <View style={styles.typeSelectorRow}>
+                                <TouchableOpacity
+                                    style={[styles.typeSelectBtn, offType === 'Holiday' && styles.typeSelectBtnActive]}
+                                    onPress={() => { setOffType('Holiday'); setOffIsMandatory(true); }}
                                 >
-                                    <Text style={styles.modalHeader}>Declare Company Off</Text>
-                                    <Text style={styles.modalSub}>Adds a public holiday or company shutdown day</Text>
+                                    <Text style={[styles.typeSelectText, offType === 'Holiday' && styles.typeSelectTextActive]}>
+                                        Mandatory Holiday
+                                    </Text>
+                                </TouchableOpacity>
 
-                                    <Text style={styles.inputLabel}>OFF / HOLIDAY TITLE *</Text>
-                                    <TextInput
-                                        style={styles.modalInput}
-                                        placeholder="e.g. Diwali Holiday, Founders Day Off"
-                                        placeholderTextColor="#9ca3af"
-                                        value={offName}
-                                        onChangeText={setOffName}
-                                    />
-
-                                    <DatePickerField
-                                        label="DATE *"
-                                        value={offDate}
-                                        onChange={setOffDate}
-                                        required={true}
-                                    />
-
-                                    {/* Quick date chips */}
-                                    <View style={styles.quickRow}>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 0)}>
-                                            <Text style={styles.quickChipText}>Today</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 1)}>
-                                            <Text style={styles.quickChipText}>Tomorrow</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 7)}>
-                                            <Text style={styles.quickChipText}>+7 Days</Text>
-                                        </TouchableOpacity>
-                                    </View>
-
-                                        <Text style={styles.inputLabel}>OFF TYPE</Text>
-                                        <View style={styles.typeSelectorRow}>
-                                            <TouchableOpacity
-                                                style={[styles.typeSelectBtn, offType === 'Holiday' && styles.typeSelectBtnActive]}
-                                                onPress={() => { setOffType('Holiday'); setOffIsMandatory(true); }}
-                                            >
-                                                <Text style={[styles.typeSelectText, offType === 'Holiday' && styles.typeSelectTextActive]}>
-                                                    Mandatory Holiday
-                                                </Text>
-                                            </TouchableOpacity>
-
-                                        <TouchableOpacity
-                                            style={[styles.typeSelectBtn, offType === 'Optional Holiday' && styles.typeSelectBtnActive]}
-                                            onPress={() => { setOffType('Optional Holiday'); setOffIsMandatory(false); }}
-                                        >
-                                            <Text style={[styles.typeSelectText, offType === 'Optional Holiday' && styles.typeSelectTextActive]}>
-                                                Optional Off
-                                            </Text>
-                                        </TouchableOpacity>
-                                    </View>
+                                <TouchableOpacity
+                                    style={[styles.typeSelectBtn, offType === 'Optional Holiday' && styles.typeSelectBtnActive]}
+                                    onPress={() => { setOffType('Optional Holiday'); setOffIsMandatory(false); }}
+                                >
+                                    <Text style={[styles.typeSelectText, offType === 'Optional Holiday' && styles.typeSelectTextActive]}>
+                                        Optional Off
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
 
                             <View style={styles.toggleRow}>
-                                            <Text style={styles.toggleLabel}>Enforce as Mandatory Off</Text>
-                                            <Switch
-                                                value={offIsMandatory}
-                                                onValueChange={setOffIsMandatory}
-                                                trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                                thumbColor={offIsMandatory ? '#2563eb' : '#f4f4f5'}
-                                            />
-                                        </View>
-
-                                        <Text style={styles.inputLabel}>DESCRIPTION / NOTE</Text>
-                                        <TextInput
-                                            style={[styles.modalInput, { height: 60 }]}
-                                            placeholder="Optional notes for employees"
-                                            placeholderTextColor="#9ca3af"
-                                            value={offDesc}
-                                            onChangeText={setOffDesc}
-                                            multiline
-                                        />
-
-                                    <View style={styles.modalActions}>
-                                        <TouchableOpacity
-                                            style={styles.cancelBtn}
-                                            onPress={() => setModalType(null)}
-                                            disabled={submitting}
-                                        >
-                                            <Text style={styles.cancelBtnText}>Cancel</Text>
-                                        </TouchableOpacity>
-
-                                        <TouchableOpacity
-                                            style={styles.saveBtn}
-                                            onPress={handleSaveOff}
-                                            disabled={submitting}
-                                        >
-                                            {submitting ? (
-                                                <ActivityIndicator color="#ffffff" size="small" />
-                                            ) : (
-                                                <Text style={styles.saveBtnText}>Declare Off</Text>
-                                            )}
-                                        </TouchableOpacity>
-                                    </View>
-                                </ScrollView>
+                                <Text style={styles.toggleLabel}>Enforce as Mandatory Off</Text>
+                                <Switch
+                                    value={offIsMandatory}
+                                    onValueChange={setOffIsMandatory}
+                                    trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
+                                    thumbColor={offIsMandatory ? '#2563eb' : '#f4f4f5'}
+                                />
                             </View>
+
+                            <Text style={styles.inputLabel}>DESCRIPTION / NOTE</Text>
+                            <TextInput
+                                style={[styles.modalInput, { height: 60 }]}
+                                placeholder="Optional notes for employees"
+                                placeholderTextColor="#9ca3af"
+                                value={offDesc}
+                                onChangeText={setOffDesc}
+                                multiline
+                            />
+
+                            <View style={styles.modalActions}>
+                                <TouchableOpacity
+                                    style={styles.cancelBtn}
+                                    onPress={() => setModalType(null)}
+                                    disabled={submitting}
+                                >
+                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={styles.saveBtn}
+                                    onPress={handleSaveOff}
+                                    disabled={submitting}
+                                >
+                                    {submitting ? (
+                                        <ActivityIndicator color="#ffffff" size="small" />
+                                    ) : (
+                                        <Text style={styles.saveBtnText}>Declare Off</Text>
+                                    )}
+                                </TouchableOpacity>
+                            </View>
+                        </ScrollView>
+                    </View>
                 </KeyboardAvoidingView>
             </Modal>
 
-        {/* MODAL 2: ADD BIRTHDAY, ANNIVERSARY, CELEBRATION & EVENT */ }
-        <Modal
-            visible={modalType === 'celeb'}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setModalType(null)}
-        >
+            {/* MODAL 2: ADD BIRTHDAY, ANNIVERSARY, CELEBRATION & EVENT */}
+            <Modal
+                visible={modalType === 'celeb'}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setModalType(null)}
+            >
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     style={styles.modalOverlay}
@@ -660,15 +954,15 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                         </TouchableOpacity>
                                     </View>
 
-                                        <Text style={styles.inputLabel}>CELEBRATION DETAILS / VENUE</Text>
-                                        <TextInput
-                                            style={[styles.modalInput, { height: 56 }]}
-                                            placeholder="e.g. Cake cutting at 4:30 PM in 4th floor cafeteria"
-                                            placeholderTextColor="#9ca3af"
-                                            value={celebDesc}
-                                            onChangeText={setCelebDesc}
-                                            multiline
-                                        />
+                                    <Text style={styles.inputLabel}>CELEBRATION DETAILS / VENUE</Text>
+                                    <TextInput
+                                        style={[styles.modalInput, { height: 56 }]}
+                                        placeholder="e.g. Cake cutting at 4:30 PM in 4th floor cafeteria"
+                                        placeholderTextColor="#9ca3af"
+                                        value={celebDesc}
+                                        onChangeText={setCelebDesc}
+                                        multiline
+                                    />
 
                                     {/* DAY OFF OPTION */}
                                     <View style={styles.offToggleCard}>
@@ -853,8 +1147,8 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                             </View>
                                             <Text style={styles.offToggleSub}>
                                                 {celebIsOff
-                                                    ? '🏢 Office closed (Non-working day for employees)'
-                                                    : '💼 Normal working day (Celebration during office hours)'}
+                                                    ? 'Office closed (Non-working day for employees)'
+                                                    : 'Normal working day (Celebration during office hours)'}
                                             </Text>
                                         </View>
                                         <Switch
@@ -969,9 +1263,169 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                             </View>
                         </ScrollView>
                     </View>
-        </KeyboardAvoidingView>
-            </Modal >
-        </SafeAreaView >
+                </KeyboardAvoidingView>
+            </Modal>
+
+            {/* MODAL 3: CONFIGURE REGULAR WEEKLY OFF */}
+            <Modal
+                visible={weeklyOffModalVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setWeeklyOffModalVisible(false)}
+            >
+                <KeyboardAvoidingView
+                    style={{ flex: 1 }}
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                >
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.modalBox}>
+                            <View style={styles.modalHeaderRow}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.modalHeader}>
+                                        {selectedWeeklyOff ? 'Edit Weekly Off Pattern' : 'Configure Weekly Off'}
+                                    </Text>
+                                    <Text style={styles.modalSub}>
+                                        Select any days from Monday to Sunday as non-working weekly offs
+                                    </Text>
+                                </View>
+                                <TouchableOpacity onPress={() => setWeeklyOffModalVisible(false)} style={styles.modalCloseBtn}>
+                                    <Text style={styles.modalCloseText}>✕</Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                                {/* Location / Scope */}
+                                <Text style={styles.inputLabel}>LOCATION / SCOPE *</Text>
+                                <TextInput
+                                    style={styles.modalInput}
+                                    placeholder="e.g. Company Default (All Locations) or Noida"
+                                    placeholderTextColor="#9ca3af"
+                                    value={woLocation}
+                                    onChangeText={setWoLocation}
+                                />
+
+                                {/* Quick Presets */}
+                                <Text style={[styles.inputLabel, { marginTop: 12 }]}>QUICK PRESETS</Text>
+                                <View style={styles.presetsRow}>
+                                    <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('5day')}>
+                                        <Text style={styles.presetPillText}>⚡ Sat & Sun (5-Day)</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('6day')}>
+                                        <Text style={styles.presetPillText}>⚡ Sun Only (6-Day)</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('gulf')}>
+                                        <Text style={styles.presetPillText}>⚡ Fri & Sat</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('clear')}>
+                                        <Text style={styles.presetPillText}>Clear All</Text>
+                                    </TouchableOpacity>
+                                </View>
+
+                                {/* 7 Days Toggle Buttons (Monday to Sunday) */}
+                                <Text style={[styles.inputLabel, { marginTop: 14 }]}>
+                                    SELECT WEEKLY OFF DAYS (MONDAY TO SUNDAY)
+                                </Text>
+                                <View style={styles.daysSelectorRow}>
+                                    {ALL_WEEK_DAYS.map((d) => {
+                                        const isSelected = woSelectedDays.includes(d.key);
+                                        return (
+                                            <TouchableOpacity
+                                                key={d.key}
+                                                style={[
+                                                    styles.daySelectBtn,
+                                                    isSelected ? styles.daySelectBtnActive : styles.daySelectBtnInactive,
+                                                ]}
+                                                onPress={() => toggleWeeklyOffDay(d.key)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <Text
+                                                    style={[
+                                                        styles.daySelectShort,
+                                                        isSelected ? styles.daySelectShortActive : styles.daySelectShortInactive,
+                                                    ]}
+                                                >
+                                                    {d.short}
+                                                </Text>
+                                                <Text
+                                                    style={[
+                                                        styles.daySelectSub,
+                                                        isSelected ? styles.daySelectSubActive : styles.daySelectSubInactive,
+                                                    ]}
+                                                >
+                                                    {isSelected ? '✓ OFF' : 'WORK'}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+
+                                {/* Summary Box */}
+                                <View style={styles.summaryInfoBox}>
+                                    <Text style={styles.summaryInfoTitle}>
+                                        📋 Selected: {woSelectedDays.length === 0 ? 'No Weekly Off' : woSelectedDays.join(', ')}
+                                    </Text>
+                                    <Text style={styles.summaryInfoSub}>
+                                        {woSelectedDays.length} off day(s) · {7 - woSelectedDays.length} working day(s) per week
+                                    </Text>
+                                </View>
+
+                                {/* Alternate Saturdays Switch */}
+                                <View style={styles.switchRow}>
+                                    <View style={{ flex: 1, marginRight: 8 }}>
+                                        <Text style={styles.switchTitle}>Alternate Saturdays Off</Text>
+                                        <Text style={styles.switchSub}>Declare 2nd & 4th Saturdays of every month as off</Text>
+                                    </View>
+                                    <Switch
+                                        value={woAlternateSat}
+                                        onValueChange={setWoAlternateSat}
+                                        trackColor={{ false: '#e2e8f0', true: '#0284c7' }}
+                                        thumbColor="#ffffff"
+                                    />
+                                </View>
+
+                                {/* Pattern Title / Note */}
+                                <Text style={[styles.inputLabel, { marginTop: 12 }]}>SCHEDULE TITLE / PATTERN NOTE</Text>
+                                <TextInput
+                                    style={styles.modalInput}
+                                    placeholder="e.g. 5-Day Week (Sat & Sun off)"
+                                    placeholderTextColor="#9ca3af"
+                                    value={woPatternNote}
+                                    onChangeText={setWoPatternNote}
+                                />
+
+                                {/* Effective Date */}
+                                <DatePickerField
+                                    label="EFFECTIVE FROM DATE"
+                                    value={woEffectiveFrom}
+                                    onChange={setWoEffectiveFrom}
+                                />
+                            </ScrollView>
+
+                            <View style={[styles.modalActions, { marginTop: 14 }]}>
+                                <TouchableOpacity
+                                    style={styles.cancelBtn}
+                                    onPress={() => setWeeklyOffModalVisible(false)}
+                                    disabled={savingWeeklyOff}
+                                >
+                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.saveBtn, { backgroundColor: '#0284c7' }, savingWeeklyOff && { opacity: 0.7 }]}
+                                    onPress={handleSaveWeeklyOff}
+                                    disabled={savingWeeklyOff}
+                                >
+                                    {savingWeeklyOff ? (
+                                        <ActivityIndicator size="small" color="#ffffff" />
+                                    ) : (
+                                        <Text style={styles.saveBtnText}>Save Weekly Off</Text>
+                                    )}
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    </View>
+                </KeyboardAvoidingView>
+            </Modal>
+        </SafeAreaView>
     );
 }
 
@@ -1044,6 +1498,14 @@ const styles = StyleSheet.create({
     },
     actionBtnSecondaryText: {
         color: '#6b21a8',
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    actionBtnWeekly: {
+        backgroundColor: '#0284c7',
+    },
+    actionBtnWeeklyText: {
+        color: '#ffffff',
         fontSize: 13,
         fontWeight: '600',
     },
@@ -1443,5 +1905,243 @@ const styles = StyleSheet.create({
     },
     offBadgeTextInactive: {
         color: '#64748b',
+    },
+    weeklyCard: {
+        backgroundColor: colors.surface,
+        borderRadius: 12,
+        padding: 14,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    cardHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 6,
+    },
+    weeklyCardTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    weeklyCardSub: {
+        fontSize: 12,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    recurringBadge: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    recurringBadgeText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#0369a1',
+    },
+    editPillBtn: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+    },
+    editPillBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#0369a1',
+    },
+    deletePillBtn: {
+        backgroundColor: '#fee2e2',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+    },
+    deletePillBtnText: {
+        fontSize: 12,
+    },
+    sevenDayRow: {
+        flexDirection: 'row',
+        gap: 5,
+        marginVertical: 10,
+    },
+    dayDisplayPill: {
+        flex: 1,
+        paddingVertical: 6,
+        borderRadius: 6,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    dayDisplayPillOff: {
+        backgroundColor: '#fef3c7',
+        borderWidth: 1,
+        borderColor: '#fde68a',
+    },
+    dayDisplayPillWork: {
+        backgroundColor: '#f1f5f9',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    dayDisplayDayText: {
+        fontSize: 11,
+        fontWeight: '800',
+    },
+    dayDisplayDayTextOff: {
+        color: '#92400e',
+    },
+    dayDisplayDayTextWork: {
+        color: '#64748b',
+    },
+    dayDisplayStatusText: {
+        fontSize: 9,
+        fontWeight: '700',
+        marginTop: 1,
+    },
+    dayDisplayStatusTextOff: {
+        color: '#b45309',
+    },
+    dayDisplayStatusTextWork: {
+        color: '#94a3b8',
+    },
+    badgeRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginTop: 4,
+    },
+    metaChip: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    metaChipText: {
+        fontSize: 11,
+        fontWeight: '600',
+    },
+    sectionHeaderRow: {
+        marginBottom: 8,
+        marginTop: 4,
+    },
+    sectionHeading: {
+        fontSize: 12,
+        fontWeight: '800',
+        color: '#64748b',
+        letterSpacing: 0.5,
+    },
+    presetsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 10,
+    },
+    presetPill: {
+        backgroundColor: '#f1f5f9',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        paddingHorizontal: 9,
+        paddingVertical: 5,
+        borderRadius: 6,
+    },
+    presetPillText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#334155',
+    },
+    daysSelectorRow: {
+        flexDirection: 'row',
+        gap: 5,
+        marginBottom: 10,
+    },
+    daySelectBtn: {
+        flex: 1,
+        paddingVertical: 8,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    daySelectBtnActive: {
+        backgroundColor: '#0284c7',
+        borderWidth: 1,
+        borderColor: '#0369a1',
+    },
+    daySelectBtnInactive: {
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    daySelectShort: {
+        fontSize: 12,
+        fontWeight: '800',
+    },
+    daySelectShortActive: {
+        color: '#ffffff',
+    },
+    daySelectShortInactive: {
+        color: '#475569',
+    },
+    daySelectSub: {
+        fontSize: 9,
+        fontWeight: '700',
+        marginTop: 2,
+    },
+    daySelectSubActive: {
+        color: '#e0f2fe',
+    },
+    daySelectSubInactive: {
+        color: '#94a3b8',
+    },
+    summaryInfoBox: {
+        backgroundColor: '#f0f9ff',
+        borderWidth: 1,
+        borderColor: '#bae6fd',
+        padding: 10,
+        borderRadius: 8,
+        marginBottom: 12,
+    },
+    summaryInfoTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#0369a1',
+    },
+    summaryInfoSub: {
+        fontSize: 11,
+        color: '#0284c7',
+        marginTop: 2,
+    },
+    switchRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        padding: 12,
+        borderRadius: 8,
+        marginBottom: 12,
+    },
+    switchTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#1e293b',
+    },
+    switchSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    modalHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 12,
+    },
+    modalCloseBtn: {
+        padding: 4,
+    },
+    modalCloseText: {
+        fontSize: 18,
+        color: '#64748b',
+        fontWeight: '700',
     },
 });

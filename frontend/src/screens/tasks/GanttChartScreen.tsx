@@ -443,7 +443,7 @@ export default function GanttChartScreen({
             {bottleneckTasks.length > 0 && (
                 <View style={styles.bottleneckBanner}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={{ fontSize: 16 }}>⚠️</Text>
+                        {/* <Text style={{ fontSize: 16 }}>⚠️</Text> */}
                         <Text style={styles.bottleneckBannerTitle}>
                             {bottleneckTasks.length} {bottleneckTasks.length === 1 ? 'task is' : 'tasks are'} delaying project delivery:
                         </Text>
@@ -456,7 +456,7 @@ export default function GanttChartScreen({
 
             {/* 4. CONTROLS: FILTERS & ZOOM */}
             <View style={styles.controlsRow}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+                {/* <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
                     <TouchableOpacity
                         style={[styles.filterChip, activeFilter === 'ALL' && styles.filterChipActive]}
                         onPress={() => setActiveFilter('ALL')}
@@ -492,9 +492,9 @@ export default function GanttChartScreen({
                             Done ({completionStats.done})
                         </Text>
                     </TouchableOpacity>
-                </ScrollView>
+                </ScrollView> */}
 
-                <View style={styles.zoomButtonsRow}>
+                {/* <View style={styles.zoomButtonsRow}>
                     {(['Day', 'Week', 'Month'] as const).map((z) => (
                         <TouchableOpacity
                             key={z}
@@ -506,7 +506,7 @@ export default function GanttChartScreen({
                             </Text>
                         </TouchableOpacity>
                     ))}
-                </View>
+                </View> */}
             </View>
 
             {/* 5. GANTT CHART SPLIT CONTAINER */}
@@ -563,7 +563,7 @@ export default function GanttChartScreen({
                                                     {t.taskCode}
                                                 </Text>
                                                 {bottleneckInfo?.isBottleneck && (
-                                                    <Text style={{ fontSize: 10 }}>🚨</Text>
+                                                    <Text style={{ fontSize: 10 }}></Text>
                                                 )}
                                             </View>
                                             <Text style={styles.taskTitleText} numberOfLines={1}>

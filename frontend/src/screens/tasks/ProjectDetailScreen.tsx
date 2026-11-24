@@ -529,7 +529,7 @@ export default function ProjectDetailScreen({
                             activeOpacity={0.8}
                         >
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                                <Text style={{ fontSize: 20 }}>📊</Text>
+                                {/* <Text style={{ fontSize: 20 }}>📊</Text> */}
                                 <View style={{ flex: 1 }}>
                                     <Text style={styles.ganttNavigateBtnTitle}>Open Gantt Timeline & Bottlenecks</Text>
                                     <Text style={styles.ganttNavigateBtnSub}>See task completion %, due dates & critical delays</Text>

@@ -23,16 +23,6 @@ import DatePickerField from '../../components/DatePickerField';
 
 type AdminHubTab = 'policies' | 'directory' | 'roles' | 'operations' | 'settings';
 
-const ALL_WEEK_DAYS = [
-    { key: 'Monday', short: 'Mon' },
-    { key: 'Tuesday', short: 'Tue' },
-    { key: 'Wednesday', short: 'Wed' },
-    { key: 'Thursday', short: 'Thu' },
-    { key: 'Friday', short: 'Fri' },
-    { key: 'Saturday', short: 'Sat' },
-    { key: 'Sunday', short: 'Sun' },
-];
-
 export default function AdminHubScreen({ navigation, route }: { navigation: any; route?: any }) {
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [activeTab, setActiveTab] = useState<AdminHubTab>(route?.params?.initialTab || 'policies');
@@ -119,18 +109,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         }
     }, [currentUser, activeTab, canViewRoles, canViewDirectory, canViewPolicies, canViewOperations, canViewSettings]);
 
-    // Tab 1: Policies, Workflows & Weekly Offs
+    // Tab 1: Policies & Workflows
     const [policies, setPolicies] = useState<any[]>([]);
     const [workflows, setWorkflows] = useState<any[]>([]);
-    const [weeklyOffs, setWeeklyOffs] = useState<any[]>([]);
-    const [weeklyOffModalVisible, setWeeklyOffModalVisible] = useState(false);
-    const [selectedWeeklyOff, setSelectedWeeklyOff] = useState<any>(null);
-    const [woLocation, setWoLocation] = useState('');
-    const [woSelectedDays, setWoSelectedDays] = useState<string[]>(['Saturday', 'Sunday']);
-    const [woPatternNote, setWoPatternNote] = useState('');
-    const [woEffectiveFrom, setWoEffectiveFrom] = useState('2026-01-01');
-    const [woAlternateSat, setWoAlternateSat] = useState(false);
-    const [savingWeeklyOff, setSavingWeeklyOff] = useState(false);
 
     // Tab 2: HR Directory
     const [employees, setEmployees] = useState<any[]>([]);
@@ -183,7 +164,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             const [
                 polRes,
                 wfRes,
-                offRes,
                 empRes,
                 wsRes,
                 notifRes,
@@ -192,7 +172,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             ] = await Promise.all([
                 apiClient.get('/admin/leave-policies').catch(() => ({ data: [] })),
                 apiClient.get('/admin/approval-workflows').catch(() => ({ data: [] })),
-                apiClient.get('/admin/weekly-offs').catch(() => ({ data: [] })),
                 apiClient.get('/admin/employees').catch(() => ({ data: [] })),
                 apiClient.get('/admin/work-settings').catch(() => ({ data: {} })),
                 apiClient.get('/admin/notification-templates').catch(() => ({ data: [] })),
@@ -202,7 +181,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
             setPolicies(Array.isArray(polRes.data) ? polRes.data : []);
             setWorkflows(Array.isArray(wfRes.data) ? wfRes.data : []);
-            setWeeklyOffs(Array.isArray(offRes.data) ? offRes.data : []);
             setEmployees(Array.isArray(empRes.data) ? empRes.data : []);
             if (wsRes.data && Object.keys(wsRes.data).length > 0) setWorkSettings(wsRes.data);
             setNotificationTemplates(Array.isArray(notifRes.data) ? notifRes.data : []);
@@ -227,126 +205,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const onRefresh = () => {
         setRefreshing(true);
         fetchAllData();
-    };
-
-    // Weekly Offs Handlers
-    const openAddWeeklyOff = () => {
-        setSelectedWeeklyOff(null);
-        setWoLocation('Company Default (All Locations)');
-        setWoSelectedDays(['Saturday', 'Sunday']);
-        setWoPatternNote('5-Day Week (Sat & Sun off)');
-        setWoEffectiveFrom('2026-01-01');
-        setWoAlternateSat(false);
-        setWeeklyOffModalVisible(true);
-    };
-
-    const openEditWeeklyOff = (wo: any) => {
-        setSelectedWeeklyOff(wo);
-        setWoLocation(wo.location || '');
-        const standardDays = Array.isArray(wo.daysOff)
-            ? wo.daysOff.filter((d: string) => ALL_WEEK_DAYS.some((w) => w.key.toLowerCase() === d.toLowerCase()))
-            : ['Sunday'];
-        setWoSelectedDays(standardDays);
-        const hasAlt = Boolean(
-            wo.isAlternateSat ||
-            (Array.isArray(wo.daysOff) && wo.daysOff.some((d: string) => d.includes('2nd') || d.includes('Alternate')))
-        );
-        setWoAlternateSat(hasAlt);
-        setWoPatternNote(wo.pattern || '');
-        setWoEffectiveFrom(wo.effectiveFrom || '2026-01-01');
-        setWeeklyOffModalVisible(true);
-    };
-
-    const toggleWeeklyOffDay = (dayKey: string) => {
-        setWoSelectedDays((prev) => {
-            const next = prev.includes(dayKey) ? prev.filter((d) => d !== dayKey) : [...prev, dayKey];
-            if (next.length === 0) {
-                setWoPatternNote('No Weekly Off (7-Day Working)');
-            } else if (next.length === 2 && next.includes('Saturday') && next.includes('Sunday')) {
-                setWoPatternNote('5-Day Week (Sat & Sun off)');
-            } else if (next.length === 1 && next.includes('Sunday')) {
-                setWoPatternNote('6-Day Week (Sun Only off)');
-            } else if (next.length === 2 && next.includes('Friday') && next.includes('Saturday')) {
-                setWoPatternNote('Middle East Standard (Fri & Sat off)');
-            } else {
-                setWoPatternNote(`${next.join(' & ')} regular off`);
-            }
-            return next;
-        });
-    };
-
-    const applyPreset = (preset: '5day' | '6day' | 'gulf' | 'clear') => {
-        if (preset === '5day') {
-            setWoSelectedDays(['Saturday', 'Sunday']);
-            setWoAlternateSat(false);
-            setWoPatternNote('5-Day Week (Sat & Sun off)');
-        } else if (preset === '6day') {
-            setWoSelectedDays(['Sunday']);
-            setWoAlternateSat(false);
-            setWoPatternNote('6-Day Week (Sun Only off)');
-        } else if (preset === 'gulf') {
-            setWoSelectedDays(['Friday', 'Saturday']);
-            setWoAlternateSat(false);
-            setWoPatternNote('Middle East Standard (Fri & Sat off)');
-        } else if (preset === 'clear') {
-            setWoSelectedDays([]);
-            setWoAlternateSat(false);
-            setWoPatternNote('Custom Working Schedule');
-        }
-    };
-
-    const handleSaveWeeklyOff = async () => {
-        if (!woLocation.trim()) {
-            Alert.alert('Location Required', 'Please enter a location or scope for this weekly off rule (e.g. "Company Default" or "Noida").');
-            return;
-        }
-        try {
-            setSavingWeeklyOff(true);
-            const daysToSave = [...woSelectedDays];
-            if (woAlternateSat && !daysToSave.includes('2nd Saturday')) {
-                daysToSave.push('2nd Saturday', '4th Saturday');
-            }
-
-            const payload = {
-                id: selectedWeeklyOff?.id,
-                location: woLocation.trim(),
-                pattern: woPatternNote.trim() || `${woSelectedDays.join(' & ')} off`,
-                daysOff: daysToSave,
-                isAlternateSat: woAlternateSat,
-                effectiveFrom: woEffectiveFrom || '2026-01-01',
-            };
-
-            const res = await apiClient.post('/admin/weekly-offs', payload);
-            Alert.alert('Weekly Off Saved', res.data?.message || 'Weekly off rule updated successfully');
-            setWeeklyOffModalVisible(false);
-            fetchAllData();
-        } catch (err: any) {
-            Alert.alert('Error', err.response?.data?.message || 'Failed to save weekly off rule');
-        } finally {
-            setSavingWeeklyOff(false);
-        }
-    };
-
-    const handleDeleteWeeklyOff = (wo: any) => {
-        Alert.alert(
-            'Delete Weekly Off Pattern',
-            `Are you sure you want to remove the weekly off rule for "${wo.location}"?`,
-            [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            await apiClient.delete(`/admin/weekly-offs/${encodeURIComponent(wo.id || wo.location)}`);
-                            fetchAllData();
-                        } catch (err: any) {
-                            Alert.alert('Error', err.response?.data?.message || 'Failed to delete weekly off rule');
-                        }
-                    },
-                },
-            ]
-        );
     };
 
     // Employee Edit Modal Handlers
@@ -806,110 +664,8 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         </View>
                                     </View>
                                 ))}
-
-                                                    {/* 3. Weekly Offs */}
-                                                    <View style={styles.sectionHeaderRow}>
-                                                        <View style={{ flex: 1 }}>
-                                                            <Text style={styles.sectionHeading}>WEEKLY OFF PATTERNS (MON - SUN)</Text>
-                                                            <Text style={styles.sectionSubText}>Configure regular non-working weekly off days</Text>
-                                                        </View>
-                                                        <TouchableOpacity
-                                                            style={styles.addWeeklyOffBtn}
-                                                            onPress={openAddWeeklyOff}
-                                                            activeOpacity={0.7}
-                                                        >
-                                                            <Text style={styles.addWeeklyOffBtnText}>+ Set Weekly Off</Text>
-                                                        </TouchableOpacity>
-                                                    </View>
-
-                                                    {weeklyOffs.length === 0 ? (
-                                                        <View style={styles.card}>
-                                                            <Text style={{ fontSize: 13, color: '#64748b' }}>
-                                                                No weekly offs configured yet. Tap "+ Set Weekly Off" to define non-working days.
-                                                            </Text>
-                                                        </View>
-                                                    ) : (
-                                                        weeklyOffs.map((wo, idx) => {
-                                                            const days = Array.isArray(wo.daysOff) ? wo.daysOff : [];
-                                                            return (
-                                                                <View key={wo.id || idx} style={styles.card}>
-                                                                    <View style={styles.cardHeaderRow}>
-                                                                        <View style={{ flex: 1 }}>
-                                                                            <Text style={styles.cardTitle}>{wo.location}</Text>
-                                                                            <Text style={styles.cardSub}>{wo.pattern}</Text>
-                                                                        </View>
-                                                                        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                                                                            <TouchableOpacity
-                                                                                style={styles.editPillBtn}
-                                                                                onPress={() => openEditWeeklyOff(wo)}
-                                                                                activeOpacity={0.7}
-                                                                            >
-                                                                                <Text style={styles.editPillBtnText}>✏️ Edit</Text>
-                                                                            </TouchableOpacity>
-                                                                            <TouchableOpacity
-                                                                                style={styles.deletePillBtn}
-                                                                                onPress={() => handleDeleteWeeklyOff(wo)}
-                                                                                activeOpacity={0.7}
-                                                                            >
-                                                                                <Text style={styles.deletePillBtnText}>🗑️</Text>
-                                                                            </TouchableOpacity>
-                                                                        </View>
-                                                                    </View>
-
-                                            {/* 7-DAY VISUAL ROW */}
-                                            <View style={styles.sevenDayRow}>
-                                                {ALL_WEEK_DAYS.map((d) => {
-                                                    const isOff = days.some(
-                                                        (dayName: string) => dayName.toLowerCase() === d.key.toLowerCase()
-                                                    );
-                                                    return (
-                                                        <View
-                                                            key={d.key}
-                                                            style={[
-                                                                styles.dayDisplayPill,
-                                                                isOff ? styles.dayDisplayPillOff : styles.dayDisplayPillWork,
-                                                            ]}
-                                                        >
-                                                            <Text
-                                                                style={[
-                                                                    styles.dayDisplayDayText,
-                                                                    isOff ? styles.dayDisplayDayTextOff : styles.dayDisplayDayTextWork,
-                                                                ]}
-                                                            >
-                                                                {d.short}
-                                                            </Text>
-                                                            <Text
-                                                                style={[
-                                                                    styles.dayDisplayStatusText,
-                                                                    isOff ? styles.dayDisplayStatusTextOff : styles.dayDisplayStatusTextWork,
-                                                                ]}
-                                                            >
-                                                                {isOff ? 'OFF' : 'WORK'}
-                                                            </Text>
-                                                        </View>
-                                                    );
-                                                })}
-                                            </View>
-
-                                            {/* Badges */}
-                                            <View style={styles.badgeRow}>
-                                                {days.map((d: string, dIdx: number) => (
-                                                    <View key={dIdx} style={[styles.metaChip, { backgroundColor: '#fef3c7' }]}>
-                                                        <Text style={[styles.metaChipText, { color: '#92400e' }]}>🗓️ {d}</Text>
-                                                    </View>
-                                                ))}
-                                                {wo.effectiveFrom && (
-                                                    <View style={[styles.metaChip, { backgroundColor: '#f1f5f9' }]}>
-                                                        <Text style={[styles.metaChipText, { color: '#475569' }]}>Eff: {wo.effectiveFrom}</Text>
-                                                    </View>
-                                                )}
-                                            </View>
-                                        </View>
-                                        );
-                                    })
-                                )}
-                                    </View>
-                                )}
+                            </View>
+                        )}
 
                                 {/* TAB 2: HR DIRECTORY & PROFILES */}
                                 {activeTab === 'directory' && (
@@ -1672,166 +1428,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         </View>
                     </View>
                 </Modal>
-
-                {/* MODAL: CONFIGURE REGULAR WEEKLY OFF */}
-                <Modal
-                    visible={weeklyOffModalVisible}
-                    transparent
-                    animationType="fade"
-                    onRequestClose={() => setWeeklyOffModalVisible(false)}
-                >
-                    <KeyboardAvoidingView
-                        style={{ flex: 1 }}
-                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                    >
-                        <View style={styles.modalOverlay}>
-                            <View style={styles.modalBox}>
-                                <View style={styles.modalHeaderRow}>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.modalHeader}>
-                                            {selectedWeeklyOff ? 'Edit Weekly Off Pattern' : 'Configure Weekly Off'}
-                                        </Text>
-                                        <Text style={styles.modalSub}>
-                                            Select any days from Monday to Sunday as non-working weekly offs
-                                        </Text>
-                                    </View>
-                                    <TouchableOpacity onPress={() => setWeeklyOffModalVisible(false)} style={styles.modalCloseBtn}>
-                                        <Text style={styles.modalCloseText}>✕</Text>
-                                    </TouchableOpacity>
-                                </View>
-
-                                <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                                    {/* Location / Scope */}
-                                    <Text style={styles.inputLabel}>LOCATION / SCOPE *</Text>
-                                    <TextInput
-                                        style={styles.modalInput}
-                                        placeholder="e.g. Company Default, Noida, or Bengaluru"
-                                        placeholderTextColor="#9ca3af"
-                                        value={woLocation}
-                                        onChangeText={setWoLocation}
-                                    />
-
-                                    {/* Quick Presets */}
-                                    <Text style={[styles.inputLabel, { marginTop: 12 }]}>QUICK PRESETS</Text>
-                                    <View style={styles.presetsRow}>
-                                        <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('5day')}>
-                                            <Text style={styles.presetPillText}>⚡ Sat & Sun (5-Day)</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('6day')}>
-                                            <Text style={styles.presetPillText}>⚡ Sun Only (6-Day)</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('gulf')}>
-                                            <Text style={styles.presetPillText}>⚡ Fri & Sat</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('clear')}>
-                                            <Text style={styles.presetPillText}>Clear All</Text>
-                                        </TouchableOpacity>
-                                    </View>
-
-                                    {/* 7 Days Toggle Buttons (Monday to Sunday) */}
-                                    <Text style={[styles.inputLabel, { marginTop: 14 }]}>
-                                        SELECT WEEKLY OFF DAYS (MONDAY TO SUNDAY)
-                                    </Text>
-                                    <View style={styles.daysSelectorRow}>
-                                        {ALL_WEEK_DAYS.map((d) => {
-                                            const isSelected = woSelectedDays.includes(d.key);
-                                            return (
-                                                <TouchableOpacity
-                                                    key={d.key}
-                                                    style={[
-                                                        styles.daySelectBtn,
-                                                        isSelected ? styles.daySelectBtnActive : styles.daySelectBtnInactive,
-                                                    ]}
-                                                    onPress={() => toggleWeeklyOffDay(d.key)}
-                                                    activeOpacity={0.7}
-                                                >
-                                                    <Text
-                                                        style={[
-                                                            styles.daySelectShort,
-                                                            isSelected ? styles.daySelectShortActive : styles.daySelectShortInactive,
-                                                        ]}
-                                                    >
-                                                        {d.short}
-                                                    </Text>
-                                                    <Text
-                                                        style={[
-                                                            styles.daySelectSub,
-                                                            isSelected ? styles.daySelectSubActive : styles.daySelectSubInactive,
-                                                        ]}
-                                                    >
-                                                        {isSelected ? '✓ OFF' : 'WORK'}
-                                                    </Text>
-                                                </TouchableOpacity>
-                                            );
-                                        })}
-                                    </View>
-
-                                    {/* Summary Box */}
-                                    <View style={styles.summaryInfoBox}>
-                                        <Text style={styles.summaryInfoTitle}>
-                                            📋 Selected: {woSelectedDays.length === 0 ? 'No Weekly Off' : woSelectedDays.join(', ')}
-                                        </Text>
-                                        <Text style={styles.summaryInfoSub}>
-                                            {woSelectedDays.length} off day(s) · {7 - woSelectedDays.length} working day(s) per week
-                                        </Text>
-                                    </View>
-
-                                    {/* Alternate Saturdays Switch */}
-                                    <View style={styles.switchRow}>
-                                        <View style={{ flex: 1, marginRight: 8 }}>
-                                            <Text style={styles.switchTitle}>Alternate Saturdays Off</Text>
-                                            <Text style={styles.switchSub}>Declare 2nd & 4th Saturdays of every month as off</Text>
-                                        </View>
-                                        <Switch
-                                            value={woAlternateSat}
-                                            onValueChange={setWoAlternateSat}
-                                            trackColor={{ false: '#e2e8f0', true: '#0284c7' }}
-                                            thumbColor="#ffffff"
-                                        />
-                                    </View>
-
-                                    {/* Pattern Title / Note */}
-                                    <Text style={[styles.inputLabel, { marginTop: 12 }]}>SCHEDULE TITLE / PATTERN NOTE</Text>
-                                    <TextInput
-                                        style={styles.modalInput}
-                                        placeholder="e.g. 5-Day Week (Sat & Sun off)"
-                                        placeholderTextColor="#9ca3af"
-                                        value={woPatternNote}
-                                        onChangeText={setWoPatternNote}
-                                    />
-
-                                    {/* Effective Date */}
-                                    <DatePickerField
-                                        label="EFFECTIVE FROM DATE"
-                                        value={woEffectiveFrom}
-                                        onChange={setWoEffectiveFrom}
-                                    />
-                                </ScrollView>
-
-                                <View style={[styles.modalActions, { marginTop: 14 }]}>
-                                    <TouchableOpacity
-                                        style={styles.modalCancelBtn}
-                                        onPress={() => setWeeklyOffModalVisible(false)}
-                                        disabled={savingWeeklyOff}
-                                    >
-                                        <Text style={styles.modalCancelText}>Cancel</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[styles.modalSaveBtn, { backgroundColor: '#0284c7' }, savingWeeklyOff && { opacity: 0.7 }]}
-                                        onPress={handleSaveWeeklyOff}
-                                        disabled={savingWeeklyOff}
-                                    >
-                                        {savingWeeklyOff ? (
-                                            <ActivityIndicator size="small" color="#ffffff" />
-                                        ) : (
-                                            <Text style={styles.modalSaveText}>Save Weekly Off</Text>
-                                        )}
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-                        </View>
-                    </KeyboardAvoidingView>
-                </Modal>
         </SafeAreaView>
     );
 }
@@ -2572,160 +2168,6 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: '#64748b',
         marginTop: 1,
-    },
-    addWeeklyOffBtn: {
-        backgroundColor: '#0284c7',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-    },
-    addWeeklyOffBtnText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-    editPillBtn: {
-        backgroundColor: '#e0f2fe',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    editPillBtnText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0369a1',
-    },
-    deletePillBtn: {
-        backgroundColor: '#fee2e2',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    deletePillBtnText: {
-        fontSize: 12,
-    },
-    sevenDayRow: {
-        flexDirection: 'row',
-        gap: 5,
-        marginVertical: 10,
-    },
-    dayDisplayPill: {
-        flex: 1,
-        paddingVertical: 6,
-        borderRadius: 6,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    dayDisplayPillOff: {
-        backgroundColor: '#fef3c7',
-        borderWidth: 1,
-        borderColor: '#fde68a',
-    },
-    dayDisplayPillWork: {
-        backgroundColor: '#f1f5f9',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    dayDisplayDayText: {
-        fontSize: 11,
-        fontWeight: '800',
-    },
-    dayDisplayDayTextOff: {
-        color: '#92400e',
-    },
-    dayDisplayDayTextWork: {
-        color: '#64748b',
-    },
-    dayDisplayStatusText: {
-        fontSize: 9,
-        fontWeight: '700',
-        marginTop: 1,
-    },
-    dayDisplayStatusTextOff: {
-        color: '#b45309',
-    },
-    dayDisplayStatusTextWork: {
-        color: '#94a3b8',
-    },
-    presetsRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginBottom: 10,
-    },
-    presetPill: {
-        backgroundColor: '#f1f5f9',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        paddingHorizontal: 9,
-        paddingVertical: 5,
-        borderRadius: 6,
-    },
-    presetPillText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#334155',
-    },
-    daysSelectorRow: {
-        flexDirection: 'row',
-        gap: 5,
-        marginBottom: 10,
-    },
-    daySelectBtn: {
-        flex: 1,
-        paddingVertical: 8,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    daySelectBtnActive: {
-        backgroundColor: '#0284c7',
-        borderWidth: 1,
-        borderColor: '#0369a1',
-    },
-    daySelectBtnInactive: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    daySelectShort: {
-        fontSize: 12,
-        fontWeight: '800',
-    },
-    daySelectShortActive: {
-        color: '#ffffff',
-    },
-    daySelectShortInactive: {
-        color: '#475569',
-    },
-    daySelectSub: {
-        fontSize: 9,
-        fontWeight: '700',
-        marginTop: 2,
-    },
-    daySelectSubActive: {
-        color: '#e0f2fe',
-    },
-    daySelectSubInactive: {
-        color: '#94a3b8',
-    },
-    summaryInfoBox: {
-        backgroundColor: '#f0f9ff',
-        borderWidth: 1,
-        borderColor: '#bae6fd',
-        padding: 10,
-        borderRadius: 8,
-        marginBottom: 12,
-    },
-    summaryInfoTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0369a1',
-    },
-    summaryInfoSub: {
-        fontSize: 11,
-        color: '#0284c7',
-        marginTop: 2,
     },
     switchRow: {
         flexDirection: 'row',
