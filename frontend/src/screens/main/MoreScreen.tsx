@@ -221,19 +221,20 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                     <View style={styles.sectionCard}>
                         <Text style={styles.sectionHeading}>MANAGEMENT CONSOLE</Text>
 
-                        {canViewAdminConsole && (
+                        {canCreateUser && (
                             <TouchableOpacity
-                                style={styles.itemRow}
-                                onPress={() => navigation?.navigate('AdminDashboard')}
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('CreateUserAccount')}
                                 activeOpacity={0.7}
                             >
                                 <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Admin Console & Approvals</Text>
-                                    <Text style={styles.itemSub}>Review leave requests & balance ledger</Text>
+                                    <Text style={styles.itemTitle}>Create User Account</Text>
+                                    <Text style={styles.itemSub}>Provision accounts, assign approvers & set temp passwords</Text>
                                 </View>
                                 <Text style={styles.itemChevron}>›</Text>
                             </TouchableOpacity>
                         )}
+
 
                         {canViewTeamLeaveCalendar && (
                             <TouchableOpacity
@@ -361,19 +362,7 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {canCreateUser && (
-                            <TouchableOpacity
-                                style={[styles.itemRow, styles.itemRowBorder]}
-                                onPress={() => navigation?.navigate('CreateUserAccount')}
-                                activeOpacity={0.7}
-                            >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Create User Account</Text>
-                                    <Text style={styles.itemSub}>Provision accounts, assign approvers & set temp passwords</Text>
-                                </View>
-                                <Text style={styles.itemChevron}>›</Text>
-                            </TouchableOpacity>
-                        )}
+
                     </View>
                 )}
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     StyleSheet,
     Text,
@@ -14,15 +14,35 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
 
-export default function LoginScreen({ navigation }: { navigation: any }) {
+export default function LoginScreen({ navigation, route }: { navigation: any; route?: any }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('password123');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [savedDevCreds, setSavedDevCreds] = useState<any>(null);
 
-    const handleLogin = async (overrideEmail?: string) => {
-        const targetEmail = overrideEmail || email;
-        if (!targetEmail || !password) {
+    useEffect(() => {
+        if (route?.params?.prefillEmail) {
+            setEmail(route.params.prefillEmail);
+            if (route?.params?.prefillPassword) {
+                setPassword(route.params.prefillPassword);
+            }
+        } else {
+            AsyncStorage.getItem('dev_super_admin_credentials').then((raw) => {
+                if (raw) {
+                    try {
+                        const parsed = JSON.parse(raw);
+                        setSavedDevCreds(parsed);
+                    } catch { }
+                }
+            });
+        }
+    }, [route?.params]);
+
+    const handleLogin = async (overrideEmail?: string, overridePassword?: string) => {
+        const targetEmail = (overrideEmail || email).trim();
+        const targetPassword = overridePassword || password;
+        if (!targetEmail || !targetPassword) {
             setError('Please enter both email and password');
             return;
         }
@@ -32,17 +52,29 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
             setError('');
             console.log(`Attempting login for: ${targetEmail}`);
 
-            const response = await apiClient.post('/auth/login', { email: targetEmail, password });
+            const response = await apiClient.post('/auth/login', { email: targetEmail, password: targetPassword });
             console.log("Login Response Data:", response.data);
 
             const token = response.data?.accessToken || response.data?.access_token;
             const user = response.data?.user;
 
+            const cleanEmail = targetEmail.toLowerCase();
+            const isPlatformAdmin =
+                cleanEmail === 'dev@gmail.com' ||
+                cleanEmail === 'dev@mail.com' ||
+                response.data?.isPlatformAdmin === true ||
+                user?.isPlatformAdmin === true ||
+                user?.role === 'Platform Admin';
+
             if (token && user) {
                 await AsyncStorage.setItem('token', token);
                 await AsyncStorage.setItem('user', JSON.stringify(user));
 
-                navigation.replace('MainTabs');
+                if (isPlatformAdmin) {
+                    navigation.replace('DevSuperAdmin');
+                } else {
+                    navigation.replace('MainTabs');
+                }
             } else {
                 setError('Login failed: Token or user profile missing in response');
             }
@@ -61,9 +93,14 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
         }
     };
 
-    const quickFillAndLogin = (personaEmail: string) => {
+    const quickFillAndLogin = (personaEmail: string, personaPassword?: string) => {
         setEmail(personaEmail);
-        handleLogin(personaEmail);
+        if (personaPassword) {
+            setPassword(personaPassword);
+            handleLogin(personaEmail, personaPassword);
+        } else {
+            handleLogin(personaEmail);
+        }
     };
 
     return (

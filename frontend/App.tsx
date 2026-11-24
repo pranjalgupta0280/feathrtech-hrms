@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import {
     LoginScreen,
+    DevSuperAdminScreen,
     EmployeeDashboard,
     ManagerDashboard,
     AdminDashboard,
@@ -54,6 +55,7 @@ export default function App() {
                 }}
             >
                 <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade' }} />
+                <Stack.Screen name="DevSuperAdmin" component={DevSuperAdminScreen} options={{ animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="MainTabs" component={MainTabsScreen} options={{ animation: 'fade' }} />
                 <Stack.Screen name="EmployeeDashboard" component={EmployeeDashboard} />
                 <Stack.Screen name="ManagerDashboard" component={ManagerDashboard} />

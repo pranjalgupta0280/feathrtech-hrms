@@ -3,6 +3,7 @@
 
 // 1. Authentication
 export { default as LoginScreen } from './auth/LoginScreen';
+export { default as DevSuperAdminScreen } from './auth/DevSuperAdminScreen';
 
 // 2. Tasks & Project Delivery
 export { default as KanbanBoardScreen } from './tasks/KanbanBoardScreen';
