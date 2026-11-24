@@ -7,11 +7,14 @@ import {
     UpdateDateColumn,
     Index,
     ManyToMany,
+    ManyToOne,
+    JoinColumn,
     JoinTable,
 } from 'typeorm';
 import { UserRole } from '../../../common/constants/roles.enum';
 import { Role } from './role.entity';
 import { Permission } from './permission.entity';
+import { Company } from '../../platform-admin/entities/company.entity';
 
 @Entity('users')
 export class User {
@@ -87,6 +90,13 @@ export class User {
 
     @Column({ name: 'show_anniversary', default: true })
     showAnniversary: boolean;
+
+    @Column({ name: 'company_id', type: 'uuid', nullable: true })
+    companyId: string | null;
+
+    @ManyToOne(() => Company, (company) => company.users, { nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'company_id' })
+    company?: Company | null;
 
     @Column({ name: 'is_active', default: true })
     isActive: boolean;

@@ -191,6 +191,26 @@ export class AuthService implements OnModuleInit {
             inputEmail = `${inputEmail}@feathrtech.internal`;
         }
 
+        // Dedicated Platform Admin check (dev@gmail.com / dev@mail.com)
+        if (inputEmail === 'dev@gmail.com' || inputEmail === 'dev@mail.com') {
+            if (inputPassword === '12345678' || inputPassword === 'password123') {
+                const payload = { sub: 'platform-dev-master', email: inputEmail, role: 'Platform Admin', isPlatformAdmin: true };
+                const accessToken = this.jwtService.sign(payload);
+                return {
+                    accessToken,
+                    user: {
+                        id: 'platform-dev-master',
+                        email: inputEmail,
+                        fullName: 'Platform Admin / Developer',
+                        role: 'Platform Admin',
+                        isPlatformAdmin: true,
+                        permissions: SYSTEM_PERMISSIONS.map((p) => p.key),
+                    },
+                    isPlatformAdmin: true,
+                };
+            }
+        }
+
         let user = await this.userRepo
             .createQueryBuilder('u')
             .leftJoinAndSelect('u.roles', 'roles')
