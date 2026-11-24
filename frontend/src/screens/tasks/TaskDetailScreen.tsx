@@ -64,525 +64,550 @@ const getFormattedDate = (daysAhead: number = 0) => {
 export default function TaskDetailScreen({ route, navigation }: { route: any; navigation: any }) {
     const scrollViewRef = useRef<any>(null);
     const isSubtaskFocusedRef = useRef(false);
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
 
     const scrollSubtaskToView = useCallback(() => {
         scrollViewRef.current?.scrollToEnd({ animated: true });
         setTimeout(() => {
             scrollViewRef.current?.scrollToEnd({ animated: true });
-        }, 150);
-        setTimeout(() => {
-            scrollViewRef.current?.scrollToEnd({ animated: true });
-        }, 350);
+    }, 100);
+    setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+}, 250);
     }, []);
 
-    useEffect(() => {
-        const showSub = Keyboard.addListener(
-            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-            () => {
+useEffect(() => {
+    const showSub = Keyboard.addListener(
+        Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            (e) => {
+                const h = e?.endCoordinates ? e.endCoordinates.height : 320;
+                setKeyboardHeight(h);
                 if (isSubtaskFocusedRef.current) {
-                    scrollSubtaskToView();
+                    setTimeout(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                    }, 60);
+                    setTimeout(() => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                    }, 240);
                 }
             }
         );
-        return () => {
-            showSub.remove();
-        };
-    }, [scrollSubtaskToView]);
-    const initialTask = route.params?.task || {};
-    const [task, setTask] = useState<any>(initialTask);
-    const [currentUser, setCurrentUser] = useState<any>(route.params?.user || null);
-    const [loadingDetail, setLoadingDetail] = useState(false);
-    const [saving, setSaving] = useState(false);
-
-    // Projects list for PM assignment
-    const [projects, setProjects] = useState<ProjectItem[]>([]);
-
-    // PM Editable Form States
-    const [title, setTitle] = useState(initialTask.title || '');
-    const [description, setDescription] = useState(initialTask.description || '');
-    const [status, setStatus] = useState<KanbanColumn | string>(initialTask.status || 'To Do');
-    const [priority, setPriority] = useState<string>(initialTask.priority || 'Medium');
-    const [projectId, setProjectId] = useState<string>(initialTask.projectId || '');
-    const [dueDate, setDueDate] = useState<string>(initialTask.dueDate || '');
-    const [estimatedHours, setEstimatedHours] = useState<string>(
-        initialTask.estimatedHours ? String(initialTask.estimatedHours) : '8'
+    const hideSub = Keyboard.addListener(
+        Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+        () => {
+            setKeyboardHeight(0);
+        }
     );
+    return () => {
+        showSub.remove();
+        hideSub.remove();
+    };
+    }, []);
+const initialTask = route.params?.task || {};
+const [task, setTask] = useState<any>(initialTask);
+const [currentUser, setCurrentUser] = useState<any>(route.params?.user || null);
+const [loadingDetail, setLoadingDetail] = useState(false);
+const [saving, setSaving] = useState(false);
 
-    // Assignees & Watchers (up to 10 each)
-    const [assignees, setAssignees] = useState<UserBrief[]>(
-        initialTask.assignees && initialTask.assignees.length > 0
-            ? initialTask.assignees
-            : (initialTask.assignee ? [initialTask.assignee] : [])
+// Projects list for PM assignment
+const [projects, setProjects] = useState<ProjectItem[]>([]);
+
+// PM Editable Form States
+const [title, setTitle] = useState(initialTask.title || '');
+const [description, setDescription] = useState(initialTask.description || '');
+const [status, setStatus] = useState<KanbanColumn | string>(initialTask.status || 'To Do');
+const [priority, setPriority] = useState<string>(initialTask.priority || 'Medium');
+const [projectId, setProjectId] = useState<string>(initialTask.projectId || '');
+const [dueDate, setDueDate] = useState<string>(initialTask.dueDate || '');
+const [estimatedHours, setEstimatedHours] = useState<string>(
+    initialTask.estimatedHours ? String(initialTask.estimatedHours) : '8'
+);
+
+// Assignees & Watchers (up to 10 each)
+const [assignees, setAssignees] = useState<UserBrief[]>(
+    initialTask.assignees && initialTask.assignees.length > 0
+        ? initialTask.assignees
+        : (initialTask.assignee ? [initialTask.assignee] : [])
+);
+const [watchers, setWatchers] = useState<UserBrief[]>(initialTask.watchers || []);
+
+// Dropdown toggles & searches
+const [assigneeList, setAssigneeList] = useState<UserBrief[]>([]);
+const [watcherList, setWatcherList] = useState<UserBrief[]>([]);
+const [assigneeDropdownOpen, setAssigneeDropdownOpen] = useState(false);
+const [watcherDropdownOpen, setWatcherDropdownOpen] = useState(false);
+const [assigneeSearch, setAssigneeSearch] = useState('');
+const [watcherSearch, setWatcherSearch] = useState('');
+const [loadingAvailability, setLoadingAvailability] = useState(false);
+
+// Subtasks
+const [subtasks, setSubtasks] = useState<Subtask[]>(initialTask.subtasks || []);
+const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
+const [addingSubtask, setAddingSubtask] = useState(false);
+
+//dropdown 
+const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+const [projectSearchQuery, setProjectSearchQuery] = useState('');
+const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
+const [taskProjectId, setTaskProjectId] = useState('');
+const [selectedAssignees, setSelectedAssignees] = useState<UserBrief[]>([]);
+// const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+// Check if logged-in user has PM / Admin privileges or is Project / Task Creator
+const isManagerOrAdmin = useMemo(() => {
+    if (!currentUser) return false;
+
+    // 1. Managerial / Admin roles
+    const hasManagerRole = ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(
+        currentUser.role
     );
-    const [watchers, setWatchers] = useState<UserBrief[]>(initialTask.watchers || []);
+    if (hasManagerRole) return true;
 
-    // Dropdown toggles & searches
-    const [assigneeList, setAssigneeList] = useState<UserBrief[]>([]);
-    const [watcherList, setWatcherList] = useState<UserBrief[]>([]);
-    const [assigneeDropdownOpen, setAssigneeDropdownOpen] = useState(false);
-    const [watcherDropdownOpen, setWatcherDropdownOpen] = useState(false);
-    const [assigneeSearch, setAssigneeSearch] = useState('');
-    const [watcherSearch, setWatcherSearch] = useState('');
-    const [loadingAvailability, setLoadingAvailability] = useState(false);
+    // 2. Creator or PM of the project
+    if (task.project && (task.project.createdById === currentUser.id || task.project.pmId === currentUser.id)) {
+        return true;
+    }
 
-    // Subtasks
-    const [subtasks, setSubtasks] = useState<Subtask[]>(initialTask.subtasks || []);
-    const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
-    const [addingSubtask, setAddingSubtask] = useState(false);
+    // 3. Creator / Reporter of this task
+    const reporterId = task.reporterId || task.reporter?.id;
+    if (reporterId && reporterId === currentUser.id) {
+        return true;
+    }
 
-    //dropdown 
-    const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-    const [projectSearchQuery, setProjectSearchQuery] = useState('');
-    const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
-    const [taskProjectId, setTaskProjectId] = useState('');
-    const [selectedAssignees, setSelectedAssignees] = useState<UserBrief[]>([]);
-    // const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-    // Check if logged-in user has PM / Admin privileges or is Project / Task Creator
-    const isManagerOrAdmin = useMemo(() => {
-        if (!currentUser) return false;
-
-        // 1. Managerial / Admin roles
-        const hasManagerRole = ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(
-            currentUser.role
-        );
-        if (hasManagerRole) return true;
-
-        // 2. Creator or PM of the project
-        if (task.project && (task.project.createdById === currentUser.id || task.project.pmId === currentUser.id)) {
+    // 4. Granular permissions (direct or role-based)
+    if (Array.isArray(currentUser.permissions)) {
+        if (
+            currentUser.permissions.includes('task.edit_all') ||
+            currentUser.permissions.includes('task.edit_assigned') ||
+            currentUser.permissions.includes('project.create')
+        ) {
             return true;
         }
+    }
 
-        // 3. Creator / Reporter of this task
-        const reporterId = task.reporterId || task.reporter?.id;
-        if (reporterId && reporterId === currentUser.id) {
-            return true;
-        }
+    return false;
+}, [currentUser, task]);
 
-        // 4. Granular permissions (direct or role-based)
-        if (Array.isArray(currentUser.permissions)) {
-            if (
-                currentUser.permissions.includes('task.edit_all') ||
-                currentUser.permissions.includes('task.edit_assigned') ||
-                currentUser.permissions.includes('project.create')
-            ) {
-                return true;
-            }
-        }
+// Check if user is a Watcher in view-only mode
+const isWatcherOnly = useMemo(() => {
+    if (!currentUser) return false;
+    const inWatchers = watchers.some((w) => w.id === currentUser.id);
+    const inAssignees = assignees.some((a) => a.id === currentUser.id) || task.assigneeId === currentUser.id;
+    return inWatchers && !isManagerOrAdmin && !inAssignees;
+}, [currentUser, watchers, assignees, task, isManagerOrAdmin]);
 
-        return false;
-    }, [currentUser, task]);
+// Check if user is the Task Creator (or Project Creator, or Super Admin)
+const isTaskCreator = useMemo(() => {
+    if (!currentUser || !task) return false;
+    const reporterId = task.reporterId || task.reporter?.id;
+    const isSuperAdmin = currentUser.role === 'Super Admin';
+    const isProjectCreator = task.project && (task.project.createdById === currentUser.id || task.project.pmId === currentUser.id);
+    return (reporterId && reporterId === currentUser.id) || isProjectCreator || isSuperAdmin;
+}, [currentUser, task]);
 
-    // Check if user is a Watcher in view-only mode
-    const isWatcherOnly = useMemo(() => {
-        if (!currentUser) return false;
-        const inWatchers = watchers.some((w) => w.id === currentUser.id);
-        const inAssignees = assignees.some((a) => a.id === currentUser.id) || task.assigneeId === currentUser.id;
-        return inWatchers && !isManagerOrAdmin && !inAssignees;
-    }, [currentUser, watchers, assignees, task, isManagerOrAdmin]);
+const [deletingTask, setDeletingTask] = useState(false);
 
-    // Check if user is the Task Creator (or Project Creator, or Super Admin)
-    const isTaskCreator = useMemo(() => {
-        if (!currentUser || !task) return false;
-        const reporterId = task.reporterId || task.reporter?.id;
-        const isSuperAdmin = currentUser.role === 'Super Admin';
-        const isProjectCreator = task.project && (task.project.createdById === currentUser.id || task.project.pmId === currentUser.id);
-        return (reporterId && reporterId === currentUser.id) || isProjectCreator || isSuperAdmin;
-    }, [currentUser, task]);
-
-    const [deletingTask, setDeletingTask] = useState(false);
-
-    const handleDeleteTask = () => {
-        Alert.alert(
-            'Delete Task',
-            `Are you sure you want to permanently delete task "${task.taskCode || task.title}"? This cannot be undone.`,
-            [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            setDeletingTask(true);
-                            await apiClient.delete(`/tasks/${task.id}`);
-                            Alert.alert('Task Deleted', 'The task was successfully deleted.', [
-                                { text: 'OK', onPress: () => navigation.goBack() },
-                            ]);
-                        } catch (err: any) {
-                            const msg = err.response?.data?.message || err.message || 'Failed to delete task.';
-                            Alert.alert('Error', Array.isArray(msg) ? msg.join(', ') : msg);
-                        } finally {
-                            setDeletingTask(false);
-                        }
-                    },
-                },
-            ]
-        );
-    };
-
-    // Check if current user can check/uncheck this specific subtask
-    const canUserToggleSubtask = (st: Subtask): boolean => {
-        if (!currentUser) return false;
-        // 1. PM, Project Creator, or Super Admin can check/uncheck ANY subtask
-        if (isManagerOrAdmin) return true;
-
-        // 2. Watchers can only watch not change
-        const inWatchers = watchers.some((w) => w.id === currentUser.id);
-        if (inWatchers && st.assigneeId !== currentUser.id) return false;
-
-        // 3. Respective assignee can check/uncheck their own subtask
-        if (st.assigneeId && st.assigneeId === currentUser.id) return true;
-
-        // 4. If subtask has no specific assignee, primary task assignee can toggle it
-        if (!st.assigneeId && (task.assigneeId === currentUser.id || assignees.some((a) => a.id === currentUser.id))) return true;
-
-        return false;
-    };
-
-    // Load fresh deep details and user
-    useEffect(() => {
-        if (!currentUser) {
-            AsyncStorage.getItem('user').then((raw) => {
-                if (raw) setCurrentUser(JSON.parse(raw));
-            });
-        }
-        fetchProjects();
-        fetchWatchers();
-        if (task.id) {
-            fetchFreshTaskDetail(task.id);
-        }
-    }, [task.id]);
-
-    const fetchFreshTaskDetail = async (taskId: string) => {
-        try {
-            setLoadingDetail(true);
-            const res = await apiClient.get(`/tasks/${taskId}`);
-            if (res.data) {
-                const t = res.data;
-                setTask(t);
-                setTitle(t.title || '');
-                setDescription(t.description || '');
-                setStatus(t.status || 'To Do');
-                setPriority(t.priority || 'Medium');
-                setProjectId(t.projectId || '');
-                setDueDate(t.dueDate || '');
-                setEstimatedHours(t.estimatedHours ? String(t.estimatedHours) : '8');
-
-                const freshAssignees = t.assignees && t.assignees.length > 0
-                    ? t.assignees
-                    : (t.assignee ? [t.assignee] : []);
-                setAssignees(freshAssignees);
-                setWatchers(t.watchers || []);
-                setSubtasks(t.subtasks || []);
-
-                if (t.dueDate) {
-                    fetchAssigneeAvailability(t.dueDate);
-                }
-            }
-        } catch {
-            // retain initial
-        } finally {
-            setLoadingDetail(false);
-        }
-    };
-
-    const fetchProjects = async () => {
-        try {
-            const res = await apiClient.get('/tasks/projects');
-            setProjects(Array.isArray(res.data) ? res.data : []);
-        } catch {
-            // retain empty
-        }
-    };
-
-    const fetchWatchers = async () => {
-        try {
-            const res = await apiClient.get('/tasks/watchers');
-            setWatcherList(Array.isArray(res.data) ? res.data : []);
-        } catch {
-            // retain empty
-        }
-    };
-
-    const fetchAssigneeAvailability = async (targetDate: string, targetProjectId?: string) => {
-        if (!targetDate) return;
-        try {
-            setLoadingAvailability(true);
-            const pId = targetProjectId !== undefined ? targetProjectId : taskProjectId;
-            const params: Record<string, string> = { date: targetDate };
-            if (pId) params.projectId = pId;
-            const res = await apiClient.get('/tasks/assignees', { params });
-            const data: UserBrief[] = Array.isArray(res.data) ? res.data : [];
-            setAssigneeList(data);
-
-            // Re-validate already selected assignees on the new date / project
-            setSelectedAssignees((prev) => {
-                const updated: UserBrief[] = [];
-                prev.forEach((p) => {
-                    const fresh = data.find((d) => d.id === p.id);
-                    if (fresh && fresh.isFree) {
-                        updated.push(fresh);
+const handleDeleteTask = () => {
+    Alert.alert(
+        'Delete Task',
+        `Are you sure you want to permanently delete task "${task.taskCode || task.title}"? This cannot be undone.`,
+        [
+            { text: 'Cancel', style: 'cancel' },
+            {
+                text: 'Delete',
+                style: 'destructive',
+                onPress: async () => {
+                    try {
+                        setDeletingTask(true);
+                        await apiClient.delete(`/tasks/${task.id}`);
+                        Alert.alert('Task Deleted', 'The task was successfully deleted.', [
+                            { text: 'OK', onPress: () => navigation.goBack() },
+                        ]);
+                    } catch (err: any) {
+                        const msg = err.response?.data?.message || err.message || 'Failed to delete task.';
+                        Alert.alert('Error', Array.isArray(msg) ? msg.join(', ') : msg);
+                    } finally {
+                        setDeletingTask(false);
                     }
-                });
-                return updated;
+                },
+            },
+        ]
+    );
+};
+
+// Check if current user can check/uncheck this specific subtask
+const canUserToggleSubtask = (st: Subtask): boolean => {
+    if (!currentUser) return false;
+    // 1. PM, Project Creator, or Super Admin can check/uncheck ANY subtask
+    if (isManagerOrAdmin) return true;
+
+    // 2. Watchers can only watch not change
+    const inWatchers = watchers.some((w) => w.id === currentUser.id);
+    if (inWatchers && st.assigneeId !== currentUser.id) return false;
+
+    // 3. Respective assignee can check/uncheck their own subtask
+    if (st.assigneeId && st.assigneeId === currentUser.id) return true;
+
+    // 4. If subtask has no specific assignee, primary task assignee can toggle it
+    if (!st.assigneeId && (task.assigneeId === currentUser.id || assignees.some((a) => a.id === currentUser.id))) return true;
+
+    return false;
+};
+
+// Load fresh deep details and user
+useEffect(() => {
+    if (!currentUser) {
+        AsyncStorage.getItem('user').then((raw) => {
+            if (raw) setCurrentUser(JSON.parse(raw));
+        });
+    }
+    fetchProjects();
+    fetchWatchers();
+    if (task.id) {
+        fetchFreshTaskDetail(task.id);
+    }
+}, [task.id]);
+
+const fetchFreshTaskDetail = async (taskId: string) => {
+    try {
+        setLoadingDetail(true);
+        const res = await apiClient.get(`/tasks/${taskId}`);
+        if (res.data) {
+            const t = res.data;
+            setTask(t);
+            setTitle(t.title || '');
+            setDescription(t.description || '');
+            setStatus(t.status || 'To Do');
+            setPriority(t.priority || 'Medium');
+            setProjectId(t.projectId || '');
+            setDueDate(t.dueDate || '');
+            setEstimatedHours(t.estimatedHours ? String(t.estimatedHours) : '8');
+
+            const freshAssignees = t.assignees && t.assignees.length > 0
+                ? t.assignees
+                : (t.assignee ? [t.assignee] : []);
+            setAssignees(freshAssignees);
+            setWatchers(t.watchers || []);
+            setSubtasks(t.subtasks || []);
+
+            if (t.dueDate) {
+                fetchAssigneeAvailability(t.dueDate);
+            }
+        }
+    } catch {
+        // retain initial
+    } finally {
+        setLoadingDetail(false);
+    }
+};
+
+const fetchProjects = async () => {
+    try {
+        const res = await apiClient.get('/tasks/projects');
+        setProjects(Array.isArray(res.data) ? res.data : []);
+    } catch {
+        // retain empty
+    }
+};
+
+const fetchWatchers = async () => {
+    try {
+        const res = await apiClient.get('/tasks/watchers');
+        setWatcherList(Array.isArray(res.data) ? res.data : []);
+    } catch {
+        // retain empty
+    }
+};
+
+const fetchAssigneeAvailability = async (targetDate: string, targetProjectId?: string) => {
+    if (!targetDate) return;
+    try {
+        setLoadingAvailability(true);
+        const pId = targetProjectId !== undefined ? targetProjectId : taskProjectId;
+        const params: Record<string, string> = { date: targetDate };
+        if (pId) params.projectId = pId;
+        const res = await apiClient.get('/tasks/assignees', { params });
+        const data: UserBrief[] = Array.isArray(res.data) ? res.data : [];
+        setAssigneeList(data);
+
+        // Re-validate already selected assignees on the new date / project
+        setSelectedAssignees((prev) => {
+            const updated: UserBrief[] = [];
+            prev.forEach((p) => {
+                const fresh = data.find((d) => d.id === p.id);
+                if (fresh && fresh.isFree) {
+                    updated.push(fresh);
+                }
             });
-        } catch {
-            // retain existing
-        } finally {
-            setLoadingAvailability(false);
-        }
-    };
+            return updated;
+        });
+    } catch {
+        // retain existing
+    } finally {
+        setLoadingAvailability(false);
+    }
+};
 
-    // Toggle Assignee (Up to 10)
-    const handleToggleAssignee = (user: UserBrief) => {
-        const isSelected = assignees.some((a) => a.id === user.id);
-        if (isSelected) {
-            setAssignees((prev) => prev.filter((a) => a.id !== user.id));
-            return;
-        }
+// Toggle Assignee (Up to 10)
+const handleToggleAssignee = (user: UserBrief) => {
+    const isSelected = assignees.some((a) => a.id === user.id);
+    if (isSelected) {
+        setAssignees((prev) => prev.filter((a) => a.id !== user.id));
+        return;
+    }
 
-        if (user.isFree === false) {
-            const leaveDesc = user.leaveInfo
-                ? `${user.leaveInfo.type} from ${user.leaveInfo.startDate} to ${user.leaveInfo.endDate}`
-                : 'an active leave';
-            Alert.alert(
-                'Assignee Unavailable',
-                `${user.fullName} is on leave on ${dueDate || 'the due date'} (${leaveDesc}). Assignees must be available on the target due date.`
+    if (user.isFree === false) {
+        const leaveDesc = user.leaveInfo
+            ? `${user.leaveInfo.type} from ${user.leaveInfo.startDate} to ${user.leaveInfo.endDate}`
+            : 'an active leave';
+        Alert.alert(
+            'Assignee Unavailable',
+            `${user.fullName} is on leave on ${dueDate || 'the due date'} (${leaveDesc}). Assignees must be available on the target due date.`
+        );
+        return;
+    }
+
+    if (assignees.length >= 10) {
+        Alert.alert('Limit Reached', 'You can assign up to 10 assignees maximum.');
+        return;
+    }
+
+    setAssignees((prev) => [...prev, user]);
+};
+
+// Toggle Watcher (Up to 10)
+const handleToggleWatcher = (user: UserBrief) => {
+    const isSelected = watchers.some((w) => w.id === user.id);
+    if (isSelected) {
+        setWatchers((prev) => prev.filter((w) => w.id !== user.id));
+        return;
+    }
+
+    if (watchers.length >= 10) {
+        Alert.alert('Limit Reached', 'You can assign up to 10 watchers maximum.');
+        return;
+    }
+
+    setWatchers((prev) => [...prev, user]);
+};
+
+// PM Save Task Changes
+const handleSaveTaskDetails = async () => {
+    if (!title.trim()) {
+        Alert.alert('Missing Title', 'Please enter a task title.');
+        return;
+    }
+
+    if (!dueDate.trim()) {
+        Alert.alert('Missing Due Date', 'Due date is required to evaluate team availability.');
+        return;
+    }
+
+    const todayStr = getFormattedDate(0);
+    if (dueDate.trim() < todayStr && task?.status !== 'Done') {
+        Alert.alert(
+            'Invalid Due Date',
+            `Due date cannot be set to a past date (${dueDate.trim()}). Please choose today (${todayStr}) or a future date.`
+        );
+        return;
+    }
+
+    if (assignees.length === 0) {
+        Alert.alert('No Assignees', 'A task must have at least one assignee.');
+        return;
+    }
+
+    if (assignees.length > 10) {
+        Alert.alert('Limit Exceeded', 'A task can have up to 10 assignees maximum.');
+        return;
+    }
+
+    if (watchers.length > 10) {
+        Alert.alert('Limit Exceeded', 'A task can have up to 10 watchers maximum.');
+        return;
+    }
+
+    try {
+        setSaving(true);
+        const payload: any = {
+            title: title.trim(),
+            description: description.trim() || undefined,
+            status,
+            priority,
+            projectId: projectId || undefined,
+            dueDate: dueDate.trim(),
+            estimatedHours: estimatedHours ? parseFloat(estimatedHours) : undefined,
+            assigneeIds: assignees.map((a) => a.id),
+            watcherIds: watchers.map((w) => w.id),
+        };
+
+        const res = await apiClient.patch(`/tasks/${task.id}`, payload);
+        if (res.data?.task) {
+            setTask(res.data.task);
+            Alert.alert('Changes Saved', 'Task details have been updated successfully.');
+        }
+    } catch (err: any) {
+        Alert.alert('Update Failed', err.response?.data?.message || 'Failed to update task.');
+    } finally {
+        setSaving(false);
+    }
+};
+
+// Subtask Toggle (PM: any subtask; Respective Assignee: own subtask only; Watchers: view-only)
+const handleToggleSubtask = async (st: Subtask) => {
+    if (!canUserToggleSubtask(st)) {
+        const inWatchers = watchers.some((w) => w.id === currentUser?.id);
+        if (inWatchers) {
+            Alert.alert('Read-Only Access', 'Watchers have view-only access and cannot check or uncheck subtasks.');
+        } else {
+            Alert.alert('Permission Denied', 'Only the Project Manager or the respective assigned member can check or uncheck this subtask.');
+        }
+        return;
+    }
+
+    try {
+        const res = await apiClient.patch(`/tasks/subtasks/${st.id}/toggle`);
+        if (res.data?.subtask) {
+            setSubtasks((prev) =>
+                prev.map((s) => (s.id === st.id ? { ...s, isCompleted: res.data.subtask.isCompleted } : s))
             );
-            return;
         }
+    } catch (err: any) {
+        Alert.alert('Error', err.response?.data?.message || 'Failed to toggle subtask');
+    }
+};
 
-        if (assignees.length >= 10) {
-            Alert.alert('Limit Reached', 'You can assign up to 10 assignees maximum.');
-            return;
+// PM Add Subtask
+const handleAddSubtask = async () => {
+    if (!newSubtaskTitle.trim() || !task.id) return;
+    try {
+        setAddingSubtask(true);
+        const res = await apiClient.post(`/tasks/${task.id}/subtasks`, {
+            title: newSubtaskTitle.trim(),
+        });
+        if (res.data?.subtask) {
+            setSubtasks((prev) => [...prev, res.data.subtask]);
+            setNewSubtaskTitle('');
+            setTimeout(() => {
+                scrollViewRef.current?.scrollToEnd({ animated: true });
+            }, 100);
         }
+    } catch (err: any) {
+        Alert.alert('Error', err.response?.data?.message || 'Failed to add subtask');
+    } finally {
+        setAddingSubtask(false);
+    }
+};
 
-        setAssignees((prev) => [...prev, user]);
-    };
+// PM Delete Subtask
+const handleDeleteSubtask = async (subtaskId: string) => {
+    try {
+        await apiClient.delete(`/tasks/subtasks/${subtaskId}`);
+        setSubtasks((prev) => prev.filter((s) => s.id !== subtaskId));
+    } catch (err: any) {
+        Alert.alert('Error', err.response?.data?.message || 'Could not delete subtask');
+    }
+};
 
-    // Toggle Watcher (Up to 10)
-    const handleToggleWatcher = (user: UserBrief) => {
-        const isSelected = watchers.some((w) => w.id === user.id);
-        if (isSelected) {
-            setWatchers((prev) => prev.filter((w) => w.id !== user.id));
-            return;
-        }
+// Priority Styling
+const getPriorityStyle = (p: string) => {
+    switch (p) {
+        case 'Critical': return { bg: '#fee2e2', text: '#991b1b' };
+        case 'High': return { bg: '#fef3c7', text: '#92400e' };
+        case 'Medium': return { bg: colors.surfaceSubtle, text: colors.textPrimary };
+        default: return { bg: colors.surfaceSubtle, text: colors.textMuted };
+    }
+};
 
-        if (watchers.length >= 10) {
-            Alert.alert('Limit Reached', 'You can assign up to 10 watchers maximum.');
-            return;
-        }
+const filteredAssignees = useMemo(() => {
+    if (!assigneeSearch.trim()) return assigneeList;
+    const q = assigneeSearch.toLowerCase();
+    return assigneeList.filter(
+        (u) =>
+            u.fullName.toLowerCase().includes(q) ||
+            (u.department && u.department.toLowerCase().includes(q)) ||
+            (u.designation && u.designation.toLowerCase().includes(q))
+    );
+}, [assigneeList, assigneeSearch]);
 
-        setWatchers((prev) => [...prev, user]);
-    };
+const filteredWatchers = useMemo(() => {
+    const pool = watcherList.length > 0 ? watcherList : assigneeList;
+    if (!watcherSearch.trim()) return pool;
+    const q = watcherSearch.toLowerCase();
+    return pool.filter(
+        (u) =>
+            u.fullName.toLowerCase().includes(q) ||
+            (u.department && u.department.toLowerCase().includes(q)) ||
+            (u.designation && u.designation.toLowerCase().includes(q))
+    );
+}, [watcherList, assigneeList, watcherSearch]);
 
-    // PM Save Task Changes
-    const handleSaveTaskDetails = async () => {
-        if (!title.trim()) {
-            Alert.alert('Missing Title', 'Please enter a task title.');
-            return;
-        }
+const completedSubtasksCount = useMemo(() => {
+    return subtasks.filter((s) => s.isCompleted).length;
+}, [subtasks]);
 
-        if (!dueDate.trim()) {
-            Alert.alert('Missing Due Date', 'Due date is required to evaluate team availability.');
-            return;
-        }
+const subtaskPercent = useMemo(() => {
+    if (subtasks.length > 0) {
+        return Math.round((completedSubtasksCount / subtasks.length) * 100);
+    }
+    const isDone = ['done', 'completed'].includes((status || '').trim().toLowerCase());
+    return isDone ? 100 : 0;
+}, [subtasks.length, completedSubtasksCount, status]);
 
-        const todayStr = getFormattedDate(0);
-        if (dueDate.trim() < todayStr && task?.status !== 'Done') {
-            Alert.alert(
-                'Invalid Due Date',
-                `Due date cannot be set to a past date (${dueDate.trim()}). Please choose today (${todayStr}) or a future date.`
-            );
-            return;
-        }
+const selectedProject = useMemo(() => {
+    return projects.find((p) => p.id === taskProjectId);
+}, [projects, taskProjectId]);
+const filteredProjects = useMemo(() => {
+    if (!projectSearchQuery.trim()) return projects;
+    const q = projectSearchQuery.toLowerCase();
+    return projects.filter(
+        (p) =>
+            p.code.toLowerCase().includes(q) ||
+            p.name.toLowerCase().includes(q)
+    );
+}, [projects, projectSearchQuery]);
 
-        if (assignees.length === 0) {
-            Alert.alert('No Assignees', 'A task must have at least one assignee.');
-            return;
-        }
-
-        if (assignees.length > 10) {
-            Alert.alert('Limit Exceeded', 'A task can have up to 10 assignees maximum.');
-            return;
-        }
-
-        if (watchers.length > 10) {
-            Alert.alert('Limit Exceeded', 'A task can have up to 10 watchers maximum.');
-            return;
-        }
-
-        try {
-            setSaving(true);
-            const payload: any = {
-                title: title.trim(),
-                description: description.trim() || undefined,
-                status,
-                priority,
-                projectId: projectId || undefined,
-                dueDate: dueDate.trim(),
-                estimatedHours: estimatedHours ? parseFloat(estimatedHours) : undefined,
-                assigneeIds: assignees.map((a) => a.id),
-                watcherIds: watchers.map((w) => w.id),
-            };
-
-            const res = await apiClient.patch(`/tasks/${task.id}`, payload);
-            if (res.data?.task) {
-                setTask(res.data.task);
-                Alert.alert('Changes Saved', 'Task details have been updated successfully.');
-            }
-        } catch (err: any) {
-            Alert.alert('Update Failed', err.response?.data?.message || 'Failed to update task.');
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    // Subtask Toggle (PM: any subtask; Respective Assignee: own subtask only; Watchers: view-only)
-    const handleToggleSubtask = async (st: Subtask) => {
-        if (!canUserToggleSubtask(st)) {
-            const inWatchers = watchers.some((w) => w.id === currentUser?.id);
-            if (inWatchers) {
-                Alert.alert('Read-Only Access', 'Watchers have view-only access and cannot check or uncheck subtasks.');
-            } else {
-                Alert.alert('Permission Denied', 'Only the Project Manager or the respective assigned member can check or uncheck this subtask.');
-            }
-            return;
-        }
-
-        try {
-            const res = await apiClient.patch(`/tasks/subtasks/${st.id}/toggle`);
-            if (res.data?.subtask) {
-                setSubtasks((prev) =>
-                    prev.map((s) => (s.id === st.id ? { ...s, isCompleted: res.data.subtask.isCompleted } : s))
-                );
-            }
-        } catch (err: any) {
-            Alert.alert('Error', err.response?.data?.message || 'Failed to toggle subtask');
-        }
-    };
-
-    // PM Add Subtask
-    const handleAddSubtask = async () => {
-        if (!newSubtaskTitle.trim() || !task.id) return;
-        try {
-            setAddingSubtask(true);
-            const res = await apiClient.post(`/tasks/${task.id}/subtasks`, {
-                title: newSubtaskTitle.trim(),
-            });
-            if (res.data?.subtask) {
-                setSubtasks((prev) => [...prev, res.data.subtask]);
-                setNewSubtaskTitle('');
-            }
-        } catch (err: any) {
-            Alert.alert('Error', err.response?.data?.message || 'Failed to add subtask');
-        } finally {
-            setAddingSubtask(false);
-        }
-    };
-
-    // PM Delete Subtask
-    const handleDeleteSubtask = async (subtaskId: string) => {
-        try {
-            await apiClient.delete(`/tasks/subtasks/${subtaskId}`);
-            setSubtasks((prev) => prev.filter((s) => s.id !== subtaskId));
-        } catch (err: any) {
-            Alert.alert('Error', err.response?.data?.message || 'Could not delete subtask');
-        }
-    };
-
-    // Priority Styling
-    const getPriorityStyle = (p: string) => {
-        switch (p) {
-            case 'Critical': return { bg: '#fee2e2', text: '#991b1b' };
-            case 'High': return { bg: '#fef3c7', text: '#92400e' };
-            case 'Medium': return { bg: colors.surfaceSubtle, text: colors.textPrimary };
-            default: return { bg: colors.surfaceSubtle, text: colors.textMuted };
-        }
-    };
-
-    const filteredAssignees = useMemo(() => {
-        if (!assigneeSearch.trim()) return assigneeList;
-        const q = assigneeSearch.toLowerCase();
-        return assigneeList.filter(
-            (u) =>
-                u.fullName.toLowerCase().includes(q) ||
-                (u.department && u.department.toLowerCase().includes(q)) ||
-                (u.designation && u.designation.toLowerCase().includes(q))
-        );
-    }, [assigneeList, assigneeSearch]);
-
-    const filteredWatchers = useMemo(() => {
-        const pool = watcherList.length > 0 ? watcherList : assigneeList;
-        if (!watcherSearch.trim()) return pool;
-        const q = watcherSearch.toLowerCase();
-        return pool.filter(
-            (u) =>
-                u.fullName.toLowerCase().includes(q) ||
-                (u.department && u.department.toLowerCase().includes(q)) ||
-                (u.designation && u.designation.toLowerCase().includes(q))
-        );
-    }, [watcherList, assigneeList, watcherSearch]);
-
-    const completedSubtasksCount = useMemo(() => {
-        return subtasks.filter((s) => s.isCompleted).length;
-    }, [subtasks]);
-
-    const subtaskPercent = useMemo(() => {
-        return subtasks.length > 0 ? Math.round((completedSubtasksCount / subtasks.length) * 100) : 0;
-    }, [subtasks.length, completedSubtasksCount]);
-
-    const selectedProject = useMemo(() => {
-        return projects.find((p) => p.id === taskProjectId);
-    }, [projects, taskProjectId]);
-    const filteredProjects = useMemo(() => {
-        if (!projectSearchQuery.trim()) return projects;
-        const q = projectSearchQuery.toLowerCase();
-        return projects.filter(
-            (p) =>
-                p.code.toLowerCase().includes(q) ||
-                p.name.toLowerCase().includes(q)
-        );
-    }, [projects, projectSearchQuery]);
-
-    return (
-        <SafeAreaView style={styles.safeArea}>
-            {/* Top Navigation Bar */}
-            <View style={styles.navBar}>
-                <TouchableOpacity
-                    style={styles.backButton}
-                    onPress={() => navigation.goBack()}
-                    activeOpacity={0.7}
-                >
-                    <Text style={styles.backChevron}>‹</Text>
-                    <Text style={styles.navTitle}>Task Details</Text>
-                </TouchableOpacity>
-
-                {/* Role Mode Pill */}
-                <View style={[
-                    styles.modeBadge,
-                    isWatcherOnly ? styles.modeBadgeWatcher : (isManagerOrAdmin ? styles.modeBadgePm : styles.modeBadgeReadOnly)
-                ]}>
-                    <Text style={[
-                        styles.modeBadgeText,
-                        isWatcherOnly ? styles.modeBadgeTextWatcher : (isManagerOrAdmin ? styles.modeBadgeTextPm : styles.modeBadgeTextReadOnly)
-                    ]}>
-                        {isWatcherOnly ? '👁️ Watcher (View Only)' : (isManagerOrAdmin ? '✏️ Edit Mode' : '👤 Assignee View')}
-                    </Text>
-                </View>
-            </View>
-
-            <KeyboardAvoidingView
-                style={{ flex: 1 }}
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                keyboardVerticalOffset={0}
+return (
+    <SafeAreaView style={styles.safeArea}>
+        {/* Top Navigation Bar */}
+        <View style={styles.navBar}>
+            <TouchableOpacity
+                style={styles.backButton}
+                onPress={() => navigation.goBack()}
+                activeOpacity={0.7}
             >
-                <ScrollView
-                    ref={scrollViewRef}
-                    style={styles.container}
-                    contentContainerStyle={[styles.scrollContent, { paddingBottom: 160 }]}
-                    showsVerticalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                >
+                <Text style={styles.backChevron}>‹</Text>
+                <Text style={styles.navTitle}>Task Details</Text>
+            </TouchableOpacity>
+
+            {/* Role Mode Pill */}
+            <View style={[
+                styles.modeBadge,
+                isWatcherOnly ? styles.modeBadgeWatcher : (isManagerOrAdmin ? styles.modeBadgePm : styles.modeBadgeReadOnly)
+            ]}>
+                <Text style={[
+                    styles.modeBadgeText,
+                    isWatcherOnly ? styles.modeBadgeTextWatcher : (isManagerOrAdmin ? styles.modeBadgeTextPm : styles.modeBadgeTextReadOnly)
+                ]}>
+                    {isWatcherOnly ? '👁️ Watcher (View Only)' : (isManagerOrAdmin ? '✏️ Edit Mode' : '👤 Assignee View')}
+                </Text>
+            </View>
+        </View>
+
+        <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
+        >
+            <ScrollView
+                ref={scrollViewRef}
+                style={styles.container}
+                contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 120 : 160 }
+                ]}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+            >
                 {loadingDetail && (
                     <View style={styles.loadingBanner}>
                         <ActivityIndicator size="small" color="#09090b" />
@@ -815,12 +840,12 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
 
                                 <DatePickerField
                                     value={dueDate}
-                                        onChange = {(txt) => {
-                                    setDueDate(txt);
-                                if (txt) fetchAssigneeAvailability(txt);
+                                    onChange={(txt) => {
+                                        setDueDate(txt);
+                                        if (txt) fetchAssigneeAvailability(txt);
                                     }}
-                                placeholder="YYYY-MM-DD"
-                                required={true}
+                                    placeholder="YYYY-MM-DD"
+                                    required={true}
                                 />
 
                                 {loadingAvailability && (
@@ -1218,10 +1243,10 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                         </TouchableOpacity>
                     </View>
                 )}
-                </ScrollView>
-            </KeyboardAvoidingView>
-        </SafeAreaView>
-    );
+            </ScrollView>
+        </KeyboardAvoidingView>
+    </SafeAreaView>
+);
 }
 
 const styles = StyleSheet.create({

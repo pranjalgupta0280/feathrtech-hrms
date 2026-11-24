@@ -634,7 +634,8 @@ export default function KanbanBoardScreen({ navigation, onTabSelect }: { navigat
                         const prio = getPriorityStyle(task.priority);
                         const totalSt = task.totalSubtasks || (task.subtasks?.length || 0);
                         const completedSt = task.completedSubtasks || (task.subtasks?.filter(s => s.isCompleted).length || 0);
-                        const progressPercent = totalSt > 0 ? (completedSt / totalSt) * 100 : 0;
+                        const isDone = ['done', 'completed'].includes((task.status || '').trim().toLowerCase());
+                        const progressPercent = totalSt > 0 ? Math.round((completedSt / totalSt) * 100) : (isDone ? 100 : 0);
                         const taskAssignees = task.assignees && task.assignees.length > 0
                             ? task.assignees
                             : (task.assignee ? [task.assignee] : []);

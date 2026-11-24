@@ -621,7 +621,7 @@ export class ProjectsService implements OnModuleInit {
         const tasks = await this.taskRepo.find({
             where: { projectId },
             order: { dueDate: 'ASC' },
-            relations: ['assignee'],
+            relations: ['assignee', 'subtasks'],
         });
 
         const baseline = await this.baselineRepo.findOne({
@@ -629,7 +629,7 @@ export class ProjectsService implements OnModuleInit {
             order: { createdAt: 'DESC' },
         });
 
-        const completedTasksCount = tasks.filter((t) => t.status === 'Done').length;
+        const completedTasksCount = tasks.filter((t) => ['done', 'completed'].includes((t.status || '').trim().toLowerCase())).length;
         const inProgressTasksCount = tasks.filter((t) => t.status === 'In Progress').length;
         const todoTasksCount = tasks.filter((t) => t.status === 'To Do').length;
         const totalLogged = tasks.reduce((sum, t) => sum + (Number(t.loggedHours) || 0), 0);
@@ -637,8 +637,15 @@ export class ProjectsService implements OnModuleInit {
         const budgetHours = project.budgetHours || totalEstimated || 100;
         const effortBurnPercentage = Math.min(100, Math.round((totalLogged / budgetHours) * 100));
 
-        // Real actual completion strictly based on tasks (no fallback to 46%)
-        const actual = tasks.length > 0 ? Math.round((completedTasksCount / tasks.length) * 100) : 0;
+        // Real actual completion based on task completion percent (subtasks % or 100%/0%)
+        const totalTaskPercents = tasks.reduce((sum, t) => {
+            const isTaskDone = ['done', 'completed'].includes((t.status || '').trim().toLowerCase());
+            const totalSt = t.subtasks?.length || 0;
+            const compSt = t.subtasks?.filter((s) => s.isCompleted).length || 0;
+            const p = totalSt > 0 ? Math.round((compSt / totalSt) * 100) : (isTaskDone ? 100 : 0);
+            return sum + p;
+        }, 0);
+        const actual = tasks.length > 0 ? Math.round(totalTaskPercents / tasks.length) : 0;
 
         // Dynamic planned target based on start date and target end date
         let planned = 0;
@@ -669,7 +676,7 @@ export class ProjectsService implements OnModuleInit {
         // Format Gantt tasks with color-coding
         const todayStr = new Date().toISOString().slice(0, 10);
         const ganttTasks = tasks.map((t) => {
-            const isDone = t.status === 'Done';
+            const isDone = ['done', 'completed'].includes((t.status || '').trim().toLowerCase());
             const isBehind = t.dueDate && t.dueDate < todayStr && !isDone;
             const inProgress = t.status === 'In Progress';
 
@@ -678,12 +685,17 @@ export class ProjectsService implements OnModuleInit {
             else if (isBehind) color = '#b91c1c'; // Red
             else if (inProgress) color = '#2563eb'; // Blue
 
+            // Subtask-based completion percentage:
+            // If task has subtasks: checked subtasks / total subtasks * 100
+            // If no subtasks: 100% if status is completed/done, else 0%
+            const totalSubtasks = t.subtasks?.length || 0;
+            const completedSubtasks = t.subtasks?.filter((s) => s.isCompleted).length || 0;
+
             let percent = 0;
-            if (isDone) percent = 100;
-            else if (t.estimatedHours && t.loggedHours) {
-                percent = Math.min(100, Math.round((Number(t.loggedHours) / Number(t.estimatedHours)) * 100));
-            } else if (inProgress) {
-                percent = 40;
+            if (totalSubtasks > 0) {
+                percent = Math.round((completedSubtasks / totalSubtasks) * 100);
+            } else {
+                percent = isDone ? 100 : 0;
             }
 
             return {
@@ -696,6 +708,9 @@ export class ProjectsService implements OnModuleInit {
                 priority: t.priority,
                 percent,
                 color,
+                totalSubtasks,
+                completedSubtasks,
+                subtaskProgress: totalSubtasks > 0 ? `${completedSubtasks}/${totalSubtasks}` : null,
                 assigneeName: t.assignee?.fullName || 'Unassigned',
                 assigneeInitials: t.assignee?.fullName
                     ? t.assignee.fullName.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
