@@ -39,894 +39,926 @@ export class LeaveService implements OnModuleInit {
         }
     }
 
-    async getBalances(userId: string) {
-        const leaveTypes = await this.leaveTypeRepo.find({ where: { isActive: true } });
-        let balances = await this.leaveBalanceRepo.find({ where: { userId, year: 2026 }, relations: ['leaveType'] });
+    async getBalances(userOrId: User | string) {
+            let userId: string;
+            let companyId: string | null = null;
+            if (typeof userOrId === 'string') {
+                userId = userOrId;
+                const u = await this.userRepo.findOne({ where: { id: userId } });
+                companyId = u?.companyId || null;
+            } else {
+                userId = userOrId.id;
+                companyId = userOrId.companyId || null;
+            }
 
-        // Auto-seed missing leave types for this user
-        const existingTypeIds = new Set(balances.map((b) => b.leaveTypeId));
-        const missingTypes = leaveTypes.filter((lt) => !existingTypeIds.has(lt.id));
+            const ltWhere: any = { isActive: true };
+            if (companyId) {
+                ltWhere.companyId = companyId;
+            }
+            const leaveTypes = await this.leaveTypeRepo.find({ where: ltWhere });
+            let balances = await this.leaveBalanceRepo.find({ where: { userId, year: 2026 }, relations: ['leaveType'] });
 
-        if (missingTypes.length > 0) {
-            const newBalances = missingTypes.map((lt) =>
-                this.leaveBalanceRepo.create({
-                    userId,
-                    leaveTypeId: lt.id,
-                    year: 2026,
-                    allocated: lt.defaultQuota,
-                    consumed: 0,
-                    pending: 0,
-                }),
-            );
-            await this.leaveBalanceRepo.save(newBalances);
-            balances = await this.leaveBalanceRepo.find({ where: { userId, year: 2026 }, relations: ['leaveType'] });
+            // Auto-seed missing leave types for this user ONLY if leave types exist for their company
+            const existingTypeIds = new Set(balances.map((b) => b.leaveTypeId));
+            const missingTypes = leaveTypes.filter((lt) => !existingTypeIds.has(lt.id));
+
+            if (missingTypes.length > 0) {
+                const newBalances = missingTypes.map((lt) =>
+                    this.leaveBalanceRepo.create({
+                        userId,
+                        leaveTypeId: lt.id,
+                        year: 2026,
+                        allocated: lt.defaultQuota,
+                        consumed: 0,
+                        pending: 0,
+                    }),
+                );
+                await this.leaveBalanceRepo.save(newBalances);
+                balances = await this.leaveBalanceRepo.find({ where: { userId, year: 2026 }, relations: ['leaveType'] });
+            }
+
+            // Only include balances for active leave types belonging to this user's company
+            balances = balances.filter((b) => b.leaveType && b.leaveType.isActive && (!companyId || b.leaveType.companyId === companyId));
+
+            return balances.map((b) => {
+                const allocated = Number(b.allocated) || 0;
+                const consumed = Number(b.consumed) || 0;
+                const pending = Number(b.pending) || 0;
+                const available = allocated - consumed - pending;
+
+                return {
+                    id: b.id,
+                    leaveTypeId: b.leaveTypeId,
+                    leaveTypeCode: b.leaveType?.code || 'LEAVE',
+                    leaveTypeName: b.leaveType?.name || 'Leave',
+                    leaveType: b.leaveType ? {
+                        id: b.leaveType.id,
+                        code: b.leaveType.code,
+                        name: b.leaveType.name,
+                    } : undefined,
+                    allocated,
+                    consumed,
+                    pending,
+                    available,
+                    // Aliases for compatibility with all screens
+                    quotaDays: allocated,
+                    usedDays: consumed,
+                    pendingDays: pending,
+                    remainingDays: available,
+                    availableDays: available,
+                };
+            });
         }
-
-        // Only include balances for active leave types
-        balances = balances.filter((b) => b.leaveType && b.leaveType.isActive);
-
-        return balances.map((b) => {
-            const allocated = Number(b.allocated) || 0;
-            const consumed = Number(b.consumed) || 0;
-            const pending = Number(b.pending) || 0;
-            const available = allocated - consumed - pending;
-
-            return {
-                id: b.id,
-                leaveTypeId: b.leaveTypeId,
-                leaveTypeCode: b.leaveType?.code || 'LEAVE',
-                leaveTypeName: b.leaveType?.name || 'Leave',
-                leaveType: b.leaveType ? {
-                    id: b.leaveType.id,
-                    code: b.leaveType.code,
-                    name: b.leaveType.name,
-                } : undefined,
-                allocated,
-                consumed,
-                pending,
-                available,
-                // Aliases for compatibility with all screens
-                quotaDays: allocated,
-                usedDays: consumed,
-                pendingDays: pending,
-                remainingDays: available,
-                availableDays: available,
-            };
-        });
-    }
-    async getLeaveTypes() {
-        return this.leaveTypeRepo.find({ where: { isActive: true } });
-    }
+    async getLeaveTypes(currentUser ?: User) {
+                const whereClause: any = { isActive: true };
+                if (currentUser?.companyId) {
+                    whereClause.companyId = currentUser.companyId;
+                }
+                return this.leaveTypeRepo.find({ where: whereClause, order: { code: 'ASC' } });
+            }
 
     async getLeaveTypeById(id: string) {
-        let lt: LeaveType | null = null;
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-        if (isUuid) {
-            lt = await this.leaveTypeRepo.findOne({ where: { id } });
-        }
-        if (!lt) {
-            lt = await this.leaveTypeRepo.findOne({ where: { code: id.toUpperCase() } });
-        }
-        if (!lt) {
-            lt = await this.leaveTypeRepo
-                .createQueryBuilder('lt')
-                .where('LOWER(lt.code) = LOWER(:code)', { code: id })
-                .getOne();
-        }
-        if (!lt) {
-            lt = await this.leaveTypeRepo
-                .createQueryBuilder('lt')
-                .where('LOWER(lt.name) = LOWER(:name)', { name: id })
-                .getOne();
-        }
-        // If still not found and id is 'EL', re-create Earned Leave or fallback to first active
-        if (!lt && id.toUpperCase() === 'EL') {
-            lt = await this.leaveTypeRepo.findOne({ where: { name: 'Earned Leave' } });
-            if (!lt) {
-                lt = await this.leaveTypeRepo.save({
-                    code: 'EL',
-                    name: 'Earned Leave',
-                    defaultQuota: 15,
-                    requiresAttachment: false,
-                    isActive: true,
-                });
+                let lt: LeaveType | null = null;
+                const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+                if (isUuid) {
+                    lt = await this.leaveTypeRepo.findOne({ where: { id } });
+                }
+                if (!lt) {
+                    lt = await this.leaveTypeRepo.findOne({ where: { code: id.toUpperCase() } });
+                }
+                if (!lt) {
+                    lt = await this.leaveTypeRepo
+                        .createQueryBuilder('lt')
+                        .where('LOWER(lt.code) = LOWER(:code)', { code: id })
+                        .getOne();
+                }
+                if (!lt) {
+                    lt = await this.leaveTypeRepo
+                        .createQueryBuilder('lt')
+                        .where('LOWER(lt.name) = LOWER(:name)', { name: id })
+                        .getOne();
+                }
+                // If still not found and id is 'EL', re-create Earned Leave or fallback to first active
+                if (!lt && id.toUpperCase() === 'EL') {
+                    lt = await this.leaveTypeRepo.findOne({ where: { name: 'Earned Leave' } });
+                    if (!lt) {
+                        lt = await this.leaveTypeRepo.save({
+                            code: 'EL',
+                            name: 'Earned Leave',
+                            defaultQuota: 15,
+                            requiresAttachment: false,
+                            isActive: true,
+                        });
+                    }
+                }
+                if (!lt) {
+                    throw new NotFoundException(`Leave type '${id}' not found`);
+                }
+                return lt;
             }
-        }
-        if (!lt) {
-            throw new NotFoundException(`Leave type '${id}' not found`);
-        }
-        return lt;
-    }
 
     async updateLeaveType(id: string, dto: any) {
-        const lt = await this.getLeaveTypeById(id);
-        Object.assign(lt, dto);
-        if (dto.entitlement !== undefined) {
-            lt.defaultQuota = dto.entitlement;
-        }
-        if (dto.documentRequired !== undefined) {
-            lt.requiresAttachment = dto.documentRequired;
-        }
-        return this.leaveTypeRepo.save(lt);
-    }
+                const lt = await this.getLeaveTypeById(id);
+                Object.assign(lt, dto);
+                if (dto.entitlement !== undefined) {
+                    lt.defaultQuota = dto.entitlement;
+                }
+                if (dto.documentRequired !== undefined) {
+                    lt.requiresAttachment = dto.documentRequired;
+                }
+                return this.leaveTypeRepo.save(lt);
+            }
     async CreateLeaveType(currentUser: User, dto: CreateLeaveTypeDto) {
 
-        // 1. Only HR Admin and Super Admin can create leave types
-        const allowedRoles = [
-            UserRole.HR_ADMIN,
-            UserRole.SUPER_ADMIN,
-        ];
+                // 1. Only HR Admin and Super Admin can create leave types
+                const allowedRoles = [
+                    UserRole.HR_ADMIN,
+                    UserRole.SUPER_ADMIN,
+                ];
 
-        if (!allowedRoles.includes(currentUser.role)) {
-            throw new ForbiddenException(
-                'Only HR Admin and Super Admin can create leave types.',
-            );
-        }
+                if (!allowedRoles.includes(currentUser.role)) {
+                    throw new ForbiddenException(
+                        'Only HR Admin and Super Admin can create leave types.',
+                    );
+                }
 
-        // 2. Normalize the input
-        const code = dto.code.trim().toUpperCase();
-        const name = dto.name.trim();
+                // 2. Normalize the input
+                const code = dto.code.trim().toUpperCase();
+                const name = dto.name.trim();
 
-        // 3. Check whether this leave type code already exists
-        const existingLeaveType = await this.leaveTypeRepo
-            .createQueryBuilder('leaveType')
-            .where('LOWER(leaveType.code) = LOWER(:code)', { code })
-            .getOne();
+                // 3. Check whether this leave type code already exists
+                const query = this.leaveTypeRepo
+                    .createQueryBuilder('leaveType')
+            .where('LOWER(leaveType.code) = LOWER(:code)', { code });
 
-        if (existingLeaveType) {
-            throw new BadRequestException(
-                `Leave type with code '${code}' already exists.`,
-            );
-        }
+                if (currentUser.companyId) {
+                    query.andWhere('leaveType.companyId = :companyId', { companyId: currentUser.companyId });
+                }
 
-        // 4. Validate entitlement
-        if (!Number.isFinite(dto.entitlement) || dto.entitlement < 0) {
-            throw new BadRequestException(
-                'Entitlement must be a valid non-negative number.',
-            );
-        }
+                const existingLeaveType = await query.getOne();
 
-        // 5. Prepare the new leave type
-        const leaveType = this.leaveTypeRepo.create({
-            code,
-            name,
+                if (existingLeaveType) {
+                    throw new BadRequestException(
+                        `Leave type with code '${code}' already exists.`,
+                    );
+                }
 
-            // Keep both quota fields synchronized
-            defaultQuota: dto.entitlement,
-            entitlement: dto.entitlement,
+                // 4. Validate entitlement
+                if (!Number.isFinite(dto.entitlement) || dto.entitlement < 0) {
+                    throw new BadRequestException(
+                        'Entitlement must be a valid non-negative number.',
+                    );
+                }
 
-            // accrual: dto.accrual ?? 'Monthly',
+                // 5. Prepare the new leave type
+                const leaveType = this.leaveTypeRepo.create({
+                    code,
+                    name,
+                    companyId: currentUser.companyId || null,
 
-            isPaid: dto.isPaid ?? true,
-            halfDayAllowed: dto.halfDayAllowed ?? true,
+                    // Keep both quota fields synchronized
+                    defaultQuota: dto.entitlement,
+                    entitlement: dto.entitlement,
 
-            carryForward: dto.carryForward ?? true,
-            carryForwardCap: dto.carryForwardCap ?? 30,
+                    // accrual: dto.accrual ?? 'Monthly',
 
-            sandwichRule: dto.sandwichRule ?? false,
+                    isPaid: dto.isPaid ?? true,
+                    halfDayAllowed: dto.halfDayAllowed ?? true,
 
-            // Keep both document fields synchronized
-            requiresAttachment: dto.documentRequired ?? false,
-            documentRequired: dto.documentRequired ?? false,
+                    carryForward: dto.carryForward ?? true,
+                    carryForwardCap: dto.carryForwardCap ?? 30,
 
-            noticeDays: dto.noticeDays ?? 7,
-            maxDaysPerRequest: dto.maxDaysPerRequest ?? null,
-            backdateDays: dto.backdateDays ?? 0,
+                    sandwichRule: dto.sandwichRule ?? false,
 
-            approvalWorkflow:
-                dto.approvalWorkflow ?? 'RM; HR if more than 5 days',
+                    // Keep both document fields synchronized
+                    requiresAttachment: dto.documentRequired ?? false,
+                    documentRequired: dto.documentRequired ?? false,
 
-            effectiveFrom: dto.effectiveFrom ?? '2027-01-01',
+                    noticeDays: dto.noticeDays ?? 7,
+                    maxDaysPerRequest: dto.maxDaysPerRequest ?? null,
+                    backdateDays: dto.backdateDays ?? 0,
 
-            isActive: true,
-        });
+                    approvalWorkflow:
+                        dto.approvalWorkflow ?? 'RM; HR if more than 5 days',
 
-        // 6. Save in PostgreSQL
-        const savedLeaveType = await this.leaveTypeRepo.save(leaveType);
+                    effectiveFrom: dto.effectiveFrom ?? '2027-01-01',
 
-        // 7. Return the created record
-        return {
-            message: 'Leave type created successfully.',
-            leaveType: savedLeaveType,
-        };
-    }
+                    isActive: true,
+                });
+
+                // 6. Save in PostgreSQL
+                const savedLeaveType = await this.leaveTypeRepo.save(leaveType);
+
+                // 7. Return the created record
+                return {
+                    message: 'Leave type created successfully.',
+                    leaveType: savedLeaveType,
+                };
+            }
 
     async deleteLeaveType(currentUser: User, id: string) {
-        const allowedRoles = [
-            UserRole.HR_ADMIN,
-            UserRole.SUPER_ADMIN,
-        ];
+                const allowedRoles = [
+                    UserRole.HR_ADMIN,
+                    UserRole.SUPER_ADMIN,
+                ];
 
-        if (!allowedRoles.includes(currentUser.role)) {
-            throw new ForbiddenException(
-                'Only HR Admin and Super Admin can delete leave types.',
-            );
-        }
-
-        const lt = await this.getLeaveTypeById(id);
-        if (!lt) {
-            throw new NotFoundException(`Leave type '${id}' not found`);
-        }
-
-        // Cleanly delete child balance records and request records first
-        await this.leaveBalanceRepo.delete({ leaveTypeId: lt.id });
-        await this.leaveRequestRepo.delete({ leaveTypeId: lt.id });
-
-        await this.leaveTypeRepo.remove(lt);
-
-        return {
-            message: `Leave type '${lt.name}' (${lt.code}) deleted successfully.`,
-        };
-    }
-    async applyLeave(userId: string, dto: ApplyLeaveDto & { isUnpaid?: boolean }) {
-        const user = await this.userRepo.findOne({ where: { id: userId } });
-        if (!user) throw new NotFoundException('User not found');
-
-        const leaveType = await this.leaveTypeRepo.findOne({ where: { id: dto.leaveTypeId } });
-        if (!leaveType) throw new NotFoundException('Leave type not found');
-
-        if (leaveType.requiresAttachment && dto.totalDays > 2 && !dto.attachmentUrl) {
-            throw new BadRequestException('Medical certificate attachment is mandatory for sick leaves exceeding 2 days.');
-        }
-
-        const isUnpaid = dto.isUnpaid === true;
-
-        // ONLY check balance if it is NOT an unpaid leave request
-        if (!isUnpaid) {
-            const balances = await this.getBalances(userId);
-            const balance = balances.find((b) => b.leaveTypeCode === leaveType.code);
-            if (!balance || balance.available < dto.totalDays) {
-                throw new BadRequestException(`Insufficient ${leaveType.name} balance available. You can apply as Unpaid/Loss of Pay if needed.`);
-            }
-        }
-
-        const existingRequests = await this.leaveRequestRepo.find({
-            where: { userId, status: In(['Pending', 'Pending HR', 'Approved']) },
-        });
-
-        const newStart = new Date(dto.startDate);
-        const newEnd = new Date(dto.endDate);
-
-        for (const req of existingRequests) {
-            const reqStart = new Date(req.startDate);
-            const reqEnd = new Date(req.endDate);
-
-            if (newStart <= reqEnd && newEnd >= reqStart) {
-                throw new BadRequestException(
-                    `You already have an active (${req.status.toLowerCase()}) leave request from ${req.startDate} to ${req.endDate} overlapping with these dates.`
-                );
-            }
-        }
-
-        const isDirectToHr = [
-            UserRole.REPORTING_MANAGER,
-            UserRole.PROJECT_MANAGER,
-            UserRole.MANAGEMENT,
-        ].includes(user.role) || !user.reportingManagerId;
-
-        const leaveRequest = this.leaveRequestRepo.create({
-            userId,
-            leaveTypeId: leaveType.id,
-            startDate: dto.startDate,
-            endDate: dto.endDate,
-            totalDays: dto.totalDays,
-            sessionType: dto.sessionType,
-            // Optionally tag the reason if unpaid
-            reason: isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason,
-            status: isDirectToHr ? 'Pending HR' : 'Pending',
-            approverId: isDirectToHr ? null : user.reportingManagerId,
-            attachmentUrl: dto.attachmentUrl || null,
-            isEscalated: false,
-        });
-
-        const savedRequest = await this.leaveRequestRepo.save(leaveRequest);
-
-        // Targeted Notification (Table 14)
-        if (leaveRequest.approverId) {
-            this.notificationsService.createNotification({
-                userId: leaveRequest.approverId,
-                actorId: userId,
-                type: 'NEW_LEAVE_REQUEST',
-                title: 'New Leave Request: ' + user.fullName,
-                body: leaveType.name + ' (' + dto.totalDays + 'd) submitted for your review.',
-                targetScreen: 'LeaveDetail',
-                targetParams: { leaveId: savedRequest.id, mode: 'review' },
-            }).catch(() => { });
-        } else if (isDirectToHr) {
-            this.userRepo.find({ where: { role: UserRole.HR_ADMIN, isActive: true } }).then((hrs) => {
-                for (const hr of hrs) {
-                    this.notificationsService.createNotification({
-                        userId: hr.id,
-                        actorId: userId,
-                        type: 'NEW_LEAVE_REQUEST',
-                        title: `Direct HR Approval: ${user.fullName} (${user.role})`,
-                        body: `${leaveType.name} (${dto.totalDays}d) submitted directly to HR for approval (no middle review).`,
-                        targetScreen: 'AdminDashboard',
-                        targetParams: { tab: 'approvals' },
-                    }).catch(() => { });
+                if (!allowedRoles.includes(currentUser.role)) {
+                    throw new ForbiddenException(
+                        'Only HR Admin and Super Admin can delete leave types.',
+                    );
                 }
-            }).catch(() => { });
-        }
 
-        // ONLY increment pending balance if it is NOT an unpaid request
-        if (!isUnpaid) {
-            await this.leaveBalanceRepo.increment(
-                { userId, leaveTypeId: leaveType.id, year: 2026 },
-                'pending',
-                dto.totalDays,
-            );
-        }
+                const lt = await this.getLeaveTypeById(id);
+                if (!lt) {
+                    throw new NotFoundException(`Leave type '${id}' not found`);
+                }
 
-        return {
-            message: isDirectToHr
-                ? 'Leave application submitted directly to HR for approval (no middle review state)'
-                : (isUnpaid ? 'Unpaid leave application submitted successfully' : 'Leave application submitted successfully'),
-            requestId: savedRequest.id,
-            approverId: isDirectToHr ? null : user.reportingManagerId,
-            isUnpaid,
-            status: isDirectToHr ? 'Pending HR' : 'Pending',
-        };
-    }
+                // Cleanly delete child balance records and request records first
+                await this.leaveBalanceRepo.delete({ leaveTypeId: lt.id });
+                await this.leaveRequestRepo.delete({ leaveTypeId: lt.id });
 
-    async getMyRequests(userId: string) {
-        return this.leaveRequestRepo.find({
-            where: { userId },
-            relations: ['leaveType'],
-            order: { createdAt: 'DESC' },
-        });
-    }
+                await this.leaveTypeRepo.remove(lt);
 
-    async cancelRequest(userId: string, requestId: string) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId, userId } });
-        if (!req) throw new NotFoundException('Leave request not found');
-
-        if (!['Pending', 'Pending HR', 'Approved'].includes(req.status)) {
-            throw new BadRequestException('Only pending or approved leave requests can be cancelled.');
-        }
-
-        const prevStatus = req.status;
-        const isUnpaid = req.reason?.startsWith('[Unpaid/LOP]');
-        req.status = 'Cancelled';
-        await this.leaveRequestRepo.save(req);
-
-        if (!isUnpaid) {
-            if (prevStatus === 'Pending' || prevStatus === 'Pending HR') {
-                await this.leaveBalanceRepo.decrement(
-                    { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-                    'pending',
-                    Number(req.totalDays),
-                );
-            } else if (prevStatus === 'Approved') {
-                await this.leaveBalanceRepo.decrement(
-                    { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-                    'consumed',
-                    Number(req.totalDays),
-                );
+                return {
+                    message: `Leave type '${lt.name}' (${lt.code}) deleted successfully.`,
+                };
             }
-        }
+    async applyLeave(userId: string, dto: ApplyLeaveDto & { isUnpaid?: boolean }) {
+                const user = await this.userRepo.findOne({ where: { id: userId } });
+                if (!user) throw new NotFoundException('User not found');
 
-        return { message: 'Leave request cancelled successfully', status: 'Cancelled' };
-    }
+                const leaveType = await this.leaveTypeRepo.findOne({ where: { id: dto.leaveTypeId } });
+                if (!leaveType) throw new NotFoundException('Leave type not found');
 
-    async getLeaveDetail(requestId: string) {
-        const req = await this.leaveRequestRepo.findOne({
-            where: { id: requestId },
-            relations: ['user', 'leaveType'],
-        });
-        if (!req) throw new NotFoundException('Leave request not found');
+                if (leaveType.requiresAttachment && dto.totalDays > 2 && !dto.attachmentUrl) {
+                    throw new BadRequestException('Medical certificate attachment is mandatory for sick leaves exceeding 2 days.');
+                }
 
-        let approverUser = null;
-        if (req.approverId) {
-            approverUser = await this.userRepo.findOne({
-                where: { id: req.approverId },
-                select: ['id', 'fullName', 'designation', 'role', 'department'],
-            });
-        }
+                const isUnpaid = dto.isUnpaid === true;
 
-        return {
-            ...req,
-            approver: approverUser,
-        };
-    }
+                // ONLY check balance if it is NOT an unpaid leave request
+                if (!isUnpaid) {
+                    const balances = await this.getBalances(userId);
+                    const balance = balances.find((b) => b.leaveTypeCode === leaveType.code);
+                    if (!balance || balance.available < dto.totalDays) {
+                        throw new BadRequestException(`Insufficient ${leaveType.name} balance available. You can apply as Unpaid/Loss of Pay if needed.`);
+                    }
+                }
 
-    async getTeamOrAllRequests(currentUser: User) {
-        if (['HR Admin', 'Super Admin', 'Management'].includes(currentUser.role)) {
-            return this.leaveRequestRepo.find({
-                relations: ['user', 'leaveType'],
-                order: { createdAt: 'DESC' },
-            });
-        }
+                const existingRequests = await this.leaveRequestRepo.find({
+                    where: { userId, status: In(['Pending', 'Pending HR', 'Approved']) },
+                });
 
-        const directReports = await this.userRepo.find({
-            where: { reportingManagerId: currentUser.id },
-            select: ['id'],
-        });
+                const newStart = new Date(dto.startDate);
+                const newEnd = new Date(dto.endDate);
 
-        const reportIds = directReports.map((r) => r.id);
-        if (reportIds.length === 0) return [];
+                for (const req of existingRequests) {
+                    const reqStart = new Date(req.startDate);
+                    const reqEnd = new Date(req.endDate);
 
-        return this.leaveRequestRepo.find({
-            where: reportIds.map((id) => ({ userId: id })),
-            relations: ['user', 'leaveType'],
-            order: { createdAt: 'DESC' },
-        });
-    }
+                    if (newStart <= reqEnd && newEnd >= reqStart) {
+                        throw new BadRequestException(
+                            `You already have an active (${req.status.toLowerCase()}) leave request from ${req.startDate} to ${req.endDate} overlapping with these dates.`
+                        );
+                    }
+                }
 
-    async getManagerPendingInbox(managerId: string) {
-        const directReports = await this.userRepo.find({
-            where: { reportingManagerId: managerId },
-            select: ['id'],
-        });
+                const isDirectToHr = [
+                    UserRole.REPORTING_MANAGER,
+                    UserRole.PROJECT_MANAGER,
+                    UserRole.MANAGEMENT,
+                ].includes(user.role) || !user.reportingManagerId;
 
-        const reportIds = directReports.map((r) => r.id);
-        if (reportIds.length === 0) return [];
-
-        return this.leaveRequestRepo.find({
-            where: reportIds.map((id) => ({ userId: id, status: 'Pending' })),
-            relations: ['user', 'leaveType'],
-            order: { createdAt: 'ASC' },
-        });
-    }
-
-    async adjustBalance(adminId: string, dto: AdjustBalanceDto) {
-        let balance = await this.leaveBalanceRepo.findOne({
-            where: { userId: dto.userId, leaveTypeId: dto.leaveTypeId, year: 2026 },
-        });
-
-        if (!balance) {
-            balance = this.leaveBalanceRepo.create({
-                userId: dto.userId,
-                leaveTypeId: dto.leaveTypeId,
-                year: 2026,
-                allocated: 12,
-                consumed: 0,
-                pending: 0,
-            });
-        }
-
-        balance.allocated = Number(balance.allocated) + dto.adjustmentDays;
-        await this.leaveBalanceRepo.save(balance);
-
-        return {
-            message: 'Leave balance adjusted successfully',
-            userId: dto.userId,
-            newAllocatedTotal: balance.allocated,
-        };
-    }
-
-    async adminApplyLeave(adminId: string, dto: AdminApplyLeaveDto) {
-        const user = await this.userRepo.findOne({ where: { id: dto.userId } });
-        if (!user) throw new NotFoundException('Target user not found');
-
-        const leaveRequest = this.leaveRequestRepo.create({
-            userId: dto.userId,
-            leaveTypeId: dto.leaveTypeId,
-            startDate: dto.startDate,
-            endDate: dto.endDate,
-            totalDays: dto.totalDays,
-            sessionType: dto.sessionType,
-            reason: `[Admin Added] ${dto.reason}`,
-            status: 'Approved',
-            approverId: adminId,
-            isEscalated: false,
-        });
-
-        const saved = await this.leaveRequestRepo.save(leaveRequest);
-
-        let balance = await this.leaveBalanceRepo.findOne({
-            where: { userId: dto.userId, leaveTypeId: dto.leaveTypeId, year: 2026 },
-        });
-        if (balance) {
-            balance.consumed = Number(balance.consumed) + dto.totalDays;
-            await this.leaveBalanceRepo.save(balance);
-        }
-
-        return {
-            message: 'Leave successfully created and approved by Admin',
-            requestId: saved.id,
-        };
-    }
-
-    @Cron(CronExpression.EVERY_HOUR)
-    async handleLeaveEscalations() {
-        const threshold = new Date();
-        threshold.setHours(threshold.getHours() - 48);
-
-        const pendingRequests = await this.leaveRequestRepo.find({
-            where: {
-                status: 'Pending',
-                isEscalated: false,
-            },
-        });
-
-        for (const req of pendingRequests) {
-            if (req.createdAt < threshold) {
-                req.isEscalated = true;
-                await this.leaveRequestRepo.save(req);
-                console.log(`⚠️ Leave request ${req.id} automatically escalated to HR due to 48-hour manager timeout.`);
-            }
-        }
-    }
-
-    async getEscalatedRequests() {
-        return this.leaveRequestRepo.find({
-            where: { status: 'Pending', isEscalated: true },
-            relations: ['user', 'leaveType'],
-            order: { createdAt: 'ASC' },
-        });
-    }
-    async getHRPendingInbox() {
-        return this.leaveRequestRepo.find({
-            where: [
-                { status: 'Pending HR' },
-                { status: 'Pending', approverId: IsNull() },
-            ],
-            relations: ['user', 'leaveType'],
-            order: { createdAt: 'ASC' },
-        });
-    }
-
-    async hrReviewRequest(hrId: string, requestId: string, action: 'Approved' | 'Rejected', comments?: string) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user', 'leaveType'] });
-        if (!req) throw new NotFoundException('Leave request not found');
-
-        if (!['Pending HR', 'Pending'].includes(req.status)) {
-            throw new BadRequestException('This request is not pending HR review.');
-        }
-
-        const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
-
-        if (action === 'Approved') {
-            req.status = 'Approved';
-            await this.leaveRequestRepo.save(req);
-
-            // If it was a paid leave, move days from 'pending' to 'consumed'
-            if (!isUnpaid) {
-                await this.leaveBalanceRepo.decrement(
-                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-                    'pending',
-                    Number(req.totalDays),
-                );
-                await this.leaveBalanceRepo.increment(
-                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-                    'consumed',
-                    Number(req.totalDays),
-                );
-            }
-        } else {
-            req.status = 'Rejected';
-            await this.leaveRequestRepo.save(req);
-
-            // Return pending balance if paid
-            if (!isUnpaid) {
-                await this.leaveBalanceRepo.decrement(
-                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-                    'pending',
-                    Number(req.totalDays),
-                );
-            }
-        }
-
-        this.notificationsService.createNotification({
-            userId: req.userId,
-            actorId: hrId,
-            type: 'LEAVE_DECIDED',
-            title: 'Leave ' + action + ' by HR',
-            body: 'Your leave request for ' + req.startDate + ' was ' + action.toLowerCase() + ' by HR Admin.',
-            targetScreen: 'LeaveDetail',
-            targetParams: { leaveId: req.id },
-        }).catch(() => { });
-
-        return {
-            message: `Leave request ${action.toLowerCase()} by HR successfully`,
-            requestId: req.id,
-            status: req.status,
-        };
-    }
-    async managerReviewRequest(managerId: string, requestId: string, action: 'Approved' | 'Rejected', comments?: string) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user'] });
-        if (!req) throw new NotFoundException('Leave request not found');
-
-        const isApplicantDirectToHr = [
-            UserRole.REPORTING_MANAGER,
-            UserRole.PROJECT_MANAGER,
-            UserRole.MANAGEMENT,
-        ].includes(req.user?.role) || !req.user?.reportingManagerId;
-
-        if (isApplicantDirectToHr) {
-            throw new BadRequestException('This leave request is from a manager/approver and goes directly to HR for approval. Middle manager review is not applicable.');
-        }
-
-        if (req.status !== 'Pending') {
-            throw new BadRequestException('This request is not pending manager review.');
-        }
-
-        const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
-
-        if (action === 'Approved') {
-            // Forward to second-layer HR approval inbox instead of fully approving
-            req.status = 'Pending HR';
-            await this.leaveRequestRepo.save(req);
-        } else {
-            req.status = 'Rejected';
-            await this.leaveRequestRepo.save(req);
-
-            // Return pending balance if it was a paid leave
-            if (!isUnpaid) {
-                await this.leaveBalanceRepo.decrement(
-                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-                    'pending',
-                    Number(req.totalDays),
-                );
-            }
-        }
-
-        return {
-            message: action === 'Approved'
-                ? 'Leave request approved by manager and forwarded to HR for final review'
-                : 'Leave request rejected by manager successfully',
-            requestId: req.id,
-            status: req.status,
-        };
-    }
-    async returnRequest(approverId: string, requestId: string, comments: string) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
-        if (!req) throw new NotFoundException('Leave request not found');
-
-        if (!['Pending', 'Pending HR'].includes(req.status)) {
-            throw new BadRequestException('Only pending leave requests can be returned for clarification.');
-        }
-
-        if (!comments || comments.trim() === '') {
-            throw new BadRequestException('A comment/reason is mandatory when returning a request.');
-        }
-
-        const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
-
-        // Update status to Returned and append comment
-        req.status = 'Returned';
-        req.reason = `[Returned by Approver: ${comments}] ${req.reason}`;
-        await this.leaveRequestRepo.save(req);
-
-        this.notificationsService.createNotification({
-            userId: req.userId,
-            actorId: approverId,
-            type: 'LEAVE_RETURNED',
-            title: 'Leave Request Sent Back',
-            body: `Your leave request has been sent back for clarification: ${comments}`,
-            targetScreen: 'EditLeaveRequest',
-            targetParams: {
-                leaveId: req.id,
-            },
-        }).catch((error) => {
-            console.error('Failed to notify employee about returned leave:', error);
-        });
-
-        // Release the held pending balance back to the employee while they edit/resubmit
-        if (!isUnpaid) {
-            await this.leaveBalanceRepo.decrement(
-                { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-                'pending',
-                Number(req.totalDays),
-            );
-        }
-
-        return {
-            message: 'Leave request returned to employee for clarification successfully',
-            requestId: req.id,
-            status: req.status,
-        };
-    }
-    async editAndResubmit(
-        userId: string,
-        requestId: string,
-        dto: ApplyLeaveDto,
-    ) {
-        const req = await this.leaveRequestRepo.findOne({
-            where: {
-                id: requestId,
-                userId,
-            },
-        });
-
-        if (!req) {
-            throw new NotFoundException('Leave request not found');
-        }
-
-        if (req.status !== 'Returned') {
-            throw new BadRequestException(
-                'Only returned requests can be edited and resubmitted.',
-            );
-        }
-
-        // Validate the edited details.
-        if (dto.startDate > dto.endDate) {
-            throw new BadRequestException(
-                'Start date cannot be after the end date.',
-            );
-        }
-
-        if (!Number.isFinite(dto.totalDays) || dto.totalDays <= 0) {
-            throw new BadRequestException(
-                'Total leave days must be greater than zero.',
-            );
-        }
-
-        const leaveType = await this.leaveTypeRepo.findOne({
-            where: { id: dto.leaveTypeId },
-        });
-
-        if (!leaveType) {
-            throw new NotFoundException('Leave type not found');
-        }
-
-        const isUnpaid = dto.isUnpaid === true;
-        const leaveYear = Number(dto.startDate.slice(0, 4));
-
-        // Validate the balance using the NEW leave type and NEW duration.
-        if (!isUnpaid) {
-            const balances = await this.getBalances(userId);
-
-            const balance = balances.find(
-                (b) => b.leaveTypeCode === leaveType.code,
-            );
-
-            if (!balance || Number(balance.available) < dto.totalDays) {
-                throw new BadRequestException(
-                    `Insufficient ${leaveType.name} balance available.`,
-                );
-            }
-        }
-
-        // Validate attachment requirements again after editing.
-        if (
-            leaveType.requiresAttachment &&
-            dto.totalDays > 2 &&
-            !dto.attachmentUrl &&
-            !req.attachmentUrl
-        ) {
-            throw new BadRequestException(
-                'An attachment is required for this leave request.',
-            );
-        }
-
-        // Update the existing request rather than creating a new one.
-        req.leaveTypeId = leaveType.id;
-        req.startDate = dto.startDate;
-        req.endDate = dto.endDate;
-        req.totalDays = dto.totalDays;
-        req.sessionType = dto.sessionType;
-        req.reason = dto.reason.trim();
-        req.attachmentUrl = dto.attachmentUrl ?? req.attachmentUrl;
-        req.isUnpaid = isUnpaid;
-
-        // Send it back to the approval inbox.
-        req.status = 'Pending';
-
-        // Keep the existing approverId so it returns to the same approver.
-        // Do not create a second LeaveRequest.
-
-        await this.leaveRequestRepo.save(req);
-
-        // Re-lock the UPDATED amount only for paid leave.
-        if (!isUnpaid) {
-            await this.leaveBalanceRepo.increment(
-                {
+                const leaveRequest = this.leaveRequestRepo.create({
                     userId,
                     leaveTypeId: leaveType.id,
-                    year: leaveYear,
-                },
-                'pending',
-                dto.totalDays,
-            );
-        }
+                    startDate: dto.startDate,
+                    endDate: dto.endDate,
+                    totalDays: dto.totalDays,
+                    sessionType: dto.sessionType,
+                    // Optionally tag the reason if unpaid
+                    reason: isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason,
+                    status: isDirectToHr ? 'Pending HR' : 'Pending',
+                    approverId: isDirectToHr ? null : user.reportingManagerId,
+                    attachmentUrl: dto.attachmentUrl || null,
+                    isEscalated: false,
+                    companyId: user.companyId || null,
+                });
 
-        return {
-            message: 'Leave request successfully updated and resubmitted for approval',
-            requestId: req.id,
-            status: req.status,
-            approverId: req.approverId,
-        };
-    }
-    async requestCompOff(userId: string, dto: { workedDate: string; days: number; reason: string }) {
-        const workedDateObj = new Date(dto.workedDate);
-        const today = new Date();
-        const diffDays = Math.floor((today.getTime() - workedDateObj.getTime()) / (1000 * 3600 * 24));
+                const savedRequest = await this.leaveRequestRepo.save(leaveRequest);
 
-        if (diffDays < 0 || diffDays > 30) {
-            throw new BadRequestException('Comp-off can only be requested for weekly offs or holidays worked within the last 30 days.');
-        }
+                // Targeted Notification (Table 14)
+                if (leaveRequest.approverId) {
+                    this.notificationsService.createNotification({
+                        userId: leaveRequest.approverId,
+                        actorId: userId,
+                        type: 'NEW_LEAVE_REQUEST',
+                        title: 'New Leave Request: ' + user.fullName,
+                        body: leaveType.name + ' (' + dto.totalDays + 'd) submitted for your review.',
+                        targetScreen: 'LeaveDetail',
+                        targetParams: { leaveId: savedRequest.id, mode: 'review' },
+                    }).catch(() => { });
+                } else if (isDirectToHr) {
+                    this.userRepo.find({ where: { role: UserRole.HR_ADMIN, isActive: true } }).then((hrs) => {
+                        for (const hr of hrs) {
+                            this.notificationsService.createNotification({
+                                userId: hr.id,
+                                actorId: userId,
+                                type: 'NEW_LEAVE_REQUEST',
+                                title: `Direct HR Approval: ${user.fullName} (${user.role})`,
+                                body: `${leaveType.name} (${dto.totalDays}d) submitted directly to HR for approval (no middle review).`,
+                                targetScreen: 'AdminDashboard',
+                                targetParams: { tab: 'approvals' },
+                            }).catch(() => { });
+                        }
+                    }).catch(() => { });
+                }
 
-        const compOffRepo = this.leaveRequestRepo.manager.getRepository(CompOffRequest);
-        const compOffReq = compOffRepo.create({
-            userId,
-            workedDate: dto.workedDate,
-            days: dto.days,
-            reason: dto.reason,
-            status: 'Pending',
-        });
+                // ONLY increment pending balance if it is NOT an unpaid request
+                if (!isUnpaid) {
+                    await this.leaveBalanceRepo.increment(
+                        { userId, leaveTypeId: leaveType.id, year: 2026 },
+                        'pending',
+                        dto.totalDays,
+                    );
+                }
 
-        const saved = await compOffRepo.save(compOffReq);
-        return {
-            message: 'Comp-off request submitted successfully for approval',
-            requestId: saved.id,
-        };
-    }
-
-    async reviewCompOff(approverId: string, requestId: string, action: 'Approved' | 'Rejected') {
-        const compOffRepo = this.leaveRequestRepo.manager.getRepository(CompOffRequest);
-        const req = await compOffRepo.findOne({ where: { id: requestId }, relations: ['user'] });
-        if (!req) throw new NotFoundException('Comp-off request not found');
-
-        if (req.status !== 'Pending') {
-            throw new BadRequestException('This comp-off request has already been processed.');
-        }
-
-        req.status = action;
-        await compOffRepo.save(req);
-
-        if (action === 'Approved') {
-            const expiry = new Date();
-            expiry.setDate(expiry.getDate() + 60);
-            req.expiryDate = expiry.toISOString().split('T')[0];
-            await compOffRepo.save(req);
-
-            let compLeaveType = await this.leaveTypeRepo.findOne({ where: { code: 'COMP' } });
-            if (!compLeaveType) {
-                compLeaveType = await this.leaveTypeRepo.save({ code: 'COMP', name: 'Comp-Off', defaultQuota: 0, requiresAttachment: false });
+                return {
+                    message: isDirectToHr
+                        ? 'Leave application submitted directly to HR for approval (no middle review state)'
+                        : (isUnpaid ? 'Unpaid leave application submitted successfully' : 'Leave application submitted successfully'),
+                    requestId: savedRequest.id,
+                    approverId: isDirectToHr ? null : user.reportingManagerId,
+                    isUnpaid,
+                    status: isDirectToHr ? 'Pending HR' : 'Pending',
+                };
             }
 
-            let balance = await this.leaveBalanceRepo.findOne({
-                where: { userId: req.userId, leaveTypeId: compLeaveType.id, year: 2026 },
-            });
-
-            if (!balance) {
-                balance = this.leaveBalanceRepo.create({
-                    userId: req.userId,
-                    leaveTypeId: compLeaveType.id,
-                    year: 2026,
-                    allocated: 0,
-                    consumed: 0,
-                    pending: 0,
+    async getMyRequests(userId: string) {
+                return this.leaveRequestRepo.find({
+                    where: { userId },
+                    relations: ['leaveType'],
+                    order: { createdAt: 'DESC' },
                 });
             }
 
-            balance.allocated = Number(balance.allocated) + Number(req.days);
-            await this.leaveBalanceRepo.save(balance);
-        }
+    async cancelRequest(userId: string, requestId: string) {
+                const req = await this.leaveRequestRepo.findOne({ where: { id: requestId, userId } });
+                if (!req) throw new NotFoundException('Leave request not found');
 
-        return {
-            message: `Comp-off request ${action.toLowerCase()} successfully`,
-            requestId: req.id,
-            status: req.status,
-        };
-    }
-    async getEmployeeLedger(userId: string, leaveTypeId?: string) {
-        const ledgerRepo = this.leaveRequestRepo.manager.getRepository(LeaveLedger);
-        const query = ledgerRepo.createQueryBuilder('ledger')
-            .leftJoinAndSelect('ledger.leaveType', 'leaveType')
-            .where('ledger.userId = :userId', { userId })
-            .orderBy('ledger.createdAt', 'DESC');
+                if (!['Pending', 'Pending HR', 'Approved'].includes(req.status)) {
+                    throw new BadRequestException('Only pending or approved leave requests can be cancelled.');
+                }
 
-        if (leaveTypeId) {
-            query.andWhere('ledger.leaveTypeId = :leaveTypeId', { leaveTypeId });
-        }
+                const prevStatus = req.status;
+                const isUnpaid = req.reason?.startsWith('[Unpaid/LOP]');
+                req.status = 'Cancelled';
+                await this.leaveRequestRepo.save(req);
 
-        return await query.getMany();
-    }
+                if (!isUnpaid) {
+                    if (prevStatus === 'Pending' || prevStatus === 'Pending HR') {
+                        await this.leaveBalanceRepo.decrement(
+                            { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                            'pending',
+                            Number(req.totalDays),
+                        );
+                    } else if (prevStatus === 'Approved') {
+                        await this.leaveBalanceRepo.decrement(
+                            { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                            'consumed',
+                            Number(req.totalDays),
+                        );
+                    }
+                }
+
+                return { message: 'Leave request cancelled successfully', status: 'Cancelled' };
+            }
+
+    async getLeaveDetail(requestId: string) {
+                const req = await this.leaveRequestRepo.findOne({
+                    where: { id: requestId },
+                    relations: ['user', 'leaveType'],
+                });
+                if (!req) throw new NotFoundException('Leave request not found');
+
+                let approverUser = null;
+                if (req.approverId) {
+                    approverUser = await this.userRepo.findOne({
+                        where: { id: req.approverId },
+                        select: ['id', 'fullName', 'designation', 'role', 'department'],
+                    });
+                }
+
+                return {
+                    ...req,
+                    approver: approverUser,
+                };
+            }
+
+    async getTeamOrAllRequests(currentUser: User) {
+                if (['HR Admin', 'Super Admin', 'Management'].includes(currentUser.role)) {
+                    const query = this.leaveRequestRepo
+                        .createQueryBuilder('lr')
+                        .leftJoinAndSelect('lr.user', 'user')
+                        .leftJoinAndSelect('lr.leaveType', 'leaveType')
+                        .orderBy('lr.createdAt', 'DESC');
+
+                    if (currentUser.companyId) {
+                        query.where('user.companyId = :companyId OR lr.companyId = :companyId', { companyId: currentUser.companyId });
+                    }
+                    return query.getMany();
+                }
+
+                const directReports = await this.userRepo.find({
+                    where: { reportingManagerId: currentUser.id },
+                    select: ['id'],
+                });
+
+                const reportIds = directReports.map((r) => r.id);
+                if (reportIds.length === 0) return [];
+
+                return this.leaveRequestRepo.find({
+                    where: reportIds.map((id) => ({ userId: id })),
+                    relations: ['user', 'leaveType'],
+                    order: { createdAt: 'DESC' },
+                });
+            }
+
+    async getManagerPendingInbox(managerId: string) {
+                const directReports = await this.userRepo.find({
+                    where: { reportingManagerId: managerId },
+                    select: ['id'],
+                });
+
+                const reportIds = directReports.map((r) => r.id);
+                if (reportIds.length === 0) return [];
+
+                return this.leaveRequestRepo.find({
+                    where: reportIds.map((id) => ({ userId: id, status: 'Pending' })),
+                    relations: ['user', 'leaveType'],
+                    order: { createdAt: 'ASC' },
+                });
+            }
+
+    async adjustBalance(adminId: string, dto: AdjustBalanceDto) {
+                let balance = await this.leaveBalanceRepo.findOne({
+                    where: { userId: dto.userId, leaveTypeId: dto.leaveTypeId, year: 2026 },
+                });
+
+                if (!balance) {
+                    balance = this.leaveBalanceRepo.create({
+                        userId: dto.userId,
+                        leaveTypeId: dto.leaveTypeId,
+                        year: 2026,
+                        allocated: 12,
+                        consumed: 0,
+                        pending: 0,
+                    });
+                }
+
+                balance.allocated = Number(balance.allocated) + dto.adjustmentDays;
+                await this.leaveBalanceRepo.save(balance);
+
+                return {
+                    message: 'Leave balance adjusted successfully',
+                    userId: dto.userId,
+                    newAllocatedTotal: balance.allocated,
+                };
+            }
+
+    async adminApplyLeave(adminId: string, dto: AdminApplyLeaveDto) {
+                const user = await this.userRepo.findOne({ where: { id: dto.userId } });
+                if (!user) throw new NotFoundException('Target user not found');
+
+                const leaveRequest = this.leaveRequestRepo.create({
+                    userId: dto.userId,
+                    leaveTypeId: dto.leaveTypeId,
+                    startDate: dto.startDate,
+                    endDate: dto.endDate,
+                    totalDays: dto.totalDays,
+                    sessionType: dto.sessionType,
+                    reason: `[Admin Added] ${dto.reason}`,
+                    status: 'Approved',
+                    approverId: adminId,
+                    isEscalated: false,
+                });
+
+                const saved = await this.leaveRequestRepo.save(leaveRequest);
+
+                let balance = await this.leaveBalanceRepo.findOne({
+                    where: { userId: dto.userId, leaveTypeId: dto.leaveTypeId, year: 2026 },
+                });
+                if (balance) {
+                    balance.consumed = Number(balance.consumed) + dto.totalDays;
+                    await this.leaveBalanceRepo.save(balance);
+                }
+
+                return {
+                    message: 'Leave successfully created and approved by Admin',
+                    requestId: saved.id,
+                };
+            }
+
+            @Cron(CronExpression.EVERY_HOUR)
+            async handleLeaveEscalations() {
+                const threshold = new Date();
+                threshold.setHours(threshold.getHours() - 48);
+
+                const pendingRequests = await this.leaveRequestRepo.find({
+                    where: {
+                        status: 'Pending',
+                        isEscalated: false,
+                    },
+                });
+
+                for (const req of pendingRequests) {
+                    if (req.createdAt < threshold) {
+                        req.isEscalated = true;
+                        await this.leaveRequestRepo.save(req);
+                        console.log(`⚠️ Leave request ${req.id} automatically escalated to HR due to 48-hour manager timeout.`);
+                    }
+                }
+            }
+
+    async getEscalatedRequests() {
+                return this.leaveRequestRepo.find({
+                    where: { status: 'Pending', isEscalated: true },
+                    relations: ['user', 'leaveType'],
+                    order: { createdAt: 'ASC' },
+                });
+            }
+    async getHRPendingInbox() {
+                return this.leaveRequestRepo.find({
+                    where: [
+                        { status: 'Pending HR' },
+                        { status: 'Pending', approverId: IsNull() },
+                    ],
+                    relations: ['user', 'leaveType'],
+                    order: { createdAt: 'ASC' },
+                });
+            }
+
+    async hrReviewRequest(hrId: string, requestId: string, action: 'Approved' | 'Rejected', comments ?: string) {
+                const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user', 'leaveType'] });
+                if (!req) throw new NotFoundException('Leave request not found');
+
+                if (!['Pending HR', 'Pending'].includes(req.status)) {
+                    throw new BadRequestException('This request is not pending HR review.');
+                }
+
+                const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
+
+                if (action === 'Approved') {
+                    req.status = 'Approved';
+                    await this.leaveRequestRepo.save(req);
+
+                    // If it was a paid leave, move days from 'pending' to 'consumed'
+                    if (!isUnpaid) {
+                        await this.leaveBalanceRepo.decrement(
+                            { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                            'pending',
+                            Number(req.totalDays),
+                        );
+                        await this.leaveBalanceRepo.increment(
+                            { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                            'consumed',
+                            Number(req.totalDays),
+                        );
+                    }
+                } else {
+                    req.status = 'Rejected';
+                    await this.leaveRequestRepo.save(req);
+
+                    // Return pending balance if paid
+                    if (!isUnpaid) {
+                        await this.leaveBalanceRepo.decrement(
+                            { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                            'pending',
+                            Number(req.totalDays),
+                        );
+                    }
+                }
+
+                this.notificationsService.createNotification({
+                    userId: req.userId,
+                    actorId: hrId,
+                    type: 'LEAVE_DECIDED',
+                    title: 'Leave ' + action + ' by HR',
+                    body: 'Your leave request for ' + req.startDate + ' was ' + action.toLowerCase() + ' by HR Admin.',
+                    targetScreen: 'LeaveDetail',
+                    targetParams: { leaveId: req.id },
+                }).catch(() => { });
+
+                return {
+                    message: `Leave request ${action.toLowerCase()} by HR successfully`,
+                    requestId: req.id,
+                    status: req.status,
+                };
+            }
+    async managerReviewRequest(managerId: string, requestId: string, action: 'Approved' | 'Rejected', comments ?: string) {
+                const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user'] });
+                if (!req) throw new NotFoundException('Leave request not found');
+
+                const isApplicantDirectToHr = [
+                    UserRole.REPORTING_MANAGER,
+                    UserRole.PROJECT_MANAGER,
+                    UserRole.MANAGEMENT,
+                ].includes(req.user?.role) || !req.user?.reportingManagerId;
+
+                if (isApplicantDirectToHr) {
+                    throw new BadRequestException('This leave request is from a manager/approver and goes directly to HR for approval. Middle manager review is not applicable.');
+                }
+
+                if (req.status !== 'Pending') {
+                    throw new BadRequestException('This request is not pending manager review.');
+                }
+
+                const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
+
+                if (action === 'Approved') {
+                    // Forward to second-layer HR approval inbox instead of fully approving
+                    req.status = 'Pending HR';
+                    await this.leaveRequestRepo.save(req);
+                } else {
+                    req.status = 'Rejected';
+                    await this.leaveRequestRepo.save(req);
+
+                    // Return pending balance if it was a paid leave
+                    if (!isUnpaid) {
+                        await this.leaveBalanceRepo.decrement(
+                            { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                            'pending',
+                            Number(req.totalDays),
+                        );
+                    }
+                }
+
+                return {
+                    message: action === 'Approved'
+                        ? 'Leave request approved by manager and forwarded to HR for final review'
+                        : 'Leave request rejected by manager successfully',
+                    requestId: req.id,
+                    status: req.status,
+                };
+            }
+    async returnRequest(approverId: string, requestId: string, comments: string) {
+                const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
+                if (!req) throw new NotFoundException('Leave request not found');
+
+                if (!['Pending', 'Pending HR'].includes(req.status)) {
+                    throw new BadRequestException('Only pending leave requests can be returned for clarification.');
+                }
+
+                if (!comments || comments.trim() === '') {
+                    throw new BadRequestException('A comment/reason is mandatory when returning a request.');
+                }
+
+                const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
+
+                // Update status to Returned and append comment
+                req.status = 'Returned';
+                req.reason = `[Returned by Approver: ${comments}] ${req.reason}`;
+                await this.leaveRequestRepo.save(req);
+
+                this.notificationsService.createNotification({
+                    userId: req.userId,
+                    actorId: approverId,
+                    type: 'LEAVE_RETURNED',
+                    title: 'Leave Request Sent Back',
+                    body: `Your leave request has been sent back for clarification: ${comments}`,
+                    targetScreen: 'EditLeaveRequest',
+                    targetParams: {
+                        leaveId: req.id,
+                    },
+                }).catch((error) => {
+                    console.error('Failed to notify employee about returned leave:', error);
+                });
+
+                // Release the held pending balance back to the employee while they edit/resubmit
+                if (!isUnpaid) {
+                    await this.leaveBalanceRepo.decrement(
+                        { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                        'pending',
+                        Number(req.totalDays),
+                    );
+                }
+
+                return {
+                    message: 'Leave request returned to employee for clarification successfully',
+                    requestId: req.id,
+                    status: req.status,
+                };
+            }
+    async editAndResubmit(
+                userId: string,
+                requestId: string,
+                dto: ApplyLeaveDto,
+            ) {
+                const req = await this.leaveRequestRepo.findOne({
+                    where: {
+                        id: requestId,
+                        userId,
+                    },
+                });
+
+                if (!req) {
+                    throw new NotFoundException('Leave request not found');
+                }
+
+                if (req.status !== 'Returned') {
+                    throw new BadRequestException(
+                        'Only returned requests can be edited and resubmitted.',
+                    );
+                }
+
+                // Validate the edited details.
+                if (dto.startDate > dto.endDate) {
+                    throw new BadRequestException(
+                        'Start date cannot be after the end date.',
+                    );
+                }
+
+                if (!Number.isFinite(dto.totalDays) || dto.totalDays <= 0) {
+                    throw new BadRequestException(
+                        'Total leave days must be greater than zero.',
+                    );
+                }
+
+                const leaveType = await this.leaveTypeRepo.findOne({
+                    where: { id: dto.leaveTypeId },
+                });
+
+                if (!leaveType) {
+                    throw new NotFoundException('Leave type not found');
+                }
+
+                const isUnpaid = dto.isUnpaid === true;
+                const leaveYear = Number(dto.startDate.slice(0, 4));
+
+                // Validate the balance using the NEW leave type and NEW duration.
+                if (!isUnpaid) {
+                    const balances = await this.getBalances(userId);
+
+                    const balance = balances.find(
+                        (b) => b.leaveTypeCode === leaveType.code,
+                    );
+
+                    if (!balance || Number(balance.available) < dto.totalDays) {
+                        throw new BadRequestException(
+                            `Insufficient ${leaveType.name} balance available.`,
+                        );
+                    }
+                }
+
+                // Validate attachment requirements again after editing.
+                if (
+                    leaveType.requiresAttachment &&
+                    dto.totalDays > 2 &&
+                    !dto.attachmentUrl &&
+                    !req.attachmentUrl
+                ) {
+                    throw new BadRequestException(
+                        'An attachment is required for this leave request.',
+                    );
+                }
+
+                // Update the existing request rather than creating a new one.
+                req.leaveTypeId = leaveType.id;
+                req.startDate = dto.startDate;
+                req.endDate = dto.endDate;
+                req.totalDays = dto.totalDays;
+                req.sessionType = dto.sessionType;
+                req.reason = dto.reason.trim();
+                req.attachmentUrl = dto.attachmentUrl ?? req.attachmentUrl;
+                req.isUnpaid = isUnpaid;
+
+                // Send it back to the approval inbox.
+                req.status = 'Pending';
+
+                // Keep the existing approverId so it returns to the same approver.
+                // Do not create a second LeaveRequest.
+
+                await this.leaveRequestRepo.save(req);
+
+                // Re-lock the UPDATED amount only for paid leave.
+                if (!isUnpaid) {
+                    await this.leaveBalanceRepo.increment(
+                        {
+                            userId,
+                            leaveTypeId: leaveType.id,
+                            year: leaveYear,
+                        },
+                        'pending',
+                        dto.totalDays,
+                    );
+                }
+
+                return {
+                    message: 'Leave request successfully updated and resubmitted for approval',
+                    requestId: req.id,
+                    status: req.status,
+                    approverId: req.approverId,
+                };
+            }
+    async requestCompOff(userId: string, dto: { workedDate: string; days: number; reason: string }) {
+                const workedDateObj = new Date(dto.workedDate);
+                const today = new Date();
+                const diffDays = Math.floor((today.getTime() - workedDateObj.getTime()) / (1000 * 3600 * 24));
+
+                if (diffDays < 0 || diffDays > 30) {
+                    throw new BadRequestException('Comp-off can only be requested for weekly offs or holidays worked within the last 30 days.');
+                }
+
+                const compOffRepo = this.leaveRequestRepo.manager.getRepository(CompOffRequest);
+                const compOffReq = compOffRepo.create({
+                    userId,
+                    workedDate: dto.workedDate,
+                    days: dto.days,
+                    reason: dto.reason,
+                    status: 'Pending',
+                });
+
+                const saved = await compOffRepo.save(compOffReq);
+                return {
+                    message: 'Comp-off request submitted successfully for approval',
+                    requestId: saved.id,
+                };
+            }
+
+    async reviewCompOff(approverId: string, requestId: string, action: 'Approved' | 'Rejected') {
+                const compOffRepo = this.leaveRequestRepo.manager.getRepository(CompOffRequest);
+                const req = await compOffRepo.findOne({ where: { id: requestId }, relations: ['user'] });
+                if (!req) throw new NotFoundException('Comp-off request not found');
+
+                if (req.status !== 'Pending') {
+                    throw new BadRequestException('This comp-off request has already been processed.');
+                }
+
+                req.status = action;
+                await compOffRepo.save(req);
+
+                if (action === 'Approved') {
+                    const expiry = new Date();
+                    expiry.setDate(expiry.getDate() + 60);
+                    req.expiryDate = expiry.toISOString().split('T')[0];
+                    await compOffRepo.save(req);
+
+                    let compLeaveType = await this.leaveTypeRepo.findOne({ where: { code: 'COMP' } });
+                    if (!compLeaveType) {
+                        compLeaveType = await this.leaveTypeRepo.save({ code: 'COMP', name: 'Comp-Off', defaultQuota: 0, requiresAttachment: false });
+                    }
+
+                    let balance = await this.leaveBalanceRepo.findOne({
+                        where: { userId: req.userId, leaveTypeId: compLeaveType.id, year: 2026 },
+                    });
+
+                    if (!balance) {
+                        balance = this.leaveBalanceRepo.create({
+                            userId: req.userId,
+                            leaveTypeId: compLeaveType.id,
+                            year: 2026,
+                            allocated: 0,
+                            consumed: 0,
+                            pending: 0,
+                        });
+                    }
+
+                    balance.allocated = Number(balance.allocated) + Number(req.days);
+                    await this.leaveBalanceRepo.save(balance);
+                }
+
+                return {
+                    message: `Comp-off request ${action.toLowerCase()} successfully`,
+                    requestId: req.id,
+                    status: req.status,
+                };
+            }
+    async getEmployeeLedger(userId: string, leaveTypeId ?: string) {
+                const ledgerRepo = this.leaveRequestRepo.manager.getRepository(LeaveLedger);
+                const query = ledgerRepo.createQueryBuilder('ledger')
+                    .leftJoinAndSelect('ledger.leaveType', 'leaveType')
+                    .where('ledger.userId = :userId', { userId })
+                    .orderBy('ledger.createdAt', 'DESC');
+
+                if (leaveTypeId) {
+                    query.andWhere('ledger.leaveTypeId = :leaveTypeId', { leaveTypeId });
+                }
+
+                return await query.getMany();
+            }
     async getPendingRequests(user: User) {
-        const query = this.leaveRequestRepo.createQueryBuilder('req')
-            .leftJoinAndSelect('req.leaveType', 'leaveType')
-            .where('req.status IN (:...statuses)', { statuses: ['Pending', 'Pending HR', 'Returned'] });
+                const query = this.leaveRequestRepo.createQueryBuilder('req')
+                    .leftJoinAndSelect('req.leaveType', 'leaveType')
+                    .where('req.status IN (:...statuses)', { statuses: ['Pending', 'Pending HR', 'Returned'] });
 
-        // Check using string values directly based on your role types
-        if (user.role === 'Employee') {
-            query.andWhere('req.userId = :userId', { userId: user.id });
-        }
-        else if (['Reporting Manager', 'Project Manager'].includes(user.role)) {
-            // Add manager/PM filtering logic here if needed
-        }
+                // Check using string values directly based on your role types
+                if (user.role === 'Employee') {
+                    query.andWhere('req.userId = :userId', { userId: user.id });
+                }
+                else if (['Reporting Manager', 'Project Manager'].includes(user.role)) {
+                    // Add manager/PM filtering logic here if needed
+                }
 
-        return await query.getMany();
-    }
-}
+                return await query.getMany();
+            }
+        }

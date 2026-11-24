@@ -68,30 +68,7 @@ export default function HomeScreen({
 
     // Tasks list
     const [myTasks, setMyTasks] = useState<TaskPreview[]>([
-        {
-            id: 'task-1',
-            title: 'Fix login timeout on portal',
-            projectCode: 'Client Portal Revamp',
-            dueDateText: 'due 07 Oct',
-            status: 'Overdue',
-            color: '#b91c1c',
-        },
-        {
-            id: 'task-2',
-            title: 'API contract for reports',
-            projectCode: 'Client Portal Revamp',
-            dueDateText: 'today',
-            status: 'In progress',
-            color: '#d97706',
-        },
-        {
-            id: 'task-3',
-            title: 'Submit weekly status note',
-            projectCode: 'Standalone',
-            dueDateText: 'today',
-            status: 'To do',
-            color: '#9ca3af',
-        },
+
     ]);
 
     // Holidays list

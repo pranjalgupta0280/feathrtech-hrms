@@ -314,29 +314,52 @@ export class TeamMonitoringService implements OnModuleInit {
         const isExecutive = [UserRole.MANAGEMENT, UserRole.SUPER_ADMIN, UserRole.HR_ADMIN].includes(currentUser.role);
 
         if (query.scope === 'all_reports' && isExecutive) {
+            const whereClause: any = {
+                role: In([UserRole.EMPLOYEE, UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER]),
+            };
+            if (currentUser.companyId) {
+                whereClause.companyId = currentUser.companyId;
+            }
             employees = await this.userRepo.find({
-                where: { role: In([UserRole.EMPLOYEE, UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER]) },
+                where: whereClause,
             });
         } else {
             // Direct reports
-            employees = await this.userRepo.find({
-                where: { reportingManagerId: currentUser.id },
-            });
-
-            // If manager has no direct reports assigned yet, fallback to sample team or active team
-            if (employees.length === 0) {
-                const sampleMgr = await this.userRepo.findOne({ where: { email: 'neha.sharma@feathrtech.internal' } });
-                if (sampleMgr) {
-                    employees = await this.userRepo.find({ where: { reportingManagerId: sampleMgr.id } });
-                }
+            const whereClause: any = {
+                reportingManagerId: currentUser.id,
+            };
+            if (currentUser.companyId) {
+                whereClause.companyId = currentUser.companyId;
             }
+            employees = await this.userRepo.find({
+                where: whereClause,
+            });
         }
 
         // Fetch all active projects for the dropdown
+        const projWhere: any = { status: 'Active' };
+        if (currentUser.companyId) {
+            projWhere.companyId = currentUser.companyId;
+        }
         const projects = await this.projectRepo.find({
-            where: { status: 'Active' },
+            where: projWhere,
             select: ['id', 'name', 'code'],
         });
+
+        if (employees.length === 0) {
+            return {
+                managerName: currentUser.fullName || 'Manager',
+                reportsCount: 0,
+                totalOpen: 0,
+                totalOverdue: 0,
+                onTimeRate: 100,
+                period,
+                periodStartDate: startStr,
+                periodEndDate: endStr,
+                employees: [],
+                projects,
+            };
+        }
 
         const employeeMetrics: EmployeeMonitoringMetric[] = [];
         let totalOpenSum = 0;
@@ -460,11 +483,6 @@ export class TeamMonitoringService implements OnModuleInit {
             });
         }
 
-        // If employee list is empty or sample data requested, match SCR-TK-07 screenshot exactly
-        if (employeeMetrics.length === 0 || employeeMetrics.every((e) => e.openTasksCount === 0)) {
-            return this.getMockMonitoringFallback(currentUser);
-        }
-
         // 3. Sort employees
         const sortBy = query.sortBy || 'overdue';
         if (sortBy === 'overdue') {
@@ -479,10 +497,10 @@ export class TeamMonitoringService implements OnModuleInit {
 
         const overallOnTimeRate = totalOpenSum > 0
             ? Math.round(((totalOpenSum - totalOverdueSum) / totalOpenSum) * 100)
-            : 83;
+            : 100;
 
         return {
-            managerName: currentUser.fullName || 'Neha Sharma',
+            managerName: currentUser.fullName || 'Manager',
             reportsCount: employees.length,
             totalOpen: totalOpenSum,
             totalOverdue: totalOverdueSum,

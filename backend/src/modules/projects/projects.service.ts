@@ -396,6 +396,10 @@ export class ProjectsService implements OnModuleInit {
     ) {
         const query = this.projectRepo.createQueryBuilder('project');
 
+        if (currentUser.companyId) {
+            query.andWhere('project.companyId = :companyId', { companyId: currentUser.companyId });
+        }
+
         if (filters.department && filters.department !== 'all') {
             query.andWhere('LOWER(project.department) = LOWER(:dept)', { dept: filters.department });
         }
@@ -427,7 +431,7 @@ export class ProjectsService implements OnModuleInit {
                 .select('task.projectId', 'projectId')
                 .distinct(true)
                 .getRawMany();
-            
+
             const taskProjIds = userTasks.map(t => t.projectId);
             const accessibleProjectIds = Array.from(new Set([...memberProjIds, ...taskProjIds]));
 
@@ -444,7 +448,9 @@ export class ProjectsService implements OnModuleInit {
         const allProjects = await query.orderBy('project.createdAt', 'DESC').getMany();
 
         // Count overall health tallies
-        const allUnfiltered = await this.projectRepo.find();
+        const allUnfiltered = await this.projectRepo.find({
+            where: currentUser.companyId ? { companyId: currentUser.companyId } : {},
+        });
         let greenCount = 0;
         let amberCount = 0;
         let redCount = 0;
@@ -885,6 +891,7 @@ export class ProjectsService implements OnModuleInit {
             clientName: dto.clientName?.trim() || null,
             pmId: dto.pmId || currentUser.id,
             createdById: currentUser.id,
+            companyId: currentUser.companyId || null,
             sponsorId: dto.sponsorId || null,
             department: dto.department,
             startDate: dto.startDate,

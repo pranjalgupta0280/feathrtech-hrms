@@ -72,6 +72,9 @@ export class Project {
     @Column({ name: 'closing_notes', type: 'text', nullable: true })
     closingNotes: string | null;
 
+    @Column({ name: 'company_id', type: 'uuid', nullable: true })
+    companyId: string | null;
+
     @CreateDateColumn({ name: 'created_at' })
     createdAt: Date;
 

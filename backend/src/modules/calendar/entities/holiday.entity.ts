@@ -24,6 +24,9 @@ export class Holiday {
     @Column({ name: 'created_by', type: 'uuid', nullable: true })
     createdBy: string | null;
 
+    @Column({ name: 'company_id', type: 'uuid', nullable: true })
+    companyId: string | null;
+
     @CreateDateColumn({ name: 'created_at' })
     createdAt: Date;
 

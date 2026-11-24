@@ -90,6 +90,9 @@ export class Task {
     @Column({ name: 'blocked_reason', type: 'text', nullable: true })
     blockedReason: string | null;
 
+    @Column({ name: 'company_id', type: 'uuid', nullable: true })
+    companyId: string | null;
+
     @OneToMany(() => Subtask, (subtask) => subtask.task, { cascade: true })
     subtasks: Subtask[];
 

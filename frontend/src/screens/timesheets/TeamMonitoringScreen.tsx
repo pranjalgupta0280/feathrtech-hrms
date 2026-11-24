@@ -48,11 +48,11 @@ interface ProjectOption {
 }
 
 export default function TeamMonitoringScreen({ navigation }: { navigation?: any }) {
-    const [managerName, setManagerName] = useState<string>('Neha Sharma');
-    const [reportsCount, setReportsCount] = useState<number>(5);
-    const [totalOpen, setTotalOpen] = useState<number>(33);
-    const [totalOverdue, setTotalOverdue] = useState<number>(6);
-    const [onTimeRate, setOnTimeRate] = useState<number>(83);
+    const [managerName, setManagerName] = useState<string>();
+    const [reportsCount, setReportsCount] = useState<number>();
+    const [totalOpen, setTotalOpen] = useState<number>();
+    const [totalOverdue, setTotalOverdue] = useState<number>();
+    const [onTimeRate, setOnTimeRate] = useState<number>();
 
     // Filter states
     const [period, setPeriod] = useState<'this_week' | 'next_7_days' | 'this_month'>('this_week');
@@ -61,118 +61,7 @@ export default function TeamMonitoringScreen({ navigation }: { navigation?: any 
     const [sortBy, setSortBy] = useState<'overdue' | 'utilisation' | 'load' | 'name'>('overdue');
 
     // Data lists
-    const [employees, setEmployees] = useState<EmployeeItem[]>([
-        {
-            id: 'emp-1',
-            fullName: 'Rohan Verma',
-            initials: 'RV',
-            department: 'Engineering',
-            designation: 'Senior Backend Engineer',
-            openTasksCount: 11,
-            overdueTasksCount: 3,
-            onTimeRate: 73,
-            overdueRate: 27,
-            availableHours: 40,
-            loggedHours: 41.5,
-            workloadHours: 52,
-            remainingCapacityHours: -12.0,
-            utilisationPercentage: 104,
-            workloadPercentage: 130,
-            loadNext7DaysPercentage: 125,
-            noEstimateCount: 1,
-            upcomingLeaveBadge: null,
-            isUtilRed: true,
-            isLoadRed: true,
-        },
-        {
-            id: 'emp-2',
-            fullName: 'Isha Kapoor',
-            initials: 'IK',
-            department: 'Engineering',
-            designation: 'Frontend Engineer',
-            openTasksCount: 6,
-            overdueTasksCount: 2,
-            onTimeRate: 67,
-            overdueRate: 33,
-            availableHours: 24,
-            loggedHours: 18,
-            workloadHours: 18,
-            remainingCapacityHours: 6.0,
-            utilisationPercentage: 75,
-            workloadPercentage: 75,
-            loadNext7DaysPercentage: 70,
-            noEstimateCount: 0,
-            upcomingLeaveBadge: 'Leave 12–13 Oct',
-            isUtilRed: false,
-            isLoadRed: false,
-        },
-        {
-            id: 'emp-3',
-            fullName: 'Aarav Mehta',
-            initials: 'AM',
-            department: 'Engineering',
-            designation: 'Full Stack Engineer',
-            openTasksCount: 7,
-            overdueTasksCount: 1,
-            onTimeRate: 86,
-            overdueRate: 14,
-            availableHours: 40,
-            loggedHours: 38.5,
-            workloadHours: 32,
-            remainingCapacityHours: 8.0,
-            utilisationPercentage: 96,
-            workloadPercentage: 80,
-            loadNext7DaysPercentage: 85,
-            noEstimateCount: 0,
-            upcomingLeaveBadge: null,
-            isUtilRed: false,
-            isLoadRed: false,
-        },
-        {
-            id: 'emp-4',
-            fullName: 'Kabir Singh',
-            initials: 'KS',
-            department: 'Engineering',
-            designation: 'QA Automation Engineer',
-            openTasksCount: 4,
-            overdueTasksCount: 0,
-            onTimeRate: 100,
-            overdueRate: 0,
-            availableHours: 36,
-            loggedHours: 32.5,
-            workloadHours: 27,
-            remainingCapacityHours: 9.0,
-            utilisationPercentage: 90,
-            workloadPercentage: 75,
-            loadNext7DaysPercentage: 70,
-            noEstimateCount: 1,
-            upcomingLeaveBadge: 'Leave 16 Oct ½',
-            isUtilRed: false,
-            isLoadRed: false,
-        },
-        {
-            id: 'emp-5',
-            fullName: 'Priya Nair',
-            initials: 'PN',
-            department: 'Engineering',
-            designation: 'UI/UX & Mobile Engineer',
-            openTasksCount: 5,
-            overdueTasksCount: 0,
-            onTimeRate: 100,
-            overdueRate: 0,
-            availableHours: 40,
-            loggedHours: 40,
-            workloadHours: 28,
-            remainingCapacityHours: 12.0,
-            utilisationPercentage: 100,
-            workloadPercentage: 70,
-            loadNext7DaysPercentage: 65,
-            noEstimateCount: 0,
-            upcomingLeaveBadge: null,
-            isUtilRed: false,
-            isLoadRed: false,
-        },
-    ]);
+    const [employees, setEmployees] = useState<EmployeeItem[]>([]);
 
     const [projects, setProjects] = useState<ProjectOption[]>([
         { id: 'all', name: 'All projects', code: 'ALL' },
@@ -208,11 +97,11 @@ export default function TeamMonitoringScreen({ navigation }: { navigation?: any 
             const res = await apiClient.get('/team-monitoring', { params });
             if (res.data) {
                 const d = res.data;
-                setManagerName(d.managerName || 'Neha Sharma');
-                setReportsCount(d.reportsCount ?? 5);
-                setTotalOpen(d.totalOpen ?? 33);
-                setTotalOverdue(d.totalOverdue ?? 6);
-                setOnTimeRate(d.onTimeRate ?? 83);
+                setManagerName(d.managerName || 'Manager');
+                setReportsCount(d.reportsCount);
+                setTotalOpen(d.totalOpen);
+                setTotalOverdue(d.totalOverdue);
+                setOnTimeRate(d.onTimeRate);
                 if (Array.isArray(d.employees)) {
                     setEmployees(d.employees);
                 }
@@ -245,38 +134,38 @@ export default function TeamMonitoringScreen({ navigation }: { navigation?: any 
         } catch {
             // Sample tasks fallback
             setEmployeeTasks([
-                {
-                    taskCode: 'PRJ014-29',
-                    title: 'API contract definition',
-                    status: 'In Progress',
-                    priority: 'High',
-                    dueDate: '2026-10-15',
-                    estimatedHours: 20,
-                    loggedHours: 14.5,
-                },
-                {
-                    taskCode: 'PRJ014-27',
-                    title: 'Payment retry implementation',
-                    status: 'In Progress',
-                    priority: 'Critical',
-                    dueDate: '2026-10-07',
-                    estimatedHours: 15,
-                    loggedHours: 9,
-                },
-                {
-                    taskCode: 'HR-12',
-                    title: 'Onboarding checklist provisioning',
-                    status: 'To Do',
-                    priority: 'Medium',
-                    dueDate: '2026-10-22',
-                    estimatedHours: 8,
-                    loggedHours: 3.5,
-                },
+                // {
+                //     taskCode: 'PRJ014-29',
+                //     title: 'API contract definition',
+                //     status: 'In Progress',
+                //     priority: 'High',
+                //     dueDate: '2026-10-15',
+                //     estimatedHours: 20,
+                //     loggedHours: 14.5,
+                // },
+                // {
+                //     taskCode: 'PRJ014-27',
+                //     title: 'Payment retry implementation',
+                //     status: 'In Progress',
+                //     priority: 'Critical',
+                //     dueDate: '2026-10-07',
+                //     estimatedHours: 15,
+                //     loggedHours: 9,
+                // },
+                // {
+                //     taskCode: 'HR-12',
+                //     title: 'Onboarding checklist provisioning',
+                //     status: 'To Do',
+                //     priority: 'Medium',
+                //     dueDate: '2026-10-22',
+                //     estimatedHours: 8,
+                //     loggedHours: 3.5,
+                // },
             ]);
             setEmployeeTimeLogs([
-                { category: 'Task', date: '2026-10-08', hours: 3, notes: 'API endpoint schemas' },
-                { category: 'Meetings', date: '2026-10-08', hours: 1, notes: 'Sprint sync' },
-                { category: 'Training', date: '2026-10-07', hours: 1, notes: 'Security workshop' },
+                // { category: 'Task', date: '2026-10-08', hours: 3, notes: 'API endpoint schemas' },
+                // { category: 'Meetings', date: '2026-10-08', hours: 1, notes: 'Sprint sync' },
+                // { category: 'Training', date: '2026-10-07', hours: 1, notes: 'Security workshop' },
             ]);
         } finally {
             setLoadingEmployeeDetail(false);
@@ -450,102 +339,112 @@ ${employees
 
                 {/* 5. EMPLOYEE LIST CARDS */}
                 <View style={styles.employeeCardList}>
-                    {employees.map((emp) => {
-                        const utilWidth = Math.min(100, Math.max(5, emp.utilisationPercentage));
-                        const loadWidth = Math.min(100, Math.max(5, emp.workloadPercentage));
-
-                        return (
-                            <TouchableOpacity
-                                key={emp.id}
-                                style={styles.employeeCard}
-                                onPress={() => handleEmployeePress(emp)}
-                                activeOpacity={0.75}
-                            >
-                                <View style={styles.employeeTopRow}>
-                                    {/* Avatar initials */}
-                                    <View style={styles.avatar}>
-                                        <Text style={styles.avatarText}>{emp.initials}</Text>
-                                    </View>
-
-                                    {/* Name and open/overdue subtitle */}
-                                    <View style={styles.employeeInfoCol}>
-                                        <Text style={styles.employeeName}>{emp.fullName}</Text>
-                                        <Text style={styles.taskStatusSub}>
-                                            {emp.openTasksCount} open ·{' '}
-                                            <Text
-                                                style={[
-                                                    styles.overdueHighlight,
-                                                    emp.overdueTasksCount > 0 && styles.overdueHighlightRed,
-                                                ]}
-                                            >
-                                                {emp.overdueTasksCount} overdue
-                                            </Text>
-                                        </Text>
-                                    </View>
-
-                                    {/* Upcoming Leave Tag if present */}
-                                    {emp.upcomingLeaveBadge ? (
-                                        <View style={styles.leaveBadge}>
-                                            <Text style={styles.leaveBadgeText}>
-                                                {emp.upcomingLeaveBadge}
-                                            </Text>
-                                        </View>
-                                    ) : null}
+                        {
+                            employees.length === 0 ? (
+                                <View style={styles.emptyCard}>
+                                    <Text style={styles.emptyCardEmoji}>👥</Text>
+                                    <Text style={styles.emptyCardTitle}>No team members found</Text>
+                                    <Text style={styles.emptyCardSub}>
+                                        No direct reports or assigned employee tasks match the selected filters.
+                                    </Text>
                                 </View>
+                            ) : (
+                            employees.map((emp) => {
+                                const utilWidth = Math.min(100, Math.max(5, emp.utilisationPercentage));
+                                const loadWidth = Math.min(100, Math.max(5, emp.workloadPercentage));
 
-                                {/* Progress Bars */}
-                                <View style={styles.barsContainer}>
-                                    {/* Bar 1: Utilisation */}
-                                    <View style={styles.barRow}>
-                                        <Text style={styles.barLabel}>Util</Text>
-                                        <View style={styles.barTrack}>
-                                            <View
-                                                style={[
-                                                    styles.barFill,
-                                                    {
-                                                        width: `${utilWidth}%`,
-                                                        backgroundColor: emp.isUtilRed ? '#b91c1c' : '#1d4ed8',
-                                                    },
-                                                ]}
-                                            />
-                                        </View>
-                                        <Text
-                                            style={[
-                                                styles.barValueText,
-                                                emp.isUtilRed && styles.barValueTextRed,
-                                            ]}
-                                        >
-                                            {emp.utilisationPercentage}%
-                                        </Text>
-                                    </View>
+                                return (
+                                    <TouchableOpacity
+                                        key={emp.id}
+                                        style={styles.employeeCard}
+                                        onPress={() => handleEmployeePress(emp)}
+                                        activeOpacity={0.75}
+                                    >
+                                        <View style={styles.employeeTopRow}>
+                                            {/* Avatar initials */}
+                                            <View style={styles.avatar}>
+                                                <Text style={styles.avatarText}>{emp.initials}</Text>
+                                            </View>
 
-                                    {/* Bar 2: Load (Workload) */}
-                                    <View style={styles.barRow}>
-                                        <Text style={styles.barLabel}>Load</Text>
-                                        <View style={styles.barTrack}>
-                                            <View
-                                                style={[
-                                                    styles.barFill,
-                                                    {
-                                                        width: `${loadWidth}%`,
-                                                        backgroundColor: emp.isLoadRed ? '#b91c1c' : '#1d4ed8',
-                                                    },
-                                                ]}
-                                            />
+                                            {/* Name and open/overdue subtitle */}
+                                            <View style={styles.employeeInfoCol}>
+                                                <Text style={styles.employeeName}>{emp.fullName}</Text>
+                                                <Text style={styles.taskStatusSub}>
+                                                    {emp.openTasksCount} open ·{' '}
+                                                    <Text
+                                                        style={[
+                                                            styles.overdueHighlight,
+                                                            emp.overdueTasksCount > 0 && styles.overdueHighlightRed,
+                                                        ]}
+                                                    >
+                                                        {emp.overdueTasksCount} overdue
+                                                    </Text>
+                                                </Text>
+                                            </View>
+
+                                            {/* Upcoming Leave Tag if present */}
+                                            {emp.upcomingLeaveBadge ? (
+                                                <View style={styles.leaveBadge}>
+                                                    <Text style={styles.leaveBadgeText}>
+                                                        {emp.upcomingLeaveBadge}
+                                                    </Text>
+                                                </View>
+                                            ) : null}
                                         </View>
-                                        <Text
-                                            style={[
-                                                styles.barValueText,
-                                                emp.isLoadRed && styles.barValueTextRed,
-                                            ]}
-                                        >
-                                            {emp.workloadPercentage}%
-                                        </Text>
-                                    </View>
-                                </View>
-                            </TouchableOpacity>
-                        );
-                    })}
+
+                                        {/* Progress Bars */}
+                                        <View style={styles.barsContainer}>
+                                            {/* Bar 1: Utilisation */}
+                                            <View style={styles.barRow}>
+                                                <Text style={styles.barLabel}>Util</Text>
+                                                <View style={styles.barTrack}>
+                                                    <View
+                                                        style={[
+                                                            styles.barFill,
+                                                            {
+                                                                width: `${utilWidth}%`,
+                                                                backgroundColor: emp.isUtilRed ? '#b91c1c' : '#1d4ed8',
+                                                            },
+                                                        ]}
+                                                    />
+                                                </View>
+                                                <Text
+                                                    style={[
+                                                        styles.barValueText,
+                                                        emp.isUtilRed && styles.barValueTextRed,
+                                                    ]}
+                                                >
+                                                    {emp.utilisationPercentage}%
+                                                </Text>
+                                            </View>
+
+                                            {/* Bar 2: Load (Workload) */}
+                                            <View style={styles.barRow}>
+                                                <Text style={styles.barLabel}>Load</Text>
+                                                <View style={styles.barTrack}>
+                                                    <View
+                                                        style={[
+                                                            styles.barFill,
+                                                            {
+                                                                width: `${loadWidth}%`,
+                                                                backgroundColor: emp.isLoadRed ? '#b91c1c' : '#1d4ed8',
+                                                            },
+                                                        ]}
+                                                    />
+                                                </View>
+                                                <Text
+                                                    style={[
+                                                        styles.barValueText,
+                                                        emp.isLoadRed && styles.barValueTextRed,
+                                                    ]}
+                                                >
+                                                    {emp.workloadPercentage}%
+                                                </Text>
+                                            </View>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                    }))}
                 </View>
 
                 <View style={{ height: 40 }} />
@@ -1211,5 +1110,30 @@ const styles = StyleSheet.create({
         fontStyle: 'italic',
         color: '#94a3b8',
         marginVertical: 6,
+    },
+    emptyCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 12,
+        padding: 24,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginTop: 8,
+    },
+    emptyCardEmoji: {
+        fontSize: 32,
+        marginBottom: 8,
+    },
+    emptyCardTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#0f172a',
+        marginBottom: 6,
+    },
+    emptyCardSub: {
+        fontSize: 12,
+        color: '#64748b',
+        textAlign: 'center',
+        lineHeight: 18,
     },
 });

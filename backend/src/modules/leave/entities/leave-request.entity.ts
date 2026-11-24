@@ -55,6 +55,9 @@ export class LeaveRequest {
     @Column({ name: 'return_remarks', type: 'text', nullable: true })
     returnRemarks: string | null;
 
+    @Column({ name: 'company_id', type: 'uuid', nullable: true })
+    companyId: string | null;
+
     @CreateDateColumn({ name: 'created_at' })
     createdAt: Date;
 

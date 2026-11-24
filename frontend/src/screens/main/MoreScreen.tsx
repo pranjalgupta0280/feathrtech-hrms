@@ -235,6 +235,19 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
+                        {canViewAdminConsole && (
+                            <TouchableOpacity
+                                style={styles.itemRow}
+                                onPress={() => navigation?.navigate('AdminDashboard')}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Admin Console & Approvals</Text>
+                                    <Text style={styles.itemSub}>Review leave requests & balance ledger</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
 
                         {canViewTeamLeaveCalendar && (
                             <TouchableOpacity

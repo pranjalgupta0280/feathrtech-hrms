@@ -66,6 +66,16 @@ export class PlatformAdminService implements OnModuleInit {
             .set({ companyId: defaultCompany.id })
             .where('company_id IS NULL')
             .execute();
+
+        try {
+            await this.userRepo.manager.query(`UPDATE projects SET company_id = $1 WHERE company_id IS NULL`, [defaultCompany.id]);
+            await this.userRepo.manager.query(`UPDATE tasks SET company_id = $1 WHERE company_id IS NULL`, [defaultCompany.id]);
+            await this.userRepo.manager.query(`UPDATE holidays SET company_id = $1 WHERE company_id IS NULL`, [defaultCompany.id]);
+            await this.userRepo.manager.query(`UPDATE leave_requests SET company_id = $1 WHERE company_id IS NULL`, [defaultCompany.id]);
+            await this.userRepo.manager.query(`UPDATE leave_types SET company_id = $1 WHERE company_id IS NULL`, [defaultCompany.id]);
+        } catch (e) {
+            // Non-blocking in case tables are creating
+        }
     }
 
     async login(dto: { email: string; password?: string }) {
@@ -241,7 +251,12 @@ export class PlatformAdminService implements OnModuleInit {
 
         // 3. Create the first user for that company
         const codePrefix = compName.slice(0, 4).toUpperCase().replace(/[^A-Z]/g, 'CO');
-        const employeeCode = (dto.employeeCode || `${codePrefix}-SA-01`).trim();
+        let employeeCode = (dto.employeeCode || `${codePrefix}-SA-01`).trim();
+        let counter = 1;
+        while (await this.userRepo.findOne({ where: { employeeCode } })) {
+            counter++;
+            employeeCode = `${codePrefix}-SA-${String(counter).padStart(2, '0')}`;
+        }
 
         const newUser = this.userRepo.create({
             companyId: savedCompany.id,

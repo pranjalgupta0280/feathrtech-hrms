@@ -6,8 +6,11 @@ export class LeaveType {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ unique: true, length: 64 })
+    @Column({ length: 64 })
     code: string; // e.g., 'CL', 'SL', 'EL', 'COMP_OFF'
+
+    @Column({ name: 'company_id', type: 'uuid', nullable: true })
+    companyId: string | null;
 
     @Column({ length: 120 })
     name: string; // e.g., 'Earned Leave'

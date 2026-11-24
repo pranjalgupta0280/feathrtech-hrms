@@ -42,7 +42,7 @@ export class LeaveController {
     @Get('balances')
     @ApiOperation({ summary: 'Get current year leave balances & quotas for logged-in user' })
     getBalances(@CurrentUser() user: User) {
-        return this.leaveService.getBalances(user.id);
+        return this.leaveService.getBalances(user);
     }
 
     @Post('apply')
@@ -106,181 +106,181 @@ export class LeaveController {
 
     @Get('types')
     @ApiOperation({ summary: 'Get all active leave types and their true IDs' })
-    getLeaveTypes() {
-        return this.leaveService.getLeaveTypes();
-    }
+        getLeaveTypes(@CurrentUser() user: User) {
+            return this.leaveService.getLeaveTypes(user);
+        }
 
-    @Get('types/:id')
-    @ApiOperation({ summary: 'Get details and rule settings for a specific leave type (SCR-AD-02)' })
-    getLeaveTypeById(@Param('id') id: string) {
-        return this.leaveService.getLeaveTypeById(id);
-    }
+        @Get('types/:id')
+        @ApiOperation({ summary: 'Get details and rule settings for a specific leave type (SCR-AD-02)' })
+        getLeaveTypeById(@Param('id') id: string) {
+            return this.leaveService.getLeaveTypeById(id);
+        }
 
-    @Patch('types/:id')
-    @RequirePermission('leave.manage_types')
-    @ApiOperation({ summary: 'Update leave type settings and policy rules (SCR-AD-02 / Table 13)' })
-    updateLeaveType(@Param('id') id: string, @Body() dto: UpdateLeaveTypeDto) {
-        return this.leaveService.updateLeaveType(id, dto);
-    }
-    @Post('types')
-    @RequirePermission('leave.manage_types')
-    @ApiOperation({ summary: 'Create a new leave type' })
-    createLeaveType(
-        @CurrentUser() user: User,
-        @Body() dto: CreateLeaveTypeDto,
-    ) {
-        return this.leaveService.CreateLeaveType(user, dto);
-    }
+        @Patch('types/:id')
+        @RequirePermission('leave.manage_types')
+        @ApiOperation({ summary: 'Update leave type settings and policy rules (SCR-AD-02 / Table 13)' })
+        updateLeaveType(@Param('id') id: string, @Body() dto: UpdateLeaveTypeDto) {
+            return this.leaveService.updateLeaveType(id, dto);
+        }
+        @Post('types')
+        @RequirePermission('leave.manage_types')
+        @ApiOperation({ summary: 'Create a new leave type' })
+        createLeaveType(
+            @CurrentUser() user: User,
+            @Body() dto: CreateLeaveTypeDto,
+        ) {
+            return this.leaveService.CreateLeaveType(user, dto);
+        }
 
-    @Delete('types/:id')
-    @RequirePermission('leave.manage_types')
-    @ApiOperation({ summary: 'Delete a leave type' })
-    deleteLeaveType(
-        @CurrentUser() user: User,
-        @Param('id') id: string,
-    ) {
-        return this.leaveService.deleteLeaveType(user, id);
-    }
+        @Delete('types/:id')
+        @RequirePermission('leave.manage_types')
+        @ApiOperation({ summary: 'Delete a leave type' })
+        deleteLeaveType(
+            @CurrentUser() user: User,
+            @Param('id') id: string,
+        ) {
+            return this.leaveService.deleteLeaveType(user, id);
+        }
 
 
-    @Get('escalated-inbox')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-    @ApiOperation({ summary: 'Get all leave requests escalated to HR due to 48-hour manager timeout' })
-    getEscalatedInbox() {
-        return this.leaveService.getEscalatedRequests();
-    }
+        @Get('escalated-inbox')
+        @UseGuards(RolesGuard)
+        @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+        @ApiOperation({ summary: 'Get all leave requests escalated to HR due to 48-hour manager timeout' })
+        getEscalatedInbox() {
+            return this.leaveService.getEscalatedRequests();
+        }
 
-    @Get('admin/escalations')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
-    @ApiOperation({ summary: 'Get 48h escalated requests (alias for HR/Admin)' })
-    getAdminEscalations() {
-        return this.leaveService.getEscalatedRequests();
-    }
+        @Get('admin/escalations')
+        @UseGuards(RolesGuard)
+        @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
+        @ApiOperation({ summary: 'Get 48h escalated requests (alias for HR/Admin)' })
+        getAdminEscalations() {
+            return this.leaveService.getEscalatedRequests();
+        }
 
-    @Get('hr-inbox')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-    @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval' })
-    getHRInbox() {
-        return this.leaveService.getHRPendingInbox();
-    }
+        @Get('hr-inbox')
+        @UseGuards(RolesGuard)
+        @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+        @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval' })
+        getHRInbox() {
+            return this.leaveService.getHRPendingInbox();
+        }
 
-    @Get('admin/inbox')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
-    @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval (alias for HR/Admin)' })
-    getAdminInbox() {
-        return this.leaveService.getHRPendingInbox();
-    }
+        @Get('admin/inbox')
+        @UseGuards(RolesGuard)
+        @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
+        @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval (alias for HR/Admin)' })
+        getAdminInbox() {
+            return this.leaveService.getHRPendingInbox();
+        }
 
-    @Get('manager/inbox')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-    @ApiOperation({ summary: 'Get manager direct report pending approvals' })
-    getManagerInbox(@CurrentUser() user: User) {
-        return this.leaveService.getManagerPendingInbox(user.id);
-    }
+        @Get('manager/inbox')
+        @UseGuards(RolesGuard)
+        @Roles(UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+        @ApiOperation({ summary: 'Get manager direct report pending approvals' })
+        getManagerInbox(@CurrentUser() user: User) {
+            return this.leaveService.getManagerPendingInbox(user.id);
+        }
 
-    @Post(':id/hr-review')
-    @RequirePermission('leave.approve_hr')
-    @ApiOperation({ summary: 'Approve or reject a leave request at the HR review layer' })
-    hrReview(
-        @CurrentUser() user: User,
-        @Param('id') requestId: string,
-        @Body() dto: { action: 'Approved' | 'Rejected'; comments?: string },
-    ) {
-        return this.leaveService.hrReviewRequest(user.id, requestId, dto.action, dto.comments);
-    }
+        @Post(':id/hr-review')
+        @RequirePermission('leave.approve_hr')
+        @ApiOperation({ summary: 'Approve or reject a leave request at the HR review layer' })
+        hrReview(
+            @CurrentUser() user: User,
+            @Param('id') requestId: string,
+            @Body() dto: { action: 'Approved' | 'Rejected'; comments?: string },
+        ) {
+            return this.leaveService.hrReviewRequest(user.id, requestId, dto.action, dto.comments);
+        }
 
-    @Post(':id/manager-review')
-    @RequirePermission('leave.approve_manager', 'leave.approve_hr')
-    @ApiOperation({ summary: 'Approve or reject a leave request at the Manager review layer (forwards to Pending HR)' })
-    managerReview(
-        @CurrentUser() user: User,
-        @Param('id') requestId: string,
-        @Body() dto: { action: 'Approved' | 'Rejected'; comments?: string },
-    ) {
-        return this.leaveService.managerReviewRequest(user.id, requestId, dto.action, dto.comments);
-    }
+        @Post(':id/manager-review')
+        @RequirePermission('leave.approve_manager', 'leave.approve_hr')
+        @ApiOperation({ summary: 'Approve or reject a leave request at the Manager review layer (forwards to Pending HR)' })
+        managerReview(
+            @CurrentUser() user: User,
+            @Param('id') requestId: string,
+            @Body() dto: { action: 'Approved' | 'Rejected'; comments?: string },
+        ) {
+            return this.leaveService.managerReviewRequest(user.id, requestId, dto.action, dto.comments);
+        }
 
-    @Post(':id/return')
-    @RequirePermission('leave.return', 'leave.approve_manager', 'leave.approve_hr')
-    @ApiOperation({ summary: 'Return a pending leave request back to the employee for clarification' })
-    returnRequest(
-        @CurrentUser() user: User,
-        @Param('id') requestId: string,
-        @Body() dto: { comments: string },
-    ) {
-        return this.leaveService.returnRequest(user.id, requestId, dto.comments);
-    }
+        @Post(':id/return')
+        @RequirePermission('leave.return', 'leave.approve_manager', 'leave.approve_hr')
+        @ApiOperation({ summary: 'Return a pending leave request back to the employee for clarification' })
+        returnRequest(
+            @CurrentUser() user: User,
+            @Param('id') requestId: string,
+            @Body() dto: { comments: string },
+        ) {
+            return this.leaveService.returnRequest(user.id, requestId, dto.comments);
+        }
 
-    @Post(':id/resubmit')
-    @ApiOperation({ summary: 'Edit and resubmit a returned leave request' })
-    editAndResubmit(
-        @CurrentUser() user: User,
-        @Param('id') requestId: string,
-        @Body() dto: ApplyLeaveDto & { isUnpaid?: boolean },
-    ) {
-        return this.leaveService.editAndResubmit(user.id, requestId, dto);
-    }
+        @Post(':id/resubmit')
+        @ApiOperation({ summary: 'Edit and resubmit a returned leave request' })
+        editAndResubmit(
+            @CurrentUser() user: User,
+            @Param('id') requestId: string,
+            @Body() dto: ApplyLeaveDto & { isUnpaid?: boolean },
+        ) {
+            return this.leaveService.editAndResubmit(user.id, requestId, dto);
+        }
 
-    @Get('ledger')
-    @ApiOperation({ summary: 'Get full credit/debit audit trail and running balance ledger (Section 4.4)' })
-    @ApiQuery({ name: 'leaveTypeId', required: false })
-    getLedger(@CurrentUser() user: User, @Query('leaveTypeId') leaveTypeId?: string) {
-        return this.leaveService.getEmployeeLedger(user.id, leaveTypeId);
-    }
+        @Get('ledger')
+        @ApiOperation({ summary: 'Get full credit/debit audit trail and running balance ledger (Section 4.4)' })
+        @ApiQuery({ name: 'leaveTypeId', required: false })
+        getLedger(@CurrentUser() user: User, @Query('leaveTypeId') leaveTypeId ?: string) {
+            return this.leaveService.getEmployeeLedger(user.id, leaveTypeId);
+        }
 
-    @Get('pending')
-    @ApiOperation({ summary: 'Get all pending leave requests for the current user or their team' })
-    getPendingRequests(@CurrentUser() user: User) {
-        return this.leaveService.getPendingRequests(user);
-    }
+        @Get('pending')
+        @ApiOperation({ summary: 'Get all pending leave requests for the current user or their team' })
+        getPendingRequests(@CurrentUser() user: User) {
+            return this.leaveService.getPendingRequests(user);
+        }
 
-    @Get('detail/:id')
-    @ApiOperation({ summary: 'Get full leave request details and approver info' })
-    getLeaveDetail(@Param('id') id: string) {
-        return this.leaveService.getLeaveDetail(id);
-    }
+        @Get('detail/:id')
+        @ApiOperation({ summary: 'Get full leave request details and approver info' })
+        getLeaveDetail(@Param('id') id: string) {
+            return this.leaveService.getLeaveDetail(id);
+        }
 
-    @Post('upload-attachment')
-    @UseInterceptors(
-        FileInterceptor('file', {
-            storage: diskStorage({
-                destination: './uploads/attachments',
-                filename: (req, file, cb) => {
-                    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-                    cb(null, `${uniqueSuffix}${extname(file.originalname)}`);
+        @Post('upload-attachment')
+        @UseInterceptors(
+            FileInterceptor('file', {
+                storage: diskStorage({
+                    destination: './uploads/attachments',
+                    filename: (req, file, cb) => {
+                        const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+                        cb(null, `${uniqueSuffix}${extname(file.originalname)}`);
+                    },
+                }),
+                limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
+                fileFilter: (req, file, cb) => {
+                    if (!file.mimetype.match(/\/(jpg|jpeg|png|pdf)$/)) {
+                        return cb(new BadRequestException('Only PDF, JPG, and PNG files are allowed'), false);
+                    }
+                    cb(null, true);
                 },
             }),
-            limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
-            fileFilter: (req, file, cb) => {
-                if (!file.mimetype.match(/\/(jpg|jpeg|png|pdf)$/)) {
-                    return cb(new BadRequestException('Only PDF, JPG, and PNG files are allowed'), false);
-                }
-                cb(null, true);
-            },
-        }),
-    )
-    uploadAttachment(@UploadedFile() file: Express.Multer.File) {
-        if (!file) throw new BadRequestException('No file uploaded');
-        const attachmentUrl = `/uploads/attachments/${file.filename}`;
-        return {
-            message: 'File uploaded successfully',
-            attachmentUrl,
-            filename: file.originalname,
-            size: file.size,
-        };
+        )
+        uploadAttachment(@UploadedFile() file: Express.Multer.File) {
+            if (!file) throw new BadRequestException('No file uploaded');
+            const attachmentUrl = `/uploads/attachments/${file.filename}`;
+            return {
+                message: 'File uploaded successfully',
+                attachmentUrl,
+                filename: file.originalname,
+                size: file.size,
+            };
+        }
+        @Patch(':id/resubmit')
+        @ApiOperation({ summary: 'Edit and resubmit a returned leave request' })
+        resubmitReturnedLeave(
+            @CurrentUser() user: User,
+            @Param('id') id: string,
+            @Body() dto: ApplyLeaveDto,
+        ) {
+            return this.leaveService.editAndResubmit(user.id, id, dto);
+        }
     }
-    @Patch(':id/resubmit')
-    @ApiOperation({ summary: 'Edit and resubmit a returned leave request' })
-    resubmitReturnedLeave(
-        @CurrentUser() user: User,
-        @Param('id') id: string,
-        @Body() dto: ApplyLeaveDto,
-    ) {
-        return this.leaveService.editAndResubmit(user.id, id, dto);
-    }
-}
