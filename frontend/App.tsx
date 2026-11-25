@@ -27,6 +27,9 @@ import {
     LeaveTypeManagementScreen,
     EditLeaveTypeScreen,
     EditLeaveRequestScreen,
+    AttendanceCheckInScreen,
+    AttendanceDetailScreen,
+    AttendanceDashboardScreen,
 } from './src/screens';
 const Stack = createNativeStackNavigator();
 
@@ -140,6 +143,21 @@ export default function App() {
                 <Stack.Screen
                     name="EditLeaveRequest"
                     component={EditLeaveRequestScreen}
+                />
+                <Stack.Screen
+                    name="AttendanceCheckIn"
+                    component={AttendanceCheckInScreen}
+                    options={{ animation: 'slide_from_bottom' }}
+                />
+                <Stack.Screen
+                    name="AttendanceDetail"
+                    component={AttendanceDetailScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="AttendanceDashboard"
+                    component={AttendanceDashboardScreen}
+                    options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>
         </NavigationContainer>

@@ -183,7 +183,7 @@ export default function HomeScreen({
                     };
                 }),
 
-                apiClient.get('/timesheets/attendance/today').catch(() => ({ data: null })),
+                apiClient.get('/attendance/today').catch(() => ({ data: null })),
             ]);
 
             // Process attendance today
@@ -396,7 +396,7 @@ export default function HomeScreen({
     }, []);
 
     // Attendance toggle
-    const handleToggleAttendance = async () => {
+    const handleToggleAttendance = () => {
         if (attendanceLoading) return;
 
         if (isCompleted) {
@@ -407,50 +407,10 @@ export default function HomeScreen({
             return;
         }
 
-        if (isCheckedIn) {
-            Alert.alert(
-                'Check Out',
-                'Are you sure you want to check out for today?\n\nOnce checked out, you will only be able to check in again on the next day.',
-                [
-                    { text: 'Cancel', style: 'cancel' },
-                    {
-                        text: 'Check Out',
-                        style: 'destructive',
-                        onPress: async () => {
-                            try {
-                                setAttendanceLoading(true);
-                                const res = await apiClient.post('/timesheets/attendance/check-out');
-                                const rec = res.data?.record;
-                                setIsCheckedIn(false);
-                                setIsCompleted(true);
-                                setCheckOutTime(rec?.checkOutTime || '');
-                                setDurationText(rec?.durationText || 'Shift completed');
-                                Alert.alert('Checked Out', res.data?.message || 'You have checked out successfully for today.');
-                            } catch (err: any) {
-                                Alert.alert('Error', err.response?.data?.message || 'Failed to check out');
-                            } finally {
-                                setAttendanceLoading(false);
-                            }
-                        },
-                    },
-                ]
-            );
-        } else {
-            try {
-                setAttendanceLoading(true);
-                const res = await apiClient.post('/timesheets/attendance/check-in');
-                const rec = res.data?.record;
-                setIsCheckedIn(true);
-                setIsCompleted(false);
-                setCheckInTime(rec?.checkInTime || `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`);
-                setDurationText(rec?.durationText || 'Just now');
-                Alert.alert('Checked In', res.data?.message || 'Checked in successfully. Have a productive day!');
-            } catch (err: any) {
-                Alert.alert('Error', err.response?.data?.message || 'Failed to check in');
-            } finally {
-                setAttendanceLoading(false);
-            }
-        }
+        navigation.navigate('AttendanceCheckIn', {
+            mode: isCheckedIn ? 'checkout' : 'checkin',
+            onSuccess: fetchDashboardData,
+        });
     };
 
     const handleWish = (name: string) => {
@@ -508,7 +468,11 @@ export default function HomeScreen({
                 </View>
 
                 {/* 2. ATTENDANCE TODAY WIDGET CARD */}
-                <View style={styles.attendanceCard}>
+                <TouchableOpacity
+                    style={styles.attendanceCard}
+                    activeOpacity={0.9}
+                    onPress={() => navigation.navigate('AttendanceDetail')}
+                >
                     <View style={styles.attendanceLeft}>
                         <View style={styles.attendanceTitleRow}>
                             <Text style={styles.attendanceLabel}>Attendance today</Text>
@@ -517,6 +481,7 @@ export default function HomeScreen({
                                     {isCheckedIn ? 'active' : isCompleted ? 'completed' : 'idle'}
                                 </Text>
                             </View>
+                            <Text style={styles.attendanceHistoryLink}>Details ›</Text>
                         </View>
                         <Text style={styles.checkInTimeText}>
                             {isCheckedIn
@@ -555,7 +520,7 @@ export default function HomeScreen({
                             </Text>
                         )}
                     </TouchableOpacity>
-                </View>
+                </TouchableOpacity>
 
                 {/* 3. ROW OF 3 METRIC TILES */}
                 <View style={styles.metricsRow}>
@@ -798,6 +763,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 6,
         marginBottom: 4,
+    },
+    attendanceHistoryLink: {
+        fontSize: 11,
+        color: '#0284c7',
+        fontWeight: '700',
+        marginLeft: 4,
     },
     attendanceLabel: {
         fontSize: 12,

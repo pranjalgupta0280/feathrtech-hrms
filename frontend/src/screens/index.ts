@@ -40,3 +40,8 @@ export { default as HomeScreen } from './main/HomeScreen';
 export { default as MainTabsScreen } from './main/MainTabsScreen';
 export { default as MoreScreen } from './main/MoreScreen';
 export { default as NotificationCenterScreen } from './main/NotificationCenterScreen';
+
+// 8. Attendance & Shift Tracking
+export { default as AttendanceCheckInScreen } from './attendance/AttendanceCheckInScreen';
+export { default as AttendanceDetailScreen } from './attendance/AttendanceDetailScreen';
+export { default as AttendanceDashboardScreen } from './attendance/AttendanceDashboardScreen';

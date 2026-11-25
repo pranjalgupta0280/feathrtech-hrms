@@ -277,6 +277,20 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
+                        {canViewTeamMonitoring && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('AttendanceDashboard')}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Team Attendance Roster</Text>
+                                    <Text style={styles.itemSub}>Daily roster, late/absent breakdown & overrides</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
+
                         {canViewPortfolio && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
@@ -392,6 +406,18 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         <View style={styles.itemTextCol}>
                             <Text style={styles.itemTitle}>Timesheet & Time Logging</Text>
                             <Text style={styles.itemSub}>Weekly logged hours, attended hours & log task time</Text>
+                        </View>
+                        <Text style={styles.itemChevron}>›</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.itemRow, styles.itemRowBorder]}
+                        onPress={() => navigation?.navigate('AttendanceDetail')}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Attendance & Shift History</Text>
+                            <Text style={styles.itemSub}>Monthly calendar, in/out timestamps, hours & selfies</Text>
                         </View>
                         <Text style={styles.itemChevron}>›</Text>
                     </TouchableOpacity>
