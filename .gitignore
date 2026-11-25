@@ -54,6 +54,7 @@ uploads/
 */uploads/
 
 # Scratch & Temporary
+scratch/
 *.pyc
 __pycache__/
 *.tmp

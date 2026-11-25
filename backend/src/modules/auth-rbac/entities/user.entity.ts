@@ -98,8 +98,15 @@ export class User {
     @JoinColumn({ name: 'company_id' })
     company?: Company | null;
 
+    @Column({ name: 'shift_start_time', length: 10, nullable: true, default: '09:00' })
+    shiftStartTime: string;
+
     @Column({ name: 'is_active', default: true })
     isActive: boolean;
+
+    get name(): string {
+        return this.fullName;
+    }
 
     @CreateDateColumn({ name: 'created_at' })
     createdAt: Date;

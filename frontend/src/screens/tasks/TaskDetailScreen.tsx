@@ -203,8 +203,7 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
         const reporterId = task.reporterId || task.reporter?.id;
         const isSuperAdmin = currentUser.role === 'Super Admin';
         const isProjectCreator = task.project && (task.project.createdById === currentUser.id || task.project.pmId === currentUser.id);
-        return (reporterId && reporterId === currentUser.id) || isProjectCreator || isSuperAdmin;
-        return (reporterId && reporterId === currentUser.id) || isProjectCreator || isSuperAdmin(currentUser) || hasPermission(currentUser, 'task.delete');
+        return (reporterId && reporterId === currentUser.id) || isProjectCreator || isSuperAdmin || hasPermission(currentUser, 'task.delete');
     }, [currentUser, task]);
 
     const [deletingTask, setDeletingTask] = useState(false);

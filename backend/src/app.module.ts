@@ -17,6 +17,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { PlatformAdminModule } from './modules/platform-admin/platform-admin.module';
+import { AttendanceModule } from './modules/attendance/attendance.module';
 
 @Module({
     imports: [
@@ -44,6 +45,7 @@ import { PlatformAdminModule } from './modules/platform-admin/platform-admin.mod
         CalendarModule,
         TasksModule,
         TimesheetModule,
+        AttendanceModule,
         TeamMonitoringModule,
         ProjectsModule,
         NotificationsModule,

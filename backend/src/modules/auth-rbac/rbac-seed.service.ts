@@ -48,6 +48,15 @@ export const SYSTEM_PERMISSIONS: PermissionDefinition[] = [
     { key: 'attendance.view_own', module: 'attendance', action: 'view_own', description: 'View self attendance history and hours' },
     { key: 'attendance.view_team', module: 'attendance', action: 'view_team', description: 'View team members daily attendance status' },
     { key: 'attendance.view_all', module: 'attendance', action: 'view_all', description: 'View organization-wide attendance & anomalies' },
+    { key: 'attendance.edit_record', module: 'attendance', action: 'edit_record', description: 'Edit or adjust staff attendance record' },
+    { key: 'attendance.delete_record', module: 'attendance', action: 'delete_record', description: 'Delete staff attendance record' },
+    { key: 'attendance.override_late', module: 'attendance', action: 'override_late', description: 'Override late attendance status' },
+    { key: 'attendance.mark_present', module: 'attendance', action: 'mark_present', description: 'Manually mark staff present' },
+    { key: 'attendance.mark_absent', module: 'attendance', action: 'mark_absent', description: 'Manually mark staff absent' },
+    { key: 'attendance.manual_mark', module: 'attendance', action: 'manual_mark', description: 'Manually record in/out attendance times' },
+    { key: 'attendance.report_view', module: 'attendance', action: 'report_view', description: 'View attendance analytics and export reports' },
+    { key: 'settings.attendance_view', module: 'settings', action: 'attendance_view', description: 'View attendance geofencing and shift policies' },
+    { key: 'settings.attendance_edit', module: 'settings', action: 'attendance_edit', description: 'Configure attendance geofencing and shift policies' },
 
     // ==========================================
     // 4. TIMESHEETS
@@ -100,6 +109,9 @@ export const DEFAULT_ROLE_PERMISSIONS_MAP: Record<string, string[]> = {
         'leave.apply', 'leave.cancel_own', 'leave.view_own', 'leave.view_all',
         'leave.approve_hr', 'leave.return', 'leave.manage_types', 'leave.adjust_balance',
         'attendance.checkin', 'attendance.checkout', 'attendance.view_own', 'attendance.view_all',
+        'attendance.edit_record', 'attendance.delete_record', 'attendance.override_late', 'attendance.mark_present',
+        'attendance.mark_absent', 'attendance.manual_mark', 'attendance.report_view',
+        'settings.attendance_view', 'settings.attendance_edit',
         'timesheet.log', 'timesheet.view_own', 'timesheet.view_team', 'timesheet.export',
         'project.view_all', 'task.view_all', 'task.view_assigned', 'task.create',
         'role.view', 'role.assign_to_user', 'audit.view', 'calendar.manage_holidays',
