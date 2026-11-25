@@ -12,6 +12,8 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { TeamMonitoringService } from './team-monitoring.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -21,7 +23,7 @@ import { Response } from 'express';
 
 @ApiTags('07. Team Monitoring & Workload Analytics')
 @Controller('api/v1/team-monitoring')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard, RolesGuard)
 @Roles(
     UserRole.REPORTING_MANAGER,
     UserRole.PROJECT_MANAGER,
@@ -29,6 +31,7 @@ import { Response } from 'express';
     UserRole.HR_ADMIN,
     UserRole.SUPER_ADMIN,
 )
+@RequirePermission('timesheet.view_team', 'timesheet.view_own', 'task.view_all', 'project.view_all')
 @ApiBearerAuth('jwt-auth')
 export class TeamMonitoringController {
     constructor(private readonly monitoringService: TeamMonitoringService) { }
@@ -87,4 +90,3 @@ export class TeamMonitoringController {
         return { message: 'Weekly summary notification triggered successfully' };
     }
 }
-

@@ -7,11 +7,13 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { UserRole } from '../../common/constants/roles.enum';
 
 @ApiTags('04. Calendar Management')
 @Controller('api/v1/calendar')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth('jwt-auth')
 export class CalendarController {
     constructor(private readonly calendarService: CalendarService) { }
@@ -69,8 +71,9 @@ export class CalendarController {
 
     @Post('holidays')
     @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN) // <-- ONLY ADMIN ACCESS
-    @ApiOperation({ summary: 'Declare a Company Off / Holiday with Title (Admin Only)' })
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('calendar.manage_holidays')
+    @ApiOperation({ summary: 'Declare a Company Off / Holiday with Title (Admin or Authorized Manager)' })
     createHoliday(
         @CurrentUser() admin: User,
         @Body() dto: { name: string; date: string; type?: string; description?: string; isMandatory?: boolean },
@@ -80,8 +83,9 @@ export class CalendarController {
 
     @Delete('holidays/:id')
     @UseGuards(RolesGuard)
-    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN) // <-- ONLY ADMIN ACCESS
-    @ApiOperation({ summary: 'Delete a Company Off / Holiday (Admin Only)' })
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('calendar.manage_holidays')
+    @ApiOperation({ summary: 'Delete a Company Off / Holiday (Admin or Authorized Manager)' })
     deleteHoliday(@Param('id') id: string) {
         return this.calendarService.deleteHoliday(id);
     }

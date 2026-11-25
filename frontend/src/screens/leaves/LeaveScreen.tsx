@@ -19,6 +19,7 @@ import apiClient, { uploadLeaveAttachment } from '../../api/client';
 import { colors } from '../../constants/theme';
 import DatePickerField from '../../components/DatePickerField';
 import { useFocusEffect } from '@react-navigation/native';
+import { hasPermission, isSuperAdmin } from '../../utils/permissions';
 
 type LeaveFilter = 'All' | 'Pending' | 'Approved' | 'Rejected';
 
@@ -71,7 +72,11 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
 
     const isManagerOrAdmin = useMemo(() => {
         if (!user) return false;
-        return ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user.role);
+        return (
+            isSuperAdmin(user) ||
+            hasPermission(user, ['leave.view_team', 'leave.view_all', 'leave.approve_manager', 'leave.approve_hr']) ||
+            ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user.role)
+        );
     }, [user]);
 
     const fetchLeaveData = async () => {

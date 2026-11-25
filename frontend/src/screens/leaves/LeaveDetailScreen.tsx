@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
+import { hasPermission, isSuperAdmin } from '../../utils/permissions';
 
 export default function LeaveDetailScreen({ route, navigation }: { route: any; navigation: any }) {
     const initialLeave = route.params?.leave || {};
@@ -116,250 +117,320 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
     }, [currentUser, leave]);
 
     const userRole = currentUser?.role || '';
-    const userPermissions = useMemo(() => {
-        const perms = new Set<string>();
-        if (currentUser?.roles) {
-            currentUser.roles.forEach((r: any) => {
-                if (r.permissions) {
-                    r.permissions.forEach((p: any) => perms.add(p.key));
-                }
-            });
-        }
-        return perms;
-    }, [currentUser]);
-
-    const isSuperAdmin = userRole === 'Super Admin' || userPermissions.has('*');
 
     const canApproveAsManager = useMemo(() => {
         if (isApplicant) return false;
         if (leave.status !== 'Pending') return false;
-        if (isSuperAdmin) return true;
-        if (userPermissions.has('leave.approve_manager')) return true;
+        if (isSuperAdmin(currentUser)) return true;
+        if (hasPermission(currentUser, 'leave.approve_manager')) return true;
         return ['Reporting Manager', 'Management', 'HR Admin'].includes(userRole);
-    }, [isApplicant, leave.status, isSuperAdmin, userPermissions, userRole]);
+}, [isApplicant, leave.status, currentUser, userRole]);
 
-    const canApproveAsHr = useMemo(() => {
-        if (isApplicant) return false;
-        if (leave.status !== 'Pending HR') return false;
-        if (isSuperAdmin) return true;
-        if (userPermissions.has('leave.approve_hr')) return true;
-        return ['HR Admin', 'Management'].includes(userRole);
-    }, [isApplicant, leave.status, isSuperAdmin, userPermissions, userRole]);
+const canApproveAsHr = useMemo(() => {
+    if (isApplicant) return false;
+    if (leave.status !== 'Pending HR') return false;
+    if (isSuperAdmin(currentUser)) return true;
+    if (hasPermission(currentUser, 'leave.approve_hr')) return true;
+    return ['HR Admin', 'Management'].includes(userRole);
+    }, [isApplicant, leave.status, currentUser, userRole]);
 
-    const isApprover = canApproveAsManager || canApproveAsHr;
+const isApprover = canApproveAsManager || canApproveAsHr;
 
-    const handleApproverAction = useCallback(
-        async (actionType: 'approve' | 'reject' | 'return') => {
-            const activeComment = reviewComment.trim() || returnComments.trim();
-            if (actionType === 'return' && !activeComment) {
-                setReturnModalVisible(true);
-                return;
-            }
-
-            const title =
-                actionType === 'approve'
-                    ? 'Approve Leave'
-                    : actionType === 'reject'
-                        ? 'Reject Leave'
-                        : 'Return for Clarification';
-
-            const msg =
-                actionType === 'approve'
-                    ? canApproveAsHr
-                        ? 'Grant final approval for this leave request?'
-                        : 'Approve this leave request and forward to HR for clearance?'
-                    : actionType === 'reject'
-                        ? 'Are you sure you want to reject this leave request?'
-                        : 'Return this application to the employee for modification/clarification?';
-
-            Alert.alert(title, msg, [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Confirm',
-                    style: actionType === 'reject' ? 'destructive' : 'default',
-                    onPress: async () => {
-                        try {
-                            setLoadingAction(true);
-                            if (actionType === 'return') {
-                                const res = await apiClient.post(`/leaves/${leave.id}/return`, {
-                                    comments: activeComment,
-                                });
-                                Alert.alert('Returned', res.data?.message || 'Leave request has been returned to employee.');
-                                setReturnModalVisible(false);
-                                setReturnComments('');
-                                setReviewComment('');
-                                setLeave((prev: any) => ({
-                                    ...prev,
-                                    status: 'Returned',
-                                    managerComments: activeComment,
-                                    reason: `[Returned by Approver: ${activeComment}] ${prev.reason || ''}`,
-                                }));
-                            } else if (canApproveAsHr) {
-                                const res = await apiClient.post(`/leaves/${leave.id}/hr-review`, {
-                                    action: actionType === 'approve' ? 'Approved' : 'Rejected',
-                                    comments: activeComment || undefined,
-                                });
-                                const nextStatus = actionType === 'approve' ? 'Approved' : 'Rejected';
-                                Alert.alert('Success', res.data?.message || `Leave request marked as ${nextStatus}.`);
-                                setLeave((prev: any) => ({ ...prev, status: nextStatus }));
-                            } else {
-                                const res = await apiClient.post(`/leaves/${leave.id}/manager-review`, {
-                                    action: actionType === 'approve' ? 'Approved' : 'Rejected',
-                                    comments: activeComment || undefined,
-                                });
-                                const nextStatus = actionType === 'approve' ? 'Pending HR' : 'Rejected';
-                                Alert.alert(
-                                    'Success',
-                                    res.data?.message || (actionType === 'approve'
-                                        ? 'Leave approved and forwarded to HR for final clearance.'
-                                        : 'Leave request rejected.')
-                                );
-                                setLeave((prev: any) => ({
-                                    ...prev,
-                                    status: nextStatus,
-                                    managerComments: activeComment || prev.managerComments,
-                                }));
-                            }
-                        } catch (err: any) {
-                            Alert.alert('Action Failed', err.response?.data?.message || 'Could not process review.');
-                        } finally {
-                            setLoadingAction(false);
-                        }
-                    },
-                },
-            ]);
-        },
-        [leave.id, canApproveAsHr, reviewComment, returnComments]
-    );
-
-    const handleReturnSubmit = useCallback(async () => {
-        if (!returnComments.trim()) {
-            Alert.alert('Comment Required', 'Please enter a clarification note explaining why the leave is returned.');
+const handleApproverAction = useCallback(
+    async (actionType: 'approve' | 'reject' | 'return') => {
+        const activeComment = reviewComment.trim() || returnComments.trim();
+        if (actionType === 'return' && !activeComment) {
+            setReturnModalVisible(true);
             return;
         }
 
-        try {
-            setLoadingAction(true);
-            const res = await apiClient.post(`/leaves/${leave.id}/return`, {
-                comments: returnComments.trim(),
-            });
-            Alert.alert('Returned', res.data?.message || 'Request returned to employee');
-            setReturnModalVisible(false);
-            setReturnComments('');
-            setReviewComment('');
-            setLeave((prev: any) => ({
-                ...prev,
-                status: 'Returned',
-                managerComments: returnComments.trim(),
-                reason: `[Returned by Approver: ${returnComments.trim()}] ${prev.reason || ''}`,
-            }));
-        } catch (err: any) {
-            Alert.alert('Failed', err.response?.data?.message || 'Server error');
-        } finally {
-            setLoadingAction(false);
-        }
-    }, [leave.id, returnComments]);
+        const title =
+            actionType === 'approve'
+                ? 'Approve Leave'
+                : actionType === 'reject'
+                    ? 'Reject Leave'
+                    : 'Return for Clarification';
 
-    const handleCancellation = useCallback(() => {
-        Alert.alert(
-            'Cancel Leave Request',
-            'Are you sure you want to cancel this leave? Your leave quota will be restored.',
-            [
-                { text: 'Keep Leave', style: 'cancel' },
-                {
-                    text: 'Yes, Cancel',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            setLoadingAction(true);
-                            const res = await apiClient.post(`/leaves/${leave.id}/cancel`);
-                            Alert.alert('Leave Cancelled', res.data?.message || 'Leave has been cancelled.');
-                            setLeave((prev: any) => ({ ...prev, status: 'Cancelled' }));
-                        } catch (err: any) {
-                            Alert.alert('Failed', err.response?.data?.message || 'Could not cancel leave request');
-                        } finally {
-                            setLoadingAction(false);
+        const msg =
+            actionType === 'approve'
+                ? canApproveAsHr
+                    ? 'Grant final approval for this leave request?'
+                    : 'Approve this leave request and forward to HR for clearance?'
+                : actionType === 'reject'
+                    ? 'Are you sure you want to reject this leave request?'
+                    : 'Return this application to the employee for modification/clarification?';
+
+        Alert.alert(title, msg, [
+            { text: 'Cancel', style: 'cancel' },
+            {
+                text: 'Confirm',
+                style: actionType === 'reject' ? 'destructive' : 'default',
+                onPress: async () => {
+                    try {
+                        setLoadingAction(true);
+                        if (actionType === 'return') {
+                            const res = await apiClient.post(`/leaves/${leave.id}/return`, {
+                                comments: activeComment,
+                            });
+                            Alert.alert('Returned', res.data?.message || 'Leave request has been returned to employee.');
+                            setReturnModalVisible(false);
+                            setReturnComments('');
+                            setReviewComment('');
+                            setLeave((prev: any) => ({
+                                ...prev,
+                                status: 'Returned',
+                                managerComments: activeComment,
+                                reason: `[Returned by Approver: ${activeComment}] ${prev.reason || ''}`,
+                            }));
+                        } else if (canApproveAsHr) {
+                            const res = await apiClient.post(`/leaves/${leave.id}/hr-review`, {
+                                action: actionType === 'approve' ? 'Approved' : 'Rejected',
+                                comments: activeComment || undefined,
+                            });
+                            const nextStatus = actionType === 'approve' ? 'Approved' : 'Rejected';
+                            Alert.alert('Success', res.data?.message || `Leave request marked as ${nextStatus}.`);
+                            setLeave((prev: any) => ({ ...prev, status: nextStatus }));
+                        } else {
+                            const res = await apiClient.post(`/leaves/${leave.id}/manager-review`, {
+                                action: actionType === 'approve' ? 'Approved' : 'Rejected',
+                                comments: activeComment || undefined,
+                            });
+                            const nextStatus = actionType === 'approve' ? 'Pending HR' : 'Rejected';
+                            Alert.alert(
+                                'Success',
+                                res.data?.message || (actionType === 'approve'
+                                    ? 'Leave approved and forwarded to HR for final clearance.'
+                                    : 'Leave request rejected.')
+                            );
+                            setLeave((prev: any) => ({
+                                ...prev,
+                                status: nextStatus,
+                                managerComments: activeComment || prev.managerComments,
+                            }));
                         }
-                    },
+                    } catch (err: any) {
+                        Alert.alert('Action Failed', err.response?.data?.message || 'Could not process review.');
+                    } finally {
+                        setLoadingAction(false);
+                    }
                 },
-            ]
-        );
-    }, [leave.id]);
+            },
+        ]);
+    },
+    [leave.id, canApproveAsHr, reviewComment, returnComments]
+);
 
-    return (
-        <SafeAreaView style={styles.safeArea}>
-            {/* Top Navigation */}
-            <View style={styles.navBar}>
-                <TouchableOpacity
-                    style={styles.backButton}
-                    onPress={() => navigation.goBack()}
-                    activeOpacity={0.7}
-                >
-                    <Text style={styles.backButtonText}>‹</Text>
-                </TouchableOpacity>
-                <Text style={styles.navTitle}>
-                    {leave.requestNumber || (leave.id ? `REQ-${leave.id.slice(0, 6).toUpperCase()}` : 'Leave Request')}
+const handleReturnSubmit = useCallback(async () => {
+    if (!returnComments.trim()) {
+        Alert.alert('Comment Required', 'Please enter a clarification note explaining why the leave is returned.');
+        return;
+    }
+
+    try {
+        setLoadingAction(true);
+        const res = await apiClient.post(`/leaves/${leave.id}/return`, {
+            comments: returnComments.trim(),
+        });
+        Alert.alert('Returned', res.data?.message || 'Request returned to employee');
+        setReturnModalVisible(false);
+        setReturnComments('');
+        setReviewComment('');
+        setLeave((prev: any) => ({
+            ...prev,
+            status: 'Returned',
+            managerComments: returnComments.trim(),
+            reason: `[Returned by Approver: ${returnComments.trim()}] ${prev.reason || ''}`,
+        }));
+    } catch (err: any) {
+        Alert.alert('Failed', err.response?.data?.message || 'Server error');
+    } finally {
+        setLoadingAction(false);
+    }
+}, [leave.id, returnComments]);
+
+const handleCancellation = useCallback(() => {
+    Alert.alert(
+        'Cancel Leave Request',
+        'Are you sure you want to cancel this leave? Your leave quota will be restored.',
+        [
+            { text: 'Keep Leave', style: 'cancel' },
+            {
+                text: 'Yes, Cancel',
+                style: 'destructive',
+                onPress: async () => {
+                    try {
+                        setLoadingAction(true);
+                        const res = await apiClient.post(`/leaves/${leave.id}/cancel`);
+                        Alert.alert('Leave Cancelled', res.data?.message || 'Leave has been cancelled.');
+                        setLeave((prev: any) => ({ ...prev, status: 'Cancelled' }));
+                    } catch (err: any) {
+                        Alert.alert('Failed', err.response?.data?.message || 'Could not cancel leave request');
+                    } finally {
+                        setLoadingAction(false);
+                    }
+                },
+            },
+        ]
+    );
+}, [leave.id]);
+
+return (
+    <SafeAreaView style={styles.safeArea}>
+        {/* Top Navigation */}
+        <View style={styles.navBar}>
+            <TouchableOpacity
+                style={styles.backButton}
+                onPress={() => navigation.goBack()}
+                activeOpacity={0.7}
+            >
+                <Text style={styles.backButtonText}>‹</Text>
+            </TouchableOpacity>
+            <Text style={styles.navTitle}>
+                {leave.requestNumber || (leave.id ? `REQ-${leave.id.slice(0, 6).toUpperCase()}` : 'Leave Request')}
+            </Text>
+            <View style={[styles.badge, getBadgeStyle(leave.status)]}>
+                <Text style={[styles.badgeText, getBadgeTextStyle(leave.status)]}>
+                    {leave.status || 'Pending'}
                 </Text>
-                <View style={[styles.badge, getBadgeStyle(leave.status)]}>
-                    <Text style={[styles.badgeText, getBadgeTextStyle(leave.status)]}>
-                        {leave.status || 'Pending'}
-                    </Text>
-                </View>
             </View>
+        </View>
 
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {/* 1. OVERVIEW HERO CARD */}
-                <View style={styles.card}>
-                    <Text style={styles.leaveTypeHeader}>
-                        {leave.leaveType?.name || leave.leaveTypeName || 'Privilege Leave (PL)'}
-                    </Text>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            {/* 1. OVERVIEW HERO CARD */}
+            <View style={styles.card}>
+                <Text style={styles.leaveTypeHeader}>
+                    {leave.leaveType?.name || leave.leaveTypeName || 'Privilege Leave (PL)'}
+                </Text>
 
-                    <View style={styles.tilesRow}>
-                        <View style={styles.tile}>
-                            <Text style={styles.tileLabel}>Dates</Text>
-                            <Text style={styles.tileValue} numberOfLines={1}>{formattedDates}</Text>
-                        </View>
-                        <View style={styles.tile}>
-                            <Text style={styles.tileLabel}>Duration</Text>
-                            <Text style={styles.tileValue}>
-                                {totalDaysCount} {totalDaysCount === 1 ? 'day' : 'days'}
-                            </Text>
-                        </View>
+                <View style={styles.tilesRow}>
+                    <View style={styles.tile}>
+                        <Text style={styles.tileLabel}>Dates</Text>
+                        <Text style={styles.tileValue} numberOfLines={1}>{formattedDates}</Text>
                     </View>
-
-                    <View style={styles.metaRow}>
-                        <Text style={styles.metaLabel}>Reason: </Text>
-                        <Text style={styles.metaValue}>
-                            {leave.reason || 'Family function / Personal commitment'}
+                    <View style={styles.tile}>
+                        <Text style={styles.tileLabel}>Duration</Text>
+                        <Text style={styles.tileValue}>
+                            {totalDaysCount} {totalDaysCount === 1 ? 'day' : 'days'}
                         </Text>
                     </View>
+                </View>
 
-                    <Text style={styles.appliedText}>
-                        Applied by {employeeName} on {formattedAppliedTime}
+                <View style={styles.metaRow}>
+                    <Text style={styles.metaLabel}>Reason: </Text>
+                    <Text style={styles.metaValue}>
+                        {leave.reason || 'Family function / Personal commitment'}
                     </Text>
                 </View>
 
-                {/* 2. APPROVAL WORKFLOW PROGRESS CARD */}
-                <View style={styles.card}>
-                    <Text style={styles.sectionHeader}>Approval Workflow</Text>
+                <Text style={styles.appliedText}>
+                    Applied by {employeeName} on {formattedAppliedTime}
+                </Text>
+            </View>
 
-                    {/* Step 1: Submission */}
-                    <View style={styles.timelineItem}>
-                        <View style={styles.timelineLeft}>
-                            <View style={[styles.circleDot, { backgroundColor: '#18181b' }]} />
-                            <View style={styles.verticalLine} />
-                        </View>
-                        <View style={styles.timelineRight}>
-                            <Text style={styles.stepTitle}>Request Submitted</Text>
-                            <Text style={styles.stepSubtitle}>
-                                {employeeName} · {formattedAppliedTime}
-                            </Text>
-                        </View>
+            {/* 2. APPROVAL WORKFLOW PROGRESS CARD */}
+            <View style={styles.card}>
+                <Text style={styles.sectionHeader}>Approval Workflow</Text>
+
+                {/* Step 1: Submission */}
+                <View style={styles.timelineItem}>
+                    <View style={styles.timelineLeft}>
+                        <View style={[styles.circleDot, { backgroundColor: '#18181b' }]} />
+                        <View style={styles.verticalLine} />
                     </View>
+                    <View style={styles.timelineRight}>
+                        <Text style={styles.stepTitle}>Request Submitted</Text>
+                        <Text style={styles.stepSubtitle}>
+                            {employeeName} · {formattedAppliedTime}
+                        </Text>
+                    </View>
+                </View>
 
-                    {
-                        isDirectToHr ? (
-                            /* DIRECT TO HR (PM, RM, APPROVERS: NO MIDDLE REVIEW STATE) */
+                {
+                    isDirectToHr ? (
+                        /* DIRECT TO HR (PM, RM, APPROVERS: NO MIDDLE REVIEW STATE) */
+                        <View style={[styles.timelineItem, { marginBottom: 0 }]}>
+                            <View style={styles.timelineLeft}>
+                                <View
+                                    style={[
+                                        styles.circleDot,
+                                        leave.status === 'Approved'
+                                            ? { backgroundColor: '#18181b' }
+                                            : leave.status === 'Returned'
+                                                ? { backgroundColor: '#d97706' }
+                                                : leave.status === 'Rejected'
+                                                    ? { backgroundColor: '#b91c1c' }
+                                                    : { backgroundColor: '#71717a' },
+                                    ]}
+                                />
+                            </View>
+                            <View style={styles.timelineRight}>
+                                <Text style={styles.stepTitle}>
+                                    {leave.status === 'Approved'
+                                        ? 'Approved by HR Admin'
+                                        : leave.status === 'Returned'
+                                            ? 'Returned by HR Admin'
+                                            : leave.status === 'Rejected'
+                                                ? 'Rejected by HR Admin'
+                                                : 'Awaiting Direct HR Approval'}
+                                </Text>
+                                <Text style={styles.stepSubtitle}>
+                                    HR Admin ·{' '}
+                                    {leave.status === 'Approved'
+                                        ? formattedAppliedTime
+                                        : leave.status === 'Returned'
+                                            ? 'Action required by applicant'
+                                            : 'Direct to HR (No middle review)'}
+                                </Text>
+                                {leave.managerComments ? (
+                                    <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
+                                ) : null}
+                            </View>
+                        </View>
+                    ) : (
+                        /* STANDARD 2-LEVEL EMPLOYEE JOURNEY */
+                        <>
+                            {/* Step 2: Manager Review */}
+                            <View style={styles.timelineItem}>
+                                <View style={styles.timelineLeft}>
+                                    <View
+                                        style={[
+                                            styles.circleDot,
+                                            leave.status === 'Approved' || leave.status === 'Pending HR'
+                                                ? { backgroundColor: '#18181b' }
+                                                : leave.status === 'Returned'
+                                                    ? { backgroundColor: '#d97706' }
+                                                    : leave.status === 'Rejected'
+                                                        ? { backgroundColor: '#b91c1c' }
+                                                        : { backgroundColor: '#a1a1aa' },
+                                        ]}
+                                    />
+                                    <View style={styles.verticalLine} />
+                                </View>
+                                <View style={styles.timelineRight}>
+                                    <Text style={styles.stepTitle}>
+                                        {leave.status === 'Approved' || leave.status === 'Pending HR'
+                                            ? 'Approved by Reporting Manager'
+                                            : leave.status === 'Returned'
+                                                ? 'Returned for Clarification'
+                                                : leave.status === 'Rejected'
+                                                    ? 'Rejected by Manager'
+                                                    : 'Awaiting Manager Review'}
+                                    </Text>
+                                    <Text style={styles.stepSubtitle}>
+                                        {approverName} ·{' '}
+                                        {leave.status === 'Pending'
+                                            ? 'In Progress (SLA: 48 hours)'
+                                            : leave.status === 'Returned'
+                                                ? 'Action required by employee'
+                                                : formattedAppliedTime}
+                                    </Text>
+                                    {leave.managerComments ? (
+                                        <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
+                                    ) : null}
+                                </View>
+                            </View>
+
+                            {/* Step 3: L2 HR Admin Review */}
                             <View style={[styles.timelineItem, { marginBottom: 0 }]}>
                                 <View style={styles.timelineLeft}>
                                     <View
@@ -367,324 +438,241 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                             styles.circleDot,
                                             leave.status === 'Approved'
                                                 ? { backgroundColor: '#18181b' }
-                                                : leave.status === 'Returned'
-                                                    ? { backgroundColor: '#d97706' }
+                                                : leave.status === 'Pending HR'
+                                                    ? { backgroundColor: '#71717a' }
                                                     : leave.status === 'Rejected'
                                                         ? { backgroundColor: '#b91c1c' }
-                                                        : { backgroundColor: '#71717a' },
+                                                        : { backgroundColor: '#e4e4e7' },
                                         ]}
                                     />
                                 </View>
                                 <View style={styles.timelineRight}>
                                     <Text style={styles.stepTitle}>
                                         {leave.status === 'Approved'
-                                            ? 'Approved by HR Admin'
-                                            : leave.status === 'Returned'
-                                                ? 'Returned by HR Admin'
+                                            ? 'Approved'
+                                            : leave.status === 'Pending HR'
+                                                ? 'Pending HR Approval'
                                                 : leave.status === 'Rejected'
-                                                    ? 'Rejected by HR Admin'
-                                                    : 'Awaiting Direct HR Approval'}
+                                                    ? 'Rejected by HR'
+                                                    : 'Awaiting HR Review'}
                                     </Text>
                                     <Text style={styles.stepSubtitle}>
-                                        HR Admin ·{' '}
+                                        HR Admin (L2) ·{' '}
                                         {leave.status === 'Approved'
                                             ? formattedAppliedTime
-                                            : leave.status === 'Returned'
-                                                ? 'Action required by applicant'
-                                                : 'Direct to HR (No middle review)'}
+                                            : leave.status === 'Pending HR'
+                                                ? 'Under review'
+                                                : 'Pending previous step'}
                                     </Text>
-                                    {leave.managerComments ? (
-                                        <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
-                                    ) : null}
                                 </View>
                             </View>
-                        ) : (
-                            /* STANDARD 2-LEVEL EMPLOYEE JOURNEY */
-                            <>
-                                {/* Step 2: Manager Review */}
-                                <View style={styles.timelineItem}>
-                                    <View style={styles.timelineLeft}>
-                                        <View
-                                            style={[
-                                                styles.circleDot,
-                                                leave.status === 'Approved' || leave.status === 'Pending HR'
-                                                    ? { backgroundColor: '#18181b' }
-                                                    : leave.status === 'Returned'
-                                                        ? { backgroundColor: '#d97706' }
-                                                        : leave.status === 'Rejected'
-                                                            ? { backgroundColor: '#b91c1c' }
-                                                            : { backgroundColor: '#a1a1aa' },
-                                            ]}
-                                        />
-                                        <View style={styles.verticalLine} />
-                                    </View>
-                                    <View style={styles.timelineRight}>
-                                        <Text style={styles.stepTitle}>
-                                            {leave.status === 'Approved' || leave.status === 'Pending HR'
-                                                ? 'Approved by Reporting Manager'
-                                                : leave.status === 'Returned'
-                                                    ? 'Returned for Clarification'
-                                                    : leave.status === 'Rejected'
-                                                        ? 'Rejected by Manager'
-                                                        : 'Awaiting Manager Review'}
-                                        </Text>
-                                        <Text style={styles.stepSubtitle}>
-                                            {approverName} ·{' '}
-                                            {leave.status === 'Pending'
-                                                ? 'In Progress (SLA: 48 hours)'
-                                                : leave.status === 'Returned'
-                                                    ? 'Action required by employee'
-                                                    : formattedAppliedTime}
-                                        </Text>
-                                        {leave.managerComments ? (
-                                            <Text style={styles.quoteComment}>"{leave.managerComments}"</Text>
-                                        ) : null}
-                                    </View>
-                                </View>
+                        </>
+                    )}
+            </View>
 
-                                {/* Step 3: L2 HR Admin Review */}
-                                <View style={[styles.timelineItem, { marginBottom: 0 }]}>
-                                    <View style={styles.timelineLeft}>
-                                        <View
-                                            style={[
-                                                styles.circleDot,
-                                                leave.status === 'Approved'
-                                                    ? { backgroundColor: '#18181b' }
-                                                    : leave.status === 'Pending HR'
-                                                        ? { backgroundColor: '#71717a' }
-                                                        : leave.status === 'Rejected'
-                                                            ? { backgroundColor: '#b91c1c' }
-                                                            : { backgroundColor: '#e4e4e7' },
-                                            ]}
-                                        />
-                                    </View>
-                                    <View style={styles.timelineRight}>
-                                        <Text style={styles.stepTitle}>
-                                            {leave.status === 'Approved'
-                                                ? 'Approved'
-                                                : leave.status === 'Pending HR'
-                                                    ? 'Pending HR Approval'
-                                                    : leave.status === 'Rejected'
-                                                        ? 'Rejected by HR'
-                                                        : 'Awaiting HR Review'}
-                                        </Text>
-                                        <Text style={styles.stepSubtitle}>
-                                            HR Admin (L2) ·{' '}
-                                            {leave.status === 'Approved'
-                                                ? formattedAppliedTime
-                                                : leave.status === 'Pending HR'
-                                                    ? 'Under review'
-                                                    : 'Pending previous step'}
-                                        </Text>
-                                    </View>
-                                </View>
-                            </>
-                        )}
-                </View>
+            {/* 3. ATTACHMENTS CARD */}
+            <View style={styles.card}>
+                <Text style={styles.sectionHeader}>Attachments</Text>
+                {leave.attachmentUrl ? (
+                    <TouchableOpacity
+                        style={styles.attachmentRow}
+                        onPress={() => Alert.alert('Attachment', leave.attachmentUrl)}
+                    >
+                        <Text style={styles.attachmentText}>📎 {leave.attachmentUrl}</Text>
+                    </TouchableOpacity>
+                ) : (
+                    <Text style={styles.noneText}>None attached</Text>
+                )}
+            </View>
 
-                {/* 3. ATTACHMENTS CARD */}
-                <View style={styles.card}>
-                    <Text style={styles.sectionHeader}>Attachments</Text>
-                    {leave.attachmentUrl ? (
-                        <TouchableOpacity
-                            style={styles.attachmentRow}
-                            onPress={() => Alert.alert('Attachment', leave.attachmentUrl)}
-                        >
-                            <Text style={styles.attachmentText}>📎 {leave.attachmentUrl}</Text>
-                        </TouchableOpacity>
+            {/* 4. APPROVER CONTROLS OR APPLICANT CANCEL / EDIT BANNER */}
+            {isApprover ? (
+                <View style={styles.approverPanel}>
+                    <View style={styles.approverPanelHeader}>
+                        <Text style={styles.approverPanelTitle}>
+                            {canApproveAsHr ? 'HR Final Clearance Review' : 'Reporting Manager Approval'}
+                        </Text>
+                        <Text style={styles.approverPanelSub}>
+                            {canApproveAsHr
+                                ? 'Confirm final deduction and approval for this request.'
+                                : 'Review employee request. Approve to forward to HR, return for edits, or reject.'}
+                        </Text>
+                    </View>
+
+                    <Text style={styles.inputLabel}>Review Notes / Clarification Comments</Text>
+                    <TextInput
+                        style={styles.commentInput}
+                        placeholder="Add reason, conditions, or return feedback (optional for approve)..."
+                        placeholderTextColor="#a1a1aa"
+                        value={reviewComment}
+                        onChangeText={setReviewComment}
+                        multiline
+                        numberOfLines={3}
+                    />
+
+                    {loadingAction ? (
+                        <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                            <ActivityIndicator size="small" color="#18181b" />
+                        </View>
                     ) : (
-                        <Text style={styles.noneText}>None attached</Text>
+                        <View style={styles.approverBtnRow}>
+                            <TouchableOpacity
+                                style={[styles.approverBtn, styles.approveBtn]}
+                                onPress={() => handleApproverAction('approve')}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.approverBtnText}>
+                                    {canApproveAsHr ? '✓ Final Approve' : '✓ Approve'}
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[styles.approverBtn, styles.returnBtn]}
+                                onPress={() => handleApproverAction('return')}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.approverBtnText}>↩ Return</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={[styles.approverBtn, styles.rejectBtn]}
+                                onPress={() => handleApproverAction('reject')}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.approverBtnText}>✕ Reject</Text>
+                            </TouchableOpacity>
+                        </View>
                     )}
                 </View>
+            ) : isApplicant ? (
+                <>
+                    {/* If Returned: Allow applicant to Edit & Resubmit the leave request */}
+                    {leave.status === 'Returned' && (
+                        <View style={styles.actionCard}>
+                            <View style={styles.returnedCalloutBox}>
+                                <Text style={styles.returnedCalloutTitle}>Clarification Requested</Text>
+                                <Text style={styles.returnedCalloutText}>
+                                    Your approver has returned this leave request. Please review the comments, update dates, reason or attach files, and resubmit.
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                style={styles.editLeaveBtn}
+                                onPress={() => navigation.navigate('EditLeaveRequest', { leaveId: leave.id, leave })}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.editLeaveBtnText}>✏️ Edit & Resubmit Request</Text>
+                            </TouchableOpacity>
+                        </View>
+                    )}
 
-                {/* 4. APPROVER CONTROLS OR APPLICANT CANCEL / EDIT BANNER */}
-                {isApprover ? (
-                    <View style={styles.approverPanel}>
-                        <View style={styles.approverPanelHeader}>
-                            <Text style={styles.approverPanelTitle}>
-                                {canApproveAsHr ? 'HR Final Clearance Review' : 'Reporting Manager Approval'}
-                            </Text>
-                            <Text style={styles.approverPanelSub}>
-                                {canApproveAsHr
-                                    ? 'Confirm final deduction and approval for this request.'
-                                    : 'Review employee request. Approve to forward to HR, return for edits, or reject.'}
+                    {canCancel && (
+                        <View style={styles.calloutBox}>
+                            <Text style={styles.calloutText}>
+                                You can cancel all or some of the remaining days. Your approver will review the cancellation and quota will be restored.
                             </Text>
                         </View>
+                    )}
 
-                        <Text style={styles.inputLabel}>Review Notes / Clarification Comments</Text>
+                    {canCancel && (
+                        <TouchableOpacity
+                            style={styles.cancelRequestBtn}
+                            onPress={handleCancellation}
+                            disabled={loadingAction}
+                            activeOpacity={0.8}
+                        >
+                            {loadingAction ? (
+                                <ActivityIndicator color="#ffffff" size="small" />
+                            ) : (
+                                <Text style={styles.cancelRequestBtnText}>Request Cancellation</Text>
+                            )}
+                        </TouchableOpacity>
+                    )}
+                </>
+            ) : null}
+
+            {/* RETURN REASON MODAL (Accessible directly or when returning without inline comment) */}
+            <Modal
+                visible={returnModalVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setReturnModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalBox}>
+                        <Text style={styles.modalTitle}>Return for Clarification</Text>
+                        <Text style={styles.modalSubtitle}>
+                            Provide details on what needs modification (e.g. adjust dates, attach medical proof, or hand over tasks).
+                        </Text>
+
                         <TextInput
-                            style={styles.commentInput}
-                            placeholder="Add reason, conditions, or return feedback (optional for approve)..."
-                            placeholderTextColor="#a1a1aa"
-                            value={reviewComment}
-                            onChangeText={setReviewComment}
+                            style={styles.modalInput}
+                            placeholder="Enter reason for returning..."
+                            placeholderTextColor="#9ca3af"
+                            value={returnComments}
+                            onChangeText={setReturnComments}
                             multiline
                             numberOfLines={3}
                         />
 
-                        {loadingAction ? (
-                            <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                                <ActivityIndicator size="small" color="#18181b" />
-                            </View>
-                        ) : (
-                            <View style={styles.approverBtnRow}>
-                                <TouchableOpacity
-                                    style={[styles.approverBtn, styles.approveBtn]}
-                                    onPress={() => handleApproverAction('approve')}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text style={styles.approverBtnText}>
-                                        {canApproveAsHr ? '✓ Final Approve' : '✓ Approve'}
-                                    </Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={[styles.approverBtn, styles.returnBtn]}
-                                    onPress={() => handleApproverAction('return')}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text style={styles.approverBtnText}>↩ Return</Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={[styles.approverBtn, styles.rejectBtn]}
-                                    onPress={() => handleApproverAction('reject')}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text style={styles.approverBtnText}>✕ Reject</Text>
-                                </TouchableOpacity>
-                            </View>
-                        )}
-                    </View>
-                ) : isApplicant ? (
-                    <>
-                        {/* If Returned: Allow applicant to Edit & Resubmit the leave request */}
-                        {leave.status === 'Returned' && (
-                            <View style={styles.actionCard}>
-                                <View style={styles.returnedCalloutBox}>
-                                    <Text style={styles.returnedCalloutTitle}>Clarification Requested</Text>
-                                    <Text style={styles.returnedCalloutText}>
-                                        Your approver has returned this leave request. Please review the comments, update dates, reason or attach files, and resubmit.
-                                    </Text>
-                                </View>
-                                <TouchableOpacity
-                                    style={styles.editLeaveBtn}
-                                    onPress={() => navigation.navigate('EditLeaveRequest', { leaveId: leave.id, leave })}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text style={styles.editLeaveBtnText}>✏️ Edit & Resubmit Request</Text>
-                                </TouchableOpacity>
-                            </View>
-                        )}
-
-                        {canCancel && (
-                            <View style={styles.calloutBox}>
-                                <Text style={styles.calloutText}>
-                                    You can cancel all or some of the remaining days. Your approver will review the cancellation and quota will be restored.
-                                </Text>
-                            </View>
-                        )}
-
-                        {canCancel && (
+                        <View style={styles.modalBtnRow}>
                             <TouchableOpacity
-                                style={styles.cancelRequestBtn}
-                                onPress={handleCancellation}
+                                style={styles.modalCancelBtn}
+                                onPress={() => {
+                                    setReturnModalVisible(false);
+                                    setReturnComments('');
+                                }}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.modalSubmitBtn}
+                                onPress={handleReturnSubmit}
                                 disabled={loadingAction}
-                                activeOpacity={0.8}
                             >
                                 {loadingAction ? (
                                     <ActivityIndicator color="#ffffff" size="small" />
                                 ) : (
-                                    <Text style={styles.cancelRequestBtnText}>Request Cancellation</Text>
+                                    <Text style={styles.modalSubmitText}>Submit Return</Text>
                                 )}
                             </TouchableOpacity>
-                        )}
-                    </>
-                ) : null}
-
-                {/* RETURN REASON MODAL (Accessible directly or when returning without inline comment) */}
-                <Modal
-                    visible={returnModalVisible}
-                    transparent
-                    animationType="fade"
-                    onRequestClose={() => setReturnModalVisible(false)}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalBox}>
-                            <Text style={styles.modalTitle}>Return for Clarification</Text>
-                            <Text style={styles.modalSubtitle}>
-                                Provide details on what needs modification (e.g. adjust dates, attach medical proof, or hand over tasks).
-                            </Text>
-
-                            <TextInput
-                                style={styles.modalInput}
-                                placeholder="Enter reason for returning..."
-                                placeholderTextColor="#9ca3af"
-                                value={returnComments}
-                                onChangeText={setReturnComments}
-                                multiline
-                                numberOfLines={3}
-                            />
-
-                            <View style={styles.modalBtnRow}>
-                                <TouchableOpacity
-                                    style={styles.modalCancelBtn}
-                                    onPress={() => {
-                                        setReturnModalVisible(false);
-                                        setReturnComments('');
-                                    }}
-                                >
-                                    <Text style={styles.modalCancelText}>Cancel</Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={styles.modalSubmitBtn}
-                                    onPress={handleReturnSubmit}
-                                    disabled={loadingAction}
-                                >
-                                    {loadingAction ? (
-                                        <ActivityIndicator color="#ffffff" size="small" />
-                                    ) : (
-                                        <Text style={styles.modalSubmitText}>Submit Return</Text>
-                                    )}
-                                </TouchableOpacity>
-                            </View>
                         </View>
                     </View>
-                </Modal>
+                </View>
+            </Modal>
 
-                {leave.status === 'Cancelled' && (
-                    <View style={styles.closedStatusBox}>
-                        <Text style={styles.closedStatusText}>This leave request has been cancelled.</Text>
-                    </View>
-                )}
+            {leave.status === 'Cancelled' && (
+                <View style={styles.closedStatusBox}>
+                    <Text style={styles.closedStatusText}>This leave request has been cancelled.</Text>
+                </View>
+            )}
 
-                {leave.status === 'Approved' && (
-                    <View style={[styles.closedStatusBox, { borderColor: '#bbf7d0', backgroundColor: '#f0fdf4' }]}>
-                        <Text style={[styles.closedStatusText, { color: '#166534' }]}>
-                            ✓ This leave request is fully approved.
-                        </Text>
-                    </View>
-                )}
+            {leave.status === 'Approved' && (
+                <View style={[styles.closedStatusBox, { borderColor: '#bbf7d0', backgroundColor: '#f0fdf4' }]}>
+                    <Text style={[styles.closedStatusText, { color: '#166534' }]}>
+                        ✓ This leave request is fully approved.
+                    </Text>
+                </View>
+            )}
 
-                {leave.status === 'Rejected' && (
-                    <View style={[styles.closedStatusBox, { borderColor: '#fca5a5', backgroundColor: '#fef2f2' }]}>
-                        <Text style={[styles.closedStatusText, { color: '#991b1b' }]}>
-                            ✕ This leave request was rejected.
-                        </Text>
-                    </View>
-                )}
+            {leave.status === 'Rejected' && (
+                <View style={[styles.closedStatusBox, { borderColor: '#fca5a5', backgroundColor: '#fef2f2' }]}>
+                    <Text style={[styles.closedStatusText, { color: '#991b1b' }]}>
+                        ✕ This leave request was rejected.
+                    </Text>
+                </View>
+            )}
 
-                {leave.status === 'Returned' && !isApplicant && (
-                    <View style={[styles.closedStatusBox, { borderColor: '#fcd34d', backgroundColor: '#fffbeb' }]}>
-                        <Text style={[styles.closedStatusText, { color: '#92400e' }]}>
-                            ↩ Returned to applicant for clarification/resubmission.
-                        </Text>
-                    </View>
-                )}
-            </ScrollView>
-        </SafeAreaView>
-    );
+            {leave.status === 'Returned' && !isApplicant && (
+                <View style={[styles.closedStatusBox, { borderColor: '#fcd34d', backgroundColor: '#fffbeb' }]}>
+                    <Text style={[styles.closedStatusText, { color: '#92400e' }]}>
+                        ↩ Returned to applicant for clarification/resubmission.
+                    </Text>
+                </View>
+            )}
+        </ScrollView>
+    </SafeAreaView>
+);
 }
 
 const getBadgeStyle = (status: string) => {

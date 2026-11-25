@@ -2,6 +2,7 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_KEY, RequiredPermissionsConfig } from '../decorators/require-permission.decorator';
+import { DEFAULT_ROLE_PERMISSIONS_MAP } from '../../modules/auth-rbac/rbac-seed.service';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -13,7 +14,7 @@ export class PermissionsGuard implements CanActivate {
             context.getClass(),
         ]);
 
-        // Suggestion 4: If no permission decorator is present, the route is not permission-gated.
+        // If no permission decorator is present, the route is not permission-gated.
         // It only requires whatever authentication guard is on the route (e.g. JwtAuthGuard).
         if (!config || !config.keys || config.keys.length === 0) {
             return true;
@@ -24,17 +25,23 @@ export class PermissionsGuard implements CanActivate {
             throw new ForbiddenException('Access denied. Authentication required.');
         }
 
-        // Suggestion 2: Super Admin has protected recovery access with universal permissions
+        // Super Admin has universal permissions
         const isSuperAdmin =
             user.role === 'Super Admin' ||
+            user.role === 'super_admin' ||
             (Array.isArray(user.roles) && user.roles.some((r: any) => r.name === 'Super Admin' || r.slug === 'super_admin'));
 
         if (isSuperAdmin) {
             return true;
         }
 
-        // Collect all granular permissions from user's assigned roles AND direct permissions
+        // Collect all granular permissions from baseline default roles, assigned roles AND direct permissions
         const userPermKeys = new Set<string>();
+        if (user.role && DEFAULT_ROLE_PERMISSIONS_MAP[user.role]) {
+            for (const p of DEFAULT_ROLE_PERMISSIONS_MAP[user.role]) {
+                userPermKeys.add(p);
+            }
+        }
         if (Array.isArray(user.roles)) {
             for (const role of user.roles) {
                 if (role.isActive !== false && Array.isArray(role.permissions)) {
@@ -52,7 +59,7 @@ export class PermissionsGuard implements CanActivate {
 
         const { keys, mode } = config;
 
-        // Suggestion 5: Deterministic ANY vs ALL evaluation
+        // Deterministic ANY vs ALL evaluation
         if (mode === 'ALL') {
             const missing = keys.filter(k => !userPermKeys.has(k));
             if (missing.length > 0) {

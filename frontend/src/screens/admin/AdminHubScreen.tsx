@@ -66,7 +66,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     }, [currentUser]);
 
     const canViewSettings = useMemo(() => {
-        return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin';
+        return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin' || hasPermission(currentUser, ['leave.manage_types', 'timesheet.export']);
     }, [currentUser]);
 
     const canCreateUser = useMemo(() => {
@@ -667,767 +667,767 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             </View>
                         )}
 
-                                {/* TAB 2: HR DIRECTORY & PROFILES */}
-                                {activeTab === 'directory' && (
-                                    <View>
-                                        {/* Shortcut to Create Account */}
-                                        {canCreateUser && (
-                                            <TouchableOpacity
-                                                style={styles.actionHeroCard}
-                                                onPress={() => navigation.navigate('CreateUserAccount')}
-                                                activeOpacity={0.8}
-                                            >
-                                                <View style={styles.actionHeroLeft}>
-                                                    <Text style={styles.actionHeroEmoji}>➕</Text>
-                                                    <View style={{ flex: 1 }}>
-                                                        <Text style={styles.actionHeroTitle}>Create User Account</Text>
-                                                        <Text style={styles.actionHeroSub}>Provision new account with temporary password & approver</Text>
-                                                    </View>
-                                                </View>
-                                                <Text style={styles.actionHeroArrow}>›</Text>
-                                            </TouchableOpacity>
-                                        )}
-
-                                        <Text style={styles.sectionHeading}>EMPLOYEE HR PROFILES & GOVERNANCE</Text>
-                                        <TextInput
-                                            style={styles.searchInput}
-                                            placeholder="Search by name, code or department..."
-                                            placeholderTextColor="#9ca3af"
-                                            value={employeeSearch}
-                                            onChangeText={setEmployeeSearch}
-                                        />
-
-                                        {filteredEmployees.map(emp => (
-                                            <TouchableOpacity
-                                                key={emp.id}
-                                                style={styles.card}
-                                                onPress={() => openEmployeeEdit(emp)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <View style={styles.cardHeaderRow}>
-                                                    <View style={{ flex: 1 }}>
-                                                        <Text style={styles.cardTitle}>{emp.fullName}</Text>
-                                                        <Text style={styles.cardSub}>
-                                                            {emp.employeeCode} · {emp.designation} ({emp.department})
-                                                        </Text>
-                                                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
-                                                            {(Array.isArray(emp.roles) && emp.roles.length > 0 ? emp.roles : [{ name: emp.role || 'Employee' }]).map((r: any) => (
-                                                                <View key={r.id || r.name || r} style={styles.empRoleBadge}>
-                                                                    <Text style={styles.empRoleBadgeText}>{r.name || r}</Text>
-                                                                </View>
-                                                            ))}
-                                                        </View>
-                                                    </View>
-                                                    <View style={[styles.pillBadge, { backgroundColor: emp.isActive ? '#f0fdf4' : '#fef2f2' }]}>
-                                                        <Text style={[styles.pillBadgeText, { color: emp.isActive ? '#166534' : '#991b1b' }]}>
-                                                            {emp.isActive ? 'ACTIVE' : 'INACTIVE'}
-                                                        </Text>
-                                                    </View>
-                                                </View>
-
-                                                <View style={styles.badgeRow}>
-                                                    <View style={styles.metaChip}><Text style={styles.metaChipText}> {emp.location || 'Noida'}</Text></View>
-                                                    <View style={styles.metaChip}><Text style={styles.metaChipText}> Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
-                                                    <View style={styles.metaChip}><Text style={styles.metaChipText}> DOB: {emp.dateOfBirth || '—'}</Text></View>
-                                                </View>
-                                                <Text style={styles.editHintText}>Tap to edit HR details & manager ›</Text>
-                                            </TouchableOpacity>
-                                        ))}
-                                    </View>
-                                )}
-
-                                {/* TAB: ROLES & GRANULAR RBAC */}
-                                {activeTab === 'roles' && canViewRoles && (
-                                    <View>
-                                        {/* Hero Card: Create Role Action */}
-                                        <View style={styles.actionHeroCard}>
-                                            <View style={styles.actionHeroLeft}>
-                                                <Text style={styles.actionHeroEmoji}>🛡️</Text>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.actionHeroTitle}>Granular Role-Based Access Control</Text>
-                                                    <Text style={styles.actionHeroSub}>
-                                                        Configure permissions across 9 operational modules or create custom roles
-                                                    </Text>
-                                                </View>
-                                            </View>
-                                            {canCreateRole && (
-                                                <TouchableOpacity
-                                                    style={[styles.btn, styles.btnPrimary, { paddingHorizontal: 12, flex: undefined }]}
-                                                    onPress={handleOpenCreateRole}
-                                                    activeOpacity={0.8}
-                                                >
-                                                    <Text style={styles.btnPrimaryText}>+ New Role</Text>
-                                                </TouchableOpacity>
-                                            )}
-                                        </View>
-
-                                        <Text style={styles.sectionHeading}>CONFIGURED ROLES ({roles.length})</Text>
-
-                                        {roles.map(r => {
-                                            const permCount = r.permissions?.length || 0;
-                                            const userCount = r.userCount ?? r.users?.length ?? 0;
-                                            const isSuperAdminRole = r.slug === 'super_admin';
-
-                                            return (
-                                                <View key={r.id} style={styles.card}>
-                                                    <View style={styles.cardHeaderRow}>
-                                                        <View style={{ flex: 1 }}>
-                                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                                                <Text style={styles.cardTitle}>{r.name}</Text>
-                                                                <View
-                                                                    style={[
-                                                                        styles.pillBadge,
-                                                                        {
-                                                                            backgroundColor: r.isSystem ? '#f4f4f5' : '#eff6ff',
-                                                                            borderColor: r.isSystem ? '#e4e4e7' : '#bfdbfe',
-                                                                            borderWidth: 1,
-                                                                        },
-                                                                    ]}
-                                                                >
-                                                                    <Text
-                                                                        style={[
-                                                                            styles.pillBadgeText,
-                                                                            { color: r.isSystem ? '#52525b' : '#1d4ed8' },
-                                                                        ]}
-                                                                    >
-                                                                        {r.isSystem ? ' SYSTEM' : ' CUSTOM'}
-                                                                    </Text>
-                                                                </View>
-                                                            </View>
-                                                            <Text style={styles.cardSub}>
-                                                                {r.description || (r.isSystem ? 'Default system role' : 'Custom organization role')}
-                                                            </Text>
-                                                        </View>
-                                                    </View>
-
-                                                    <View style={styles.badgeRow}>
-                                                        <View style={styles.metaChip}>
-                                                            <Text style={styles.metaChipText}>
-                                                                {isSuperAdminRole ? 'All Permissions (Bypass)' : `${permCount} Permissions`}
-                                                            </Text>
-                                                        </View>
-                                                        <View style={styles.metaChip}>
-                                                            <Text style={styles.metaChipText}>
-                                                                {userCount} {userCount === 1 ? 'User' : 'Users'} Assigned
-                                                            </Text>
-                                                        </View>
-                                                    </View>
-
-                                                    <View style={[styles.buttonRow, { marginTop: 10 }]}>
-                                                        {!isSuperAdminRole && canEditRole && (
-                                                            <TouchableOpacity
-                                                                style={[styles.btn, styles.btnOutline]}
-                                                                onPress={() => handleOpenEditRole(r)}
-                                                                activeOpacity={0.7}
-                                                            >
-                                                                <Text style={styles.btnOutlineText}>Configure Permissions</Text>
-                                                            </TouchableOpacity>
-                                                        )}
-
-                                                        {!r.isSystem && canDeleteRole && (
-                                                            <TouchableOpacity
-                                                                style={[styles.btn, { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fca5a5' }]}
-                                                                onPress={() => handleDeleteRole(r)}
-                                                                activeOpacity={0.7}
-                                                            >
-                                                                <Text style={{ color: '#b91c1c', fontSize: 13, fontWeight: '600' }}>Delete</Text>
-                                                            </TouchableOpacity>
-                                                        )}
-                                                    </View>
-                                                </View>
-                                            );
-                                        })}
-                                    </View>
-                                )}
-
-                                {/* TAB 4: OPERATIONS (YEAR-END & IMPORTS) */}
-                                {activeTab === 'operations' && (
-                                    <View>
-                                        <Text style={styles.sectionHeading}>YEAR-END PROCESSING & CARRY FORWARD</Text>
-                                        <View style={styles.card}>
-                                            <Text style={styles.cardTitle}>2026 Year-End Transition Engine</Text>
-                                            <Text style={styles.cardSub}>
-                                                Calculates carry-forward caps (e.g. 30d for EL), lapses expired quotas, and opens 2027 balances.
-                                            </Text>
-
-                                            <View style={styles.buttonRow}>
-                                                <TouchableOpacity
-                                                    style={[styles.btn, styles.btnOutline]}
-                                                    onPress={handlePreviewYearEnd}
-                                                    disabled={loadingYearEnd}
-                                                >
-                                                    {loadingYearEnd ? (
-                                                        <ActivityIndicator size="small" color="#2563eb" />
-                                                    ) : (
-                                                        <Text style={styles.btnOutlineText}>Preview Calculation</Text>
-                                                    )}
-                                                </TouchableOpacity>
-
-                                                <TouchableOpacity
-                                                    style={[styles.btn, styles.btnPrimary]}
-                                                    onPress={handleExecuteYearEnd}
-                                                >
-                                                    <Text style={styles.btnPrimaryText}>Execute Roll-Over</Text>
-                                                </TouchableOpacity>
-                                            </View>
-
-                                            {yearEndPreview && (
-                                                <View style={styles.previewBox}>
-                                                    <Text style={styles.previewHeading}>Simulation Result (2026 → 2027):</Text>
-                                                    <Text style={styles.previewItem}>• Total Eligible Employees: {yearEndPreview.totalEligibleEmployees}</Text>
-                                                    <Text style={styles.previewItem}>• Carried Forward: {yearEndPreview.totalCarryForwardDays} days</Text>
-                                                    <Text style={styles.previewItem}>• Lapsed (Lost): {yearEndPreview.totalLapsedDays} days</Text>
-                                                </View>
-                                            )}
-                                        </View>
-
-                                        <Text style={styles.sectionHeading}>DATA IMPORTS (SPREADSHEET TEMPLATES)</Text>
-                                        <View style={styles.card}>
-                                            <Text style={styles.cardTitle}>Bulk Import Engine</Text>
-                                            <Text style={styles.cardSub}>
-                                                Upload employees, opening balances, holidays, or tasks from spreadsheet templates with error checking.
-                                            </Text>
-
-                                            <TouchableOpacity
-                                                style={[styles.btn, styles.btnPrimary, { marginTop: 10 }]}
-                                                onPress={() => setImportModalVisible(true)}
-                                            >
-                                                <Text style={styles.btnPrimaryText}>+ Launch Import Assistant</Text>
-                                            </TouchableOpacity>
-                                        </View>
-                                    </View>
-                                )}
-
-                                {/* TAB 4: SETTINGS & AUDIT LOG */}
-                                {activeTab === 'settings' && (
-                                    <View>
-                                        <Text style={styles.sectionHeading}>ORGANIZATIONAL WORK SETTINGS</Text>
-                                        <View style={styles.card}>
-                                            <View style={styles.toggleRow}>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.toggleTitle}>Weekly Timesheet Lock</Text>
-                                                    <Text style={styles.toggleSub}>{workSettings.timeLogLockDay}</Text>
-                                                </View>
-                                            </View>
-
-                                            <View style={[styles.toggleRow, { borderTopWidth: 1, borderTopColor: '#f4f4f5', paddingTop: 10, marginTop: 10 }]}>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.toggleTitle}>Daily Timesheet Reminder (Evening)</Text>
-                                                    <Text style={styles.toggleSub}>Pushes 6:00 PM reminder on working days</Text>
-                                                </View>
-                                                <Switch
-                                                    value={workSettings.dailyTimesheetReminder}
-                                                    onValueChange={handleToggleTimesheetReminder}
-                                                    trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                                    thumbColor={workSettings.dailyTimesheetReminder ? '#2563eb' : '#f4f4f5'}
-                                                />
-                                            </View>
-
-                                            <View style={[styles.toggleRow, { borderTopWidth: 1, borderTopColor: '#f4f4f5', paddingTop: 10, marginTop: 10 }]}>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.toggleTitle}>Team Monitoring Load Warning</Text>
-                                                    <Text style={styles.toggleSub}>Highlights red when workload &gt; {workSettings.workloadRedThreshold}%</Text>
-                                                </View>
+                        {/* TAB 2: HR DIRECTORY & PROFILES */}
+                        {activeTab === 'directory' && (
+                            <View>
+                                {/* Shortcut to Create Account */}
+                                {canCreateUser && (
+                                    <TouchableOpacity
+                                        style={styles.actionHeroCard}
+                                        onPress={() => navigation.navigate('CreateUserAccount')}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={styles.actionHeroLeft}>
+                                            <Text style={styles.actionHeroEmoji}>➕</Text>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.actionHeroTitle}>Create User Account</Text>
+                                                <Text style={styles.actionHeroSub}>Provision new account with temporary password & approver</Text>
                                             </View>
                                         </View>
-
-                                        <Text style={styles.sectionHeading}>NOTIFICATION TEMPLATES (TABLE 14)</Text>
-                                        {notificationTemplates.map(tpl => (
-                                            <View key={tpl.key} style={styles.card}>
-                                                <View style={styles.cardHeaderRow}>
-                                                    <View style={{ flex: 1 }}>
-                                                        <Text style={styles.cardTitle}>{tpl.name}</Text>
-                                                        <Text style={styles.cardSub}>Recipient: {tpl.recipient}</Text>
-                                                    </View>
-                                                    <Switch
-                                                        value={tpl.isEnabled !== false}
-                                                        onValueChange={(val) => handleToggleNotificationTemplate(tpl.key, val)}
-                                                        trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                                        thumbColor={tpl.isEnabled ? '#2563eb' : '#f4f4f5'}
-                                                    />
-                                                </View>
-                                                <View style={styles.templatePreview}>
-                                                    <Text style={styles.tplTitle}>{tpl.title}</Text>
-                                                    <Text style={styles.tplBody}>{tpl.body}</Text>
-                                                </View>
-                                            </View>
-                                        ))}
-                                    </View>
+                                        <Text style={styles.actionHeroArrow}>›</Text>
+                                    </TouchableOpacity>
                                 )}
-                            </>
-                        )}
-                    </ScrollView>
 
-                {/* MODAL: EDIT EMPLOYEE HR PROFILE */}
-                <Modal visible={empModalVisible} transparent animationType="fade" onRequestClose={() => setEmpModalVisible(false)}>
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalBox}>
-                            <Text style={styles.modalHeader}>Edit Employee HR Profile</Text>
-                            <Text style={styles.modalSub}>{selectedEmployee?.fullName} ({selectedEmployee?.employeeCode})</Text>
+                                <Text style={styles.sectionHeading}>EMPLOYEE HR PROFILES & GOVERNANCE</Text>
+                                <TextInput
+                                    style={styles.searchInput}
+                                    placeholder="Search by name, code or department..."
+                                    placeholderTextColor="#9ca3af"
+                                    value={employeeSearch}
+                                    onChangeText={setEmployeeSearch}
+                                />
 
-                            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
-                                {/* MULTIPLE ROLES ASSIGNMENT */}
-                                {canAssignRoles && (
-                                    <View>
-                                        <View style={styles.roleHeaderRow}>
-                                            <Text style={styles.inputLabel}>ASSIGNED ROLES (MULTI-SELECT)</Text>
-                                            <View style={styles.roleCountPill}>
-                                                <Text style={styles.roleCountPillText}>
-                                                    {empRoles.length} {empRoles.length === 1 ? 'ROLE' : 'ROLES'}
+                                {filteredEmployees.map(emp => (
+                                    <TouchableOpacity
+                                        key={emp.id}
+                                        style={styles.card}
+                                        onPress={() => openEmployeeEdit(emp)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.cardHeaderRow}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.cardTitle}>{emp.fullName}</Text>
+                                                <Text style={styles.cardSub}>
+                                                    {emp.employeeCode} · {emp.designation} ({emp.department})
                                                 </Text>
-                                            </View>
-                                        </View>
-
-                                        {/* DROPDOWN TRIGGER BOX */}
-                                        <TouchableOpacity
-                                            style={[styles.dropdownBox, roleDropdownVisible && styles.dropdownBoxOpen]}
-                                            onPress={() => setRoleDropdownVisible(prev => !prev)}
-                                            activeOpacity={0.8}
-                                        >
-                                            <View style={styles.dropdownTriggerLeft}>
-                                                <View style={styles.selectedPillsContainer}>
-                                                    {empRoles.map(r => (
-                                                        <View key={r} style={styles.activeRolePill}>
-                                                            <Text style={styles.activeRolePillText}>{r}</Text>
-                                                            {empRoles.length > 1 && (
-                                                                <TouchableOpacity
-                                                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                                                    onPress={() => setEmpRoles(prev => prev.filter(x => x !== r))}
-                                                                >
-                                                                    <Text style={styles.activeRolePillRemove}>✕</Text>
-                                                                </TouchableOpacity>
-                                                            )}
+                                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                                                    {(Array.isArray(emp.roles) && emp.roles.length > 0 ? emp.roles : [{ name: emp.role || 'Employee' }]).map((r: any) => (
+                                                        <View key={r.id || r.name || r} style={styles.empRoleBadge}>
+                                                            <Text style={styles.empRoleBadgeText}>{r.name || r}</Text>
                                                         </View>
                                                     ))}
                                                 </View>
-                                                <Text style={styles.dropdownActionHint}>
-                                                    {roleDropdownVisible ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select roles'}
+                                            </View>
+                                            <View style={[styles.pillBadge, { backgroundColor: emp.isActive ? '#f0fdf4' : '#fef2f2' }]}>
+                                                <Text style={[styles.pillBadgeText, { color: emp.isActive ? '#166534' : '#991b1b' }]}>
+                                                    {emp.isActive ? 'ACTIVE' : 'INACTIVE'}
                                                 </Text>
                                             </View>
-                                            <View style={styles.chevronContainer}>
-                                                <Text style={styles.chevronIcon}>{roleDropdownVisible ? '▲' : '▼'}</Text>
-                                            </View>
-                                        </TouchableOpacity>
+                                        </View>
 
-                                        {/* EXPANDABLE DROPDOWN MENU */}
-                                        {roleDropdownVisible && (
-                                            <View style={styles.dropdownMenuBox}>
-                                                <View style={styles.dropdownMenuHeader}>
-                                                    <Text style={styles.dropdownMenuTitle}>Select Assigned Roles</Text>
-                                                    <TouchableOpacity
-                                                        style={styles.dropdownDoneBtn}
-                                                        onPress={() => setRoleDropdownVisible(false)}
-                                                        activeOpacity={0.7}
-                                                    >
-                                                        <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
-                                                    </TouchableOpacity>
-                                                </View>
-                                                <ScrollView style={styles.dropdownList} nestedScrollEnabled={true}>
-                                                    {roles.map(r => {
-                                                        const rName = r.name || r;
-                                                        const isChecked = empRoles.includes(rName);
-
-                                                        return (
-                                                            <TouchableOpacity
-                                                                key={r.id || rName}
-                                                                style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
-                                                                onPress={() => {
-                                                                    if (isChecked) {
-                                                                        if (empRoles.length === 1) {
-                                                                            Alert.alert('Role Required', 'Employee must keep at least one role assigned.');
-                                                                            return;
-                                                                        }
-                                                                        setEmpRoles(prev => prev.filter(x => x !== rName));
-                                                                    } else {
-                                                                        setEmpRoles(prev => [...prev, rName]);
-                                                                    }
-                                                                }}
-                                                                activeOpacity={0.7}
-                                                            >
-                                                                <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
-                                                                    {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
-                                                                </View>
-                                                                <View style={{ flex: 1, marginLeft: 10 }}>
-                                                                    <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
-                                                                        {rName}
-                                                                    </Text>
-                                                                    <Text style={styles.dropdownOptionSub}>
-                                                                        {r.isSystem !== false ? 'System Role' : 'Custom Granular Role'}
-                                                                    </Text>
-                                                                </View>
-                                                                {isChecked && (
-                                                                    <View style={styles.optionAssignedBadge}>
-                                                                        <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
-                                                                    </View>
-                                                                )}
-                                                            </TouchableOpacity>
-                                                        );
-                                                    })}
-                                                </ScrollView>
-                                            </View>
-                                        )}
-                                    </View>
-                                )}
-
-                                <Text style={styles.inputLabel}>DESIGNATION</Text>
-                                <TextInput style={styles.modalInput} value={empDesig} onChangeText={setEmpDesig} />
-
-                                <Text style={styles.inputLabel}>DEPARTMENT</Text>
-                                <TextInput style={styles.modalInput} value={empDept} onChangeText={setEmpDept} />
-
-                                <Text style={styles.inputLabel}>LOCATION / WORK SITE</Text>
-                                <TextInput style={styles.modalInput} value={empLoc} onChangeText={setEmpLoc} />
-
-                                <DatePickerField
-                                    label="JOINING DATE"
-                                    value={empJoining}
-                                    onChange={setEmpJoining}
-                                />
-
-                                <DatePickerField
-                                    label="DATE OF BIRTH"
-                                    value={empDOB}
-                                    onChange={setEmpDOB}
-                                />
-
-                                <View style={styles.toggleRow}>
-                                    <Text style={styles.toggleTitle}>Active Employment Status</Text>
-                                    <Switch value={empActive} onValueChange={setEmpActive} />
-                                </View>
-
-                                {/* INDIVIDUAL DIRECT PERMISSIONS (CUSTOM OVERRIDES) */}
-                                {canEditPermissions && (
-                                    <View style={{ marginTop: 14 }}>
-                                        <TouchableOpacity
-                                            style={{
-                                                flexDirection: 'row',
-                                                justifyContent: 'space-between',
-                                                alignItems: 'center',
-                                                backgroundColor: '#f8fafc',
-                                                padding: 12,
-                                                borderRadius: 8,
-                                                borderWidth: 1,
-                                                borderColor: '#e2e8f0',
-                                            }}
-                                            onPress={() => setEmpDirectPermsOpen(prev => !prev)}
-                                            activeOpacity={0.8}
-                                        >
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>
-                                                    Direct Individual Permissions
-                                                </Text>
-                                                <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                                                    {rolePermissionsMap.size} available in role • {empDirectPerms.length} direct override(s)
-                                                </Text>
-                                            </View>
-                                            <Text style={{ fontSize: 13, color: '#0284c7', fontWeight: '600' }}>
-                                                {empDirectPermsOpen ? '▲ Collapse' : '▼ Expand'}
-                                            </Text>
-                                        </TouchableOpacity>
-
-                                        {empDirectPermsOpen && (
-                                            <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 10 }}>
-                                                {/* Status & Counts Header Banner */}
-                                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8, padding: 8, backgroundColor: '#f8fafc', borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
-                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                                        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16a34a' }} />
-                                                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#166534' }}>
-                                                            {rolePermissionsMap.size} in Assigned Role ({empRoles.join(', ') || 'Employee'})
-                                                        </Text>
-                                                    </View>
-                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 }}>
-                                                        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#2563eb' }} />
-                                                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
-                                                            {empDirectPerms.length} Direct Custom Override(s)
-                                                        </Text>
-                                                    </View>
-                                                </View>
-
-                                                <TextInput
-                                                    style={[styles.modalInput, { marginBottom: 8, height: 36, fontSize: 12 }]}
-                                                    placeholder="Search permission (e.g. project.create)..."
-                                                    placeholderTextColor="#94a3b8"
-                                                    value={empDirectPermSearch}
-                                                    onChangeText={setEmpDirectPermSearch}
-                                                />
-
-                                                <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled={true}>
-                                                    {Object.entries(groupedPermissions).map(([mod, perms]) => {
-                                                        const filtered = (perms || []).filter((p: any) =>
-                                                            !empDirectPermSearch.trim() ||
-                                                            (p.key && p.key.toLowerCase().includes(empDirectPermSearch.toLowerCase())) ||
-                                                            (p.description && p.description.toLowerCase().includes(empDirectPermSearch.toLowerCase()))
-                                                        );
-                                                        if (filtered.length === 0) return null;
-
-                                                        return (
-                                                            <View key={mod} style={{ marginBottom: 12 }}>
-                                                                <Text style={{ fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 4 }}>
-                                                                    {mod}
-                                                                </Text>
-                                                                {filtered.map((p: any) => {
-                                                                    const isDirectlyChecked = empDirectPerms.includes(p.key) || empDirectPerms.includes(p.id);
-                                                                    const inheritedRole = rolePermissionsMap.get(p.key) || rolePermissionsMap.get(p.id);
-                                                                    const isAlreadyAvailable = !!inheritedRole;
-
-                                                                    return (
-                                                                        <TouchableOpacity
-                                                                            key={p.id || p.key}
-                                                                            style={[
-                                                                                styles.dropdownOptionRow,
-                                                                                (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionRowChecked,
-                                                                                { paddingVertical: 7, paddingHorizontal: 8, marginVertical: 2, borderRadius: 6 }
-                                                                            ]}
-                                                                            onPress={() => {
-                                                                                const permIdentifier = p.key;
-                                                                                if (isDirectlyChecked) {
-                                                                                    setEmpDirectPerms(prev => prev.filter(x => x !== permIdentifier && x !== p.id));
-                                                                                } else {
-                                                                                    setEmpDirectPerms(prev => [...prev, permIdentifier]);
-                                                                                }
-                                                                            }}
-                                                                            activeOpacity={0.7}
-                                                                        >
-                                                                            <View style={[
-                                                                                styles.checkboxBox,
-                                                                                isDirectlyChecked
-                                                                                    ? styles.checkboxBoxChecked
-                                                                                    : (isAlreadyAvailable ? { backgroundColor: '#dcfce7', borderColor: '#16a34a' } : null),
-                                                                                { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }
-                                                                            ]}>
-                                                                                {isDirectlyChecked ? (
-                                                                                    <Text style={[styles.checkboxCheckmark, { fontSize: 11 }]}>✓</Text>
-                                                                                ) : isAlreadyAvailable ? (
-                                                                                    <Text style={{ fontSize: 11, color: '#16a34a', fontWeight: 'bold' }}>✓</Text>
-                                                                                ) : null}
-                                                                            </View>
-                                                                            <View style={{ flex: 1, marginLeft: 8 }}>
-                                                                                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                                                                                    <Text style={[
-                                                                                        styles.dropdownOptionText,
-                                                                                        (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionTextChecked,
-                                                                                        {
-                                                                                            fontSize: 12,
-                                                                                            fontWeight: '700',
-                                                                                            color: isDirectlyChecked ? '#1d4ed8' : (isAlreadyAvailable ? '#166534' : '#0f172a')
-                                                                                        }
-                                                                                    ]}>
-                                                                                        {p.key}
-                                                                                    </Text>
-
-                                                                                    {isAlreadyAvailable && (
-                                                                                        <View style={{ backgroundColor: '#dcfce7', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                                                                                            <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#166534' }}>
-                                                                                                🛡️ In {inheritedRole}
-                                                                                            </Text>
-                                                                                        </View>
-                                                                                    )}
-
-                                                                                    {isDirectlyChecked && (
-                                                                                        <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                                                                                            <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#1d4ed8' }}>
-                                                                                                ⚡ Direct Override
-                                                                                            </Text>
-                                                                                        </View>
-                                                                                    )}
-                                                                                </View>
-
-                                                                                {p.description && (
-                                                                                    <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }} numberOfLines={2}>
-                                                                                        {p.description}
-                                                                                    </Text>
-                                                                                )}
-                                                                            </View>
-                                                                        </TouchableOpacity>
-                                                                    );
-                                                                })}
-                                                            </View>
-                                                        );
-                                                    })}
-                                                </ScrollView>
-                                            </View>
-                                        )}
-                                    </View>
-                                )}
-                            </ScrollView>
-
-                            <View style={styles.modalActions}>
-                                <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setEmpModalVisible(false)}>
-                                    <Text style={styles.modalCancelText}>Cancel</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveEmployee}>
-                                    <Text style={styles.modalSaveText}>Save Changes</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
-                </Modal>
-
-                {/* MODAL: DATA IMPORT ASSISTANT */}
-                <Modal visible={importModalVisible} transparent animationType="fade" onRequestClose={() => setImportModalVisible(false)}>
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalBox}>
-                            <Text style={styles.modalHeader}>Bulk Data Import Assistant</Text>
-                            <Text style={styles.modalSub}>Select category and paste spreadsheet records (JSON array)</Text>
-
-                            <View style={styles.badgeRow}>
-                                {(['employees', 'balances', 'holidays', 'tasks'] as const).map(t => (
-                                    <TouchableOpacity
-                                        key={t}
-                                        style={[styles.typeBtn, importType === t && styles.typeBtnActive]}
-                                        onPress={() => setImportType(t)}
-                                    >
-                                        <Text style={[styles.typeBtnText, importType === t && styles.typeBtnTextActive]}>
-                                            {t.toUpperCase()}
-                                        </Text>
+                                        <View style={styles.badgeRow}>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> {emp.location || 'Noida'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> DOB: {emp.dateOfBirth || '—'}</Text></View>
+                                        </View>
+                                        <Text style={styles.editHintText}>Tap to edit HR details & manager ›</Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
+                        )}
 
-                            <Text style={styles.inputLabel}>RECORDS PAYLOAD (JSON ARRAY)</Text>
-                            <TextInput
-                                style={[styles.modalInput, { height: 100 }]}
-                                multiline
-                                placeholder='[{"fullName": "New Staff", "email": "staff@feathrtech.internal"}]'
-                                value={importText}
-                                onChangeText={setImportText}
-                            />
-
-                            <View style={styles.modalActions}>
-                                <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setImportModalVisible(false)}>
-                                    <Text style={styles.modalCancelText}>Close</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={styles.modalSaveBtn} onPress={handleRunImport}>
-                                    <Text style={styles.modalSaveText}>Run Import</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
-                </Modal>
-
-                {/* MODAL: CREATE / CONFIGURE ROLE & PERMISSION MATRIX */}
-                <Modal
-                    visible={roleModalVisible}
-                    transparent
-                    animationType="fade"
-                    onRequestClose={() => setRoleModalVisible(false)}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={[styles.modalBox, { maxHeight: '90%', paddingBottom: 16 }]}>
-                            <Text style={styles.modalHeader}>
-                                {isEditingRole ? `Configure Permissions: ${roleFormName}` : 'Create Custom Role'}
-                            </Text>
-                            <Text style={styles.modalSub}>
-                                {isEditingRole
-                                    ? 'Toggle permissions or use module buttons to batch select.'
-                                    : 'Define a new organization role with granular capabilities.'}
-                            </Text>
-
-                            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
-                                {!selectedRoleForEdit?.isSystem && (
-                                    <>
-                                        <Text style={styles.inputLabel}>ROLE NAME *</Text>
-                                        <TextInput
-                                            style={styles.modalInput}
-                                            placeholder="e.g. QA Lead, Project Coordinator, Payroll Specialist"
-                                            placeholderTextColor="#9ca3af"
-                                            value={roleFormName}
-                                            onChangeText={setRoleFormName}
-                                        />
-
-                                        <Text style={styles.inputLabel}>DESCRIPTION</Text>
-                                        <TextInput
-                                            style={styles.modalInput}
-                                            placeholder="e.g. Manages test cycles, defect triage and quality sign-off"
-                                            placeholderTextColor="#9ca3af"
-                                            value={roleFormDesc}
-                                            onChangeText={setRoleFormDesc}
-                                        />
-                                    </>
-                                )}
-
-                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 8 }}>
-                                    <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
-                                        PERMISSIONS MATRIX ({selectedPermIds.length} SELECTED)
-                                    </Text>
+                        {/* TAB: ROLES & GRANULAR RBAC */}
+                        {activeTab === 'roles' && canViewRoles && (
+                            <View>
+                                {/* Hero Card: Create Role Action */}
+                                <View style={styles.actionHeroCard}>
+                                    <View style={styles.actionHeroLeft}>
+                                        <Text style={styles.actionHeroEmoji}>🛡️</Text>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.actionHeroTitle}>Granular Role-Based Access Control</Text>
+                                            <Text style={styles.actionHeroSub}>
+                                                Configure permissions across 9 operational modules or create custom roles
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    {canCreateRole && (
+                                        <TouchableOpacity
+                                            style={[styles.btn, styles.btnPrimary, { paddingHorizontal: 12, flex: undefined }]}
+                                            onPress={handleOpenCreateRole}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={styles.btnPrimaryText}>+ New Role</Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </View>
 
-                                {Object.entries(groupedPermissions).map(([moduleKey, perms]) => {
-                                    const allInModuleSelected = perms.every((p: any) => selectedPermIds.includes(p.id));
+                                <Text style={styles.sectionHeading}>CONFIGURED ROLES ({roles.length})</Text>
+
+                                {roles.map(r => {
+                                    const permCount = r.permissions?.length || 0;
+                                    const userCount = r.userCount ?? r.users?.length ?? 0;
+                                    const isSuperAdminRole = r.slug === 'super_admin';
+
                                     return (
-                                        <View key={moduleKey} style={styles.permModuleBox}>
-                                            <View style={styles.permModuleHeader}>
-                                                <Text style={styles.permModuleTitle}>
-                                                    📁 {moduleKey.toUpperCase()} ({perms.length})
-                                                </Text>
-                                                <TouchableOpacity
-                                                    style={styles.permSelectAllBtn}
-                                                    onPress={() => toggleModuleAll(perms)}
-                                                    activeOpacity={0.7}
-                                                >
-                                                    <Text style={styles.permSelectAllText}>
-                                                        {allInModuleSelected ? 'Deselect All' : 'Select All'}
+                                        <View key={r.id} style={styles.card}>
+                                            <View style={styles.cardHeaderRow}>
+                                                <View style={{ flex: 1 }}>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                                        <Text style={styles.cardTitle}>{r.name}</Text>
+                                                        <View
+                                                            style={[
+                                                                styles.pillBadge,
+                                                                {
+                                                                    backgroundColor: r.isSystem ? '#f4f4f5' : '#eff6ff',
+                                                                    borderColor: r.isSystem ? '#e4e4e7' : '#bfdbfe',
+                                                                    borderWidth: 1,
+                                                                },
+                                                            ]}
+                                                        >
+                                                            <Text
+                                                                style={[
+                                                                    styles.pillBadgeText,
+                                                                    { color: r.isSystem ? '#52525b' : '#1d4ed8' },
+                                                                ]}
+                                                            >
+                                                                {r.isSystem ? ' SYSTEM' : ' CUSTOM'}
+                                                            </Text>
+                                                        </View>
+                                                    </View>
+                                                    <Text style={styles.cardSub}>
+                                                        {r.description || (r.isSystem ? 'Default system role' : 'Custom organization role')}
                                                     </Text>
-                                                </TouchableOpacity>
+                                                </View>
                                             </View>
 
-                                            <View style={styles.permGrid}>
-                                                {perms.map((p: any) => {
-                                                    const isChecked = selectedPermIds.includes(p.id);
-                                                    return (
-                                                        <TouchableOpacity
-                                                            key={p.id}
-                                                            style={[styles.permItem, isChecked && styles.permItemChecked]}
-                                                            onPress={() => togglePermission(p.id)}
-                                                            activeOpacity={0.7}
-                                                        >
-                                                            <Text style={[styles.permCheckMark, isChecked && styles.permCheckMarkChecked]}>
-                                                                {isChecked ? '☑' : '☐'}
-                                                            </Text>
-                                                            <View style={{ flex: 1 }}>
-                                                                <Text style={[styles.permKeyText, isChecked && styles.permKeyTextChecked]}>
-                                                                    {p.key}
-                                                                </Text>
-                                                                {p.description ? (
-                                                                    <Text style={styles.permDescText} numberOfLines={1}>
-                                                                        {p.description}
-                                                                    </Text>
-                                                                ) : null}
-                                                            </View>
-                                                        </TouchableOpacity>
-                                                    );
-                                                })}
+                                            <View style={styles.badgeRow}>
+                                                <View style={styles.metaChip}>
+                                                    <Text style={styles.metaChipText}>
+                                                        {isSuperAdminRole ? 'All Permissions (Bypass)' : `${permCount} Permissions`}
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.metaChip}>
+                                                    <Text style={styles.metaChipText}>
+                                                        {userCount} {userCount === 1 ? 'User' : 'Users'} Assigned
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            <View style={[styles.buttonRow, { marginTop: 10 }]}>
+                                                {!isSuperAdminRole && canEditRole && (
+                                                    <TouchableOpacity
+                                                        style={[styles.btn, styles.btnOutline]}
+                                                        onPress={() => handleOpenEditRole(r)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={styles.btnOutlineText}>Configure Permissions</Text>
+                                                    </TouchableOpacity>
+                                                )}
+
+                                                {!r.isSystem && canDeleteRole && (
+                                                    <TouchableOpacity
+                                                        style={[styles.btn, { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fca5a5' }]}
+                                                        onPress={() => handleDeleteRole(r)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={{ color: '#b91c1c', fontSize: 13, fontWeight: '600' }}>Delete</Text>
+                                                    </TouchableOpacity>
+                                                )}
                                             </View>
                                         </View>
                                     );
                                 })}
-                            </ScrollView>
-
-                            <View style={[styles.modalActions, { marginTop: 14 }]}>
-                                <TouchableOpacity
-                                    style={styles.modalCancelBtn}
-                                    onPress={() => setRoleModalVisible(false)}
-                                    disabled={savingRole}
-                                >
-                                    <Text style={styles.modalCancelText}>Cancel</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                    style={[styles.modalSaveBtn, savingRole && { opacity: 0.7 }]}
-                                    onPress={handleSaveRole}
-                                    disabled={savingRole}
-                                >
-                                    {savingRole ? (
-                                        <ActivityIndicator size="small" color="#ffffff" />
-                                    ) : (
-                                        <Text style={styles.modalSaveText}>
-                                            {isEditingRole ? 'Save Changes' : 'Create Role'}
-                                        </Text>
-                                    )}
-                                </TouchableOpacity>
                             </View>
+                        )}
+
+                        {/* TAB 4: OPERATIONS (YEAR-END & IMPORTS) */}
+                        {activeTab === 'operations' && (
+                            <View>
+                                <Text style={styles.sectionHeading}>YEAR-END PROCESSING & CARRY FORWARD</Text>
+                                <View style={styles.card}>
+                                    <Text style={styles.cardTitle}>2026 Year-End Transition Engine</Text>
+                                    <Text style={styles.cardSub}>
+                                        Calculates carry-forward caps (e.g. 30d for EL), lapses expired quotas, and opens 2027 balances.
+                                    </Text>
+
+                                    <View style={styles.buttonRow}>
+                                        <TouchableOpacity
+                                            style={[styles.btn, styles.btnOutline]}
+                                            onPress={handlePreviewYearEnd}
+                                            disabled={loadingYearEnd}
+                                        >
+                                            {loadingYearEnd ? (
+                                                <ActivityIndicator size="small" color="#2563eb" />
+                                            ) : (
+                                                <Text style={styles.btnOutlineText}>Preview Calculation</Text>
+                                            )}
+                                        </TouchableOpacity>
+
+                                        <TouchableOpacity
+                                            style={[styles.btn, styles.btnPrimary]}
+                                            onPress={handleExecuteYearEnd}
+                                        >
+                                            <Text style={styles.btnPrimaryText}>Execute Roll-Over</Text>
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    {yearEndPreview && (
+                                        <View style={styles.previewBox}>
+                                            <Text style={styles.previewHeading}>Simulation Result (2026 → 2027):</Text>
+                                            <Text style={styles.previewItem}>• Total Eligible Employees: {yearEndPreview.totalEligibleEmployees}</Text>
+                                            <Text style={styles.previewItem}>• Carried Forward: {yearEndPreview.totalCarryForwardDays} days</Text>
+                                            <Text style={styles.previewItem}>• Lapsed (Lost): {yearEndPreview.totalLapsedDays} days</Text>
+                                        </View>
+                                    )}
+                                </View>
+
+                                <Text style={styles.sectionHeading}>DATA IMPORTS (SPREADSHEET TEMPLATES)</Text>
+                                <View style={styles.card}>
+                                    <Text style={styles.cardTitle}>Bulk Import Engine</Text>
+                                    <Text style={styles.cardSub}>
+                                        Upload employees, opening balances, holidays, or tasks from spreadsheet templates with error checking.
+                                    </Text>
+
+                                    <TouchableOpacity
+                                        style={[styles.btn, styles.btnPrimary, { marginTop: 10 }]}
+                                        onPress={() => setImportModalVisible(true)}
+                                    >
+                                        <Text style={styles.btnPrimaryText}>+ Launch Import Assistant</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        )}
+
+                        {/* TAB 4: SETTINGS & AUDIT LOG */}
+                        {activeTab === 'settings' && (
+                            <View>
+                                <Text style={styles.sectionHeading}>ORGANIZATIONAL WORK SETTINGS</Text>
+                                <View style={styles.card}>
+                                    <View style={styles.toggleRow}>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.toggleTitle}>Weekly Timesheet Lock</Text>
+                                            <Text style={styles.toggleSub}>{workSettings.timeLogLockDay}</Text>
+                                        </View>
+                                    </View>
+
+                                    <View style={[styles.toggleRow, { borderTopWidth: 1, borderTopColor: '#f4f4f5', paddingTop: 10, marginTop: 10 }]}>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.toggleTitle}>Daily Timesheet Reminder (Evening)</Text>
+                                            <Text style={styles.toggleSub}>Pushes 6:00 PM reminder on working days</Text>
+                                        </View>
+                                        <Switch
+                                            value={workSettings.dailyTimesheetReminder}
+                                            onValueChange={handleToggleTimesheetReminder}
+                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
+                                            thumbColor={workSettings.dailyTimesheetReminder ? '#2563eb' : '#f4f4f5'}
+                                        />
+                                    </View>
+
+                                    <View style={[styles.toggleRow, { borderTopWidth: 1, borderTopColor: '#f4f4f5', paddingTop: 10, marginTop: 10 }]}>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.toggleTitle}>Team Monitoring Load Warning</Text>
+                                            <Text style={styles.toggleSub}>Highlights red when workload &gt; {workSettings.workloadRedThreshold}%</Text>
+                                        </View>
+                                    </View>
+                                </View>
+
+                                <Text style={styles.sectionHeading}>NOTIFICATION TEMPLATES (TABLE 14)</Text>
+                                {notificationTemplates.map(tpl => (
+                                    <View key={tpl.key} style={styles.card}>
+                                        <View style={styles.cardHeaderRow}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.cardTitle}>{tpl.name}</Text>
+                                                <Text style={styles.cardSub}>Recipient: {tpl.recipient}</Text>
+                                            </View>
+                                            <Switch
+                                                value={tpl.isEnabled !== false}
+                                                onValueChange={(val) => handleToggleNotificationTemplate(tpl.key, val)}
+                                                trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
+                                                thumbColor={tpl.isEnabled ? '#2563eb' : '#f4f4f5'}
+                                            />
+                                        </View>
+                                        <View style={styles.templatePreview}>
+                                            <Text style={styles.tplTitle}>{tpl.title}</Text>
+                                            <Text style={styles.tplBody}>{tpl.body}</Text>
+                                        </View>
+                                    </View>
+                                ))}
+                            </View>
+                        )}
+                    </>
+                )}
+            </ScrollView>
+
+            {/* MODAL: EDIT EMPLOYEE HR PROFILE */}
+            <Modal visible={empModalVisible} transparent animationType="fade" onRequestClose={() => setEmpModalVisible(false)}>
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalBox}>
+                        <Text style={styles.modalHeader}>Edit Employee HR Profile</Text>
+                        <Text style={styles.modalSub}>{selectedEmployee?.fullName} ({selectedEmployee?.employeeCode})</Text>
+
+                        <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+                            {/* MULTIPLE ROLES ASSIGNMENT */}
+                            {canAssignRoles && (
+                                <View>
+                                    <View style={styles.roleHeaderRow}>
+                                        <Text style={styles.inputLabel}>ASSIGNED ROLES (MULTI-SELECT)</Text>
+                                        <View style={styles.roleCountPill}>
+                                            <Text style={styles.roleCountPillText}>
+                                                {empRoles.length} {empRoles.length === 1 ? 'ROLE' : 'ROLES'}
+                                            </Text>
+                                        </View>
+                                    </View>
+
+                                    {/* DROPDOWN TRIGGER BOX */}
+                                    <TouchableOpacity
+                                        style={[styles.dropdownBox, roleDropdownVisible && styles.dropdownBoxOpen]}
+                                        onPress={() => setRoleDropdownVisible(prev => !prev)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={styles.dropdownTriggerLeft}>
+                                            <View style={styles.selectedPillsContainer}>
+                                                {empRoles.map(r => (
+                                                    <View key={r} style={styles.activeRolePill}>
+                                                        <Text style={styles.activeRolePillText}>{r}</Text>
+                                                        {empRoles.length > 1 && (
+                                                            <TouchableOpacity
+                                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                                onPress={() => setEmpRoles(prev => prev.filter(x => x !== r))}
+                                                            >
+                                                                <Text style={styles.activeRolePillRemove}>✕</Text>
+                                                            </TouchableOpacity>
+                                                        )}
+                                                    </View>
+                                                ))}
+                                            </View>
+                                            <Text style={styles.dropdownActionHint}>
+                                                {roleDropdownVisible ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select roles'}
+                                            </Text>
+                                        </View>
+                                        <View style={styles.chevronContainer}>
+                                            <Text style={styles.chevronIcon}>{roleDropdownVisible ? '▲' : '▼'}</Text>
+                                        </View>
+                                    </TouchableOpacity>
+
+                                    {/* EXPANDABLE DROPDOWN MENU */}
+                                    {roleDropdownVisible && (
+                                        <View style={styles.dropdownMenuBox}>
+                                            <View style={styles.dropdownMenuHeader}>
+                                                <Text style={styles.dropdownMenuTitle}>Select Assigned Roles</Text>
+                                                <TouchableOpacity
+                                                    style={styles.dropdownDoneBtn}
+                                                    onPress={() => setRoleDropdownVisible(false)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                            <ScrollView style={styles.dropdownList} nestedScrollEnabled={true}>
+                                                {roles.map(r => {
+                                                    const rName = r.name || r;
+                                                    const isChecked = empRoles.includes(rName);
+
+                                                    return (
+                                                        <TouchableOpacity
+                                                            key={r.id || rName}
+                                                            style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
+                                                            onPress={() => {
+                                                                if (isChecked) {
+                                                                    if (empRoles.length === 1) {
+                                                                        Alert.alert('Role Required', 'Employee must keep at least one role assigned.');
+                                                                        return;
+                                                                    }
+                                                                    setEmpRoles(prev => prev.filter(x => x !== rName));
+                                                                } else {
+                                                                    setEmpRoles(prev => [...prev, rName]);
+                                                                }
+                                                            }}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
+                                                                {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
+                                                            </View>
+                                                            <View style={{ flex: 1, marginLeft: 10 }}>
+                                                                <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
+                                                                    {rName}
+                                                                </Text>
+                                                                <Text style={styles.dropdownOptionSub}>
+                                                                    {r.isSystem !== false ? 'System Role' : 'Custom Granular Role'}
+                                                                </Text>
+                                                            </View>
+                                                            {isChecked && (
+                                                                <View style={styles.optionAssignedBadge}>
+                                                                    <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
+                                                                </View>
+                                                            )}
+                                                        </TouchableOpacity>
+                                                    );
+                                                })}
+                                            </ScrollView>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
+
+                            <Text style={styles.inputLabel}>DESIGNATION</Text>
+                            <TextInput style={styles.modalInput} value={empDesig} onChangeText={setEmpDesig} />
+
+                            <Text style={styles.inputLabel}>DEPARTMENT</Text>
+                            <TextInput style={styles.modalInput} value={empDept} onChangeText={setEmpDept} />
+
+                            <Text style={styles.inputLabel}>LOCATION / WORK SITE</Text>
+                            <TextInput style={styles.modalInput} value={empLoc} onChangeText={setEmpLoc} />
+
+                            <DatePickerField
+                                label="JOINING DATE"
+                                value={empJoining}
+                                onChange={setEmpJoining}
+                            />
+
+                            <DatePickerField
+                                label="DATE OF BIRTH"
+                                value={empDOB}
+                                onChange={setEmpDOB}
+                            />
+
+                            <View style={styles.toggleRow}>
+                                <Text style={styles.toggleTitle}>Active Employment Status</Text>
+                                <Switch value={empActive} onValueChange={setEmpActive} />
+                            </View>
+
+                            {/* INDIVIDUAL DIRECT PERMISSIONS (CUSTOM OVERRIDES) */}
+                            {canEditPermissions && (
+                                <View style={{ marginTop: 14 }}>
+                                    <TouchableOpacity
+                                        style={{
+                                            flexDirection: 'row',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            backgroundColor: '#f8fafc',
+                                            padding: 12,
+                                            borderRadius: 8,
+                                            borderWidth: 1,
+                                            borderColor: '#e2e8f0',
+                                        }}
+                                        onPress={() => setEmpDirectPermsOpen(prev => !prev)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>
+                                                Direct Individual Permissions
+                                            </Text>
+                                            <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                                                {rolePermissionsMap.size} available in role • {empDirectPerms.length} direct override(s)
+                                            </Text>
+                                        </View>
+                                        <Text style={{ fontSize: 13, color: '#0284c7', fontWeight: '600' }}>
+                                            {empDirectPermsOpen ? '▲ Collapse' : '▼ Expand'}
+                                        </Text>
+                                    </TouchableOpacity>
+
+                                    {empDirectPermsOpen && (
+                                        <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 10 }}>
+                                            {/* Status & Counts Header Banner */}
+                                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8, padding: 8, backgroundColor: '#f8fafc', borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16a34a' }} />
+                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#166534' }}>
+                                                        {rolePermissionsMap.size} in Assigned Role ({empRoles.join(', ') || 'Employee'})
+                                                    </Text>
+                                                </View>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 }}>
+                                                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#2563eb' }} />
+                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
+                                                        {empDirectPerms.length} Direct Custom Override(s)
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            <TextInput
+                                                style={[styles.modalInput, { marginBottom: 8, height: 36, fontSize: 12 }]}
+                                                placeholder="Search permission (e.g. project.create)..."
+                                                placeholderTextColor="#94a3b8"
+                                                value={empDirectPermSearch}
+                                                onChangeText={setEmpDirectPermSearch}
+                                            />
+
+                                            <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled={true}>
+                                                {Object.entries(groupedPermissions).map(([mod, perms]) => {
+                                                    const filtered = (perms || []).filter((p: any) =>
+                                                        !empDirectPermSearch.trim() ||
+                                                        (p.key && p.key.toLowerCase().includes(empDirectPermSearch.toLowerCase())) ||
+                                                        (p.description && p.description.toLowerCase().includes(empDirectPermSearch.toLowerCase()))
+                                                    );
+                                                    if (filtered.length === 0) return null;
+
+                                                    return (
+                                                        <View key={mod} style={{ marginBottom: 12 }}>
+                                                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 4 }}>
+                                                                {mod}
+                                                            </Text>
+                                                            {filtered.map((p: any) => {
+                                                                const isDirectlyChecked = empDirectPerms.includes(p.key) || empDirectPerms.includes(p.id);
+                                                                const inheritedRole = rolePermissionsMap.get(p.key) || rolePermissionsMap.get(p.id);
+                                                                const isAlreadyAvailable = !!inheritedRole;
+
+                                                                return (
+                                                                    <TouchableOpacity
+                                                                        key={p.id || p.key}
+                                                                        style={[
+                                                                            styles.dropdownOptionRow,
+                                                                            (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionRowChecked,
+                                                                            { paddingVertical: 7, paddingHorizontal: 8, marginVertical: 2, borderRadius: 6 }
+                                                                        ]}
+                                                                        onPress={() => {
+                                                                            const permIdentifier = p.key;
+                                                                            if (isDirectlyChecked) {
+                                                                                setEmpDirectPerms(prev => prev.filter(x => x !== permIdentifier && x !== p.id));
+                                                                            } else {
+                                                                                setEmpDirectPerms(prev => [...prev, permIdentifier]);
+                                                                            }
+                                                                        }}
+                                                                        activeOpacity={0.7}
+                                                                    >
+                                                                        <View style={[
+                                                                            styles.checkboxBox,
+                                                                            isDirectlyChecked
+                                                                                ? styles.checkboxBoxChecked
+                                                                                : (isAlreadyAvailable ? { backgroundColor: '#dcfce7', borderColor: '#16a34a' } : null),
+                                                                            { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }
+                                                                        ]}>
+                                                                            {isDirectlyChecked ? (
+                                                                                <Text style={[styles.checkboxCheckmark, { fontSize: 11 }]}>✓</Text>
+                                                                            ) : isAlreadyAvailable ? (
+                                                                                <Text style={{ fontSize: 11, color: '#16a34a', fontWeight: 'bold' }}>✓</Text>
+                                                                            ) : null}
+                                                                        </View>
+                                                                        <View style={{ flex: 1, marginLeft: 8 }}>
+                                                                            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                                                                                <Text style={[
+                                                                                    styles.dropdownOptionText,
+                                                                                    (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionTextChecked,
+                                                                                    {
+                                                                                        fontSize: 12,
+                                                                                        fontWeight: '700',
+                                                                                        color: isDirectlyChecked ? '#1d4ed8' : (isAlreadyAvailable ? '#166534' : '#0f172a')
+                                                                                    }
+                                                                                ]}>
+                                                                                    {p.key}
+                                                                                </Text>
+
+                                                                                {isAlreadyAvailable && (
+                                                                                    <View style={{ backgroundColor: '#dcfce7', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                                                                                        <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#166534' }}>
+                                                                                            🛡️ In {inheritedRole}
+                                                                                        </Text>
+                                                                                    </View>
+                                                                                )}
+
+                                                                                {isDirectlyChecked && (
+                                                                                    <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                                                                                        <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#1d4ed8' }}>
+                                                                                            ⚡ Direct Override
+                                                                                        </Text>
+                                                                                    </View>
+                                                                                )}
+                                                                            </View>
+
+                                                                            {p.description && (
+                                                                                <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }} numberOfLines={2}>
+                                                                                    {p.description}
+                                                                                </Text>
+                                                                            )}
+                                                                        </View>
+                                                                    </TouchableOpacity>
+                                                                );
+                                                            })}
+                                                        </View>
+                                                    );
+                                                })}
+                                            </ScrollView>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
+                        </ScrollView>
+
+                        <View style={styles.modalActions}>
+                            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setEmpModalVisible(false)}>
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveEmployee}>
+                                <Text style={styles.modalSaveText}>Save Changes</Text>
+                            </TouchableOpacity>
                         </View>
                     </View>
-                </Modal>
+                </View>
+            </Modal>
+
+            {/* MODAL: DATA IMPORT ASSISTANT */}
+            <Modal visible={importModalVisible} transparent animationType="fade" onRequestClose={() => setImportModalVisible(false)}>
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalBox}>
+                        <Text style={styles.modalHeader}>Bulk Data Import Assistant</Text>
+                        <Text style={styles.modalSub}>Select category and paste spreadsheet records (JSON array)</Text>
+
+                        <View style={styles.badgeRow}>
+                            {(['employees', 'balances', 'holidays', 'tasks'] as const).map(t => (
+                                <TouchableOpacity
+                                    key={t}
+                                    style={[styles.typeBtn, importType === t && styles.typeBtnActive]}
+                                    onPress={() => setImportType(t)}
+                                >
+                                    <Text style={[styles.typeBtnText, importType === t && styles.typeBtnTextActive]}>
+                                        {t.toUpperCase()}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        <Text style={styles.inputLabel}>RECORDS PAYLOAD (JSON ARRAY)</Text>
+                        <TextInput
+                            style={[styles.modalInput, { height: 100 }]}
+                            multiline
+                            placeholder='[{"fullName": "New Staff", "email": "staff@feathrtech.internal"}]'
+                            value={importText}
+                            onChangeText={setImportText}
+                        />
+
+                        <View style={styles.modalActions}>
+                            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setImportModalVisible(false)}>
+                                <Text style={styles.modalCancelText}>Close</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.modalSaveBtn} onPress={handleRunImport}>
+                                <Text style={styles.modalSaveText}>Run Import</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* MODAL: CREATE / CONFIGURE ROLE & PERMISSION MATRIX */}
+            <Modal
+                visible={roleModalVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setRoleModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={[styles.modalBox, { maxHeight: '90%', paddingBottom: 16 }]}>
+                        <Text style={styles.modalHeader}>
+                            {isEditingRole ? `Configure Permissions: ${roleFormName}` : 'Create Custom Role'}
+                        </Text>
+                        <Text style={styles.modalSub}>
+                            {isEditingRole
+                                ? 'Toggle permissions or use module buttons to batch select.'
+                                : 'Define a new organization role with granular capabilities.'}
+                        </Text>
+
+                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+                            {!selectedRoleForEdit?.isSystem && (
+                                <>
+                                    <Text style={styles.inputLabel}>ROLE NAME *</Text>
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="e.g. QA Lead, Project Coordinator, Payroll Specialist"
+                                        placeholderTextColor="#9ca3af"
+                                        value={roleFormName}
+                                        onChangeText={setRoleFormName}
+                                    />
+
+                                    <Text style={styles.inputLabel}>DESCRIPTION</Text>
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="e.g. Manages test cycles, defect triage and quality sign-off"
+                                        placeholderTextColor="#9ca3af"
+                                        value={roleFormDesc}
+                                        onChangeText={setRoleFormDesc}
+                                    />
+                                </>
+                            )}
+
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 8 }}>
+                                <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
+                                    PERMISSIONS MATRIX ({selectedPermIds.length} SELECTED)
+                                </Text>
+                            </View>
+
+                            {Object.entries(groupedPermissions).map(([moduleKey, perms]) => {
+                                const allInModuleSelected = perms.every((p: any) => selectedPermIds.includes(p.id));
+                                return (
+                                    <View key={moduleKey} style={styles.permModuleBox}>
+                                        <View style={styles.permModuleHeader}>
+                                            <Text style={styles.permModuleTitle}>
+                                                📁 {moduleKey.toUpperCase()} ({perms.length})
+                                            </Text>
+                                            <TouchableOpacity
+                                                style={styles.permSelectAllBtn}
+                                                onPress={() => toggleModuleAll(perms)}
+                                                activeOpacity={0.7}
+                                            >
+                                                <Text style={styles.permSelectAllText}>
+                                                    {allInModuleSelected ? 'Deselect All' : 'Select All'}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        </View>
+
+                                        <View style={styles.permGrid}>
+                                            {perms.map((p: any) => {
+                                                const isChecked = selectedPermIds.includes(p.id);
+                                                return (
+                                                    <TouchableOpacity
+                                                        key={p.id}
+                                                        style={[styles.permItem, isChecked && styles.permItemChecked]}
+                                                        onPress={() => togglePermission(p.id)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={[styles.permCheckMark, isChecked && styles.permCheckMarkChecked]}>
+                                                            {isChecked ? '☑' : '☐'}
+                                                        </Text>
+                                                        <View style={{ flex: 1 }}>
+                                                            <Text style={[styles.permKeyText, isChecked && styles.permKeyTextChecked]}>
+                                                                {p.key}
+                                                            </Text>
+                                                            {p.description ? (
+                                                                <Text style={styles.permDescText} numberOfLines={1}>
+                                                                    {p.description}
+                                                                </Text>
+                                                            ) : null}
+                                                        </View>
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </View>
+                                    </View>
+                                );
+                            })}
+                        </ScrollView>
+
+                        <View style={[styles.modalActions, { marginTop: 14 }]}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setRoleModalVisible(false)}
+                                disabled={savingRole}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.modalSaveBtn, savingRole && { opacity: 0.7 }]}
+                                onPress={handleSaveRole}
+                                disabled={savingRole}
+                            >
+                                {savingRole ? (
+                                    <ActivityIndicator size="small" color="#ffffff" />
+                                ) : (
+                                    <Text style={styles.modalSaveText}>
+                                        {isEditingRole ? 'Save Changes' : 'Create Role'}
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }

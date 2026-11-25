@@ -69,6 +69,7 @@ export class LeaveController {
     @Get('team-requests')
     @UseGuards(RolesGuard)
     @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.view_team', 'leave.view_all')
     @ApiOperation({ summary: 'Get leave requests for direct reports (Managers) or all company leaves (HR/Admin)' })
     getTeamRequests(@CurrentUser() user: User) {
         return this.leaveService.getTeamOrAllRequests(user);
@@ -77,6 +78,7 @@ export class LeaveController {
     @Get('all-records')
     @UseGuards(RolesGuard)
     @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.view_all')
     @ApiOperation({ summary: 'Get all company leave records across the organization for Management & HR' })
     getAllLeaveRecords(@CurrentUser() user: User) {
         return this.leaveService.getTeamOrAllRequests(user);
@@ -85,6 +87,7 @@ export class LeaveController {
     @Get('admin/records')
     @UseGuards(RolesGuard)
     @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('leave.view_all')
     @ApiOperation({ summary: 'Get all company leave records for Admin/Management view' })
     getAdminLeaveRecords(@CurrentUser() user: User) {
         return this.leaveService.getTeamOrAllRequests(user);
@@ -146,6 +149,7 @@ export class LeaveController {
         @Get('escalated-inbox')
         @UseGuards(RolesGuard)
         @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+        @RequirePermission('leave.approve_hr', 'leave.view_all')
         @ApiOperation({ summary: 'Get all leave requests escalated to HR due to 48-hour manager timeout' })
         getEscalatedInbox() {
             return this.leaveService.getEscalatedRequests();
@@ -154,6 +158,7 @@ export class LeaveController {
         @Get('admin/escalations')
         @UseGuards(RolesGuard)
         @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
+        @RequirePermission('leave.approve_hr', 'leave.view_all')
         @ApiOperation({ summary: 'Get 48h escalated requests (alias for HR/Admin)' })
         getAdminEscalations() {
             return this.leaveService.getEscalatedRequests();
@@ -162,6 +167,7 @@ export class LeaveController {
         @Get('hr-inbox')
         @UseGuards(RolesGuard)
         @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+        @RequirePermission('leave.approve_hr', 'leave.view_all')
         @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval' })
         getHRInbox() {
             return this.leaveService.getHRPendingInbox();
@@ -170,6 +176,7 @@ export class LeaveController {
         @Get('admin/inbox')
         @UseGuards(RolesGuard)
         @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
+        @RequirePermission('leave.approve_hr', 'leave.view_all')
         @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval (alias for HR/Admin)' })
         getAdminInbox() {
             return this.leaveService.getHRPendingInbox();
@@ -178,6 +185,7 @@ export class LeaveController {
         @Get('manager/inbox')
         @UseGuards(RolesGuard)
         @Roles(UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+        @RequirePermission('leave.approve_manager', 'leave.view_team')
         @ApiOperation({ summary: 'Get manager direct report pending approvals' })
         getManagerInbox(@CurrentUser() user: User) {
             return this.leaveService.getManagerPendingInbox(user.id);

@@ -109,7 +109,7 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
     }, [user]);
 
     const canViewWorkSettings = useMemo(() => {
-        return isSuperAdmin(user) || user?.role === 'HR Admin';
+        return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, ['timesheet.export', 'leave.manage_types']);
     }, [user]);
 
     const canCreateUser = useMemo(() => {

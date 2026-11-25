@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
+import { hasPermission, isSuperAdmin } from '../../utils/permissions';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = [
@@ -61,6 +62,7 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [userRole, setUserRole] = useState<string>('');
+    const [currentUser, setCurrentUser] = useState<any>(null);
 
     // Filter chip state (SCR-CA-01)
     const [activeFilter, setActiveFilter] = useState<FilterType>('all');
@@ -101,39 +103,42 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                 apiClient.get('/admin/weekly-offs'),
             ]);
 
-                if (res.status === 'fulfilled' && res.value?.data) {
-                    setHolidays(Array.isArray(res.value.data.holidays) ? res.value.data.holidays : []);
-                    setCelebrations(Array.isArray(res.value.data.celebrations) ? res.value.data.celebrations : []);
-                }
-
-                if (weeklyOffRes.status === 'fulfilled' && weeklyOffRes.value?.data && Array.isArray(weeklyOffRes.value.data) && weeklyOffRes.value.data.length > 0) {
-                    const primary = weeklyOffRes.value.data[0];
-                    if (Array.isArray(primary.daysOff)) {
-                        setWeeklyOffDays(primary.daysOff);
-                    }
-                    if (typeof primary.isAlternateSat === 'boolean') {
-                        setAlternateSaturdays(primary.isAlternateSat);
-                    }
-                }
-            } catch (err: any) {
-                Alert.alert('Calendar Error', err.response?.data?.message || 'Failed to load company calendar');
-            } finally {
-                setLoading(false);
-                setRefreshing(false);
+            if (res.status === 'fulfilled' && res.value?.data) {
+                setHolidays(Array.isArray(res.value.data.holidays) ? res.value.data.holidays : []);
+                setCelebrations(Array.isArray(res.value.data.celebrations) ? res.value.data.celebrations : []);
             }
-        }, []);
+
+            if (weeklyOffRes.status === 'fulfilled' && weeklyOffRes.value?.data && Array.isArray(weeklyOffRes.value.data) && weeklyOffRes.value.data.length > 0) {
+                const primary = weeklyOffRes.value.data[0];
+                if (Array.isArray(primary.daysOff)) {
+                    setWeeklyOffDays(primary.daysOff);
+                }
+                if (typeof primary.isAlternateSat === 'boolean') {
+                    setAlternateSaturdays(primary.isAlternateSat);
+                }
+            }
+        } catch (err: any) {
+            Alert.alert('Calendar Error', err.response?.data?.message || 'Failed to load company calendar');
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, []);
 
     useEffect(() => {
         AsyncStorage.getItem('user').then((raw) => {
             if (raw) {
                 const u = JSON.parse(raw);
+                setCurrentUser(u);
                 setUserRole(u.role || '');
             }
         });
         fetchCompanyCalendar(currentYear, currentMonth);
     }, [currentYear, currentMonth, fetchCompanyCalendar]);
 
-    const isAdmin = ['HR Admin', 'Super Admin'].includes(userRole);
+    const isAdmin = useMemo(() => {
+        return isSuperAdmin(currentUser) || hasPermission(currentUser, 'calendar.manage_holidays') || ['HR Admin', 'Super Admin'].includes(userRole);
+    }, [currentUser, userRole]);
 
     // Precomputed map of: 'YYYY-MM-DD' => HolidayRecord[]
     const dateHolidayMap = useMemo(() => {
@@ -177,355 +182,355 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
         }
 
         return grid;
-}, [currentYear, currentMonth, isDayWeeklyOff]);
+    }, [currentYear, currentMonth, isDayWeeklyOff]);
 
-const handlePrevMonth = () => {
-    if (currentMonth === 0) {
-        setCurrentYear((y) => y - 1);
-        setCurrentMonth(11);
-    } else {
-        setCurrentMonth((m) => m - 1);
-    }
-};
+    const handlePrevMonth = () => {
+        if (currentMonth === 0) {
+            setCurrentYear((y) => y - 1);
+            setCurrentMonth(11);
+        } else {
+            setCurrentMonth((m) => m - 1);
+        }
+    };
 
-const handleNextMonth = () => {
-    if (currentMonth === 11) {
-        setCurrentYear((y) => y + 1);
-        setCurrentMonth(0);
-    } else {
-        setCurrentMonth((m) => m + 1);
-    }
-};
+    const handleNextMonth = () => {
+        if (currentMonth === 11) {
+            setCurrentYear((y) => y + 1);
+            setCurrentMonth(0);
+        } else {
+            setCurrentMonth((m) => m + 1);
+        }
+    };
 
-const handleToday = () => {
-    const y = today.getFullYear();
-    const m = today.getMonth();
-    const d = String(today.getDate()).padStart(2, '0');
-    setCurrentYear(y);
-    setCurrentMonth(m);
-    setSelectedDateStr(`${y}-${String(m + 1).padStart(2, '0')}-${d}`);
-};
+    const handleToday = () => {
+        const y = today.getFullYear();
+        const m = today.getMonth();
+        const d = String(today.getDate()).padStart(2, '0');
+        setCurrentYear(y);
+        setCurrentMonth(m);
+        setSelectedDateStr(`${y}-${String(m + 1).padStart(2, '0')}-${d}`);
+    };
 
-// Admin-Only: Delete Off
-const handleDeleteOff = (holiday: HolidayRecord) => {
-    Alert.alert(
-        'Delete Off',
-        `Are you sure you want to remove '${holiday.name}'?`,
-        [
-            { text: 'Cancel', style: 'cancel' },
-            {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: async () => {
-                    try {
-                        setLoading(true);
-                        await apiClient.delete(`/calendar/holidays/${holiday.id}`);
-                        Alert.alert('Deleted', `'${holiday.name}' removed from company calendar`);
-                        fetchCompanyCalendar(currentYear, currentMonth);
-                    } catch (err: any) {
-                        Alert.alert('Error', err.response?.data?.message || 'Failed to delete');
-                        setLoading(false);
-                    }
+    // Admin-Only: Delete Off
+    const handleDeleteOff = (holiday: HolidayRecord) => {
+        Alert.alert(
+            'Delete Off',
+            `Are you sure you want to remove '${holiday.name}'?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            setLoading(true);
+                            await apiClient.delete(`/calendar/holidays/${holiday.id}`);
+                            Alert.alert('Deleted', `'${holiday.name}' removed from company calendar`);
+                            fetchCompanyCalendar(currentYear, currentMonth);
+                        } catch (err: any) {
+                            Alert.alert('Error', err.response?.data?.message || 'Failed to delete');
+                            setLoading(false);
+                        }
+                    },
                 },
-            },
-        ]
-    );
-};
+            ]
+        );
+    };
 
-const formattedSelectedDate = useMemo(() => {
-    try {
-        const [y, m, d] = selectedDateStr.split('-').map(Number);
-        const dateObj = new Date(y, m - 1, d);
-        const dayName = DAYS_OF_WEEK[dateObj.getDay()];
-        const monthName = MONTH_NAMES[dateObj.getMonth()];
-        return `${dayName}, ${d} ${monthName} ${y}`;
-    } catch {
-        return selectedDateStr;
-    }
-}, [selectedDateStr]);
+    const formattedSelectedDate = useMemo(() => {
+        try {
+            const [y, m, d] = selectedDateStr.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            const dayName = DAYS_OF_WEEK[dateObj.getDay()];
+            const monthName = MONTH_NAMES[dateObj.getMonth()];
+            return `${dayName}, ${d} ${monthName} ${y}`;
+        } catch {
+            return selectedDateStr;
+        }
+    }, [selectedDateStr]);
 
-const rawHolidays = dateHolidayMap[selectedDateStr] || [];
-const rawCelebrations = dateCelebrationMap[selectedDateStr] || [];
+    const rawHolidays = dateHolidayMap[selectedDateStr] || [];
+    const rawCelebrations = dateCelebrationMap[selectedDateStr] || [];
 
-const filteredHolidays = useMemo(() => {
-    if (activeFilter === 'all') return rawHolidays;
-    if (activeFilter === 'holiday') return rawHolidays.filter(h => h.type === 'Holiday');
-    if (activeFilter === 'optional') return rawHolidays.filter(h => h.type === 'Optional Holiday');
-    if (activeFilter === 'event') return rawHolidays.filter(h => h.type === 'Event');
-    return [];
-}, [rawHolidays, activeFilter]);
+    const filteredHolidays = useMemo(() => {
+        if (activeFilter === 'all') return rawHolidays;
+        if (activeFilter === 'holiday') return rawHolidays.filter(h => h.type === 'Holiday');
+        if (activeFilter === 'optional') return rawHolidays.filter(h => h.type === 'Optional Holiday');
+        if (activeFilter === 'event') return rawHolidays.filter(h => h.type === 'Event');
+        return [];
+    }, [rawHolidays, activeFilter]);
 
-const filteredCelebrations = useMemo(() => {
-    if (activeFilter === 'all' || activeFilter === 'celebration') return rawCelebrations;
-    return [];
-}, [rawCelebrations, activeFilter]);
+    const filteredCelebrations = useMemo(() => {
+        if (activeFilter === 'all' || activeFilter === 'celebration') return rawCelebrations;
+        return [];
+    }, [rawCelebrations, activeFilter]);
 
-const isSelectedDateWeekend = useMemo(() => {
-    try {
-        const [y, m, d] = selectedDateStr.split('-').map(Number);
-        return isDayWeeklyOff(y, m - 1, d);
-    } catch {
-        return false;
-    }
+    const isSelectedDateWeekend = useMemo(() => {
+        try {
+            const [y, m, d] = selectedDateStr.split('-').map(Number);
+            return isDayWeeklyOff(y, m - 1, d);
+        } catch {
+            return false;
+        }
     }, [selectedDateStr, isDayWeeklyOff]);
 
-return (
-    <SafeAreaView style={styles.safeArea}>
-        {/* Header */}
-        <View style={styles.header}>
-            <View style={styles.headerLeft}>
-                {(navigation || onTabSelect) && (
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            {/* Header */}
+            <View style={styles.header}>
+                <View style={styles.headerLeft}>
+                    {(navigation || onTabSelect) && (
+                        <TouchableOpacity
+                            style={styles.backBtn}
+                            onPress={() => {
+                                if (onTabSelect) {
+                                    onTabSelect('Home');
+                                } else if (navigation) {
+                                    navigation.navigate('MainTabs', { initialTab: 'Home', timestamp: Date.now() });
+                                }
+                            }}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.backBtnText}>‹ Back</Text>
+                        </TouchableOpacity>
+                    )}
+                    <View>
+                        <Text style={styles.headerTitle}>Company Offs</Text>
+                        <Text style={styles.headerSub}>Official Organization Calendar</Text>
+                    </View>
+                </View>
+
+                <View style={styles.headerRight}>
+                    <TouchableOpacity style={styles.todayBtn} onPress={handleToday} activeOpacity={0.7}>
+                        <Text style={styles.todayBtnText}>Today</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+
+            {/* Filter Chips */}
+            <View style={styles.filterBar}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterContent}>
                     <TouchableOpacity
-                        style={styles.backBtn}
-                        onPress={() => {
-                            if (onTabSelect) {
-                                onTabSelect('Home');
-                            } else if (navigation) {
-                                navigation.navigate('MainTabs', { initialTab: 'Home', timestamp: Date.now() });
-                            }
-                        }}
+                        style={[styles.filterChip, activeFilter === 'all' && styles.filterChipActive]}
+                        onPress={() => setActiveFilter('all')}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.backBtnText}>‹ Back</Text>
+                        <Text style={[styles.filterText, activeFilter === 'all' && styles.filterTextActive]}>All Offs</Text>
                     </TouchableOpacity>
-                )}
-                <View>
-                    <Text style={styles.headerTitle}>Company Offs</Text>
-                    <Text style={styles.headerSub}>Official Organization Calendar</Text>
-                </View>
+
+                    <TouchableOpacity
+                        style={[styles.filterChip, activeFilter === 'holiday' && styles.filterChipActive]}
+                        onPress={() => setActiveFilter('holiday')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.filterText, activeFilter === 'holiday' && styles.filterTextActive]}>Holidays</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.filterChip, activeFilter === 'optional' && styles.filterChipActive]}
+                        onPress={() => setActiveFilter('optional')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.filterText, activeFilter === 'optional' && styles.filterTextActive]}>Optional</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.filterChip, activeFilter === 'event' && styles.filterChipActive]}
+                        onPress={() => setActiveFilter('event')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.filterText, activeFilter === 'event' && styles.filterTextActive]}>Events</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.filterChip, activeFilter === 'celebration' && styles.filterChipActive]}
+                        onPress={() => setActiveFilter('celebration')}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={[styles.filterText, activeFilter === 'celebration' && styles.filterTextActive]}>Celebrations</Text>
+                    </TouchableOpacity>
+                </ScrollView>
             </View>
 
-            <View style={styles.headerRight}>
-                <TouchableOpacity style={styles.todayBtn} onPress={handleToday} activeOpacity={0.7}>
-                    <Text style={styles.todayBtnText}>Today</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
+            <ScrollView
+                style={styles.container}
+                contentContainerStyle={styles.scrollContent}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => {
+                            setRefreshing(true);
+                            fetchCompanyCalendar(currentYear, currentMonth);
+                        }}
+                        tintColor="#09090b"
+                    />
+                }
+                showsVerticalScrollIndicator={false}
+            >
+                {/* Month Navigator */}
+                <View style={styles.monthNav}>
+                    <TouchableOpacity style={styles.navArrowBtn} onPress={handlePrevMonth} activeOpacity={0.7}>
+                        <Text style={styles.navArrowText}>‹</Text>
+                    </TouchableOpacity>
 
-        {/* Filter Chips */}
-        <View style={styles.filterBar}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterContent}>
-                <TouchableOpacity
-                    style={[styles.filterChip, activeFilter === 'all' && styles.filterChipActive]}
-                    onPress={() => setActiveFilter('all')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.filterText, activeFilter === 'all' && styles.filterTextActive]}>All Offs</Text>
-                </TouchableOpacity>
+                    <View style={styles.monthTitleBox}>
+                        <Text style={styles.monthTitleText}>
+                            {MONTH_NAMES[currentMonth]} {currentYear}
+                        </Text>
+                    </View>
 
-                <TouchableOpacity
-                    style={[styles.filterChip, activeFilter === 'holiday' && styles.filterChipActive]}
-                    onPress={() => setActiveFilter('holiday')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.filterText, activeFilter === 'holiday' && styles.filterTextActive]}>Holidays</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    style={[styles.filterChip, activeFilter === 'optional' && styles.filterChipActive]}
-                    onPress={() => setActiveFilter('optional')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.filterText, activeFilter === 'optional' && styles.filterTextActive]}>Optional</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    style={[styles.filterChip, activeFilter === 'event' && styles.filterChipActive]}
-                    onPress={() => setActiveFilter('event')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.filterText, activeFilter === 'event' && styles.filterTextActive]}>Events</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    style={[styles.filterChip, activeFilter === 'celebration' && styles.filterChipActive]}
-                    onPress={() => setActiveFilter('celebration')}
-                    activeOpacity={0.7}
-                >
-                    <Text style={[styles.filterText, activeFilter === 'celebration' && styles.filterTextActive]}>Celebrations</Text>
-                </TouchableOpacity>
-            </ScrollView>
-        </View>
-
-        <ScrollView
-            style={styles.container}
-            contentContainerStyle={styles.scrollContent}
-            refreshControl={
-                <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={() => {
-                        setRefreshing(true);
-                        fetchCompanyCalendar(currentYear, currentMonth);
-                    }}
-                    tintColor="#09090b"
-                />
-            }
-            showsVerticalScrollIndicator={false}
-        >
-            {/* Month Navigator */}
-            <View style={styles.monthNav}>
-                <TouchableOpacity style={styles.navArrowBtn} onPress={handlePrevMonth} activeOpacity={0.7}>
-                    <Text style={styles.navArrowText}>‹</Text>
-                </TouchableOpacity>
-
-                <View style={styles.monthTitleBox}>
-                    <Text style={styles.monthTitleText}>
-                        {MONTH_NAMES[currentMonth]} {currentYear}
-                    </Text>
+                    <TouchableOpacity style={styles.navArrowBtn} onPress={handleNextMonth} activeOpacity={0.7}>
+                        <Text style={styles.navArrowText}>›</Text>
+                    </TouchableOpacity>
                 </View>
 
-                <TouchableOpacity style={styles.navArrowBtn} onPress={handleNextMonth} activeOpacity={0.7}>
-                    <Text style={styles.navArrowText}>›</Text>
-                </TouchableOpacity>
-            </View>
-
-            {/* Day of Week Headers */}
-            <View style={styles.weekRow}>
-                {DAYS_OF_WEEK.map((w, idx) => {
-                    const isOffDay = weeklyOffDays.some(d => d.toLowerCase() === FULL_DAY_NAMES[idx].toLowerCase());
-                    return (
-                        <View key={idx} style={styles.weekCell}>
-                            <Text style={[styles.weekText, isOffDay && styles.weekendText]}>
-                                {w}
-                            </Text>
-                        </View>
-                    );
-                })}
-            </View>
-
-            {/* Calendar Grid */}
-            {loading && !refreshing ? (
-                <ActivityIndicator size="large" color="#09090b" style={{ marginVertical: 30 }} />
-            ) : (
-                <View style={styles.grid}>
-                    {calendarGrid.map((item, index) => {
-                        if (!item.day || !item.dateStr) {
-                            return <View key={`blank-${index}`} style={styles.emptyDayCell} />;
-                        }
-
-                        const isSelected = item.dateStr === selectedDateStr;
-                        const nowStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-                        const isToday = item.dateStr === nowStr;
-
-                        const dayHolidays = dateHolidayMap[item.dateStr] || [];
-                        const dayCelebs = dateCelebrationMap[item.dateStr] || [];
-
-                        const hasHoliday = dayHolidays.some(h => h.type === 'Holiday');
-                        const hasOptional = dayHolidays.some(h => h.type === 'Optional Holiday');
-                        const hasEvent = dayHolidays.some(h => h.type === 'Event');
-                        const hasCeleb = dayCelebs.length > 0;
-                        const isWeekend = item.isWeekend;
-
+                {/* Day of Week Headers */}
+                <View style={styles.weekRow}>
+                    {DAYS_OF_WEEK.map((w, idx) => {
+                        const isOffDay = weeklyOffDays.some(d => d.toLowerCase() === FULL_DAY_NAMES[idx].toLowerCase());
                         return (
-                            <TouchableOpacity
-                                key={item.dateStr}
-                                style={[
-                                    styles.dayCell,
-                                    isWeekend && styles.weekendDayCell,
-                                    isToday && styles.todayCell,
-                                    isSelected && styles.selectedDayCell,
-                                ]}
-                                onPress={() => setSelectedDateStr(item.dateStr!)}
-                                activeOpacity={0.7}
-                            >
-                                <Text
-                                    style={[
-                                        styles.dayNumber,
-                                        isWeekend && styles.weekendDayNumber,
-                                        isToday && styles.todayNumber,
-                                        isSelected && styles.selectedDayNumber,
-                                    ]}
-                                >
-                                    {item.day}
+                            <View key={idx} style={styles.weekCell}>
+                                <Text style={[styles.weekText, isOffDay && styles.weekendText]}>
+                                    {w}
                                 </Text>
-
-                                {/* Minimalist dot indicator */}
-                                <View style={styles.dotsRow}>
-                                    {hasHoliday && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#18181b' }]} />}
-                                    {hasOptional && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#71717a' }]} />}
-                                    {hasEvent && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#a1a1aa' }]} />}
-                                    {hasCeleb && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#09090b' }]} />}
-                                </View>
-                            </TouchableOpacity>
+                            </View>
                         );
                     })}
                 </View>
-            )}
 
-            {/* Agenda View for Selected Date */}
-            <View style={styles.detailsContainer}>
-                <View style={styles.dateHeaderRow}>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.detailsDateTitle}>{formattedSelectedDate}</Text>
-                        <Text style={styles.detailsDateSubtitle}>Scheduled Offs & Holidays</Text>
+                {/* Calendar Grid */}
+                {loading && !refreshing ? (
+                    <ActivityIndicator size="large" color="#09090b" style={{ marginVertical: 30 }} />
+                ) : (
+                    <View style={styles.grid}>
+                        {calendarGrid.map((item, index) => {
+                            if (!item.day || !item.dateStr) {
+                                return <View key={`blank-${index}`} style={styles.emptyDayCell} />;
+                            }
+
+                            const isSelected = item.dateStr === selectedDateStr;
+                            const nowStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                            const isToday = item.dateStr === nowStr;
+
+                            const dayHolidays = dateHolidayMap[item.dateStr] || [];
+                            const dayCelebs = dateCelebrationMap[item.dateStr] || [];
+
+                            const hasHoliday = dayHolidays.some(h => h.type === 'Holiday');
+                            const hasOptional = dayHolidays.some(h => h.type === 'Optional Holiday');
+                            const hasEvent = dayHolidays.some(h => h.type === 'Event');
+                            const hasCeleb = dayCelebs.length > 0;
+                            const isWeekend = item.isWeekend;
+
+                            return (
+                                <TouchableOpacity
+                                    key={item.dateStr}
+                                    style={[
+                                        styles.dayCell,
+                                        isWeekend && styles.weekendDayCell,
+                                        isToday && styles.todayCell,
+                                        isSelected && styles.selectedDayCell,
+                                    ]}
+                                    onPress={() => setSelectedDateStr(item.dateStr!)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.dayNumber,
+                                            isWeekend && styles.weekendDayNumber,
+                                            isToday && styles.todayNumber,
+                                            isSelected && styles.selectedDayNumber,
+                                        ]}
+                                    >
+                                        {item.day}
+                                    </Text>
+
+                                    {/* Minimalist dot indicator */}
+                                    <View style={styles.dotsRow}>
+                                        {hasHoliday && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#18181b' }]} />}
+                                        {hasOptional && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#71717a' }]} />}
+                                        {hasEvent && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#a1a1aa' }]} />}
+                                        {hasCeleb && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#09090b' }]} />}
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
-                </View>
+                )}
 
-                {/* Declared Holidays & Offs */}
-                {filteredHolidays.map((h) => {
-                    return (
-                        <View key={h.id} style={styles.agendaCard}>
+                {/* Agenda View for Selected Date */}
+                <View style={styles.detailsContainer}>
+                    <View style={styles.dateHeaderRow}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.detailsDateTitle}>{formattedSelectedDate}</Text>
+                            <Text style={styles.detailsDateSubtitle}>Scheduled Offs & Holidays</Text>
+                        </View>
+                    </View>
+
+                    {/* Declared Holidays & Offs */}
+                    {filteredHolidays.map((h) => {
+                        return (
+                            <View key={h.id} style={styles.agendaCard}>
+                                <View style={styles.agendaTop}>
+                                    <View style={{ flex: 1 }}>
+                                        <View style={styles.pillBadge}>
+                                            <Text style={styles.pillBadgeText}>{h.type}</Text>
+                                        </View>
+                                        <Text style={styles.agendaTitle}>{h.name}</Text>
+                                        {h.description ? <Text style={styles.agendaDesc}>{h.description}</Text> : null}
+                                    </View>
+
+                                    {isAdmin && (
+                                        <TouchableOpacity
+                                            style={styles.deleteOffBtn}
+                                            onPress={() => handleDeleteOff(h)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={styles.deleteOffText}>Remove</Text>
+                                        </TouchableOpacity>
+                                    )}
+                                </View>
+                            </View>
+                        );
+                    })}
+
+                    {/* Celebrations */}
+                    {filteredCelebrations.map((c) => (
+                        <View key={c.id} style={styles.agendaCard}>
                             <View style={styles.agendaTop}>
                                 <View style={{ flex: 1 }}>
-                                    <View style={styles.pillBadge}>
-                                        <Text style={styles.pillBadgeText}>{h.type}</Text>
+                                    <View style={[styles.pillBadge, { backgroundColor: colors.surfaceMuted }]}>
+                                        <Text style={[styles.pillBadgeText, { color: colors.textPrimary }]}>Celebration</Text>
                                     </View>
-                                    <Text style={styles.agendaTitle}>{h.name}</Text>
-                                    {h.description ? <Text style={styles.agendaDesc}>{h.description}</Text> : null}
+                                    <Text style={styles.agendaTitle}>{c.title}</Text>
+                                    <Text style={styles.agendaDesc}>{c.department || 'FeathrTech Team Member'}</Text>
                                 </View>
-
-                                {isAdmin && (
-                                    <TouchableOpacity
-                                        style={styles.deleteOffBtn}
-                                        onPress={() => handleDeleteOff(h)}
-                                        activeOpacity={0.7}
-                                    >
-                                        <Text style={styles.deleteOffText}>Remove</Text>
-                                    </TouchableOpacity>
-                                )}
                             </View>
                         </View>
-                    );
-                })}
+                    ))}
 
-                {/* Celebrations */}
-                {filteredCelebrations.map((c) => (
-                    <View key={c.id} style={styles.agendaCard}>
-                        <View style={styles.agendaTop}>
-                            <View style={{ flex: 1 }}>
-                                <View style={[styles.pillBadge, { backgroundColor: colors.surfaceMuted }]}>
-                                    <Text style={[styles.pillBadgeText, { color: colors.textPrimary }]}>Celebration</Text>
-                                </View>
-                                <Text style={styles.agendaTitle}>{c.title}</Text>
-                                <Text style={styles.agendaDesc}>{c.department || 'FeathrTech Team Member'}</Text>
-                            </View>
+                    {/* Weekly Off Notice */}
+                    {isSelectedDateWeekend && filteredHolidays.length === 0 && (
+                        <View style={styles.weekendCard}>
+                            <Text style={styles.weekendEmoji}>🗓️</Text>
+                            <Text style={styles.weekendTitle}>Weekly Off</Text>
+                            <Text style={styles.weekendSub}>Company scheduled weekly non-working day.</Text>
                         </View>
-                    </View>
-                ))}
+                    )}
 
-                {/* Weekly Off Notice */}
-                {isSelectedDateWeekend && filteredHolidays.length === 0 && (
-                    <View style={styles.weekendCard}>
-                        <Text style={styles.weekendEmoji}>🗓️</Text>
-                        <Text style={styles.weekendTitle}>Weekly Off</Text>
-                        <Text style={styles.weekendSub}>Company scheduled weekly non-working day.</Text>
-                    </View>
-                )}
-
-                {/* Normal Working Day */}
-                {!isSelectedDateWeekend && filteredHolidays.length === 0 && filteredCelebrations.length === 0 && (
-                    <View style={styles.allClearCard}>
-                        <Text style={styles.allClearEmoji}>💼</Text>
-                        <Text style={styles.allClearTitle}>Official Working Day</Text>
-                        <Text style={styles.allClearSub}>
-                            Regular company working hours. No scheduled public or optional holidays.
-                        </Text>
-                    </View>
-                )}
-            </View>
-        </ScrollView>
-    </SafeAreaView>
-);
+                    {/* Normal Working Day */}
+                    {!isSelectedDateWeekend && filteredHolidays.length === 0 && filteredCelebrations.length === 0 && (
+                        <View style={styles.allClearCard}>
+                            <Text style={styles.allClearEmoji}>💼</Text>
+                            <Text style={styles.allClearTitle}>Official Working Day</Text>
+                            <Text style={styles.allClearSub}>
+                                Regular company working hours. No scheduled public or optional holidays.
+                            </Text>
+                        </View>
+                    )}
+                </View>
+            </ScrollView>
+        </SafeAreaView>
+    );
 }
 
 const styles = StyleSheet.create({

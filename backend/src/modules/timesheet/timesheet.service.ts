@@ -10,6 +10,7 @@ import { LogTimeDto } from './dto/log-time.dto';
 import { Holiday } from '../calendar/entities/holiday.entity';
 import { LeaveRequest } from '../leave/entities/leave-request.entity';
 import { UserRole } from '../../common/constants/roles.enum';
+import { isSuperAdminUser } from '../../common/utils/rbac.util';
 
 @Injectable()
 export class TimesheetService implements OnModuleInit {
@@ -495,55 +496,55 @@ export class TimesheetService implements OnModuleInit {
                 targetTask.assignees?.some(a => a.id === user.id) ||
                 targetTask.subtasks?.some(st => st.assigneeId === user.id);
 
-            if (!isAssignee && user.role !== UserRole.SUPER_ADMIN) {
-                throw new ForbiddenException('You can only log time for tasks assigned to you.');
+                if (!isAssignee && !isSuperAdminUser(user)) {
+                    throw new ForbiddenException('You can only log time for tasks assigned to you.');
+                }
             }
+
+            // 3. Save TimeLog
+            const timeLog = this.timeLogRepo.create({
+                userId: user.id,
+                taskId: targetTask?.id || null,
+                category: targetTask ? 'Task' : (dto.category || 'Meetings'),
+                date: dto.date,
+                hours: dto.hours,
+                notes: dto.notes || null,
+            });
+
+            const saved = await this.timeLogRepo.save(timeLog);
+
+            // 4. Increment task logged_hours if logged against a task
+            if (targetTask) {
+                const currentLogged = Number(targetTask.loggedHours) || 0;
+                targetTask.loggedHours = currentLogged + Number(dto.hours);
+                await this.taskRepo.save(targetTask);
+            }
+
+            return saved;
         }
-
-        // 3. Save TimeLog
-        const timeLog = this.timeLogRepo.create({
-            userId: user.id,
-            taskId: targetTask?.id || null,
-            category: targetTask ? 'Task' : (dto.category || 'Meetings'),
-            date: dto.date,
-            hours: dto.hours,
-            notes: dto.notes || null,
-        });
-
-        const saved = await this.timeLogRepo.save(timeLog);
-
-        // 4. Increment task logged_hours if logged against a task
-        if (targetTask) {
-            const currentLogged = Number(targetTask.loggedHours) || 0;
-            targetTask.loggedHours = currentLogged + Number(dto.hours);
-            await this.taskRepo.save(targetTask);
-        }
-
-        return saved;
-    }
 
     /**
      * Delete a time log entry and recalculate task logged_hours
      */
     async deleteTimeLog(user: User, logId: string) {
-        const log = await this.timeLogRepo.findOne({
-            where: { id: logId, userId: user.id },
-            relations: ['task'],
-        });
+            const log = await this.timeLogRepo.findOne({
+                where: { id: logId, userId: user.id },
+                relations: ['task'],
+            });
 
-        if (!log) {
-            throw new NotFoundException('Time log entry not found or unauthorized');
+            if (!log) {
+                throw new NotFoundException('Time log entry not found or unauthorized');
+            }
+
+            if (log.task) {
+                const current = Number(log.task.loggedHours) || 0;
+                log.task.loggedHours = Math.max(0, current - Number(log.hours));
+                await this.taskRepo.save(log.task);
+            }
+
+            await this.timeLogRepo.remove(log);
+            return { message: 'Time log deleted successfully' };
         }
-
-        if (log.task) {
-            const current = Number(log.task.loggedHours) || 0;
-            log.task.loggedHours = Math.max(0, current - Number(log.hours));
-            await this.taskRepo.save(log.task);
-        }
-
-        await this.timeLogRepo.remove(log);
-        return { message: 'Time log deleted successfully' };
-    }
 
     /**
      * Helper to get today's date formatted as YYYY-MM-DD

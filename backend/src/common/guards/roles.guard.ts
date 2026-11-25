@@ -4,6 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { PERMISSIONS_KEY, RequiredPermissionsConfig } from '../decorators/require-permission.decorator';
 import { UserRole } from '../constants/roles.enum';
+import { DEFAULT_ROLE_PERMISSIONS_MAP } from '../../modules/auth-rbac/rbac-seed.service';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -27,6 +28,7 @@ export class RolesGuard implements CanActivate {
         // 1. Super Admin universal bypass
         const isSuperAdmin =
             user.role === UserRole.SUPER_ADMIN ||
+            user.role === 'Super Admin' ||
             (Array.isArray(user.roles) && user.roles.some((r: any) => (r.name || r.slug || r) === 'Super Admin' || (r.name || r.slug || r) === 'super_admin'));
 
         if (isSuperAdmin) {
@@ -34,9 +36,16 @@ export class RolesGuard implements CanActivate {
         }
 
         // 2. Check direct or assigned roles
-        const userRoles = Array.isArray(user.roles)
-            ? user.roles.map((r: any) => r.name || r)
-            : [user.role];
+        const userRoles: string[] = [];
+        if (user.role) userRoles.push(user.role);
+        if (Array.isArray(user.roles)) {
+            for (const r of user.roles) {
+                const name = r.name || r.slug || r;
+                if (name && !userRoles.includes(name)) {
+                    userRoles.push(name);
+                }
+            }
+        }
         if (requiredRoles.some(r => userRoles.includes(r))) {
             return true;
         }
@@ -48,6 +57,12 @@ export class RolesGuard implements CanActivate {
         ]);
         if (permConfig && permConfig.keys && permConfig.keys.length > 0) {
             const userPermKeys = new Set<string>();
+            // Add default baseline permissions for user.role
+            if (user.role && DEFAULT_ROLE_PERMISSIONS_MAP[user.role]) {
+                for (const p of DEFAULT_ROLE_PERMISSIONS_MAP[user.role]) {
+                    userPermKeys.add(p);
+                }
+            }
             if (Array.isArray(user.roles)) {
                 for (const r of user.roles) {
                     if (r.isActive !== false && Array.isArray(r.permissions)) {
