@@ -76,6 +76,11 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     const [celebDesc, setCelebDesc] = useState('');
     const [celebIsOff, setCelebIsOff] = useState(false);
 
+    // Member directory for birthday / anniversary suggestions
+    const [members, setMembers] = useState<any[]>([]);
+    const [memberSearchFocused, setMemberSearchFocused] = useState<boolean>(false);
+    const [autoFilledBadge, setAutoFilledBadge] = useState<string | null>(null);
+
     // Form: Weekly Recurring Off
     const [selectedWeeklyOff, setSelectedWeeklyOff] = useState<any>(null);
     const [woLocation, setWoLocation] = useState('Company Default (All Locations)');
@@ -126,15 +131,19 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     const fetchEvents = useCallback(async () => {
         try {
             setLoading(true);
-            const [holidaysRes, weeklyRes] = await Promise.all([
+            const [holidaysRes, weeklyRes, membersRes] = await Promise.all([
                 apiClient.get('/calendar/holidays'),
                 apiClient.get('/admin/weekly-offs').catch(() => ({ data: [] })),
+                apiClient.get('/calendar/members').catch(() => apiClient.get('/admin/employees')).catch(() => ({ data: [] })),
             ]);
             if (Array.isArray(holidaysRes.data)) {
                 setEvents(holidaysRes.data);
             }
             if (Array.isArray(weeklyRes.data)) {
                 setWeeklyOffs(weeklyRes.data);
+            }
+            if (Array.isArray(membersRes.data)) {
+                setMembers(membersRes.data);
             }
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Failed to load calendar events');
@@ -273,6 +282,210 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
         );
     };
 
+    // Member suggestions filter
+    const memberSuggestions = useMemo(() => {
+        if (!members || members.length === 0) return [];
+        const q = (celebPerson || '').trim().toLowerCase();
+        if (!q) {
+            return members.slice(0, 6);
+        }
+        return members.filter((m: any) =>
+            (m.fullName || '').toLowerCase().includes(q) ||
+            (m.department || '').toLowerCase().includes(q) ||
+            (m.email || '').toLowerCase().includes(q) ||
+            (m.designation || '').toLowerCase().includes(q)
+        ).slice(0, 8);
+    }, [members, celebPerson]);
+
+    // Handle selecting a member from suggestions
+    const handleSelectMember = (member: any) => {
+        setCelebPerson(member.fullName);
+        setMemberSearchFocused(false);
+
+        const currentYear = new Date().getFullYear();
+
+        if (celebType === 'Birthday') {
+            if (member.dateOfBirth) {
+                const parts = String(member.dateOfBirth).split('-');
+                if (parts.length === 3) {
+                    const m = parts[1].padStart(2, '0');
+                    const d = parts[2].padStart(2, '0');
+                    const targetDate = `${currentYear}-${m}-${d}`;
+                    setCelebDate(targetDate);
+
+                    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                    const monthIdx = parseInt(m, 10) - 1;
+                    const readableMonth = monthNames[monthIdx] || m;
+                    setAutoFilledBadge(`🎂 Auto-filled birthday: ${parseInt(d, 10)} ${readableMonth}`);
+                } else {
+                    setCelebDate(member.dateOfBirth);
+                    setAutoFilledBadge(`🎂 Auto-filled birth date: ${member.dateOfBirth}`);
+                }
+
+                if (!celebTitle || celebTitle.includes("'s Birthday")) {
+                    setCelebTitle(`${member.fullName}'s Birthday`);
+                }
+                if (!celebDesc) {
+                    setCelebDesc(`Birthday celebration for ${member.fullName}`);
+                }
+            } else {
+                setAutoFilledBadge(`⚠️ No DOB found on file for ${member.fullName}. Please pick date manually.`);
+            }
+        } else if (celebType === 'Anniversary') {
+            if (member.joiningDate) {
+                const parts = String(member.joiningDate).split('-');
+                if (parts.length === 3) {
+                    const m = parts[1].padStart(2, '0');
+                    const d = parts[2].padStart(2, '0');
+                    const targetDate = `${currentYear}-${m}-${d}`;
+                    setCelebDate(targetDate);
+
+                    const joinYear = parseInt(parts[0], 10);
+                    const years = Math.max(1, currentYear - joinYear);
+                    const ordinal = (n: number) => {
+                        const s = ['th', 'st', 'nd', 'rd'];
+                        const v = n % 100;
+                        return n + (s[(v - 20) % 10] || s[v] || s[0]);
+                    };
+                    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                    const monthIdx = parseInt(m, 10) - 1;
+                    const readableMonth = monthNames[monthIdx] || m;
+                    setAutoFilledBadge(`🎉 Auto-filled work anniversary: ${parseInt(d, 10)} ${readableMonth} (${years} yr milestone)`);
+
+                    if (!celebTitle || celebTitle.includes('Work Anniversary')) {
+                        setCelebTitle(`${member.fullName}'s ${ordinal(years)} Work Anniversary`);
+                    }
+                    if (!celebDesc) {
+                        setCelebDesc(`Work anniversary milestone celebration for ${member.fullName} (${years} years)`);
+                    }
+                } else {
+                    setCelebDate(member.joiningDate);
+                }
+            } else {
+                setAutoFilledBadge(`⚠️ No joining date found on file for ${member.fullName}.`);
+            }
+        }
+    };
+
+    // Reusable Member Search Input with Autocomplete Dropdown
+    const renderMemberSearchField = (placeholder: string, occasion: 'Birthday' | 'Anniversary') => (
+        <View style={styles.searchMemberWrapper}>
+            <View style={styles.inputWithIconBox}>
+                <TextInput
+                    style={styles.inputWithIcon}
+                    placeholder={placeholder}
+                    placeholderTextColor="#9ca3af"
+                    value={celebPerson}
+                    onFocus={() => setMemberSearchFocused(true)}
+                    onChangeText={(text) => {
+                        setCelebPerson(text);
+                        setMemberSearchFocused(true);
+                        if (autoFilledBadge) setAutoFilledBadge(null);
+                    }}
+                />
+                {celebPerson.length > 0 && (
+                    <TouchableOpacity
+                        style={styles.clearBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        onPress={() => {
+                            setCelebPerson('');
+                            setAutoFilledBadge(null);
+                            setMemberSearchFocused(true);
+                        }}
+                    >
+                        <Text style={styles.clearBtnText}>✕</Text>
+                    </TouchableOpacity>
+                )}
+            </View>
+
+            {/* Auto-filled notification badge */}
+            {autoFilledBadge && (
+                <View style={styles.autoFillSuccessBanner}>
+                    <Text style={styles.autoFillSuccessText}>{autoFilledBadge}</Text>
+                </View>
+            )}
+
+            {/* Suggestions Dropdown */}
+            {memberSearchFocused && memberSuggestions.length > 0 && (
+                <View style={styles.suggestionsDropdown}>
+                    <View style={styles.suggestionsHeader}>
+                        <Text style={styles.suggestionsHeaderText}>
+                            {occasion === 'Birthday' ? 'Select Member (Auto-fills Birthday)' : 'Select Member (Auto-fills Milestone)'}
+                        </Text>
+                        <TouchableOpacity onPress={() => setMemberSearchFocused(false)}>
+                            <Text style={{ fontSize: 11, color: '#64748b', fontWeight: '600' }}>Close</Text>
+                        </TouchableOpacity>
+                    </View>
+                    <ScrollView
+                        style={{ maxHeight: 200 }}
+                        keyboardShouldPersistTaps="handled"
+                        nestedScrollEnabled
+                    >
+                        {memberSuggestions.map((m: any) => {
+                            const initials = (m.fullName || 'U')
+                                .split(' ')
+                                .map((n: string) => n[0])
+                                .slice(0, 2)
+                                .join('')
+                                .toUpperCase();
+
+                            let dateBadge = 'No date';
+                            if (occasion === 'Birthday') {
+                                if (m.dateOfBirth) {
+                                    const parts = String(m.dateOfBirth).split('-');
+                                    if (parts.length === 3) {
+                                        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                                        const mIdx = parseInt(parts[1], 10) - 1;
+                                        dateBadge = `🎂 ${parseInt(parts[2], 10)} ${monthNames[mIdx] || parts[1]}`;
+                                    }
+                                } else {
+                                    dateBadge = 'No DOB';
+                                }
+                            } else {
+                                if (m.joiningDate) {
+                                    const parts = String(m.joiningDate).split('-');
+                                    if (parts.length === 3) {
+                                        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                                        const mIdx = parseInt(parts[1], 10) - 1;
+                                        dateBadge = `🎉 ${parseInt(parts[2], 10)} ${monthNames[mIdx] || parts[1]}`;
+                                    }
+                                } else {
+                                    dateBadge = 'No Join Date';
+                                }
+                            }
+
+                            const hasDate = occasion === 'Birthday' ? !!m.dateOfBirth : !!m.joiningDate;
+
+                            return (
+                                <TouchableOpacity
+                                    key={m.id}
+                                    style={styles.suggestionRow}
+                                    onPress={() => handleSelectMember(m)}
+                                    activeOpacity={0.7}
+                                >
+                                    <View style={styles.suggestionAvatar}>
+                                        <Text style={styles.suggestionAvatarText}>{initials}</Text>
+                                    </View>
+                                    <View style={{ flex: 1, marginRight: 8 }}>
+                                        <Text style={styles.suggestionName} numberOfLines={1}>{m.fullName}</Text>
+                                        <Text style={styles.suggestionSub} numberOfLines={1}>
+                                            {m.designation || m.department || 'Employee'}
+                                        </Text>
+                                    </View>
+                                    <View style={[styles.suggestionBadge, hasDate ? styles.suggestionBadgeActive : null]}>
+                                        <Text style={[styles.suggestionBadgeText, hasDate ? styles.suggestionBadgeTextActive : null]}>
+                                            {dateBadge}
+                                        </Text>
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </ScrollView>
+                </View>
+            )}
+        </View>
+    );
+
     // Quick Date Helpers
     const setQuickDate = (target: 'off' | 'celeb', daysFromNow: number) => {
         const d = new Date();
@@ -384,6 +597,8 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
             setCelebPerson('');
             setCelebDesc('');
             setCelebIsOff(false);
+            setAutoFilledBadge(null);
+            setMemberSearchFocused(false);
             fetchEvents();
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || `Failed to schedule ${celebType.toLowerCase()}`);
@@ -617,7 +832,11 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
                 <TouchableOpacity
                     style={[styles.actionBtn, styles.actionBtnSecondary]}
-                    onPress={() => setModalType('celeb')}
+                    onPress={() => {
+                        setAutoFilledBadge(null);
+                        setMemberSearchFocused(false);
+                        setModalType('celeb');
+                    }}
                     activeOpacity={0.8}
                 >
                     <Text style={styles.actionBtnSecondaryText}>+ Celebration</Text>
@@ -918,13 +1137,7 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                     </View>
 
                                     <Text style={styles.inputLabel}>EMPLOYEE NAME *</Text>
-                                    <TextInput
-                                        style={styles.modalInput}
-                                        placeholder="e.g. Neha Sharma"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebPerson}
-                                        onChangeText={setCelebPerson}
-                                    />
+                                    {renderMemberSearchField("Search member or enter name...", "Birthday")}
 
                                     <Text style={styles.inputLabel}>BIRTHDAY OCCASION / TITLE (OPTIONAL)</Text>
                                     <TextInput
@@ -1003,13 +1216,7 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                     </View>
 
                                     <Text style={styles.inputLabel}>EMPLOYEE NAME *</Text>
-                                    <TextInput
-                                        style={styles.modalInput}
-                                        placeholder="e.g. Rohan Verma"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebPerson}
-                                        onChangeText={setCelebPerson}
-                                    />
+                                    {renderMemberSearchField("Search member or enter name...", "Anniversary")}
 
                                     <Text style={styles.inputLabel}>MILESTONE TITLE (OPTIONAL)</Text>
                                     <TextInput
@@ -2143,5 +2350,133 @@ const styles = StyleSheet.create({
         fontSize: 18,
         color: '#64748b',
         fontWeight: '700',
+    },
+    searchMemberWrapper: {
+        position: 'relative',
+        zIndex: 50,
+        marginBottom: 8,
+    },
+    inputWithIconBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        borderRadius: 8,
+        backgroundColor: '#fafafa',
+        paddingHorizontal: 10,
+    },
+    inputWithIcon: {
+        flex: 1,
+        paddingVertical: 9,
+        paddingHorizontal: 4,
+        fontSize: 14,
+        color: '#09090b',
+    },
+    clearBtn: {
+        padding: 4,
+    },
+    clearBtnText: {
+        fontSize: 13,
+        color: '#94a3b8',
+        fontWeight: '700',
+    },
+    suggestionsDropdown: {
+        backgroundColor: '#ffffff',
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginTop: 4,
+        maxHeight: 220,
+        shadowColor: '#0f172a',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 6,
+        overflow: 'hidden',
+    },
+    suggestionsHeader: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        backgroundColor: '#f8fafc',
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f9',
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    suggestionsHeaderText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#64748b',
+        textTransform: 'uppercase',
+        letterSpacing: 0.4,
+    },
+    suggestionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f8fafc',
+    },
+    suggestionAvatar: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: '#fce7f3',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 10,
+    },
+    suggestionAvatarText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#db2777',
+    },
+    suggestionName: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    suggestionSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 1,
+    },
+    suggestionBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 8,
+        backgroundColor: '#f1f5f9',
+    },
+    suggestionBadgeActive: {
+        backgroundColor: '#fdf2f8',
+    },
+    suggestionBadgeText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#64748b',
+    },
+    suggestionBadgeTextActive: {
+        color: '#db2777',
+        fontWeight: '700',
+    },
+    autoFillSuccessBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fdf2f8',
+        borderWidth: 1,
+        borderColor: '#fbcfe8',
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        marginTop: 6,
+        marginBottom: 2,
+    },
+    autoFillSuccessText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#be185d',
+        flex: 1,
     },
 });

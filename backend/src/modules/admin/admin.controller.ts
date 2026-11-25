@@ -80,7 +80,7 @@ export class AdminController {
 
     // 4. Employee HR Profiles
     @Get('employees')
-    @RequirePermission('user.view_directory', 'user.create', 'user.edit_profile')
+    @RequirePermission('user.view_directory', 'user.create', 'user.edit_profile', 'calendar.manage_holidays')
     @ApiOperation({ summary: 'List all employee HR records for profile management' })
     getEmployees(@CurrentUser() actor: User) {
         return this.adminService.getEmployees(actor);

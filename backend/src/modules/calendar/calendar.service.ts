@@ -251,4 +251,17 @@ export class CalendarService implements OnModuleInit {
             reason: leave.reason,
         }));
     }
+
+    // 4. List active company members for celebration planning
+    async getMembers(currentUser: User) {
+        const userWhere: any = { isActive: true };
+        if (currentUser.companyId) {
+            userWhere.companyId = currentUser.companyId;
+        }
+        return this.userRepo.find({
+            where: userWhere,
+            select: ['id', 'fullName', 'employeeCode', 'department', 'designation', 'dateOfBirth', 'joiningDate', 'showBirthday', 'showAnniversary'],
+            order: { fullName: 'ASC' },
+        });
+    }
 }

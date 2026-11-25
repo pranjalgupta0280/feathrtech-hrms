@@ -81,6 +81,13 @@ export class CalendarController {
         return this.calendarService.addHoliday(admin, dto);
     }
 
+    @Get('members')
+    @RequirePermission('calendar.manage_holidays', 'user.view_directory')
+    @ApiOperation({ summary: 'List company members with DOB and joining dates for celebration scheduling' })
+    getMembers(@CurrentUser() user: User) {
+        return this.calendarService.getMembers(user);
+    }
+
     @Delete('holidays/:id')
     @UseGuards(RolesGuard)
     @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
