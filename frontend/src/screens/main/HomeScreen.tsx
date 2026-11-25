@@ -288,12 +288,20 @@ export default function HomeScreen({
 
                 let overdueCount = 0;
                 let dueTodayCount = 0;
-
-                const mapped: TaskPreview[] = allTasks.slice(0, 3).map((t: any) => {
-                    const isDueToday = t.dueDate === todayStr;
-                    const isOver = t.dueDate && t.dueDate < todayStr && t.status !== 'Done';
+                let isDueToday = false; let isOver = 0;
+                allTasks.map((t: any) => {
+                    isDueToday = t.dueDate === todayStr;
+                    isOver = t.dueDate && t.dueDate < todayStr && t.status !== 'Done';
                     if (isOver) overdueCount++;
                     if (isDueToday) dueTodayCount++;
+                })
+                const mapped: TaskPreview[] = allTasks.slice(0, 3).map((t: any) => {
+
+                    isDueToday = t.dueDate === todayStr;
+                    isOver = t.dueDate && t.dueDate < todayStr && t.status !== 'Done';
+                    // if (isOver) overdueCount++;
+                    // if (isDueToday) dueTodayCount++;
+
 
                     let statusLabel: 'Overdue' | 'In progress' | 'To do' = 'To do';
                     let barColor = '#9ca3af';
@@ -326,8 +334,8 @@ export default function HomeScreen({
                 if (mapped.length > 0) {
                     setMyTasks(mapped);
                 }
-                setTasksDueToday(dueTodayCount || 2);
-                setTasksOverdue(overdueCount || 1);
+                setTasksDueToday(dueTodayCount || 0);
+                setTasksOverdue(overdueCount || 0);
             }
         } catch {
             // Keep default sample figures

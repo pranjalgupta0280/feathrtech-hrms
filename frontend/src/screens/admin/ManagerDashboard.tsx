@@ -29,6 +29,10 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
     const [teamCalendar, setTeamCalendar] = useState<any[]>([]);
     const [leaveTypes, setLeaveTypes] = useState<any[]>([]);
 
+    // Bulk Selection State
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [bulkApproving, setBulkApproving] = useState(false);
+
     // Return Modal
     const [returnModalVisible, setReturnModalVisible] = useState(false);
     const [selectedReqId, setSelectedReqId] = useState<string | null>(null);
@@ -84,6 +88,90 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
             Alert.alert('Action Failed', err.response?.data?.message || 'Error updating request');
             setLoading(false);
         }
+    };
+
+    // Bulk Multi-Select Handlers
+    const isSelectionMode = selectedIds.length > 0;
+    const isAllSelected = inbox.length > 0 && selectedIds.length === inbox.length;
+
+    const handleLongPressCard = (id: string) => {
+        setSelectedIds((prev) => {
+            if (prev.includes(id)) {
+                return prev.filter((item) => item !== id);
+            } else {
+                return [...prev, id];
+            }
+        });
+    };
+
+    const handleToggleSelectCard = (id: string) => {
+        setSelectedIds((prev) => {
+            if (prev.includes(id)) {
+                return prev.filter((item) => item !== id);
+            } else {
+                return [...prev, id];
+            }
+        });
+    };
+
+    const handleToggleSelectAll = () => {
+        if (isAllSelected) {
+            setSelectedIds([]);
+        } else {
+            setSelectedIds(inbox.map((req) => req.id));
+        }
+    };
+
+    const handleCancelSelection = () => {
+        setSelectedIds([]);
+    };
+
+    const handleTabChange = (tab: 'inbox' | 'calendar' | 'apply') => {
+        if (tab !== 'inbox' && selectedIds.length > 0) {
+            setSelectedIds([]);
+        }
+        setActiveTab(tab);
+    };
+
+    const handleBulkApprove = async () => {
+        if (selectedIds.length === 0) return;
+
+        Alert.alert(
+            'Approve All Selected',
+            `Are you sure you want to approve all ${selectedIds.length} selected leave request(s)?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: `Approve (${selectedIds.length})`,
+                    onPress: async () => {
+                        try {
+                            setBulkApproving(true);
+                            try {
+                                const res = await apiClient.post('/leaves/manager-bulk-review', {
+                                    requestIds: selectedIds,
+                                    action: 'Approved',
+                                });
+                                Alert.alert('Success', res.data?.message || `${selectedIds.length} leave requests approved`);
+                            } catch {
+                                // Fallback to parallel requests
+                                const promises = selectedIds.map((id) =>
+                                    apiClient.post(`/leaves/${id}/manager-review`, { action: 'Approved' })
+                                );
+                                await Promise.all(promises);
+                                Alert.alert('Success', `${selectedIds.length} leave request(s) approved successfully`);
+                            }
+                            setSelectedIds([]);
+                            fetchData();
+                        } catch (err: any) {
+                            Alert.alert('Action Failed', err.response?.data?.message || 'Error approving some requests');
+                            fetchData();
+                        } finally {
+                            setBulkApproving(false);
+                        }
+                    },
+                },
+            ]
+        );
     };
 
     const handleReturnSubmit = async () => {
@@ -145,55 +233,115 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
             {/* CLEAN UNCLUTTERED HEADER */}
             <View style={styles.header}>
                 <View>
-                    <Text style={styles.roleTag}>REPORTING MANAGER</Text>
-                    <Text style={styles.userName}>{user?.fullName || 'Manager'}</Text>
-                    <Text style={styles.deptText}>{user?.department} • Team Approver</Text>
+                    <Text style={[styles.roleTag, isSelectionMode && { color: '#0284c7' }]}>
+                        {isSelectionMode ? 'MULTI-SELECT MODE' : 'REPORTING MANAGER'}
+                    </Text>
+                    <Text style={styles.userName}>
+                        {isSelectionMode ? `${selectedIds.length} Selected` : user?.fullName || 'Manager'}
+                    </Text>
+                    <Text style={styles.deptText}>
+                        {isSelectionMode ? 'Tap cards to toggle • Approve all with one click' : `${user?.department} • Team Approver`}
+                    </Text>
                 </View>
-                <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
-                    <Text style={styles.logoutText}>Sign Out</Text>
-                </TouchableOpacity>
+                {isSelectionMode ? (
+                    <TouchableOpacity style={styles.exitSelectBtn} onPress={handleCancelSelection} activeOpacity={0.7}>
+                        <Text style={styles.exitSelectText}>Clear</Text>
+                    </TouchableOpacity>
+                ) : (
+                    <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
+                        <Text style={styles.logoutText}>Sign Out</Text>
+                    </TouchableOpacity>
+                )}
             </View>
 
-            {/* DISTINCT WORKSPACE NAVIGATION HUB */}
+            {/* DISTINCT WORKSPACE NAVIGATION HUB / BULK APPROVE NAVBAR */}
             <View style={styles.hubContainer}>
-                <View style={styles.navRow}>
-                    <TouchableOpacity
-                        style={styles.navCard}
-                        onPress={() => navigation.navigate('KanbanBoard')}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.navIcon}>📋</Text>
-                        <Text style={styles.navTitle}>Kanban</Text>
-                        <Text style={styles.navSub}>Task Engine</Text>
-                    </TouchableOpacity>
+                {isSelectionMode ? (
+                    <View style={styles.bulkNavbarCard}>
+                        <View style={styles.bulkNavbarHeader}>
+                            <TouchableOpacity
+                                style={styles.bulkSelectAllBtn}
+                                onPress={handleToggleSelectAll}
+                                activeOpacity={0.7}
+                            >
+                                <View style={[styles.bulkCheckbox, isAllSelected && styles.bulkCheckboxActive]}>
+                                    {isAllSelected && <Text style={styles.bulkCheckboxCheck}>✓</Text>}
+                                </View>
+                                <Text style={styles.bulkSelectAllText}>
+                                    {isAllSelected ? 'Deselect All' : 'Select All'} ({selectedIds.length}/{inbox.length})
+                                </Text>
+                            </TouchableOpacity>
 
-                    <TouchableOpacity
-                        style={styles.navCard}
-                        onPress={() => navigation.navigate('TeamLeaveCalendar')}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.navIcon}>👥</Text>
-                        <Text style={styles.navTitle}>Team</Text>
-                        <Text style={styles.navSub}>Leave Calendar</Text>
-                    </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.bulkCancelBtn}
+                                onPress={handleCancelSelection}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.bulkCancelText}>✕ Cancel</Text>
+                            </TouchableOpacity>
+                        </View>
 
-                    <TouchableOpacity
-                        style={styles.navCard}
-                        onPress={() => navigation.navigate('CompanyCalendar')}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.navIcon}>🏛️</Text>
-                        <Text style={styles.navTitle}>Offs</Text>
-                        <Text style={styles.navSub}>Holidays</Text>
-                    </TouchableOpacity>
-                </View>
+                        <TouchableOpacity
+                            style={[
+                                styles.bulkApproveMainBtn,
+                                (selectedIds.length === 0 || bulkApproving) && styles.bulkApproveMainBtnDisabled,
+                            ]}
+                            onPress={handleBulkApprove}
+                            disabled={selectedIds.length === 0 || bulkApproving}
+                            activeOpacity={0.8}
+                        >
+                            {bulkApproving ? (
+                                <ActivityIndicator size="small" color="#ffffff" />
+                            ) : (
+                                <View style={styles.bulkApproveBtnContent}>
+                                    <Text style={styles.bulkApproveBtnCheckIcon}>✓</Text>
+                                    <Text style={styles.bulkApproveMainBtnText}>
+                                        Approve All ({selectedIds.length})
+                                    </Text>
+                                </View>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                ) : (
+                    <View style={styles.navRow}>
+                        <TouchableOpacity
+                            style={styles.navCard}
+                            onPress={() => navigation.navigate('KanbanBoard')}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={styles.navIcon}>📋</Text>
+                            <Text style={styles.navTitle}>Kanban</Text>
+                            <Text style={styles.navSub}>Task Engine</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={styles.navCard}
+                            onPress={() => navigation.navigate('TeamLeaveCalendar')}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={styles.navIcon}>👥</Text>
+                            <Text style={styles.navTitle}>Team</Text>
+                            <Text style={styles.navSub}>Leave Calendar</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={styles.navCard}
+                            onPress={() => navigation.navigate('CompanyCalendar')}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={styles.navIcon}>🏛️</Text>
+                            <Text style={styles.navTitle}>Offs</Text>
+                            <Text style={styles.navSub}>Holidays</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
             </View>
 
             {/* Segmented Tab Bar */}
             <View style={styles.tabBar}>
                 <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'inbox' && styles.tabItemActive]}
-                    onPress={() => setActiveTab('inbox')}
+                    onPress={() => handleTabChange('inbox')}
                     activeOpacity={0.7}
                 >
                     <Text style={[styles.tabText, activeTab === 'inbox' && styles.tabTextActive]}>
@@ -202,7 +350,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'calendar' && styles.tabItemActive]}
-                    onPress={() => setActiveTab('calendar')}
+                    onPress={() => handleTabChange('calendar')}
                     activeOpacity={0.7}
                 >
                     <Text style={[styles.tabText, activeTab === 'calendar' && styles.tabTextActive]}>
@@ -211,7 +359,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'apply' && styles.tabItemActive]}
-                    onPress={() => setActiveTab('apply')}
+                    onPress={() => handleTabChange('apply')}
                     activeOpacity={0.7}
                 >
                     <Text style={[styles.tabText, activeTab === 'apply' && styles.tabTextActive]}>
@@ -239,71 +387,122 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                 {/* TAB 1: PENDING INBOX */}
                 {activeTab === 'inbox' && (
                     <View>
-                        <Text style={styles.sectionTitle}>Direct Report Leave Requests</Text>
+                        <View style={styles.sectionHeaderRow}>
+                            <Text style={styles.sectionTitle}>Direct Report Leave Requests</Text>
+                            {inbox.length > 0 && (
+                                <TouchableOpacity
+                                    style={styles.multiSelectToggleBtn}
+                                    onPress={() => {
+                                        if (isSelectionMode) {
+                                            handleCancelSelection();
+                                        } else {
+                                            handleLongPressCard(inbox[0].id);
+                                        }
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={styles.multiSelectToggleBtnText}>
+                                        {isSelectionMode ? 'Cancel Select' : '🔘 Select Pending'}
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
                         {inbox.length === 0 ? (
                             <View style={styles.emptyCard}>
                                 <Text style={styles.emptyText}>All caught up! No pending leave requests.</Text>
                             </View>
                         ) : (
-                            inbox.map((req) => (
-                                <TouchableOpacity
-                                    key={req.id}
-                                    style={styles.card}
-                                    activeOpacity={0.8}
-                                    onPress={() => navigation.navigate('LeaveDetail', { leave: req, user })}
-                                >
-                                    <View style={styles.cardTop}>
-                                        <View>
-                                            <Text style={styles.empName}>{req.user?.fullName || 'Employee'}</Text>
-                                            <Text style={styles.empMeta}>
-                                                {req.user?.designation} • {req.user?.department}
+                            inbox.map((req) => {
+                                const isSelected = selectedIds.includes(req.id);
+                                return (
+                                    <TouchableOpacity
+                                        key={req.id}
+                                        style={[
+                                            styles.card,
+                                            isSelectionMode && styles.cardSelectable,
+                                            isSelected && styles.cardSelected,
+                                        ]}
+                                        activeOpacity={0.8}
+                                        onPress={() => {
+                                            if (isSelectionMode) {
+                                                handleToggleSelectCard(req.id);
+                                            } else {
+                                                navigation.navigate('LeaveDetail', { leave: req, user });
+                                            }
+                                        }}
+                                        onLongPress={() => handleLongPressCard(req.id)}
+                                        delayLongPress={220}
+                                    >
+                                        <View style={styles.cardTop}>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                                                {isSelectionMode && (
+                                                    <View style={[styles.cardCheckbox, isSelected && styles.cardCheckboxChecked]}>
+                                                        {isSelected && <Text style={styles.cardCheckboxCheck}>✓</Text>}
+                                                    </View>
+                                                )}
+                                                <View style={{ flex: 1 }}>
+                                                    <Text style={styles.empName}>{req.user?.fullName || 'Employee'}</Text>
+                                                    <Text style={styles.empMeta}>
+                                                        {req.user?.designation} • {req.user?.department}
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                            <View style={[styles.statusBadge, isSelected && styles.statusBadgeSelected]}>
+                                                <Text style={[styles.statusBadgeText, isSelected && styles.statusBadgeTextSelected]}>
+                                                    {isSelected ? 'SELECTED' : req.status}
+                                                </Text>
+                                            </View>
+                                        </View>
+
+                                        <View style={[styles.detailBox, isSelected && styles.detailBoxSelected]}>
+                                            <Text style={styles.detailType}>
+                                                {req.leaveType?.name || req.leaveTypeName} ({req.sessionType})
                                             </Text>
+                                            <Text style={styles.detailDates}>
+                                                {req.startDate} to {req.endDate} • {req.totalDays} day(s)
+                                            </Text>
+                                            <Text style={styles.detailReason}>"{req.reason}"</Text>
                                         </View>
-                                        <View style={styles.statusBadge}>
-                                            <Text style={styles.statusBadgeText}>{req.status}</Text>
-                                        </View>
-                                    </View>
 
-                                    <View style={styles.detailBox}>
-                                        <Text style={styles.detailType}>
-                                            {req.leaveType?.name || req.leaveTypeName} ({req.sessionType})
-                                        </Text>
-                                        <Text style={styles.detailDates}>
-                                            {req.startDate} to {req.endDate} • {req.totalDays} day(s)
-                                        </Text>
-                                        <Text style={styles.detailReason}>"{req.reason}"</Text>
-                                    </View>
+                                        {isSelectionMode ? (
+                                            <View style={styles.selectionFooterRow}>
+                                                <Text style={[styles.selectionFooterText, isSelected && styles.selectionFooterTextSelected]}>
+                                                    {isSelected ? '✓ Marked for bulk approval' : '○ Tap to select for bulk approval'}
+                                                </Text>
+                                            </View>
+                                        ) : (
+                                            <View style={styles.actionRow}>
+                                                <TouchableOpacity
+                                                    style={[styles.actionBtn, styles.rejectBtn]}
+                                                    onPress={() => handleManagerReview(req.id, 'Rejected')}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={styles.rejectBtnText}>Reject</Text>
+                                                </TouchableOpacity>
 
-                                    <View style={styles.actionRow}>
-                                        <TouchableOpacity
-                                            style={[styles.actionBtn, styles.rejectBtn]}
-                                            onPress={() => handleManagerReview(req.id, 'Rejected')}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={styles.rejectBtnText}>Reject</Text>
-                                        </TouchableOpacity>
+                                                <TouchableOpacity
+                                                    style={[styles.actionBtn, styles.returnBtn]}
+                                                    onPress={() => {
+                                                        setSelectedReqId(req.id);
+                                                        setReturnModalVisible(true);
+                                                    }}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={styles.returnBtnText}>Return</Text>
+                                                </TouchableOpacity>
 
-                                        <TouchableOpacity
-                                            style={[styles.actionBtn, styles.returnBtn]}
-                                            onPress={() => {
-                                                setSelectedReqId(req.id);
-                                                setReturnModalVisible(true);
-                                            }}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={styles.returnBtnText}>Return</Text>
-                                        </TouchableOpacity>
-
-                                        <TouchableOpacity
-                                            style={[styles.actionBtn, styles.approveBtn]}
-                                            onPress={() => handleManagerReview(req.id, 'Approved')}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Text style={styles.approveBtnText}>Approve</Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                </TouchableOpacity>
-                            ))
+                                                <TouchableOpacity
+                                                    style={[styles.actionBtn, styles.approveBtn]}
+                                                    onPress={() => handleManagerReview(req.id, 'Approved')}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={styles.approveBtnText}>Approve</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        )}
+                                    </TouchableOpacity>
+                                );
+                            })
                         )}
                     </View>
                 )}
@@ -983,5 +1182,175 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         color: colors.textPrimary,
         marginLeft: 8,
+    },
+    // Bulk Multi-Select & Approve Styles
+    bulkNavbarCard: {
+        backgroundColor: '#09090b',
+        borderRadius: 14,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#27272a',
+    },
+    bulkNavbarHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 10,
+    },
+    bulkSelectAllBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    bulkCheckbox: {
+        width: 18,
+        height: 18,
+        borderRadius: 5,
+        borderWidth: 1.5,
+        borderColor: '#71717a',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'transparent',
+    },
+    bulkCheckboxActive: {
+        backgroundColor: '#0284c7',
+        borderColor: '#0284c7',
+    },
+    bulkCheckboxCheck: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '800',
+        lineHeight: 14,
+    },
+    bulkSelectAllText: {
+        color: '#f4f4f5',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    bulkCancelBtn: {
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 6,
+        backgroundColor: '#27272a',
+    },
+    bulkCancelText: {
+        color: '#a1a1aa',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    bulkApproveMainBtn: {
+        backgroundColor: '#16a34a',
+        paddingVertical: 12,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    bulkApproveMainBtnDisabled: {
+        backgroundColor: '#3f3f46',
+        opacity: 0.6,
+    },
+    bulkApproveBtnContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    bulkApproveBtnCheckIcon: {
+        color: '#ffffff',
+        fontSize: 16,
+        fontWeight: '900',
+    },
+    bulkApproveMainBtnText: {
+        color: '#ffffff',
+        fontSize: 14,
+        fontWeight: '800',
+        letterSpacing: 0.3,
+    },
+    exitSelectBtn: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#bae6fd',
+    },
+    exitSelectText: {
+        color: '#0369a1',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    sectionHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        marginBottom: 12,
+    },
+    multiSelectToggleBtn: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#bae6fd',
+    },
+    multiSelectToggleBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#0369a1',
+    },
+    longPressHint: {
+        fontSize: 11,
+        color: '#71717a',
+        fontWeight: '600',
+    },
+    cardSelectable: {
+        borderWidth: 1.5,
+    },
+    cardSelected: {
+        borderColor: '#0284c7',
+        backgroundColor: '#f0f9ff',
+    },
+    cardCheckbox: {
+        width: 22,
+        height: 22,
+        borderRadius: 6,
+        borderWidth: 1.5,
+        borderColor: '#94a3b8',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#ffffff',
+    },
+    cardCheckboxChecked: {
+        backgroundColor: '#0284c7',
+        borderColor: '#0284c7',
+    },
+    cardCheckboxCheck: {
+        color: '#ffffff',
+        fontSize: 14,
+        fontWeight: '800',
+        lineHeight: 16,
+    },
+    statusBadgeSelected: {
+        backgroundColor: '#0284c7',
+    },
+    statusBadgeTextSelected: {
+        color: '#ffffff',
+    },
+    detailBoxSelected: {
+        backgroundColor: '#e0f2fe',
+    },
+    selectionFooterRow: {
+        paddingTop: 10,
+        borderTopWidth: 1,
+        borderColor: '#e2e8f0',
+        alignItems: 'center',
+    },
+    selectionFooterText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#64748b',
+    },
+    selectionFooterTextSelected: {
+        color: '#0369a1',
+        fontWeight: '700',
     },
 });

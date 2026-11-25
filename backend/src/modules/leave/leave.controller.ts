@@ -183,6 +183,16 @@ export class LeaveController {
             return this.leaveService.getManagerPendingInbox(user.id);
         }
 
+        @Post('hr-bulk-review')
+        @RequirePermission('leave.approve_hr')
+        @ApiOperation({ summary: 'Bulk approve or reject leave requests at the HR review layer' })
+        hrBulkReview(
+            @CurrentUser() user: User,
+            @Body() dto: { requestIds: string[]; action: 'Approved' | 'Rejected'; comments?: string },
+        ) {
+            return this.leaveService.hrBulkReviewRequests(user.id, dto.requestIds, dto.action, dto.comments);
+        }
+
         @Post(':id/hr-review')
         @RequirePermission('leave.approve_hr')
         @ApiOperation({ summary: 'Approve or reject a leave request at the HR review layer' })
@@ -192,6 +202,16 @@ export class LeaveController {
             @Body() dto: { action: 'Approved' | 'Rejected'; comments?: string },
         ) {
             return this.leaveService.hrReviewRequest(user.id, requestId, dto.action, dto.comments);
+        }
+
+        @Post('manager-bulk-review')
+        @RequirePermission('leave.approve_manager', 'leave.approve_hr')
+        @ApiOperation({ summary: 'Bulk approve or reject leave requests at the Manager review layer' })
+        managerBulkReview(
+            @CurrentUser() user: User,
+            @Body() dto: { requestIds: string[]; action: 'Approved' | 'Rejected'; comments?: string },
+        ) {
+            return this.leaveService.managerBulkReviewRequests(user.id, dto.requestIds, dto.action, dto.comments);
         }
 
         @Post(':id/manager-review')

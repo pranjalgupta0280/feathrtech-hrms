@@ -655,6 +655,32 @@ export class LeaveService implements OnModuleInit {
                     status: req.status,
                 };
             }
+
+    async hrBulkReviewRequests(hrId: string, requestIds: string[], action: 'Approved' | 'Rejected', comments?: string) {
+        if (!Array.isArray(requestIds) || requestIds.length === 0) {
+            throw new BadRequestException('No leave request IDs provided for bulk review');
+        }
+
+        const results = [];
+        for (const id of requestIds) {
+            try {
+                const res = await this.hrReviewRequest(hrId, id, action, comments);
+                results.push({ id, success: true, ...res });
+            } catch (err: any) {
+                results.push({ id, success: false, error: err.message || 'Failed' });
+            }
+        }
+
+        const successCount = results.filter(r => r.success).length;
+        const failureCount = results.filter(r => !r.success).length;
+
+        return {
+            message: `${successCount} leave request(s) ${action.toLowerCase()} by HR successfully${failureCount > 0 ? `, ${failureCount} failed` : ''}`,
+            successCount,
+            failureCount,
+            results,
+        };
+    }
     async managerReviewRequest(managerId: string, requestId: string, action: 'Approved' | 'Rejected', comments ?: string) {
                 const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user'] });
                 if (!req) throw new NotFoundException('Leave request not found');
@@ -701,6 +727,32 @@ export class LeaveService implements OnModuleInit {
                     status: req.status,
                 };
             }
+
+    async managerBulkReviewRequests(managerId: string, requestIds: string[], action: 'Approved' | 'Rejected', comments?: string) {
+        if (!Array.isArray(requestIds) || requestIds.length === 0) {
+            throw new BadRequestException('No leave request IDs provided for bulk review');
+        }
+
+        const results = [];
+        for (const id of requestIds) {
+            try {
+                const res = await this.managerReviewRequest(managerId, id, action, comments);
+                results.push({ id, success: true, ...res });
+            } catch (err: any) {
+                results.push({ id, success: false, error: err.message || 'Failed' });
+            }
+        }
+
+        const successCount = results.filter(r => r.success).length;
+        const failureCount = results.filter(r => !r.success).length;
+
+        return {
+            message: `${successCount} leave request(s) ${action.toLowerCase()} successfully${failureCount > 0 ? `, ${failureCount} failed` : ''}`,
+            successCount,
+            failureCount,
+            results,
+        };
+    }
     async returnRequest(approverId: string, requestId: string, comments: string) {
                 const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
                 if (!req) throw new NotFoundException('Leave request not found');
