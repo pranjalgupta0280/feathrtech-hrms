@@ -33,7 +33,7 @@ import { extname } from 'path';
 import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
 
 @ApiTags('02. Leave Management')
-@Controller('api/v1/leaves')
+@Controller(['api/v1/leaves', 'api/v1/leave'])
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @ApiBearerAuth('jwt-auth')
 export class LeaveController {
@@ -105,6 +105,20 @@ export class LeaveController {
     @ApiOperation({ summary: 'Apply and auto-approve leave on behalf of an employee (HR/Admin only)' })
     adminApplyLeave(@CurrentUser() user: User, @Body() dto: AdminApplyLeaveDto) {
         return this.leaveService.adminApplyLeave(user.id, dto);
+    }
+
+    @Get('settings/overview')
+    @RequirePermission('leave.view_all', 'leave.manage_types', 'leave.adjust_balance')
+    @ApiOperation({ summary: 'Get leave types, policy rules and employee balances overview' })
+    getLeaveSettingsOverview(@CurrentUser() user: User) {
+        return this.leaveService.getLeaveSettingsOverview(user);
+    }
+
+    @Patch('settings')
+    @RequirePermission('leave.manage_types', 'leave.adjust_balance')
+    @ApiOperation({ summary: 'Update company leave quotas/policies or custom employee leave allowances' })
+    saveLeaveSettings(@CurrentUser() user: User, @Body() body: any) {
+        return this.leaveService.saveLeaveSettings(user, body);
     }
 
     @Get('types')

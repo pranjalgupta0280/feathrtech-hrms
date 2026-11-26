@@ -65,11 +65,11 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                 </TouchableOpacity>
 
                 {/* ========================================================
-                    CARD 2: LEAVE & QUOTA POLICIES (PLACEHOLDER)
+                    CARD 2: LEAVE & QUOTA POLICIES
                     ======================================================== */}
                 <TouchableOpacity
                     style={styles.card}
-                    onPress={() => Alert.alert('Coming Soon', 'Leave & Quota Policy configurations will be integrated in the next update.')}
+                    onPress={() => navigation.navigate('LeaveSettings')}
                     activeOpacity={0.7}
                 >
                     <View style={styles.cardHeader}>
@@ -79,16 +79,16 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                         <View style={{ flex: 1, marginLeft: 14 }}>
                             <View style={styles.cardTitleRow}>
                                 <Text style={styles.cardTitle}>Leave Policies & Quotas</Text>
-                                <View style={[styles.activeTag, { backgroundColor: '#f1f5f9' }]}>
-                                    <Text style={[styles.activeTagText, { color: '#64748b' }]}>Planned</Text>
+                                    <View style={styles.activeTag}>
+                                        <Text style={styles.activeTagText}>Configured</Text>
+                                    </View>
                                 </View>
+                                <Text style={styles.cardSub}>
+                                    Annual allocations, carry-forward caps, sandwich rules & notice days
+                                </Text>
                             </View>
-                            <Text style={styles.cardSub}>
-                                Annual allocations, carry-forward caps, sandwich rules & notice days
-                            </Text>
+                            <Text style={styles.chevronIcon}>›</Text>
                         </View>
-                        <Text style={styles.chevronIcon}>›</Text>
-                    </View>
                 </TouchableOpacity>
 
                 {/* ========================================================
@@ -106,16 +106,16 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                         <View style={{ flex: 1, marginLeft: 14 }}>
                             <View style={styles.cardTitleRow}>
                                 <Text style={styles.cardTitle}>Task Engine & Max Assignees</Text>
-                                    <View style={styles.activeTag}>
-                                        <Text style={styles.activeTagText}>Configured</Text>
-                                    </View>
+                                <View style={styles.activeTag}>
+                                    <Text style={styles.activeTagText}>Configured</Text>
                                 </View>
-                                <Text style={styles.cardSub}>
-                                    Max assignees, watchers, individual WIP task limits & sequential prefixes
-                                </Text>
                             </View>
-                            <Text style={styles.chevronIcon}>›</Text>
+                            <Text style={styles.cardSub}>
+                                Max assignees, watchers, individual WIP task limits & sequential prefixes
+                            </Text>
                         </View>
+                        <Text style={styles.chevronIcon}>›</Text>
+                    </View>
                 </TouchableOpacity>
 
                 {/* ========================================================

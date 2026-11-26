@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import apiClient from '../../api/client';
+import KeyboardAwareScreen from '../../components/KeyboardAwareScreen';
 
 interface EmployeeItem {
     id: string;
@@ -192,544 +193,546 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
     const REMINDER_TIME_PRESETS = ['17:30', '18:00', '18:30', '19:00'];
 
     return (
-        <SafeAreaView style={styles.safeContainer}>
-            {/* Header */}
-            <View style={styles.header}>
-                <TouchableOpacity
-                    style={styles.headerBtn}
-                    onPress={() => navigation.goBack()}
-                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                >
-                    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2}>
-                        <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-                    </Svg>
-                </TouchableOpacity>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.headerTitle}>Task & Workflow Settings</Text>
-                    <Text style={styles.headerSub}>Assignee limits, WIP limits & task automation</Text>
+        <KeyboardAwareScreen>
+            <SafeAreaView style={styles.safeContainer}>
+                {/* Header */}
+                <View style={styles.header}>
+                    <TouchableOpacity
+                        style={styles.headerBtn}
+                        onPress={() => navigation.goBack()}
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    >
+                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2}>
+                            <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                        </Svg>
+                    </TouchableOpacity>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                        <Text style={styles.headerTitle}>Task & Workflow Settings</Text>
+                        <Text style={styles.headerSub}>Assignee limits, WIP limits & task automation</Text>
+                    </View>
                 </View>
-            </View>
 
-            {loading ? (
-                <View style={styles.loaderCenter}>
-                    <ActivityIndicator size="large" color="#0284c7" />
-                    <Text style={styles.loaderText}>Loading task and workflow configurations...</Text>
-                </View>
-            ) : (
-                <ScrollView
-                    style={styles.container}
-                    contentContainerStyle={styles.scrollContent}
-                    showsVerticalScrollIndicator={false}
-                >
-                    {/* TARGET SCOPE SELECTION DROPDOWN */}
-                    <View style={styles.sectionCard}>
-                        <Text style={styles.inputLabel}>CONFIGURATION TARGET SCOPE</Text>
-                        <TouchableOpacity
-                            style={styles.dropdownTrigger}
-                            onPress={() => setModalVisible(true)}
-                            activeOpacity={0.7}
-                        >
-                            <View style={styles.scopeIconBox}>
-                                <Text style={styles.scopeIcon}>{isAllEmployees ? '🏢' : '👥'}</Text>
-                            </View>
-                            <View style={{ flex: 1, marginHorizontal: 10 }}>
-                                <Text style={styles.scopeTitle}>
-                                    {isAllEmployees
-                                        ? 'All Employees (Company Default)'
-                                        : `${selectedEmployeeIds.length} Employee${selectedEmployeeIds.length === 1 ? '' : 's'} Selected`}
-                                </Text>
-                                <Text style={styles.scopeSub}>
-                                    {isAllEmployees
-                                        ? `Standard task limits & workflows apply to all ${employees.length} members`
-                                        : 'Custom WIP task limit override for selected team members'}
-                                </Text>
-                            </View>
-                            <View style={styles.chevronBox}>
-                                <Text style={styles.chevronText}>▼</Text>
-                            </View>
-                        </TouchableOpacity>
-
-                        {/* Selected employee badges when custom selection is active */}
-                        {!isAllEmployees && (
-                            <View style={styles.selectedPillsContainer}>
-                                <View style={styles.selectedPillsHeader}>
-                                    <Text style={styles.selectedCountText}>
-                                        Selected Staff ({selectedEmployeeIds.length}):
+                {loading ? (
+                    <View style={styles.loaderCenter}>
+                        <ActivityIndicator size="large" color="#0284c7" />
+                        <Text style={styles.loaderText}>Loading task and workflow configurations...</Text>
+                    </View>
+                ) : (
+                    <ScrollView
+                        style={styles.container}
+                        contentContainerStyle={styles.scrollContent}
+                        showsVerticalScrollIndicator={false}
+                    >
+                        {/* TARGET SCOPE SELECTION DROPDOWN */}
+                        <View style={styles.sectionCard}>
+                            <Text style={styles.inputLabel}>CONFIGURATION TARGET SCOPE</Text>
+                            <TouchableOpacity
+                                style={styles.dropdownTrigger}
+                                onPress={() => setModalVisible(true)}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.scopeIconBox}>
+                                    <Text style={styles.scopeIcon}>{isAllEmployees ? '🏢' : '👥'}</Text>
+                                </View>
+                                <View style={{ flex: 1, marginHorizontal: 10 }}>
+                                    <Text style={styles.scopeTitle}>
+                                        {isAllEmployees
+                                            ? 'All Employees (Company Default)'
+                                            : `${selectedEmployeeIds.length} Employee${selectedEmployeeIds.length === 1 ? '' : 's'} Selected`}
                                     </Text>
-                                    <View style={{ flexDirection: 'row', gap: 10 }}>
-                                        <TouchableOpacity
-                                            onPress={() => setModalVisible(true)}
-                                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                        >
-                                            <Text style={styles.manageLinkText}>+ Add / Edit</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity
-                                            onPress={handleSelectAllScope}
-                                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                        >
-                                            <Text style={[styles.manageLinkText, { color: '#ef4444' }]}>
-                                                Reset to All
-                                            </Text>
-                                        </TouchableOpacity>
+                                    <Text style={styles.scopeSub}>
+                                        {isAllEmployees
+                                            ? `Standard task limits & workflows apply to all ${employees.length} members`
+                                            : 'Custom WIP task limit override for selected team members'}
+                                    </Text>
+                                </View>
+                                <View style={styles.chevronBox}>
+                                    <Text style={styles.chevronText}>▼</Text>
+                                </View>
+                            </TouchableOpacity>
+
+                            {/* Selected employee badges when custom selection is active */}
+                            {!isAllEmployees && (
+                                <View style={styles.selectedPillsContainer}>
+                                    <View style={styles.selectedPillsHeader}>
+                                        <Text style={styles.selectedCountText}>
+                                            Selected Staff ({selectedEmployeeIds.length}):
+                                        </Text>
+                                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                                            <TouchableOpacity
+                                                onPress={() => setModalVisible(true)}
+                                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                            >
+                                                <Text style={styles.manageLinkText}>+ Add / Edit</Text>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity
+                                                onPress={handleSelectAllScope}
+                                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                            >
+                                                <Text style={[styles.manageLinkText, { color: '#ef4444' }]}>
+                                                    Reset to All
+                                                </Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    </View>
+
+                                    <View style={styles.pillsWrap}>
+                                        {selectedEmployeeIds.map((id) => {
+                                            const emp = employees.find((e) => e.id === id);
+                                            if (!emp) return null;
+                                            return (
+                                                <View key={id} style={styles.employeeBadge}>
+                                                    <Text style={styles.employeeBadgeText} numberOfLines={1}>
+                                                        👤 {emp.name}
+                                                    </Text>
+                                                    <TouchableOpacity
+                                                        onPress={() => handleRemoveSelectedEmployee(id)}
+                                                        style={styles.removeBadgeBtn}
+                                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                                    >
+                                                        <Text style={styles.removeBadgeText}>✕</Text>
+                                                    </TouchableOpacity>
+                                                </View>
+                                            );
+                                        })}
                                     </View>
                                 </View>
-
-                                <View style={styles.pillsWrap}>
-                                    {selectedEmployeeIds.map((id) => {
-                                        const emp = employees.find((e) => e.id === id);
-                                        if (!emp) return null;
-                                        return (
-                                            <View key={id} style={styles.employeeBadge}>
-                                                <Text style={styles.employeeBadgeText} numberOfLines={1}>
-                                                    👤 {emp.name}
-                                                </Text>
-                                                <TouchableOpacity
-                                                    onPress={() => handleRemoveSelectedEmployee(id)}
-                                                    style={styles.removeBadgeBtn}
-                                                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                                >
-                                                    <Text style={styles.removeBadgeText}>✕</Text>
-                                                </TouchableOpacity>
-                                            </View>
-                                        );
-                                    })}
-                                </View>
-                            </View>
-                        )}
-                    </View>
-
-                    {/* SECTION 1: WORKLOAD & WIP TASK LIMITS */}
-                    <View style={styles.sectionCard}>
-                        <Text style={styles.subSectionTitle}>⚡ Workload & In-Progress Task Limits (WIP)</Text>
-                        <Text style={styles.toggleSub}>
-                            Caps concurrently active tasks (To Do, In Progress, In Review) to avoid context switching.
-                        </Text>
-
-                        <Text style={[styles.inputLabel, { marginTop: 10 }]}>
-                            {isAllEmployees
-                                ? 'MAX CONCURRENT TASKS PER USER (DEFAULT WIP LIMIT)'
-                                : 'MAX CONCURRENT TASKS (SELECTED EMPLOYEES)'}
-                        </Text>
-                        <View style={styles.quickChipsRow}>
-                            {WIP_PRESETS.map((limit) => (
-                                <TouchableOpacity
-                                    key={limit}
-                                    style={[styles.chip, maxConcurrentTasks === limit && styles.chipActive]}
-                                    onPress={() => setMaxConcurrentTasks(limit)}
-                                >
-                                    <Text style={[styles.chipText, maxConcurrentTasks === limit && styles.chipTextActive]}>
-                                        {limit} Tasks
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <TextInput
-                            style={styles.textInput}
-                            value={String(maxConcurrentTasks)}
-                            onChangeText={(v) => setMaxConcurrentTasks(parseInt(v, 10) || 1)}
-                            keyboardType="numeric"
-                            placeholder="Max concurrent tasks"
-                            placeholderTextColor="#94a3b8"
-                        />
-                    </View>
-
-                    {/* SECTION 2: TASK ASSIGNMENTS & WATCHERS LIMITS */}
-                    <View style={styles.sectionCard}>
-                        <Text style={styles.subSectionTitle}>👥 Task Assignment & Collaboration Limits</Text>
-
-                        <Text style={styles.inputLabel}>MAX ASSIGNEES PER TASK</Text>
-                        <View style={styles.quickChipsRow}>
-                            {ASSIGNEE_PRESETS.map((num) => (
-                                <TouchableOpacity
-                                    key={num}
-                                    style={[styles.chip, maxAssignees === num && styles.chipActive]}
-                                    onPress={() => setMaxAssignees(num)}
-                                >
-                                    <Text style={[styles.chipText, maxAssignees === num && styles.chipTextActive]}>
-                                        {num} Max
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <TextInput
-                            style={styles.textInput}
-                            value={String(maxAssignees)}
-                            onChangeText={(v) => setMaxAssignees(parseInt(v, 10) || 1)}
-                            keyboardType="numeric"
-                            placeholder="Maximum assignees"
-                            placeholderTextColor="#94a3b8"
-                        />
-
-                        <Text style={[styles.inputLabel, { marginTop: 8 }]}>MAX WATCHERS PER TASK</Text>
-                        <View style={styles.quickChipsRow}>
-                            {WATCHER_PRESETS.map((num) => (
-                                <TouchableOpacity
-                                    key={num}
-                                    style={[styles.chip, maxWatchers === num && styles.chipActive]}
-                                    onPress={() => setMaxWatchers(num)}
-                                >
-                                    <Text style={[styles.chipText, maxWatchers === num && styles.chipTextActive]}>
-                                        {num} Max
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <TextInput
-                            style={styles.textInput}
-                            value={String(maxWatchers)}
-                            onChangeText={(v) => setMaxWatchers(parseInt(v, 10) || 1)}
-                            keyboardType="numeric"
-                            placeholder="Maximum watchers"
-                            placeholderTextColor="#94a3b8"
-                        />
-                    </View>
-
-                    {/* SECTION 3: SPRINT DURATION & SEQUENTIAL CODING */}
-                    <View style={styles.sectionCard}>
-                        <Text style={styles.subSectionTitle}>⏱️ Delivery Cycles & Sequential Coding</Text>
-
-                        <Text style={styles.inputLabel}>DEFAULT TASK / SPRINT DURATION (DAYS)</Text>
-                        <View style={styles.quickChipsRow}>
-                            {SPRINT_DAYS_PRESETS.map((days) => (
-                                <TouchableOpacity
-                                    key={days}
-                                    style={[styles.chip, defaultSprintDurationDays === days && styles.chipActive]}
-                                    onPress={() => setDefaultSprintDurationDays(days)}
-                                >
-                                    <Text style={[styles.chipText, defaultSprintDurationDays === days && styles.chipTextActive]}>
-                                        {days} Days
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <TextInput
-                            style={styles.textInput}
-                            value={String(defaultSprintDurationDays)}
-                            onChangeText={(v) => setDefaultSprintDurationDays(parseInt(v, 10) || 1)}
-                            keyboardType="numeric"
-                            placeholder="Duration in days"
-                            placeholderTextColor="#94a3b8"
-                        />
-
-                        <Text style={[styles.inputLabel, { marginTop: 8 }]}>OVERDUE GRACE PERIOD (DAYS)</Text>
-                        <View style={styles.quickChipsRow}>
-                            {GRACE_DAYS_PRESETS.map((days) => (
-                                <TouchableOpacity
-                                    key={days}
-                                    style={[styles.chip, overdueGraceDays === days && styles.chipActive]}
-                                    onPress={() => setOverdueGraceDays(days)}
-                                >
-                                    <Text style={[styles.chipText, overdueGraceDays === days && styles.chipTextActive]}>
-                                        {days === 0 ? '0d (Strict)' : `${days} Days`}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <TextInput
-                            style={styles.textInput}
-                            value={String(overdueGraceDays)}
-                            onChangeText={(v) => setOverdueGraceDays(parseInt(v, 10) || 0)}
-                            keyboardType="numeric"
-                            placeholder="Grace period in days"
-                            placeholderTextColor="#94a3b8"
-                        />
-
-                        <Text style={[styles.inputLabel, { marginTop: 8 }]}>TASK CODE IDENTIFIER PREFIX</Text>
-                        <TextInput
-                            style={styles.textInput}
-                            value={taskCodePrefix}
-                            onChangeText={setTaskCodePrefix}
-                            placeholder="e.g. TK- or PMS-"
-                            placeholderTextColor="#94a3b8"
-                            autoCapitalize="characters"
-                        />
-                        <Text style={styles.helperText}>
-                            Sequential tasks generated in projects will use this prefix (e.g. {taskCodePrefix}101).
-                        </Text>
-                    </View>
-
-                    {/* SECTION 4: AVAILABILITY & AUTOMATION SAFEGUARDS */}
-                    <View style={styles.sectionCard}>
-                        <Text style={styles.subSectionTitle}>🛡️ Safeguards & Workflow Automation</Text>
-
-                        {/* Warn on Leave / Holiday Overlap */}
-                        <View style={styles.toggleRow}>
-                            <View style={{ flex: 1, marginRight: 10 }}>
-                                <Text style={styles.toggleTitle}>Warn on Leave / Holiday Overlap</Text>
-                                <Text style={styles.toggleSub}>
-                                    Alerts managers if assigning a task with due date falling on an employee's approved leave or declared holiday.
-                                </Text>
-                            </View>
-                            <Switch
-                                value={warnLeaveOverlap}
-                                onValueChange={setWarnLeaveOverlap}
-                                trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
-                                thumbColor={warnLeaveOverlap ? '#0284c7' : '#f8fafc'}
-                            />
-                        </View>
-
-                        {/* Auto-Complete Task on All Subtasks Done */}
-                        <View style={styles.toggleRow}>
-                            <View style={{ flex: 1, marginRight: 10 }}>
-                                <Text style={styles.toggleTitle}>Auto-Complete on Subtasks Done</Text>
-                                <Text style={styles.toggleSub}>
-                                    Automatically moves parent task status to 'Done' when 100% of its subtasks are marked completed.
-                                </Text>
-                            </View>
-                            <Switch
-                                value={autoCloseOnSubtasksDone}
-                                onValueChange={setAutoCloseOnSubtasksDone}
-                                trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
-                                thumbColor={autoCloseOnSubtasksDone ? '#0284c7' : '#f8fafc'}
-                            />
-                        </View>
-                    </View>
-
-                    {/* SECTION 5: TIMESHEET SUBMISSION RULES */}
-                    <View style={styles.sectionCard}>
-                        <Text style={styles.subSectionTitle}>⏰ Timesheet Submission & Reminders</Text>
-
-                        <Text style={styles.inputLabel}>WEEKLY TIMESHEET LOCK CUTOFF</Text>
-                        <View style={styles.quickChipsRow}>
-                            {LOCK_DAY_PRESETS.map((preset) => (
-                                <TouchableOpacity
-                                    key={preset}
-                                    style={[styles.chip, timeLogLockDay === preset && styles.chipActive]}
-                                    onPress={() => setTimeLogLockDay(preset)}
-                                >
-                                    <Text style={[styles.chipText, timeLogLockDay === preset && styles.chipTextActive]}>
-                                        {preset}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        <TextInput
-                            style={styles.textInput}
-                            value={timeLogLockDay}
-                            onChangeText={setTimeLogDay => setTimeLogLockDay(setTimeLogDay)}
-                            placeholder="e.g. Monday (11:59 PM)"
-                            placeholderTextColor="#94a3b8"
-                        />
-
-                        {/* Daily Reminder Toggle */}
-                        <View style={styles.toggleRow}>
-                            <View style={{ flex: 1, marginRight: 10 }}>
-                                <Text style={styles.toggleTitle}>Daily Timesheet Reminder</Text>
-                                <Text style={styles.toggleSub}>
-                                    Send push notification reminders to employees with unlogged hours on working days.
-                                </Text>
-                            </View>
-                            <Switch
-                                value={dailyTimesheetReminder}
-                                onValueChange={setDailyTimesheetReminder}
-                                trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
-                                thumbColor={dailyTimesheetReminder ? '#0284c7' : '#f8fafc'}
-                            />
-                        </View>
-
-                        {dailyTimesheetReminder && (
-                            <View style={{ marginTop: 6 }}>
-                                <Text style={styles.inputLabel}>REMINDER PUSH TIME (24H)</Text>
-                                <View style={styles.quickChipsRow}>
-                                    {REMINDER_TIME_PRESETS.map((t) => (
-                                        <TouchableOpacity
-                                            key={t}
-                                            style={[styles.chip, reminderTime === t && styles.chipActive]}
-                                            onPress={() => setReminderTime(t)}
-                                        >
-                                            <Text style={[styles.chipText, reminderTime === t && styles.chipTextActive]}>
-                                                {t}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
-                                <TextInput
-                                    style={styles.textInput}
-                                    value={reminderTime}
-                                    onChangeText={setReminderTime}
-                                    placeholder="e.g. 18:00"
-                                    placeholderTextColor="#94a3b8"
-                                />
-                            </View>
-                        )}
-                    </View>
-
-                    {/* SAVE BUTTON */}
-                    <TouchableOpacity
-                        style={styles.saveBtn}
-                        onPress={handleSaveSettings}
-                        disabled={saving}
-                        activeOpacity={0.8}
-                    >
-                        {saving ? (
-                            <ActivityIndicator size="small" color="#ffffff" />
-                        ) : (
-                            <Text style={styles.saveBtnText}>
-                                {isAllEmployees
-                                    ? 'Save Task & Workflow Settings (All Employees)'
-                                    : `Save Workload Limits for ${selectedEmployeeIds.length} Selected Staff`}
-                            </Text>
-                        )}
-                    </TouchableOpacity>
-                </ScrollView>
-            )}
-
-            {/* EMPLOYEE MULTI-SELECT & SCOPE MODAL */}
-            <Modal
-                visible={modalVisible}
-                animationType="slide"
-                transparent={true}
-                onRequestClose={() => setModalVisible(false)}
-            >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        {/* Modal Header */}
-                        <View style={styles.modalHeader}>
-                            <View>
-                                <Text style={styles.modalTitle}>Select Target Scope</Text>
-                                <Text style={styles.modalSub}>Configure company-wide or specific employees</Text>
-                            </View>
-                            <TouchableOpacity
-                                style={styles.modalCloseBtn}
-                                onPress={() => setModalVisible(false)}
-                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            >
-                                <Text style={styles.modalCloseText}>✕</Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        {/* Option 1: All Employees */}
-                        <TouchableOpacity
-                            style={[styles.allEmployeesOption, isAllEmployees && styles.allEmployeesOptionActive]}
-                            onPress={handleSelectAllScope}
-                            activeOpacity={0.7}
-                        >
-                            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                                <Text style={{ fontSize: 22, marginRight: 12 }}>🏢</Text>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={[styles.allOptionTitle, isAllEmployees && styles.allOptionTitleActive]}>
-                                        All Employees (Company Default)
-                                    </Text>
-                                    <Text style={styles.allOptionSub}>
-                                        Applies standard WIP limits & rules to all {employees.length} members
-                                    </Text>
-                                </View>
-                            </View>
-                            <View style={[styles.radioCircle, isAllEmployees && styles.radioCircleActive]}>
-                                {isAllEmployees && <View style={styles.radioInner} />}
-                            </View>
-                        </TouchableOpacity>
-
-                        <View style={styles.dividerRow}>
-                            <View style={styles.dividerLine} />
-                            <Text style={styles.dividerText}>OR SELECT MULTIPLE EMPLOYEES</Text>
-                            <View style={styles.dividerLine} />
-                        </View>
-
-                        {/* Search and Action Bar */}
-                        <View style={styles.searchBarContainer}>
-                            <TextInput
-                                style={styles.searchBarInput}
-                                placeholder="🔍 Search name, dept, or code..."
-                                placeholderTextColor="#94a3b8"
-                                value={searchQuery}
-                                onChangeText={setSearchQuery}
-                                autoCapitalize="none"
-                            />
-                            {searchQuery.length > 0 && (
-                                <TouchableOpacity
-                                    style={styles.clearSearchBtn}
-                                    onPress={() => setSearchQuery('')}
-                                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                >
-                                    <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '700' }}>✕</Text>
-                                </TouchableOpacity>
                             )}
                         </View>
 
-                        <View style={styles.multiActionRow}>
-                            <Text style={styles.multiActionCount}>
-                                {!isAllEmployees ? selectedEmployeeIds.length : 0} of {employees.length} selected
+                        {/* SECTION 1: WORKLOAD & WIP TASK LIMITS */}
+                        <View style={styles.sectionCard}>
+                            <Text style={styles.subSectionTitle}>⚡ Workload & In-Progress Task Limits (WIP)</Text>
+                            <Text style={styles.toggleSub}>
+                                Caps concurrently active tasks (To Do, In Progress, In Review) to avoid context switching.
                             </Text>
-                            <TouchableOpacity
-                                style={styles.toggleSelectAllBtn}
-                                onPress={handleToggleSelectAllInCustom}
-                            >
-                                <Text style={styles.toggleSelectAllText}>
-                                    {!isAllEmployees &&
-                                    selectedEmployeeIds.length === filteredEmployees.length &&
-                                    filteredEmployees.length > 0
-                                        ? 'Deselect All'
-                                        : 'Select All Filtered'}
-                                </Text>
-                            </TouchableOpacity>
+
+                            <Text style={[styles.inputLabel, { marginTop: 10 }]}>
+                                {isAllEmployees
+                                    ? 'MAX CONCURRENT TASKS PER USER (DEFAULT WIP LIMIT)'
+                                    : 'MAX CONCURRENT TASKS (SELECTED EMPLOYEES)'}
+                            </Text>
+                            <View style={styles.quickChipsRow}>
+                                {WIP_PRESETS.map((limit) => (
+                                    <TouchableOpacity
+                                        key={limit}
+                                        style={[styles.chip, maxConcurrentTasks === limit && styles.chipActive]}
+                                        onPress={() => setMaxConcurrentTasks(limit)}
+                                    >
+                                        <Text style={[styles.chipText, maxConcurrentTasks === limit && styles.chipTextActive]}>
+                                            {limit} Tasks
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <TextInput
+                                style={styles.textInput}
+                                value={String(maxConcurrentTasks)}
+                                onChangeText={(v) => setMaxConcurrentTasks(parseInt(v, 10) || 1)}
+                                keyboardType="numeric"
+                                placeholder="Max concurrent tasks"
+                                placeholderTextColor="#94a3b8"
+                            />
                         </View>
 
-                        {/* Fast Scrollable list of employees */}
-                        <FlatList
-                            data={filteredEmployees}
-                            keyExtractor={(item) => item.id}
-                            showsVerticalScrollIndicator={false}
-                            style={{ maxHeight: 320 }}
-                            initialNumToRender={15}
-                            maxToRenderPerBatch={20}
-                            renderItem={({ item }) => {
-                                const isSelected = !isAllEmployees && selectedEmployeeIds.includes(item.id);
-                                return (
-                                    <TouchableOpacity
-                                        style={[styles.empListItem, isSelected && styles.empListItemSelected]}
-                                        onPress={() => handleToggleEmployee(item.id)}
-                                        activeOpacity={0.7}
-                                    >
-                                        <View style={[styles.empCheckbox, isSelected && styles.empCheckboxSelected]}>
-                                            {isSelected && <Text style={styles.empCheckmark}>✓</Text>}
-                                        </View>
-                                        <View style={styles.empAvatar}>
-                                            <Text style={styles.empAvatarText}>
-                                                {item.name ? item.name.charAt(0).toUpperCase() : 'U'}
-                                            </Text>
-                                        </View>
-                                        <View style={{ flex: 1, marginHorizontal: 8 }}>
-                                            <Text style={styles.empListName} numberOfLines={1}>
-                                                {item.name}
-                                            </Text>
-                                            <Text style={styles.empListSub} numberOfLines={1}>
-                                                {item.department || 'General'} • {item.designation || 'Staff'}
-                                                {item.employeeCode ? ` (${item.employeeCode})` : ''}
-                                            </Text>
-                                        </View>
-                                        <View style={styles.empLimitBadge}>
-                                            <Text style={styles.empLimitText}>
-                                                📋 Max {item.maxConcurrentTasks ?? 5}
-                                            </Text>
-                                        </View>
-                                    </TouchableOpacity>
-                                );
-                            }}
-                            ListEmptyComponent={
-                                <View style={styles.emptyList}>
-                                    <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
-                                </View>
-                            }
-                        />
+                        {/* SECTION 2: TASK ASSIGNMENTS & WATCHERS LIMITS */}
+                        <View style={styles.sectionCard}>
+                            <Text style={styles.subSectionTitle}>👥 Task Assignment & Collaboration Limits</Text>
 
-                        {/* Modal Bottom Done Bar */}
-                        <View style={styles.modalBottomBar}>
-                            <TouchableOpacity
-                                style={styles.modalDoneBtn}
-                                onPress={() => setModalVisible(false)}
-                            >
-                                <Text style={styles.modalDoneBtnText}>
+                            <Text style={styles.inputLabel}>MAX ASSIGNEES PER TASK</Text>
+                            <View style={styles.quickChipsRow}>
+                                {ASSIGNEE_PRESETS.map((num) => (
+                                    <TouchableOpacity
+                                        key={num}
+                                        style={[styles.chip, maxAssignees === num && styles.chipActive]}
+                                        onPress={() => setMaxAssignees(num)}
+                                    >
+                                        <Text style={[styles.chipText, maxAssignees === num && styles.chipTextActive]}>
+                                            {num} Max
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <TextInput
+                                style={styles.textInput}
+                                value={String(maxAssignees)}
+                                onChangeText={(v) => setMaxAssignees(parseInt(v, 10) || 1)}
+                                keyboardType="numeric"
+                                placeholder="Maximum assignees"
+                                placeholderTextColor="#94a3b8"
+                            />
+
+                            <Text style={[styles.inputLabel, { marginTop: 8 }]}>MAX WATCHERS PER TASK</Text>
+                            <View style={styles.quickChipsRow}>
+                                {WATCHER_PRESETS.map((num) => (
+                                    <TouchableOpacity
+                                        key={num}
+                                        style={[styles.chip, maxWatchers === num && styles.chipActive]}
+                                        onPress={() => setMaxWatchers(num)}
+                                    >
+                                        <Text style={[styles.chipText, maxWatchers === num && styles.chipTextActive]}>
+                                            {num} Max
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <TextInput
+                                style={styles.textInput}
+                                value={String(maxWatchers)}
+                                onChangeText={(v) => setMaxWatchers(parseInt(v, 10) || 1)}
+                                keyboardType="numeric"
+                                placeholder="Maximum watchers"
+                                placeholderTextColor="#94a3b8"
+                            />
+                        </View>
+
+                        {/* SECTION 3: SPRINT DURATION & SEQUENTIAL CODING */}
+                        <View style={styles.sectionCard}>
+                            <Text style={styles.subSectionTitle}>⏱️ Delivery Cycles & Sequential Coding</Text>
+
+                            <Text style={styles.inputLabel}>DEFAULT TASK / SPRINT DURATION (DAYS)</Text>
+                            <View style={styles.quickChipsRow}>
+                                {SPRINT_DAYS_PRESETS.map((days) => (
+                                    <TouchableOpacity
+                                        key={days}
+                                        style={[styles.chip, defaultSprintDurationDays === days && styles.chipActive]}
+                                        onPress={() => setDefaultSprintDurationDays(days)}
+                                    >
+                                        <Text style={[styles.chipText, defaultSprintDurationDays === days && styles.chipTextActive]}>
+                                            {days} Days
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <TextInput
+                                style={styles.textInput}
+                                value={String(defaultSprintDurationDays)}
+                                onChangeText={(v) => setDefaultSprintDurationDays(parseInt(v, 10) || 1)}
+                                keyboardType="numeric"
+                                placeholder="Duration in days"
+                                placeholderTextColor="#94a3b8"
+                            />
+
+                            <Text style={[styles.inputLabel, { marginTop: 8 }]}>OVERDUE GRACE PERIOD (DAYS)</Text>
+                            <View style={styles.quickChipsRow}>
+                                {GRACE_DAYS_PRESETS.map((days) => (
+                                    <TouchableOpacity
+                                        key={days}
+                                        style={[styles.chip, overdueGraceDays === days && styles.chipActive]}
+                                        onPress={() => setOverdueGraceDays(days)}
+                                    >
+                                        <Text style={[styles.chipText, overdueGraceDays === days && styles.chipTextActive]}>
+                                            {days === 0 ? '0d (Strict)' : `${days} Days`}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <TextInput
+                                style={styles.textInput}
+                                value={String(overdueGraceDays)}
+                                onChangeText={(v) => setOverdueGraceDays(parseInt(v, 10) || 0)}
+                                keyboardType="numeric"
+                                placeholder="Grace period in days"
+                                placeholderTextColor="#94a3b8"
+                            />
+
+                            <Text style={[styles.inputLabel, { marginTop: 8 }]}>TASK CODE IDENTIFIER PREFIX</Text>
+                            <TextInput
+                                style={styles.textInput}
+                                value={taskCodePrefix}
+                                onChangeText={setTaskCodePrefix}
+                                placeholder="e.g. TK- or PMS-"
+                                placeholderTextColor="#94a3b8"
+                                autoCapitalize="characters"
+                            />
+                            <Text style={styles.helperText}>
+                                Sequential tasks generated in projects will use this prefix (e.g. {taskCodePrefix}101).
+                            </Text>
+                        </View>
+
+                        {/* SECTION 4: AVAILABILITY & AUTOMATION SAFEGUARDS */}
+                        <View style={styles.sectionCard}>
+                            <Text style={styles.subSectionTitle}>🛡️ Safeguards & Workflow Automation</Text>
+
+                            {/* Warn on Leave / Holiday Overlap */}
+                            <View style={styles.toggleRow}>
+                                <View style={{ flex: 1, marginRight: 10 }}>
+                                    <Text style={styles.toggleTitle}>Warn on Leave / Holiday Overlap</Text>
+                                    <Text style={styles.toggleSub}>
+                                        Alerts managers if assigning a task with due date falling on an employee's approved leave or declared holiday.
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={warnLeaveOverlap}
+                                    onValueChange={setWarnLeaveOverlap}
+                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
+                                    thumbColor={warnLeaveOverlap ? '#0284c7' : '#f8fafc'}
+                                />
+                            </View>
+
+                            {/* Auto-Complete Task on All Subtasks Done */}
+                            <View style={styles.toggleRow}>
+                                <View style={{ flex: 1, marginRight: 10 }}>
+                                    <Text style={styles.toggleTitle}>Auto-Complete on Subtasks Done</Text>
+                                    <Text style={styles.toggleSub}>
+                                        Automatically moves parent task status to 'Done' when 100% of its subtasks are marked completed.
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={autoCloseOnSubtasksDone}
+                                    onValueChange={setAutoCloseOnSubtasksDone}
+                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
+                                    thumbColor={autoCloseOnSubtasksDone ? '#0284c7' : '#f8fafc'}
+                                />
+                            </View>
+                        </View>
+
+                        {/* SECTION 5: TIMESHEET SUBMISSION RULES */}
+                        <View style={styles.sectionCard}>
+                            <Text style={styles.subSectionTitle}>⏰ Timesheet Submission & Reminders</Text>
+
+                            <Text style={styles.inputLabel}>WEEKLY TIMESHEET LOCK CUTOFF</Text>
+                            <View style={styles.quickChipsRow}>
+                                {LOCK_DAY_PRESETS.map((preset) => (
+                                    <TouchableOpacity
+                                        key={preset}
+                                        style={[styles.chip, timeLogLockDay === preset && styles.chipActive]}
+                                        onPress={() => setTimeLogLockDay(preset)}
+                                    >
+                                        <Text style={[styles.chipText, timeLogLockDay === preset && styles.chipTextActive]}>
+                                            {preset}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <TextInput
+                                style={styles.textInput}
+                                value={timeLogLockDay}
+                                onChangeText={setTimeLogDay => setTimeLogLockDay(setTimeLogDay)}
+                                placeholder="e.g. Monday (11:59 PM)"
+                                placeholderTextColor="#94a3b8"
+                            />
+
+                            {/* Daily Reminder Toggle */}
+                            <View style={styles.toggleRow}>
+                                <View style={{ flex: 1, marginRight: 10 }}>
+                                    <Text style={styles.toggleTitle}>Daily Timesheet Reminder</Text>
+                                    <Text style={styles.toggleSub}>
+                                        Send push notification reminders to employees with unlogged hours on working days.
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={dailyTimesheetReminder}
+                                    onValueChange={setDailyTimesheetReminder}
+                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
+                                    thumbColor={dailyTimesheetReminder ? '#0284c7' : '#f8fafc'}
+                                />
+                            </View>
+
+                            {dailyTimesheetReminder && (
+                                <View style={{ marginTop: 6 }}>
+                                    <Text style={styles.inputLabel}>REMINDER PUSH TIME (24H)</Text>
+                                    <View style={styles.quickChipsRow}>
+                                        {REMINDER_TIME_PRESETS.map((t) => (
+                                            <TouchableOpacity
+                                                key={t}
+                                                style={[styles.chip, reminderTime === t && styles.chipActive]}
+                                                onPress={() => setReminderTime(t)}
+                                            >
+                                                <Text style={[styles.chipText, reminderTime === t && styles.chipTextActive]}>
+                                                    {t}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                    <TextInput
+                                        style={styles.textInput}
+                                        value={reminderTime}
+                                        onChangeText={setReminderTime}
+                                        placeholder="e.g. 18:00"
+                                        placeholderTextColor="#94a3b8"
+                                    />
+                                </View>
+                            )}
+                        </View>
+
+                        {/* SAVE BUTTON */}
+                        <TouchableOpacity
+                            style={styles.saveBtn}
+                            onPress={handleSaveSettings}
+                            disabled={saving}
+                            activeOpacity={0.8}
+                        >
+                            {saving ? (
+                                <ActivityIndicator size="small" color="#ffffff" />
+                            ) : (
+                                <Text style={styles.saveBtnText}>
                                     {isAllEmployees
-                                        ? 'Apply Company-Wide (All Employees)'
-                                        : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
+                                        ? 'Save Task & Workflow Settings (All Employees)'
+                                        : `Save Workload Limits for ${selectedEmployeeIds.length} Selected Staff`}
                                 </Text>
+                            )}
+                        </TouchableOpacity>
+                    </ScrollView>
+                )}
+
+                {/* EMPLOYEE MULTI-SELECT & SCOPE MODAL */}
+                <Modal
+                    visible={modalVisible}
+                    animationType="slide"
+                    transparent={true}
+                    onRequestClose={() => setModalVisible(false)}
+                >
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.modalContent}>
+                            {/* Modal Header */}
+                            <View style={styles.modalHeader}>
+                                <View>
+                                    <Text style={styles.modalTitle}>Select Target Scope</Text>
+                                    <Text style={styles.modalSub}>Configure company-wide or specific employees</Text>
+                                </View>
+                                <TouchableOpacity
+                                    style={styles.modalCloseBtn}
+                                    onPress={() => setModalVisible(false)}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
+                                    <Text style={styles.modalCloseText}>✕</Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            {/* Option 1: All Employees */}
+                            <TouchableOpacity
+                                style={[styles.allEmployeesOption, isAllEmployees && styles.allEmployeesOptionActive]}
+                                onPress={handleSelectAllScope}
+                                activeOpacity={0.7}
+                            >
+                                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                    <Text style={{ fontSize: 22, marginRight: 12 }}>🏢</Text>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[styles.allOptionTitle, isAllEmployees && styles.allOptionTitleActive]}>
+                                            All Employees (Company Default)
+                                        </Text>
+                                        <Text style={styles.allOptionSub}>
+                                            Applies standard WIP limits & rules to all {employees.length} members
+                                        </Text>
+                                    </View>
+                                </View>
+                                <View style={[styles.radioCircle, isAllEmployees && styles.radioCircleActive]}>
+                                    {isAllEmployees && <View style={styles.radioInner} />}
+                                </View>
                             </TouchableOpacity>
+
+                            <View style={styles.dividerRow}>
+                                <View style={styles.dividerLine} />
+                                <Text style={styles.dividerText}>OR SELECT MULTIPLE EMPLOYEES</Text>
+                                <View style={styles.dividerLine} />
+                            </View>
+
+                            {/* Search and Action Bar */}
+                            <View style={styles.searchBarContainer}>
+                                <TextInput
+                                    style={styles.searchBarInput}
+                                    placeholder="🔍 Search name, dept, or code..."
+                                    placeholderTextColor="#94a3b8"
+                                    value={searchQuery}
+                                    onChangeText={setSearchQuery}
+                                    autoCapitalize="none"
+                                />
+                                {searchQuery.length > 0 && (
+                                    <TouchableOpacity
+                                        style={styles.clearSearchBtn}
+                                        onPress={() => setSearchQuery('')}
+                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                    >
+                                        <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '700' }}>✕</Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+
+                            <View style={styles.multiActionRow}>
+                                <Text style={styles.multiActionCount}>
+                                    {!isAllEmployees ? selectedEmployeeIds.length : 0} of {employees.length} selected
+                                </Text>
+                                <TouchableOpacity
+                                    style={styles.toggleSelectAllBtn}
+                                    onPress={handleToggleSelectAllInCustom}
+                                >
+                                    <Text style={styles.toggleSelectAllText}>
+                                        {!isAllEmployees &&
+                                            selectedEmployeeIds.length === filteredEmployees.length &&
+                                            filteredEmployees.length > 0
+                                            ? 'Deselect All'
+                                            : 'Select All Filtered'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            {/* Fast Scrollable list of employees */}
+                            <FlatList
+                                data={filteredEmployees}
+                                keyExtractor={(item) => item.id}
+                                showsVerticalScrollIndicator={false}
+                                style={{ maxHeight: 320 }}
+                                initialNumToRender={15}
+                                maxToRenderPerBatch={20}
+                                renderItem={({ item }) => {
+                                    const isSelected = !isAllEmployees && selectedEmployeeIds.includes(item.id);
+                                    return (
+                                        <TouchableOpacity
+                                            style={[styles.empListItem, isSelected && styles.empListItemSelected]}
+                                            onPress={() => handleToggleEmployee(item.id)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <View style={[styles.empCheckbox, isSelected && styles.empCheckboxSelected]}>
+                                                {isSelected && <Text style={styles.empCheckmark}>✓</Text>}
+                                            </View>
+                                            <View style={styles.empAvatar}>
+                                                <Text style={styles.empAvatarText}>
+                                                    {item.name ? item.name.charAt(0).toUpperCase() : 'U'}
+                                                </Text>
+                                            </View>
+                                            <View style={{ flex: 1, marginHorizontal: 8 }}>
+                                                <Text style={styles.empListName} numberOfLines={1}>
+                                                    {item.name}
+                                                </Text>
+                                                <Text style={styles.empListSub} numberOfLines={1}>
+                                                    {item.department || 'General'} • {item.designation || 'Staff'}
+                                                    {item.employeeCode ? ` (${item.employeeCode})` : ''}
+                                                </Text>
+                                            </View>
+                                            <View style={styles.empLimitBadge}>
+                                                <Text style={styles.empLimitText}>
+                                                    📋 Max {item.maxConcurrentTasks ?? 5}
+                                                </Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                    );
+                                }}
+                                ListEmptyComponent={
+                                    <View style={styles.emptyList}>
+                                        <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
+                                    </View>
+                                }
+                            />
+
+                            {/* Modal Bottom Done Bar */}
+                            <View style={styles.modalBottomBar}>
+                                <TouchableOpacity
+                                    style={styles.modalDoneBtn}
+                                    onPress={() => setModalVisible(false)}
+                                >
+                                    <Text style={styles.modalDoneBtnText}>
+                                        {isAllEmployees
+                                            ? 'Apply Company-Wide (All Employees)'
+                                            : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
                         </View>
                     </View>
-                </View>
-            </Modal>
-        </SafeAreaView>
+                </Modal>
+            </SafeAreaView>
+        </KeyboardAwareScreen>
     );
 }
 

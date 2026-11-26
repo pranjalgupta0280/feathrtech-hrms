@@ -169,6 +169,148 @@ export class LeaveService implements OnModuleInit {
         }
         return this.leaveTypeRepo.save(lt);
     }
+
+    // --- LEAVE SETTINGS OVERVIEW & BATCH SAVE ---
+    async getLeaveSettingsOverview(currentUser?: User) {
+        const whereClause: any = { isActive: true };
+        if (currentUser?.companyId) {
+            whereClause.companyId = currentUser.companyId;
+        }
+
+        const leaveTypes = await this.leaveTypeRepo.find({
+            where: whereClause,
+            order: { code: 'ASC' },
+        });
+
+        const usersWhere: any = { isActive: true };
+        if (currentUser?.companyId) {
+            usersWhere.companyId = currentUser.companyId;
+        }
+
+        const users = await this.userRepo.find({
+            where: usersWhere,
+            order: { fullName: 'ASC' },
+            select: ['id', 'fullName', 'employeeCode', 'department', 'designation'],
+        });
+
+        const currentYear = new Date().getFullYear();
+        const balances = await this.leaveBalanceRepo.find({
+            where: { year: currentYear },
+            relations: { leaveType: true },
+        });
+
+        const userBalanceMap: Record<string, Record<string, number>> = {};
+        for (const b of balances) {
+            if (!userBalanceMap[b.userId]) userBalanceMap[b.userId] = {};
+            const code = b.leaveType?.code || b.leaveTypeId;
+            userBalanceMap[b.userId][code] = Number(b.allocated);
+        }
+
+        const employees = users.map((u) => {
+            const userQuotas = userBalanceMap[u.id] || {};
+            return {
+                id: u.id,
+                name: u.fullName,
+                employeeCode: u.employeeCode,
+                department: u.department,
+                designation: u.designation,
+                quotas: userQuotas,
+            };
+        });
+
+        return {
+            leaveTypes,
+            employees,
+            currentYear,
+        };
+    }
+
+    async saveLeaveSettings(
+        currentUser: User,
+        body: {
+            targetScope?: 'all' | 'custom';
+            userIds?: string[];
+            quotas?: Record<string, number>;
+            policies?: {
+                carryForward?: boolean;
+                carryForwardCap?: number;
+                sandwichRule?: boolean;
+                halfDayAllowed?: boolean;
+                requiresAttachment?: boolean;
+                noticeDays?: number;
+                backdateDays?: number;
+            };
+        },
+    ) {
+        const currentYear = new Date().getFullYear();
+
+        // 1. Update company-wide policy parameters across leave types
+        if (body.policies) {
+            const leaveTypes = await this.leaveTypeRepo.find();
+            for (const lt of leaveTypes) {
+                if (body.policies.carryForward !== undefined) lt.carryForward = body.policies.carryForward;
+                if (body.policies.carryForwardCap !== undefined) lt.carryForwardCap = body.policies.carryForwardCap;
+                if (body.policies.sandwichRule !== undefined) lt.sandwichRule = body.policies.sandwichRule;
+                if (body.policies.halfDayAllowed !== undefined) lt.halfDayAllowed = body.policies.halfDayAllowed;
+                if (body.policies.requiresAttachment !== undefined) lt.requiresAttachment = body.policies.requiresAttachment;
+                if (body.policies.noticeDays !== undefined) lt.noticeDays = body.policies.noticeDays;
+                if (body.policies.backdateDays !== undefined) lt.backdateDays = body.policies.backdateDays;
+                await this.leaveTypeRepo.save(lt);
+            }
+        }
+
+        // 2. If 'all' scope: update defaultQuota on leave types
+        if (body.targetScope === 'all' && body.quotas) {
+            for (const [key, quotaVal] of Object.entries(body.quotas)) {
+                const numericQuota = Number(quotaVal);
+                if (isNaN(numericQuota)) continue;
+
+                const lt = await this.leaveTypeRepo.findOne({
+                    where: [{ id: key }, { code: key.toUpperCase() }],
+                });
+                if (lt) {
+                    lt.defaultQuota = numericQuota;
+                    lt.entitlement = numericQuota;
+                    await this.leaveTypeRepo.save(lt);
+                }
+            }
+        }
+
+        // 3. If 'custom' scope: update leave_balances for specific selected userIds
+        if (body.targetScope === 'custom' && Array.isArray(body.userIds) && body.userIds.length > 0 && body.quotas) {
+            for (const uid of body.userIds) {
+                for (const [key, quotaVal] of Object.entries(body.quotas)) {
+                    const numericQuota = Number(quotaVal);
+                    if (isNaN(numericQuota)) continue;
+
+                    const lt = await this.leaveTypeRepo.findOne({
+                        where: [{ id: key }, { code: key.toUpperCase() }],
+                    });
+                    if (!lt) continue;
+
+                    let balance = await this.leaveBalanceRepo.findOne({
+                        where: { userId: uid, leaveTypeId: lt.id, year: currentYear },
+                    });
+
+                    if (balance) {
+                        balance.allocated = numericQuota;
+                        await this.leaveBalanceRepo.save(balance);
+                    } else {
+                        await this.leaveBalanceRepo.save({
+                            userId: uid,
+                            leaveTypeId: lt.id,
+                            year: currentYear,
+                            allocated: numericQuota,
+                            consumed: 0,
+                            pending: 0,
+                        });
+                    }
+                }
+            }
+        }
+
+        return { message: 'Leave configurations saved successfully' };
+    }
     async CreateLeaveType(currentUser: User, dto: CreateLeaveTypeDto) {
         // 1. HR Admin, Super Admin, or users with leave.manage_types permission
         const allowedRoles = [
