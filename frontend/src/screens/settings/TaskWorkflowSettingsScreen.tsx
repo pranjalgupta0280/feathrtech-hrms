@@ -24,6 +24,7 @@ interface EmployeeItem {
     department: string;
     designation: string;
     maxConcurrentTasks: number;
+    hasCustomWip?: boolean;
     warnLeaveOverlap: boolean;
 }
 
@@ -41,6 +42,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
 
     // Workflow Configuration States
     const [maxConcurrentTasks, setMaxConcurrentTasks] = useState<number>(5);
+    const [defaultWipLimit, setDefaultWipLimit] = useState<number>(5);
     const [maxAssignees, setMaxAssignees] = useState<number>(10);
     const [maxWatchers, setMaxWatchers] = useState<number>(10);
     const [defaultSprintDurationDays, setDefaultSprintDurationDays] = useState<number>(14);
@@ -63,7 +65,10 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
 
                 const s = res.data.settings || res.data;
                 if (s) {
-                    if (s.defaultWipLimit != null) setMaxConcurrentTasks(s.defaultWipLimit);
+                    if (s.defaultWipLimit != null) {
+                        setMaxConcurrentTasks(s.defaultWipLimit);
+                        setDefaultWipLimit(s.defaultWipLimit);
+                    }
                     if (s.maxAssignees != null) setMaxAssignees(s.maxAssignees);
                     if (s.maxWatchers != null) setMaxWatchers(s.maxWatchers);
                     if (s.defaultSprintDurationDays != null) setDefaultSprintDurationDays(s.defaultSprintDurationDays);
@@ -104,6 +109,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
     const handleSelectAllScope = () => {
         setIsAllEmployees(true);
         setSelectedEmployeeIds([]);
+        setMaxConcurrentTasks(defaultWipLimit);
         setModalVisible(false);
     };
 
@@ -114,9 +120,10 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
             const next = prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId];
             if (next.length === 1) {
                 const emp = employees.find((e) => e.id === next[0]);
-                if (emp && emp.maxConcurrentTasks != null) {
-                    setMaxConcurrentTasks(emp.maxConcurrentTasks);
-                }
+                setMaxConcurrentTasks(emp?.maxConcurrentTasks != null ? emp.maxConcurrentTasks : defaultWipLimit);
+            } else if (next.length === 0) {
+                setIsAllEmployees(true);
+                setMaxConcurrentTasks(defaultWipLimit);
             }
             return next;
         });
@@ -127,6 +134,8 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
         setIsAllEmployees(false);
         if (selectedEmployeeIds.length === filteredEmployees.length && filteredEmployees.length > 0) {
             setSelectedEmployeeIds([]);
+            setIsAllEmployees(true);
+            setMaxConcurrentTasks(defaultWipLimit);
         } else {
             setSelectedEmployeeIds(filteredEmployees.map((e) => e.id));
         }
@@ -138,6 +147,10 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
             const next = prev.filter((id) => id !== empId);
             if (next.length === 0) {
                 setIsAllEmployees(true);
+                setMaxConcurrentTasks(defaultWipLimit);
+            } else if (next.length === 1) {
+                const emp = employees.find((e) => e.id === next[0]);
+                setMaxConcurrentTasks(emp?.maxConcurrentTasks != null ? emp.maxConcurrentTasks : defaultWipLimit);
             }
             return next;
         });
@@ -280,299 +293,350 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                         {selectedEmployeeIds.map((id) => {
                                             const emp = employees.find((e) => e.id === id);
                                             if (!emp) return null;
+                                            const hasCustom = emp.hasCustomWip || (emp.maxConcurrentTasks != null && emp.maxConcurrentTasks !== defaultWipLimit);
                                             return (
-                                                <View key={id} style={styles.employeeBadge}>
-                                                    <Text style={styles.employeeBadgeText} numberOfLines={1}>
-                                                        👤 {emp.name}
-                                                    </Text>
-                                                    <TouchableOpacity
-                                                        onPress={() => handleRemoveSelectedEmployee(id)}
-                                                        style={styles.removeBadgeBtn}
-                                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                                    >
-                                                        <Text style={styles.removeBadgeText}>✕</Text>
-                                                    </TouchableOpacity>
-                                                </View>
-                                            );
+                                                        <View key={id} style={[styles.employeeBadge, hasCustom && styles.employeeBadgeCustom]}>
+                                                            <Text style={[styles.employeeBadgeText, hasCustom && styles.employeeBadgeTextCustom]} numberOfLines={1}>
+                                                                👤 {emp.name} {hasCustom ? '⚡' : ''}
+                                                            </Text>
+                                                            <TouchableOpacity
+                                                                onPress={() => handleRemoveSelectedEmployee(id)}
+                                                                style={[styles.removeBadgeBtn, hasCustom && styles.removeBadgeBtnCustom]}
+                                                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                                            >
+                                                                <Text style={[styles.removeBadgeText, hasCustom && styles.removeBadgeTextCustom]}>✕</Text>
+                                                            </TouchableOpacity>
+                                                        </View>
+                                                        );
                                         })}
-                                    </View>
+                                                </View>
                                 </View>
                             )}
-                        </View>
+                                </View>
 
                         {/* SECTION 1: WORKLOAD & WIP TASK LIMITS */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>⚡ Workload & In-Progress Task Limits (WIP)</Text>
-                            <Text style={styles.toggleSub}>
-                                Caps concurrently active tasks (To Do, In Progress, In Review) to avoid context switching.
-                            </Text>
+                                {(() => {
+                                    const singleEmp = selectedEmployeeIds.length === 1 ? employees.find((e) => e.id === selectedEmployeeIds[0]) : null;
+                                    const isWipModified = !isAllEmployees && (maxConcurrentTasks !== defaultWipLimit);
+                                    const empLabel = singleEmp ? singleEmp.name : `${selectedEmployeeIds.length} Staff`;
 
-                            <Text style={[styles.inputLabel, { marginTop: 10 }]}>
-                                {isAllEmployees
-                                    ? 'MAX CONCURRENT TASKS PER USER (DEFAULT WIP LIMIT)'
-                                    : 'MAX CONCURRENT TASKS (SELECTED EMPLOYEES)'}
-                            </Text>
-                            <View style={styles.quickChipsRow}>
-                                {WIP_PRESETS.map((limit) => (
-                                    <TouchableOpacity
-                                        key={limit}
-                                        style={[styles.chip, maxConcurrentTasks === limit && styles.chipActive]}
-                                        onPress={() => setMaxConcurrentTasks(limit)}
-                                    >
-                                        <Text style={[styles.chipText, maxConcurrentTasks === limit && styles.chipTextActive]}>
-                                            {limit} Tasks
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={String(maxConcurrentTasks)}
-                                onChangeText={(v) => setMaxConcurrentTasks(parseInt(v, 10) || 1)}
-                                keyboardType="numeric"
-                                placeholder="Max concurrent tasks"
-                                placeholderTextColor="#94a3b8"
-                            />
-                        </View>
-
-                        {/* SECTION 2: TASK ASSIGNMENTS & WATCHERS LIMITS */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>👥 Task Assignment & Collaboration Limits</Text>
-
-                            <Text style={styles.inputLabel}>MAX ASSIGNEES PER TASK</Text>
-                            <View style={styles.quickChipsRow}>
-                                {ASSIGNEE_PRESETS.map((num) => (
-                                    <TouchableOpacity
-                                        key={num}
-                                        style={[styles.chip, maxAssignees === num && styles.chipActive]}
-                                        onPress={() => setMaxAssignees(num)}
-                                    >
-                                        <Text style={[styles.chipText, maxAssignees === num && styles.chipTextActive]}>
-                                            {num} Max
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={String(maxAssignees)}
-                                onChangeText={(v) => setMaxAssignees(parseInt(v, 10) || 1)}
-                                keyboardType="numeric"
-                                placeholder="Maximum assignees"
-                                placeholderTextColor="#94a3b8"
-                            />
-
-                            <Text style={[styles.inputLabel, { marginTop: 8 }]}>MAX WATCHERS PER TASK</Text>
-                            <View style={styles.quickChipsRow}>
-                                {WATCHER_PRESETS.map((num) => (
-                                    <TouchableOpacity
-                                        key={num}
-                                        style={[styles.chip, maxWatchers === num && styles.chipActive]}
-                                        onPress={() => setMaxWatchers(num)}
-                                    >
-                                        <Text style={[styles.chipText, maxWatchers === num && styles.chipTextActive]}>
-                                            {num} Max
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={String(maxWatchers)}
-                                onChangeText={(v) => setMaxWatchers(parseInt(v, 10) || 1)}
-                                keyboardType="numeric"
-                                placeholder="Maximum watchers"
-                                placeholderTextColor="#94a3b8"
-                            />
-                        </View>
-
-                        {/* SECTION 3: SPRINT DURATION & SEQUENTIAL CODING */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>⏱️ Delivery Cycles & Sequential Coding</Text>
-
-                            <Text style={styles.inputLabel}>DEFAULT TASK / SPRINT DURATION (DAYS)</Text>
-                            <View style={styles.quickChipsRow}>
-                                {SPRINT_DAYS_PRESETS.map((days) => (
-                                    <TouchableOpacity
-                                        key={days}
-                                        style={[styles.chip, defaultSprintDurationDays === days && styles.chipActive]}
-                                        onPress={() => setDefaultSprintDurationDays(days)}
-                                    >
-                                        <Text style={[styles.chipText, defaultSprintDurationDays === days && styles.chipTextActive]}>
-                                            {days} Days
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={String(defaultSprintDurationDays)}
-                                onChangeText={(v) => setDefaultSprintDurationDays(parseInt(v, 10) || 1)}
-                                keyboardType="numeric"
-                                placeholder="Duration in days"
-                                placeholderTextColor="#94a3b8"
-                            />
-
-                            <Text style={[styles.inputLabel, { marginTop: 8 }]}>OVERDUE GRACE PERIOD (DAYS)</Text>
-                            <View style={styles.quickChipsRow}>
-                                {GRACE_DAYS_PRESETS.map((days) => (
-                                    <TouchableOpacity
-                                        key={days}
-                                        style={[styles.chip, overdueGraceDays === days && styles.chipActive]}
-                                        onPress={() => setOverdueGraceDays(days)}
-                                    >
-                                        <Text style={[styles.chipText, overdueGraceDays === days && styles.chipTextActive]}>
-                                            {days === 0 ? '0d (Strict)' : `${days} Days`}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={String(overdueGraceDays)}
-                                onChangeText={(v) => setOverdueGraceDays(parseInt(v, 10) || 0)}
-                                keyboardType="numeric"
-                                placeholder="Grace period in days"
-                                placeholderTextColor="#94a3b8"
-                            />
-
-                            <Text style={[styles.inputLabel, { marginTop: 8 }]}>TASK CODE IDENTIFIER PREFIX</Text>
-                            <TextInput
-                                style={styles.textInput}
-                                value={taskCodePrefix}
-                                onChangeText={setTaskCodePrefix}
-                                placeholder="e.g. TK- or PMS-"
-                                placeholderTextColor="#94a3b8"
-                                autoCapitalize="characters"
-                            />
-                            <Text style={styles.helperText}>
-                                Sequential tasks generated in projects will use this prefix (e.g. {taskCodePrefix}101).
-                            </Text>
-                        </View>
-
-                        {/* SECTION 4: AVAILABILITY & AUTOMATION SAFEGUARDS */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>🛡️ Safeguards & Workflow Automation</Text>
-
-                            {/* Warn on Leave / Holiday Overlap */}
-                            <View style={styles.toggleRow}>
-                                <View style={{ flex: 1, marginRight: 10 }}>
-                                    <Text style={styles.toggleTitle}>Warn on Leave / Holiday Overlap</Text>
-                                    <Text style={styles.toggleSub}>
-                                        Alerts managers if assigning a task with due date falling on an employee's approved leave or declared holiday.
-                                    </Text>
+                            return (
+                            <View style={[styles.sectionCard, isWipModified && styles.sectionCardModified]}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                                    <Text style={styles.subSectionTitle}>⚡ Workload & In-Progress Task Limits (WIP)</Text>
+                                    {isWipModified ? (
+                                        <View style={styles.customHighlightBadge}>
+                                            <Text style={styles.customHighlightBadgeText}>
+                                                ⚡ Custom WIP for {singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'}
+                                            </Text>
+                                        </View>
+                                    ) : (
+                                        !isAllEmployees && (
+                                            <View style={styles.standardMatchBadge}>
+                                                <Text style={styles.standardMatchBadgeText}>✓ Matches Default</Text>
+                                            </View>
+                                        )
+                                    )}
                                 </View>
-                                <Switch
-                                    value={warnLeaveOverlap}
-                                    onValueChange={setWarnLeaveOverlap}
-                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
-                                    thumbColor={warnLeaveOverlap ? '#0284c7' : '#f8fafc'}
-                                />
-                            </View>
 
-                            {/* Auto-Complete Task on All Subtasks Done */}
-                            <View style={styles.toggleRow}>
-                                <View style={{ flex: 1, marginRight: 10 }}>
-                                    <Text style={styles.toggleTitle}>Auto-Complete on Subtasks Done</Text>
-                                    <Text style={styles.toggleSub}>
-                                        Automatically moves parent task status to 'Done' when 100% of its subtasks are marked completed.
-                                    </Text>
-                                </View>
-                                <Switch
-                                    value={autoCloseOnSubtasksDone}
-                                    onValueChange={setAutoCloseOnSubtasksDone}
-                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
-                                    thumbColor={autoCloseOnSubtasksDone ? '#0284c7' : '#f8fafc'}
-                                />
-                            </View>
-                        </View>
+                                <Text style={styles.savedDefaultCountText}>
+                                    Saved Initial Company WIP: <Text style={styles.savedCountStrong}>{defaultWipLimit} Tasks</Text>
+                                </Text>
 
-                        {/* SECTION 5: TIMESHEET SUBMISSION RULES */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>⏰ Timesheet Submission & Reminders</Text>
-
-                            <Text style={styles.inputLabel}>WEEKLY TIMESHEET LOCK CUTOFF</Text>
-                            <View style={styles.quickChipsRow}>
-                                {LOCK_DAY_PRESETS.map((preset) => (
-                                    <TouchableOpacity
-                                        key={preset}
-                                        style={[styles.chip, timeLogLockDay === preset && styles.chipActive]}
-                                        onPress={() => setTimeLogLockDay(preset)}
-                                    >
-                                        <Text style={[styles.chipText, timeLogLockDay === preset && styles.chipTextActive]}>
-                                            {preset}
+                                {/* Explanation banner if modified specifically for employee */}
+                                {isWipModified && (
+                                    <View style={styles.modifiedExplanationBox}>
+                                        <Text style={styles.modifiedExplanationText}>
+                                            ⚡ Changed specifically for <Text style={{ fontWeight: '700' }}>{empLabel}</Text>: <Text style={{ fontWeight: '800', color: '#4338ca' }}>{maxConcurrentTasks} Tasks</Text> (Default: {defaultWipLimit} Tasks)
                                         </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={timeLogLockDay}
-                                onChangeText={setTimeLogDay => setTimeLogLockDay(setTimeLogDay)}
-                                placeholder="e.g. Monday (11:59 PM)"
-                                placeholderTextColor="#94a3b8"
-                            />
-
-                            {/* Daily Reminder Toggle */}
-                            <View style={styles.toggleRow}>
-                                <View style={{ flex: 1, marginRight: 10 }}>
-                                    <Text style={styles.toggleTitle}>Daily Timesheet Reminder</Text>
-                                    <Text style={styles.toggleSub}>
-                                        Send push notification reminders to employees with unlogged hours on working days.
-                                    </Text>
-                                </View>
-                                <Switch
-                                    value={dailyTimesheetReminder}
-                                    onValueChange={setDailyTimesheetReminder}
-                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
-                                    thumbColor={dailyTimesheetReminder ? '#0284c7' : '#f8fafc'}
-                                />
-                            </View>
-
-                            {dailyTimesheetReminder && (
-                                <View style={{ marginTop: 6 }}>
-                                    <Text style={styles.inputLabel}>REMINDER PUSH TIME (24H)</Text>
-                                    <View style={styles.quickChipsRow}>
-                                        {REMINDER_TIME_PRESETS.map((t) => (
-                                            <TouchableOpacity
-                                                key={t}
-                                                style={[styles.chip, reminderTime === t && styles.chipActive]}
-                                                onPress={() => setReminderTime(t)}
-                                            >
-                                                <Text style={[styles.chipText, reminderTime === t && styles.chipTextActive]}>
-                                                    {t}
-                                                </Text>
-                                            </TouchableOpacity>
-                                        ))}
+                                        <TouchableOpacity
+                                            style={styles.revertActionBtn}
+                                            onPress={() => setMaxConcurrentTasks(defaultWipLimit)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={styles.revertActionBtnText}>↺ Revert to Default ({defaultWipLimit})</Text>
+                                        </TouchableOpacity>
                                     </View>
-                                    <TextInput
-                                        style={styles.textInput}
-                                        value={reminderTime}
-                                        onChangeText={setReminderTime}
-                                        placeholder="e.g. 18:00"
-                                        placeholderTextColor="#94a3b8"
+                                )}
+
+                                <Text style={[styles.inputLabel, { marginTop: 10 }]}>
+                                    {isAllEmployees
+                                        ? 'MAX CONCURRENT TASKS PER USER (DEFAULT WIP LIMIT)'
+                                        : 'MAX CONCURRENT TASKS (SELECTED EMPLOYEES)'}
+                                </Text>
+                                <View style={styles.quickChipsRow}>
+                                    {WIP_PRESETS.map((limit) => (
+                                        <TouchableOpacity
+                                            key={limit}
+                                            style={[
+                                                styles.chip,
+                                                maxConcurrentTasks === limit && styles.chipActive,
+                                                limit === defaultWipLimit && maxConcurrentTasks !== limit && styles.chipDefaultRef,
+                                            ]}
+                                            onPress={() => setMaxConcurrentTasks(limit)}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.chipText,
+                                                    maxConcurrentTasks === limit && styles.chipTextActive,
+                                                    limit === defaultWipLimit && maxConcurrentTasks !== limit && styles.chipDefaultRefText,
+                                                ]}
+                                            >
+                                                {limit} Tasks{limit === defaultWipLimit ? ' (Default)' : ''}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                                <TextInput
+                                    style={[styles.textInput, isWipModified && styles.textInputModified]}
+                                    value={String(maxConcurrentTasks)}
+                                    onChangeText={(v) => setMaxConcurrentTasks(parseInt(v, 10) || 1)}
+                                    keyboardType="numeric"
+                                    placeholder="Max concurrent tasks"
+                                    placeholderTextColor="#94a3b8"
+                                />
+                            </View>
+                            );
+                        })()}
+
+                            {/* SECTION 2: TASK ASSIGNMENTS & WATCHERS LIMITS */}
+                            <View style={styles.sectionCard}>
+                                <Text style={styles.subSectionTitle}>👥 Task Assignment & Collaboration Limits</Text>
+
+                                <Text style={styles.inputLabel}>MAX ASSIGNEES PER TASK</Text>
+                                <View style={styles.quickChipsRow}>
+                                    {ASSIGNEE_PRESETS.map((num) => (
+                                        <TouchableOpacity
+                                            key={num}
+                                            style={[styles.chip, maxAssignees === num && styles.chipActive]}
+                                            onPress={() => setMaxAssignees(num)}
+                                        >
+                                            <Text style={[styles.chipText, maxAssignees === num && styles.chipTextActive]}>
+                                                {num} Max
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={String(maxAssignees)}
+                                    onChangeText={(v) => setMaxAssignees(parseInt(v, 10) || 1)}
+                                    keyboardType="numeric"
+                                    placeholder="Maximum assignees"
+                                    placeholderTextColor="#94a3b8"
+                                />
+
+                                <Text style={[styles.inputLabel, { marginTop: 8 }]}>MAX WATCHERS PER TASK</Text>
+                                <View style={styles.quickChipsRow}>
+                                    {WATCHER_PRESETS.map((num) => (
+                                        <TouchableOpacity
+                                            key={num}
+                                            style={[styles.chip, maxWatchers === num && styles.chipActive]}
+                                            onPress={() => setMaxWatchers(num)}
+                                        >
+                                            <Text style={[styles.chipText, maxWatchers === num && styles.chipTextActive]}>
+                                                {num} Max
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={String(maxWatchers)}
+                                    onChangeText={(v) => setMaxWatchers(parseInt(v, 10) || 1)}
+                                    keyboardType="numeric"
+                                    placeholder="Maximum watchers"
+                                    placeholderTextColor="#94a3b8"
+                                />
+                            </View>
+
+                            {/* SECTION 3: SPRINT DURATION & SEQUENTIAL CODING */}
+                            <View style={styles.sectionCard}>
+                                <Text style={styles.subSectionTitle}>⏱️ Delivery Cycles & Sequential Coding</Text>
+
+                                <Text style={styles.inputLabel}>DEFAULT TASK / SPRINT DURATION (DAYS)</Text>
+                                <View style={styles.quickChipsRow}>
+                                    {SPRINT_DAYS_PRESETS.map((days) => (
+                                        <TouchableOpacity
+                                            key={days}
+                                            style={[styles.chip, defaultSprintDurationDays === days && styles.chipActive]}
+                                            onPress={() => setDefaultSprintDurationDays(days)}
+                                        >
+                                            <Text style={[styles.chipText, defaultSprintDurationDays === days && styles.chipTextActive]}>
+                                                {days} Days
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={String(defaultSprintDurationDays)}
+                                    onChangeText={(v) => setDefaultSprintDurationDays(parseInt(v, 10) || 1)}
+                                    keyboardType="numeric"
+                                    placeholder="Duration in days"
+                                    placeholderTextColor="#94a3b8"
+                                />
+
+                                <Text style={[styles.inputLabel, { marginTop: 8 }]}>OVERDUE GRACE PERIOD (DAYS)</Text>
+                                <View style={styles.quickChipsRow}>
+                                    {GRACE_DAYS_PRESETS.map((days) => (
+                                        <TouchableOpacity
+                                            key={days}
+                                            style={[styles.chip, overdueGraceDays === days && styles.chipActive]}
+                                            onPress={() => setOverdueGraceDays(days)}
+                                        >
+                                            <Text style={[styles.chipText, overdueGraceDays === days && styles.chipTextActive]}>
+                                                {days === 0 ? '0d (Strict)' : `${days} Days`}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={String(overdueGraceDays)}
+                                    onChangeText={(v) => setOverdueGraceDays(parseInt(v, 10) || 0)}
+                                    keyboardType="numeric"
+                                    placeholder="Grace period in days"
+                                    placeholderTextColor="#94a3b8"
+                                />
+
+                                <Text style={[styles.inputLabel, { marginTop: 8 }]}>TASK CODE IDENTIFIER PREFIX</Text>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={taskCodePrefix}
+                                    onChangeText={setTaskCodePrefix}
+                                    placeholder="e.g. TK- or PMS-"
+                                    placeholderTextColor="#94a3b8"
+                                    autoCapitalize="characters"
+                                />
+                                <Text style={styles.helperText}>
+                                    Sequential tasks generated in projects will use this prefix (e.g. {taskCodePrefix}101).
+                                </Text>
+                            </View>
+
+                            {/* SECTION 4: AVAILABILITY & AUTOMATION SAFEGUARDS */}
+                            <View style={styles.sectionCard}>
+                                <Text style={styles.subSectionTitle}>🛡️ Safeguards & Workflow Automation</Text>
+
+                                {/* Warn on Leave / Holiday Overlap */}
+                                <View style={styles.toggleRow}>
+                                    <View style={{ flex: 1, marginRight: 10 }}>
+                                        <Text style={styles.toggleTitle}>Warn on Leave / Holiday Overlap</Text>
+                                        <Text style={styles.toggleSub}>
+                                            Alerts managers if assigning a task with due date falling on an employee's approved leave or declared holiday.
+                                        </Text>
+                                    </View>
+                                    <Switch
+                                        value={warnLeaveOverlap}
+                                        onValueChange={setWarnLeaveOverlap}
+                                        trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
+                                        thumbColor={warnLeaveOverlap ? '#0284c7' : '#f8fafc'}
                                     />
                                 </View>
-                            )}
-                        </View>
 
-                        {/* SAVE BUTTON */}
-                        <TouchableOpacity
-                            style={styles.saveBtn}
-                            onPress={handleSaveSettings}
-                            disabled={saving}
-                            activeOpacity={0.8}
-                        >
-                            {saving ? (
-                                <ActivityIndicator size="small" color="#ffffff" />
-                            ) : (
-                                <Text style={styles.saveBtnText}>
-                                    {isAllEmployees
-                                        ? 'Save Task & Workflow Settings (All Employees)'
-                                        : `Save Workload Limits for ${selectedEmployeeIds.length} Selected Staff`}
-                                </Text>
-                            )}
-                        </TouchableOpacity>
+                                {/* Auto-Complete Task on All Subtasks Done */}
+                                <View style={styles.toggleRow}>
+                                    <View style={{ flex: 1, marginRight: 10 }}>
+                                        <Text style={styles.toggleTitle}>Auto-Complete on Subtasks Done</Text>
+                                        <Text style={styles.toggleSub}>
+                                            Automatically moves parent task status to 'Done' when 100% of its subtasks are marked completed.
+                                        </Text>
+                                    </View>
+                                    <Switch
+                                        value={autoCloseOnSubtasksDone}
+                                        onValueChange={setAutoCloseOnSubtasksDone}
+                                        trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
+                                        thumbColor={autoCloseOnSubtasksDone ? '#0284c7' : '#f8fafc'}
+                                    />
+                                </View>
+                            </View>
+
+                            {/* SECTION 5: TIMESHEET SUBMISSION RULES */}
+                            <View style={styles.sectionCard}>
+                                <Text style={styles.subSectionTitle}>⏰ Timesheet Submission & Reminders</Text>
+
+                                <Text style={styles.inputLabel}>WEEKLY TIMESHEET LOCK CUTOFF</Text>
+                                <View style={styles.quickChipsRow}>
+                                    {LOCK_DAY_PRESETS.map((preset) => (
+                                        <TouchableOpacity
+                                            key={preset}
+                                            style={[styles.chip, timeLogLockDay === preset && styles.chipActive]}
+                                            onPress={() => setTimeLogLockDay(preset)}
+                                        >
+                                            <Text style={[styles.chipText, timeLogLockDay === preset && styles.chipTextActive]}>
+                                                {preset}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={timeLogLockDay}
+                                    onChangeText={setTimeLogDay => setTimeLogLockDay(setTimeLogDay)}
+                                    placeholder="e.g. Monday (11:59 PM)"
+                                    placeholderTextColor="#94a3b8"
+                                />
+
+                                {/* Daily Reminder Toggle */}
+                                <View style={styles.toggleRow}>
+                                    <View style={{ flex: 1, marginRight: 10 }}>
+                                        <Text style={styles.toggleTitle}>Daily Timesheet Reminder</Text>
+                                        <Text style={styles.toggleSub}>
+                                            Send push notification reminders to employees with unlogged hours on working days.
+                                        </Text>
+                                    </View>
+                                    <Switch
+                                        value={dailyTimesheetReminder}
+                                        onValueChange={setDailyTimesheetReminder}
+                                        trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
+                                        thumbColor={dailyTimesheetReminder ? '#0284c7' : '#f8fafc'}
+                                    />
+                                </View>
+
+                                {dailyTimesheetReminder && (
+                                    <View style={{ marginTop: 6 }}>
+                                        <Text style={styles.inputLabel}>REMINDER PUSH TIME (24H)</Text>
+                                        <View style={styles.quickChipsRow}>
+                                            {REMINDER_TIME_PRESETS.map((t) => (
+                                                <TouchableOpacity
+                                                    key={t}
+                                                    style={[styles.chip, reminderTime === t && styles.chipActive]}
+                                                    onPress={() => setReminderTime(t)}
+                                                >
+                                                    <Text style={[styles.chipText, reminderTime === t && styles.chipTextActive]}>
+                                                        {t}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                        <TextInput
+                                            style={styles.textInput}
+                                            value={reminderTime}
+                                            onChangeText={setReminderTime}
+                                            placeholder="e.g. 18:00"
+                                            placeholderTextColor="#94a3b8"
+                                        />
+                                    </View>
+                                )}
+                            </View>
+
+                            {/* SAVE BUTTON */}
+                            <TouchableOpacity
+                                style={styles.saveBtn}
+                                onPress={handleSaveSettings}
+                                disabled={saving}
+                                activeOpacity={0.8}
+                            >
+                                {saving ? (
+                                    <ActivityIndicator size="small" color="#ffffff" />
+                                ) : (
+                                    <Text style={styles.saveBtnText}>
+                                        {isAllEmployees
+                                            ? 'Save Task & Workflow Settings (All Employees)'
+                                            : `Save Workload Limits for ${selectedEmployeeIds.length} Selected Staff`}
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
                     </ScrollView>
                 )}
 
@@ -677,6 +741,8 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                 maxToRenderPerBatch={20}
                                 renderItem={({ item }) => {
                                     const isSelected = !isAllEmployees && selectedEmployeeIds.includes(item.id);
+                                    const hasCustom = item.hasCustomWip || (item.maxConcurrentTasks != null && item.maxConcurrentTasks !== defaultWipLimit);
+
                                     return (
                                         <TouchableOpacity
                                             style={[styles.empListItem, isSelected && styles.empListItemSelected]}
@@ -692,549 +758,668 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                                 </Text>
                                             </View>
                                             <View style={{ flex: 1, marginHorizontal: 8 }}>
-                                                <Text style={styles.empListName} numberOfLines={1}>
-                                                    {item.name}
-                                                </Text>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                                    <Text style={styles.empListName} numberOfLines={1}>
+                                                        {item.name}
+                                                    </Text>
+                                                    {hasCustom && (
+                                                        <View style={styles.empCustomPill}>
+                                                            <Text style={styles.empCustomPillText}>⚡ Custom WIP</Text>
+                                                        </View>
+                                                    )}
+                                                </View>
                                                 <Text style={styles.empListSub} numberOfLines={1}>
                                                     {item.department || 'General'} • {item.designation || 'Staff'}
                                                     {item.employeeCode ? ` (${item.employeeCode})` : ''}
                                                 </Text>
                                             </View>
-                                            <View style={styles.empLimitBadge}>
-                                                <Text style={styles.empLimitText}>
-                                                    📋 Max {item.maxConcurrentTasks ?? 5}
-                                                </Text>
-                                            </View>
-                                        </TouchableOpacity>
-                                    );
+                                                    <View style={[styles.empLimitBadge, hasCustom && styles.empLimitBadgeCustom]}>
+                                                        <Text style={[styles.empLimitText, hasCustom && styles.empLimitTextCustom]}>
+                                                            {hasCustom ? `⚡ Max ${item.maxConcurrentTasks} (Custom)` : `📋 Max ${item.maxConcurrentTasks ?? 5}`}
+                                                        </Text>
+                                                    </View>
+                                                </TouchableOpacity>
+                                                );
                                 }}
-                                ListEmptyComponent={
-                                    <View style={styles.emptyList}>
-                                        <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
-                                    </View>
-                                }
+                                                ListEmptyComponent={
+                                                    <View style={styles.emptyList}>
+                                                        <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
+                                                    </View>
+                                                }
                             />
 
-                            {/* Modal Bottom Done Bar */}
-                            <View style={styles.modalBottomBar}>
-                                <TouchableOpacity
-                                    style={styles.modalDoneBtn}
-                                    onPress={() => setModalVisible(false)}
-                                >
-                                    <Text style={styles.modalDoneBtnText}>
-                                        {isAllEmployees
-                                            ? 'Apply Company-Wide (All Employees)'
-                                            : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
+                                                {/* Modal Bottom Done Bar */}
+                                                <View style={styles.modalBottomBar}>
+                                                    <TouchableOpacity
+                                                        style={styles.modalDoneBtn}
+                                                        onPress={() => setModalVisible(false)}
+                                                    >
+                                                        <Text style={styles.modalDoneBtnText}>
+                                                            {isAllEmployees
+                                                                ? 'Apply Company-Wide (All Employees)'
+                                                                : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                </View>
+                                            </View>
+                                        </View>
                 </Modal>
-            </SafeAreaView>
-        </KeyboardAwareScreen>
-    );
+                    </SafeAreaView>
+                </KeyboardAwareScreen>
+                );
 }
 
-const styles = StyleSheet.create({
-    safeContainer: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
+                const styles = StyleSheet.create({
+                    safeContainer: {
+                    flex: 1,
+                backgroundColor: '#f8fafc',
     },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
+                header: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+                backgroundColor: '#ffffff',
+                borderBottomWidth: 1,
+                borderBottomColor: '#f1f5f9',
     },
-    headerBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#f1f5f9',
+                headerBtn: {
+                    width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#f1f5f9',
     },
-    headerTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#09090b',
+                headerTitle: {
+                    fontSize: 16,
+                fontWeight: '700',
+                color: '#09090b',
     },
-    headerSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
+                headerSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 1,
     },
-    loaderCenter: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
+                loaderCenter: {
+                    flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 20,
     },
-    loaderText: {
-        fontSize: 13,
-        color: '#64748b',
-        marginTop: 10,
+                loaderText: {
+                    fontSize: 13,
+                color: '#64748b',
+                marginTop: 10,
     },
-    container: {
-        flex: 1,
+                container: {
+                    flex: 1,
     },
-    scrollContent: {
-        padding: 16,
-        paddingBottom: 40,
+                scrollContent: {
+                    padding: 16,
+                paddingBottom: 40,
     },
-    sectionCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 16,
-        marginBottom: 14,
+                sectionCard: {
+                    backgroundColor: '#ffffff',
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                padding: 16,
+                marginBottom: 14,
     },
-    subSectionTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#09090b',
-        marginBottom: 4,
+                subSectionTitle: {
+                    fontSize: 14,
+                fontWeight: '700',
+                color: '#09090b',
+                marginBottom: 4,
     },
-    inputLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#475569',
-        textTransform: 'uppercase',
-        letterSpacing: 0.3,
-        marginBottom: 6,
-    },
-
-    // Dropdown Trigger Styles
-    dropdownTrigger: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1.5,
-        borderColor: '#e2e8f0',
-        borderRadius: 12,
-        padding: 12,
-        marginTop: 4,
-    },
-    scopeIconBox: {
-        width: 38,
-        height: 38,
-        borderRadius: 10,
-        backgroundColor: '#e0e7ff',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    scopeIcon: {
-        fontSize: 18,
-    },
-    scopeTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    scopeSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    chevronBox: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-    },
-    chevronText: {
-        fontSize: 12,
-        color: '#64748b',
-        fontWeight: '700',
+                inputLabel: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#475569',
+                textTransform: 'uppercase',
+                letterSpacing: 0.3,
+                marginBottom: 6,
     },
 
-    // Selected Employee Badges on Main Screen
-    selectedPillsContainer: {
-        marginTop: 12,
-        paddingTop: 12,
-        borderTopWidth: 1,
-        borderTopColor: '#f1f5f9',
+                // Dropdown Trigger Styles
+                dropdownTrigger: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#f8fafc',
+                borderWidth: 1.5,
+                borderColor: '#e2e8f0',
+                borderRadius: 12,
+                padding: 12,
+                marginTop: 4,
     },
-    selectedPillsHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
+                scopeIconBox: {
+                    width: 38,
+                height: 38,
+                borderRadius: 10,
+                backgroundColor: '#e0e7ff',
+                alignItems: 'center',
+                justifyContent: 'center',
     },
-    selectedCountText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#475569',
+                scopeIcon: {
+                    fontSize: 18,
     },
-    manageLinkText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0284c7',
+                scopeTitle: {
+                    fontSize: 13,
+                fontWeight: '700',
+                color: '#0f172a',
     },
-    pillsWrap: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
+                scopeSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 2,
     },
-    employeeBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#e0e7ff',
-        borderColor: '#c7d2fe',
-        borderWidth: 1,
-        borderRadius: 14,
-        paddingLeft: 10,
-        paddingRight: 6,
-        paddingVertical: 4,
-        maxWidth: 160,
+                chevronBox: {
+                    paddingHorizontal: 8,
+                paddingVertical: 4,
     },
-    employeeBadgeText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#4338ca',
-        flexShrink: 1,
-        marginRight: 4,
-    },
-    removeBadgeBtn: {
-        width: 16,
-        height: 16,
-        borderRadius: 8,
-        backgroundColor: '#c7d2fe',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    removeBadgeText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#4338ca',
+                chevronText: {
+                    fontSize: 12,
+                color: '#64748b',
+                fontWeight: '700',
     },
 
-    // Form inputs & quick chips
-    quickChipsRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginBottom: 8,
+                // Selected Employee Badges on Main Screen
+                selectedPillsContainer: {
+                    marginTop: 12,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: '#f1f5f9',
     },
-    chip: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
+                selectedPillsHeader: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 8,
     },
-    chipActive: {
-        backgroundColor: '#e0e7ff',
-        borderColor: '#4f46e5',
+                selectedCountText: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#475569',
     },
-    chipText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#475569',
+                manageLinkText: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#0284c7',
     },
-    chipTextActive: {
-        color: '#4f46e5',
-        fontWeight: '700',
+                pillsWrap: {
+                    flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 6,
     },
-    textInput: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        fontSize: 13,
-        color: '#09090b',
-        marginBottom: 10,
+                employeeBadge: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#e0e7ff',
+                borderColor: '#c7d2fe',
+                borderWidth: 1,
+                borderRadius: 14,
+                paddingLeft: 10,
+                paddingRight: 6,
+                paddingVertical: 4,
+                maxWidth: 160,
     },
-    toggleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 10,
-        padding: 12,
-        marginTop: 6,
-        marginBottom: 10,
+                employeeBadgeText: {
+                    fontSize: 11,
+                fontWeight: '600',
+                color: '#4338ca',
+                flexShrink: 1,
+                marginRight: 4,
     },
-    toggleTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
+                removeBadgeBtn: {
+                    width: 16,
+                height: 16,
+                borderRadius: 8,
+                backgroundColor: '#c7d2fe',
+                alignItems: 'center',
+                justifyContent: 'center',
     },
-    toggleSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-        lineHeight: 15,
-    },
-    helperText: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: -4,
-        marginBottom: 10,
-    },
-    saveBtn: {
-        backgroundColor: '#4f46e5',
-        borderRadius: 10,
-        paddingVertical: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 6,
-    },
-    saveBtnText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
+                removeBadgeText: {
+                    fontSize: 9,
+                fontWeight: '800',
+                color: '#4338ca',
     },
 
-    // Modal Styles
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.55)',
-        justifyContent: 'flex-end',
+                // Form inputs & quick chips
+                quickChipsRow: {
+                    flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 6,
+                marginBottom: 8,
     },
-    modalContent: {
-        backgroundColor: '#ffffff',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        paddingHorizontal: 16,
-        paddingTop: 16,
-        paddingBottom: 24,
-        maxHeight: '85%',
+                chip: {
+                    paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 8,
+                backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
     },
-    modalHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingBottom: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
+                chipActive: {
+                    backgroundColor: '#e0e7ff',
+                borderColor: '#4f46e5',
     },
-    modalTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#09090b',
+                chipText: {
+                    fontSize: 12,
+                fontWeight: '600',
+                color: '#475569',
     },
-    modalSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
+                chipTextActive: {
+                    color: '#4f46e5',
+                fontWeight: '700',
     },
-    modalCloseBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
+                textInput: {
+                    backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 9,
+                fontSize: 13,
+                color: '#09090b',
+                marginBottom: 10,
     },
-    modalCloseText: {
-        fontSize: 13,
-        color: '#64748b',
-        fontWeight: '700',
+                toggleRow: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                borderRadius: 10,
+                padding: 12,
+                marginTop: 6,
+                marginBottom: 10,
     },
-    allEmployeesOption: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1.5,
-        borderColor: '#e2e8f0',
-        borderRadius: 12,
-        padding: 12,
-        marginTop: 12,
+                toggleTitle: {
+                    fontSize: 13,
+                fontWeight: '700',
+                color: '#0f172a',
     },
-    allEmployeesOptionActive: {
-        backgroundColor: '#eef2ff',
-        borderColor: '#4f46e5',
+                toggleSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 2,
+                lineHeight: 15,
     },
-    allOptionTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
+                helperText: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: -4,
+                marginBottom: 10,
     },
-    allOptionTitleActive: {
-        color: '#4f46e5',
+                saveBtn: {
+                    backgroundColor: '#4f46e5',
+                borderRadius: 10,
+                paddingVertical: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: 6,
     },
-    allOptionSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
+                saveBtnText: {
+                    fontSize: 14,
+                fontWeight: '700',
+                color: '#ffffff',
     },
-    radioCircle: {
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        borderWidth: 2,
-        borderColor: '#cbd5e1',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginLeft: 10,
+
+                // Modal Styles
+                modalOverlay: {
+                    flex: 1,
+                backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                justifyContent: 'flex-end',
     },
-    radioCircleActive: {
-        borderColor: '#4f46e5',
+                modalContent: {
+                    backgroundColor: '#ffffff',
+                borderTopLeftRadius: 20,
+                borderTopRightRadius: 20,
+                paddingHorizontal: 16,
+                paddingTop: 16,
+                paddingBottom: 24,
+                maxHeight: '85%',
     },
-    radioInner: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        backgroundColor: '#4f46e5',
+                modalHeader: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingBottom: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: '#f1f5f9',
     },
-    dividerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginVertical: 14,
+                modalTitle: {
+                    fontSize: 16,
+                fontWeight: '700',
+                color: '#09090b',
     },
-    dividerLine: {
-        flex: 1,
-        height: 1,
-        backgroundColor: '#e2e8f0',
+                modalSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 1,
     },
-    dividerText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#94a3b8',
-        marginHorizontal: 10,
-        letterSpacing: 0.5,
+                modalCloseBtn: {
+                    width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: '#f1f5f9',
+                alignItems: 'center',
+                justifyContent: 'center',
     },
-    searchBarContainer: {
-        position: 'relative',
-        marginBottom: 8,
+                modalCloseText: {
+                    fontSize: 13,
+                color: '#64748b',
+                fontWeight: '700',
     },
-    searchBarInput: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        fontSize: 13,
-        color: '#09090b',
-        paddingRight: 32,
+                allEmployeesOption: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: '#f8fafc',
+                borderWidth: 1.5,
+                borderColor: '#e2e8f0',
+                borderRadius: 12,
+                padding: 12,
+                marginTop: 12,
     },
-    clearSearchBtn: {
-        position: 'absolute',
-        right: 10,
-        top: 10,
+                allEmployeesOptionActive: {
+                    backgroundColor: '#eef2ff',
+                borderColor: '#4f46e5',
     },
-    multiActionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-        paddingHorizontal: 2,
+                allOptionTitle: {
+                    fontSize: 13,
+                fontWeight: '700',
+                color: '#0f172a',
     },
-    multiActionCount: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
+                allOptionTitleActive: {
+                    color: '#4f46e5',
     },
-    toggleSelectAllBtn: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-        backgroundColor: '#f1f5f9',
+                allOptionSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 2,
     },
-    toggleSelectAllText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#4f46e5',
+                radioCircle: {
+                    width: 20,
+                height: 20,
+                borderRadius: 10,
+                borderWidth: 2,
+                borderColor: '#cbd5e1',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginLeft: 10,
     },
-    empListItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 8,
-        paddingHorizontal: 8,
-        borderRadius: 10,
-        marginBottom: 4,
-        backgroundColor: '#ffffff',
+                radioCircleActive: {
+                    borderColor: '#4f46e5',
     },
-    empListItemSelected: {
-        backgroundColor: '#eef2ff',
+                radioInner: {
+                    width: 10,
+                height: 10,
+                borderRadius: 5,
+                backgroundColor: '#4f46e5',
     },
-    empCheckbox: {
-        width: 20,
-        height: 20,
-        borderRadius: 6,
-        borderWidth: 1.5,
-        borderColor: '#cbd5e1',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 8,
+                dividerRow: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                marginVertical: 14,
     },
-    empCheckboxSelected: {
-        backgroundColor: '#4f46e5',
-        borderColor: '#4f46e5',
+                dividerLine: {
+                    flex: 1,
+                height: 1,
+                backgroundColor: '#e2e8f0',
     },
-    empCheckmark: {
-        color: '#ffffff',
-        fontSize: 12,
-        fontWeight: '800',
+                dividerText: {
+                    fontSize: 10,
+                fontWeight: '700',
+                color: '#94a3b8',
+                marginHorizontal: 10,
+                letterSpacing: 0.5,
     },
-    empAvatar: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#e2e8f0',
-        alignItems: 'center',
-        justifyContent: 'center',
+                searchBarContainer: {
+                    position: 'relative',
+                marginBottom: 8,
     },
-    empAvatarText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#334155',
+                searchBarInput: {
+                    backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                borderRadius: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                fontSize: 13,
+                color: '#09090b',
+                paddingRight: 32,
     },
-    empListName: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0f172a',
+                clearSearchBtn: {
+                    position: 'absolute',
+                right: 10,
+                top: 10,
     },
-    empListSub: {
-        fontSize: 10,
-        color: '#64748b',
-        marginTop: 1,
+                multiActionRow: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 8,
+                paddingHorizontal: 2,
     },
-    empLimitBadge: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
+                multiActionCount: {
+                    fontSize: 11,
+                fontWeight: '600',
+                color: '#64748b',
     },
-    empLimitText: {
-        fontSize: 10,
-        fontWeight: '600',
-        color: '#475569',
+                toggleSelectAllBtn: {
+                    paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 6,
+                backgroundColor: '#f1f5f9',
     },
-    emptyList: {
-        padding: 20,
-        alignItems: 'center',
+                toggleSelectAllText: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#4f46e5',
     },
-    emptyListText: {
-        fontSize: 12,
-        color: '#94a3b8',
+                empListItem: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 8,
+                paddingHorizontal: 8,
+                borderRadius: 10,
+                marginBottom: 4,
+                backgroundColor: '#ffffff',
     },
-    modalBottomBar: {
-        paddingTop: 12,
-        borderTopWidth: 1,
-        borderTopColor: '#f1f5f9',
-        marginTop: 6,
+                empListItemSelected: {
+                    backgroundColor: '#eef2ff',
     },
-    modalDoneBtn: {
-        backgroundColor: '#4f46e5',
-        borderRadius: 10,
-        paddingVertical: 12,
-        alignItems: 'center',
+                empCheckbox: {
+                    width: 20,
+                height: 20,
+                borderRadius: 6,
+                borderWidth: 1.5,
+                borderColor: '#cbd5e1',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 8,
     },
-    modalDoneBtnText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#ffffff',
+                empCheckboxSelected: {
+                    backgroundColor: '#4f46e5',
+                borderColor: '#4f46e5',
+    },
+                empCheckmark: {
+                    color: '#ffffff',
+                fontSize: 12,
+                fontWeight: '800',
+    },
+                empAvatar: {
+                    width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: '#e2e8f0',
+                alignItems: 'center',
+                justifyContent: 'center',
+    },
+                empAvatarText: {
+                    fontSize: 12,
+                fontWeight: '700',
+                color: '#334155',
+    },
+                empListName: {
+                    fontSize: 12,
+                fontWeight: '700',
+                color: '#0f172a',
+    },
+                empListSub: {
+                    fontSize: 10,
+                color: '#64748b',
+                marginTop: 1,
+    },
+                empLimitBadge: {
+                    backgroundColor: '#f1f5f9',
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 6,
+    },
+                empLimitText: {
+                    fontSize: 10,
+                fontWeight: '600',
+                color: '#475569',
+    },
+                emptyList: {
+                    padding: 20,
+                alignItems: 'center',
+    },
+                emptyListText: {
+                    fontSize: 12,
+                color: '#94a3b8',
+    },
+                modalBottomBar: {
+                    paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: '#f1f5f9',
+                marginTop: 6,
+    },
+                modalDoneBtn: {
+                    backgroundColor: '#4f46e5',
+                borderRadius: 10,
+                paddingVertical: 12,
+                alignItems: 'center',
+    },
+                modalDoneBtnText: {
+                    fontSize: 13,
+                fontWeight: '700',
+                color: '#ffffff',
+    },
+
+                // Custom WIP Limit Highlights
+                sectionCardModified: {
+                    borderColor: '#4f46e5',
+                borderWidth: 1.5,
+                backgroundColor: '#eef2ff',
+    },
+                savedDefaultCountText: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginBottom: 8,
+    },
+                savedCountStrong: {
+                    fontWeight: '700',
+                color: '#0f172a',
+    },
+                customHighlightBadge: {
+                    backgroundColor: '#4f46e5',
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 6,
+    },
+                customHighlightBadgeText: {
+                    fontSize: 10,
+                fontWeight: '700',
+                color: '#ffffff',
+    },
+                standardMatchBadge: {
+                    backgroundColor: '#f1f5f9',
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+                borderRadius: 6,
+    },
+                standardMatchBadgeText: {
+                    fontSize: 10,
+                fontWeight: '600',
+                color: '#64748b',
+    },
+                modifiedExplanationBox: {
+                    backgroundColor: '#e0e7ff',
+                borderColor: '#c7d2fe',
+                borderWidth: 1,
+                borderRadius: 8,
+                padding: 8,
+                marginBottom: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 6,
+    },
+                modifiedExplanationText: {
+                    fontSize: 11,
+                color: '#3730a3',
+                flex: 1,
+    },
+                revertActionBtn: {
+                    backgroundColor: '#4f46e5',
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 6,
+    },
+                revertActionBtnText: {
+                    fontSize: 10,
+                fontWeight: '700',
+                color: '#ffffff',
+    },
+                chipDefaultRef: {
+                    borderColor: '#4f46e5',
+    },
+                chipDefaultRefText: {
+                    color: '#4f46e5',
+                fontWeight: '700',
+    },
+                textInputModified: {
+                    borderColor: '#4f46e5',
+                borderWidth: 1.5,
+                backgroundColor: '#ffffff',
+    },
+                employeeBadgeCustom: {
+                    backgroundColor: '#e0e7ff',
+                borderColor: '#4f46e5',
+    },
+                employeeBadgeTextCustom: {
+                    color: '#3730a3',
+                fontWeight: '700',
+    },
+                removeBadgeBtnCustom: {
+                    backgroundColor: '#c7d2fe',
+    },
+                removeBadgeTextCustom: {
+                    color: '#3730a3',
+    },
+                empCustomPill: {
+                    backgroundColor: '#e0e7ff',
+                paddingHorizontal: 5,
+                paddingVertical: 1,
+                borderRadius: 4,
+    },
+                empCustomPillText: {
+                    fontSize: 9,
+                fontWeight: '800',
+                color: '#4f46e5',
+    },
+                empLimitBadgeCustom: {
+                    backgroundColor: '#e0e7ff',
+    },
+                empLimitTextCustom: {
+                    fontSize: 10,
+                fontWeight: '700',
+                color: '#3730a3',
     },
 });

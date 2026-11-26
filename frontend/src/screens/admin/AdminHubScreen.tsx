@@ -123,6 +123,10 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [empDesig, setEmpDesig] = useState('');
     const [empLoc, setEmpLoc] = useState('');
     const [empManagerId, setEmpManagerId] = useState('');
+    const [empReportingManagerIds, setEmpReportingManagerIds] = useState<string[]>([]);
+    const [empRmPickerLevel, setEmpRmPickerLevel] = useState<number | null>(null);
+    const [empRmModalVisible, setEmpRmModalVisible] = useState(false);
+    const [availableApprovers, setAvailableApprovers] = useState<any[]>([]);
     const [empJoining, setEmpJoining] = useState('');
     const [empDOB, setEmpDOB] = useState('');
     const [empActive, setEmpActive] = useState(true);
@@ -185,6 +189,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             if (wsRes.data && Object.keys(wsRes.data).length > 0) setWorkSettings(wsRes.data);
             setNotificationTemplates(Array.isArray(notifRes.data) ? notifRes.data : []);
             setRoles(Array.isArray(rolesRes.data) ? rolesRes.data : []);
+            apiClient.get('/admin/approvers').then(res => {
+                if (Array.isArray(res.data)) setAvailableApprovers(res.data);
+            }).catch(() => { });
             if (permsRes.data?.modules) {
                 setGroupedPermissions(permsRes.data.modules);
             } else if (permsRes.data?.grouped) {
@@ -214,6 +221,12 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         setEmpDesig(emp.designation || '');
         setEmpLoc(emp.location || '');
         setEmpManagerId(emp.reportingManagerId || '');
+
+        const initialRmIds = Array.isArray(emp.reportingManagerIds) && emp.reportingManagerIds.length > 0
+            ? emp.reportingManagerIds
+            : (emp.reportingManagerId ? [emp.reportingManagerId] : []);
+        setEmpReportingManagerIds(initialRmIds);
+
         setEmpJoining(emp.joiningDate || '');
         setEmpDOB(emp.dateOfBirth || '');
         setEmpActive(emp.isActive !== false);
@@ -229,6 +242,42 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         setEmpDirectPermSearch('');
         setRoleDropdownVisible(false);
         setEmpModalVisible(true);
+    };
+
+    // Reporting Manager Level Selection for HR Profile
+    const openEmpRmPicker = (levelIdx: number) => {
+        setEmpRmPickerLevel(levelIdx);
+        setEmpRmModalVisible(true);
+    };
+
+    const handleAddEmpRmLevel = () => {
+        if (empReportingManagerIds.length >= 3) return;
+        const candidateApprovers = availableApprovers.length > 0 ? availableApprovers : employees;
+        const unused = candidateApprovers.find(a => a.id !== selectedEmployee?.id && !empReportingManagerIds.includes(a.id));
+        if (unused) {
+            setEmpReportingManagerIds(prev => [...prev, unused.id]);
+        } else {
+            openEmpRmPicker(empReportingManagerIds.length);
+        }
+    };
+
+    const handleRemoveEmpRmLevel = (index: number) => {
+        if (empReportingManagerIds.length <= 1) {
+            Alert.alert('Minimum 1 Approver', 'At least 1 reporting manager is required.');
+            return;
+        }
+        setEmpReportingManagerIds(prev => prev.filter((_, i) => i !== index));
+    };
+
+    const handleSelectEmpRm = (approverId: string) => {
+        if (empRmPickerLevel === null) return;
+        setEmpReportingManagerIds(prev => {
+            const next = [...prev];
+            next[empRmPickerLevel] = approverId;
+            return next;
+        });
+        setEmpRmModalVisible(false);
+        setEmpRmPickerLevel(null);
     };
 
     // Fast mapping of all permissions already available from assigned role(s)
@@ -279,13 +328,27 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             Alert.alert('Role Required', 'Employee must have at least one role assigned.');
             return;
         }
+
+        const isEmpSuperAdmin = empRoles.some(r => r.toLowerCase().includes('super admin')) || selectedEmployee.role === 'Super Admin';
+        if (!isEmpSuperAdmin) {
+            if (empReportingManagerIds.length < 1 || empReportingManagerIds.length > 3) {
+                Alert.alert('Reporting Managers Required', 'Please configure between 1 and 3 reporting managers for approval workflow.');
+                return;
+            }
+            if (new Set(empReportingManagerIds).size !== empReportingManagerIds.length) {
+                Alert.alert('Duplicate Approvers', 'Please select distinct managers for each approval level.');
+                return;
+            }
+        }
+
         try {
             setLoading(true);
             const res = await apiClient.patch(`/admin/employees/${selectedEmployee.id}`, {
                 department: empDept.trim() || undefined,
                 designation: empDesig.trim() || undefined,
                 location: empLoc.trim() || undefined,
-                reportingManagerId: empManagerId ? empManagerId : null,
+                reportingManagerId: !isEmpSuperAdmin && empReportingManagerIds.length > 0 ? empReportingManagerIds[0] : null,
+                reportingManagerIds: !isEmpSuperAdmin ? empReportingManagerIds : [],
                 joiningDate: empJoining.trim() ? empJoining.trim().split('T')[0] : (selectedEmployee.joiningDate ? selectedEmployee.joiningDate.split('T')[0] : undefined),
                 dateOfBirth: empDOB.trim() ? empDOB.trim().split('T')[0] : null,
                 isActive: empActive,
@@ -726,9 +789,19 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         </View>
 
                                         <View style={styles.badgeRow}>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> {emp.location || 'Noida'}</Text></View>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> DOB: {emp.dateOfBirth || '—'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>📍 {emp.location || 'Noida'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>📅 Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
+                                            {emp.role === 'Super Admin' ? (
+                                                <View style={[styles.metaChip, { backgroundColor: '#f0fdf4' }]}>
+                                                    <Text style={[styles.metaChipText, { color: '#166534', fontWeight: '700' }]}>⚡ Super Admin (Exempt)</Text>
+                                                </View>
+                                            ) : (
+                                                <View style={[styles.metaChip, { backgroundColor: '#eff6ff' }]}>
+                                                    <Text style={[styles.metaChipText, { color: '#1d4ed8' }]}>
+                                                        👥 {Array.isArray(emp.reportingManagerIds) && emp.reportingManagerIds.length > 0 ? emp.reportingManagerIds.length : (emp.reportingManagerId ? 1 : 0)} Level RM Flow
+                                                    </Text>
+                                                </View>
+                                            )}
                                         </View>
                                         <Text style={styles.editHintText}>Tap to edit HR details & manager ›</Text>
                                     </TouchableOpacity>
@@ -1095,6 +1168,90 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 <Switch value={empActive} onValueChange={setEmpActive} />
                             </View>
 
+                            {/* REPORTING MANAGERS APPROVAL HIERARCHY (1 TO 3 RMs) */}
+                            {empRoles.some(r => r.toLowerCase().includes('super admin')) || selectedEmployee?.role === 'Super Admin' ? (
+                                <View style={{ backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0', borderRadius: 8, padding: 12, marginVertical: 10 }}>
+                                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#166534' }}>⚡ Super Admin Account</Text>
+                                    <Text style={{ fontSize: 11, color: '#15803d', marginTop: 2 }}>
+                                        Super Admin is exempt from approval workflows. All leave requests auto-approve immediately.
+                                    </Text>
+                                </View>
+                            ) : (
+                                <View style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, padding: 12, marginVertical: 10 }}>
+                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a', letterSpacing: 0.5 }}>
+                                            REPORTING MANAGERS WORKFLOW ({empReportingManagerIds.length} OF 3) *
+                                        </Text>
+                                        <View style={{ backgroundColor: '#eff6ff', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#1d4ed8' }}>SEQUENTIAL ORDER</Text>
+                                        </View>
+                                    </View>
+                                    <Text style={{ fontSize: 11, color: '#64748b', marginBottom: 10, lineHeight: 15 }}>
+                                        Sequential approval order: Level 1 allows → advances to Level 2 → Level 3 finalizes.
+                                    </Text>
+
+                                    {empReportingManagerIds.map((rmId, idx) => {
+                                        const approver = availableApprovers.find(a => a.id === rmId) || employees.find(e => e.id === rmId);
+                                        const isLevel1 = idx === 0;
+                                        const levelLabel = `LEVEL ${idx + 1} APPROVER${isLevel1 ? ' (PRIMARY)' : idx === empReportingManagerIds.length - 1 ? ' (FINAL)' : ''}`;
+
+                                        return (
+                                            <View key={idx} style={{ marginBottom: 8, backgroundColor: '#ffffff', borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', padding: 10 }}>
+                                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#0284c7' }}>{levelLabel}</Text>
+                                                    {!isLevel1 && (
+                                                        <TouchableOpacity onPress={() => handleRemoveEmpRmLevel(idx)}>
+                                                            <Text style={{ fontSize: 11, color: '#ef4444', fontWeight: '600' }}>✕ Remove Level</Text>
+                                                        </TouchableOpacity>
+                                                    )}
+                                                </View>
+                                                <TouchableOpacity
+                                                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
+                                                    onPress={() => openEmpRmPicker(idx)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <View style={{ flex: 1 }}>
+                                                        {approver ? (
+                                                            <>
+                                                                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>{approver.fullName || approver.name}</Text>
+                                                                <Text style={{ fontSize: 11, color: '#64748b' }}>
+                                                                    {approver.employeeCode} · {approver.role || approver.designation} ({approver.department})
+                                                                </Text>
+                                                            </>
+                                                        ) : (
+                                                            <Text style={{ fontSize: 12, color: '#94a3b8' }}>Tap to select approver...</Text>
+                                                        )}
+                                                    </View>
+                                                    <Text style={{ fontSize: 12, color: '#2563eb', fontWeight: '700' }}>Change ›</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        );
+                                    })}
+
+                                    {empReportingManagerIds.length < 3 && (
+                                        <TouchableOpacity
+                                            style={{
+                                                flexDirection: 'row',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                backgroundColor: '#ffffff',
+                                                borderWidth: 1,
+                                                borderColor: '#93c5fd',
+                                                borderRadius: 8,
+                                                paddingVertical: 9,
+                                                marginTop: 2,
+                                            }}
+                                            onPress={handleAddEmpRmLevel}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Text style={{ color: '#2563eb', fontSize: 12, fontWeight: '700' }}>
+                                                + Add Level {empReportingManagerIds.length + 1} Reporting Manager
+                                            </Text>
+                                        </TouchableOpacity>
+                                    )}
+                                </View>
+                            )}
+
                             {/* INDIVIDUAL DIRECT PERMISSIONS (CUSTOM OVERRIDES) */}
                             {canEditPermissions && (
                                 <View style={{ marginTop: 14 }}>
@@ -1259,6 +1416,79 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 <Text style={styles.modalSaveText}>Save Changes</Text>
                             </TouchableOpacity>
                         </View>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* MODAL: SELECT REPORTING MANAGER LEVEL */}
+            <Modal
+                visible={empRmModalVisible}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setEmpRmModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalBox}>
+                        <Text style={styles.modalHeader}>
+                            Select Level {empRmPickerLevel !== null ? empRmPickerLevel + 1 : 1} Reporting Manager
+                        </Text>
+                        <Text style={styles.modalSub}>
+                            Choose an authorized manager for {selectedEmployee?.fullName}
+                        </Text>
+
+                        <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+                            {(availableApprovers.length > 0 ? availableApprovers : employees)
+                                .filter(a => a.id !== selectedEmployee?.id)
+                                .map(a => {
+                                    const isSelectedAtThisLevel = empRmPickerLevel !== null && empReportingManagerIds[empRmPickerLevel] === a.id;
+                                    const isSelectedAtOtherLevel = empReportingManagerIds.includes(a.id) && !isSelectedAtThisLevel;
+                                    const existingLevelIndex = empReportingManagerIds.indexOf(a.id);
+
+                                    return (
+                                        <TouchableOpacity
+                                            key={a.id}
+                                            style={{
+                                                padding: 10,
+                                                borderRadius: 8,
+                                                borderWidth: 1,
+                                                borderColor: isSelectedAtThisLevel ? '#2563eb' : '#e2e8f0',
+                                                backgroundColor: isSelectedAtThisLevel ? '#eff6ff' : '#ffffff',
+                                                marginBottom: 6,
+                                                flexDirection: 'row',
+                                                alignItems: 'center',
+                                                opacity: isSelectedAtOtherLevel ? 0.45 : 1,
+                                            }}
+                                            disabled={isSelectedAtOtherLevel}
+                                            onPress={() => handleSelectEmpRm(a.id)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={{ fontSize: 13, fontWeight: '700', color: isSelectedAtThisLevel ? '#1d4ed8' : '#0f172a' }}>
+                                                    {a.fullName || a.name}
+                                                </Text>
+                                                <Text style={{ fontSize: 11, color: '#64748b' }}>
+                                                    {a.employeeCode} · {a.role || a.designation} ({a.department})
+                                                </Text>
+                                                {isSelectedAtOtherLevel && (
+                                                    <Text style={{ fontSize: 10, color: '#f59e0b', fontWeight: '700', marginTop: 2 }}>
+                                                        Already selected for Level {existingLevelIndex + 1}
+                                                    </Text>
+                                                )}
+                                            </View>
+                                            {isSelectedAtThisLevel && (
+                                                <Text style={{ fontSize: 16, color: '#2563eb', fontWeight: '800' }}>✓</Text>
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                        </ScrollView>
+
+                        <TouchableOpacity
+                            style={[styles.modalCancelBtn, { marginTop: 12, width: '100%', alignItems: 'center' }]}
+                            onPress={() => setEmpRmModalVisible(false)}
+                        >
+                            <Text style={styles.modalCancelText}>Close</Text>
+                        </TouchableOpacity>
                     </View>
                 </View>
             </Modal>

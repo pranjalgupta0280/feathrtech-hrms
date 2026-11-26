@@ -83,8 +83,7 @@ export default function EditLeaveTypeScreen({
     const [maxPerReq, setMaxPerReq] = useState('');
     const [backdateDays, setBackdateDays] = useState('0');
 
-    // Workflow & Effective from
-    const [approvalWorkflow, setApprovalWorkflow] = useState('RM; HR if more than 5 days');
+    // Effective from
     const [effectiveFrom, setEffectiveFrom] = useState('yyyy-mm-dd');
 
     const [loading, setLoading] = useState(false);
@@ -93,7 +92,6 @@ export default function EditLeaveTypeScreen({
 
     // Pickers
     const [isAccrualModalVisible, setIsAccrualModalVisible] = useState(false);
-    const [isWorkflowModalVisible, setIsWorkflowModalVisible] = useState(false);
 
     useEffect(() => {
         if (isEditMode && leaveTypeId) {
@@ -152,11 +150,7 @@ export default function EditLeaveTypeScreen({
 
             setBackdateDays(String(d.backdateDays ?? 0));
 
-            // 5. Approval workflow and effective date
-            setApprovalWorkflow(
-                d.approvalWorkflow ?? 'RM; HR if more than 5 days'
-            );
-
+            // Effective date
             setEffectiveFrom(
                 d.effectiveFrom
                     ? String(d.effectiveFrom).slice(0, 10)
@@ -201,7 +195,6 @@ export default function EditLeaveTypeScreen({
                 noticeDays: parseInt(noticeDays, 10) || 0,
                 maxDaysPerRequest: maxPerReq ? parseInt(maxPerReq, 10) : null,
                 backdateDays: parseInt(backdateDays, 10) || 0,
-                approvalWorkflow,
                 effectiveFrom,
             };
 
@@ -471,18 +464,7 @@ export default function EditLeaveTypeScreen({
                         </View>
                     </View>
 
-                    {/* 6. APPROVAL WORKFLOW */}
-                    <Text style={[styles.sectionHeading, { marginTop: 18 }]}>APPROVAL WORKFLOW *</Text>
-                    <TouchableOpacity
-                        style={styles.dropdownBoxFull}
-                        onPress={() => setIsWorkflowModalVisible(true)}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.dropdownValTextFull}>{approvalWorkflow}</Text>
-                        <Text style={styles.dropdownArrow}>▼</Text>
-                    </TouchableOpacity>
-
-                    {/* 7. EFFECTIVE FROM */}
+                    {/* 6. EFFECTIVE FROM */}
                     <View style={{ marginTop: 18 }}>
                         <DatePickerField
                             label="EFFECTIVE FROM"
@@ -578,43 +560,6 @@ export default function EditLeaveTypeScreen({
                         </View>
                     </TouchableOpacity>
                 </Modal> */}
-
-            {/* WORKFLOW MODAL */}
-            <Modal
-                visible={isWorkflowModalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setIsWorkflowModalVisible(false)}
-            >
-                <TouchableOpacity
-                    style={styles.modalBackdrop}
-                    activeOpacity={1}
-                    onPress={() => setIsWorkflowModalVisible(false)}
-                >
-                    <View style={styles.pickerModalCard}>
-                        <Text style={styles.modalHeading}>Select Approval Workflow</Text>
-                        {[
-                            'RM only',
-                            'RM; HR if more than 5 days',
-                            'Reporting Manager and HR Admin',
-                            'Auto-approved (No review)',
-                        ].map((wf) => (
-                            <TouchableOpacity
-                                key={wf}
-                                style={[styles.pickerRow, approvalWorkflow === wf && styles.pickerRowActive]}
-                                onPress={() => {
-                                    setApprovalWorkflow(wf);
-                                    setIsWorkflowModalVisible(false);
-                                }}
-                            >
-                                <Text style={[styles.pickerText, approvalWorkflow === wf && styles.pickerTextActive]}>
-                                    {wf}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
-                    </View>
-                </TouchableOpacity>
-            </Modal>
         </SafeAreaView>
     );
 }

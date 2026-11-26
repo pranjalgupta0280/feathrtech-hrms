@@ -115,7 +115,7 @@ type TabName = 'create' | 'edit';
                     <Text style={styles.infoTitle}>What you can configure</Text>
                     <Text style={styles.infoText}>
                         Name and code, yearly entitlement, accrual frequency, paid or unpaid
-                        status, carry-forward rules, documents, notice period and approval workflow.
+                        status, carry-forward rules, documents, and notice period.
                     </Text>
                 </View>
 

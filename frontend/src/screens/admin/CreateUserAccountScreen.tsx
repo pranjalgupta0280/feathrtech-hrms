@@ -97,15 +97,21 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
     });
     const [dateOfBirth, setDateOfBirth] = useState('');
 
-    // Approver selection (Mandatory for Employee, hidden for other roles)
+    // Approver selection: Multi-level Reporting Managers (1 to 3 RMs, ordered)
     const [approvers, setApprovers] = useState<ApproverItem[]>([]);
-    const [selectedApproverId, setSelectedApproverId] = useState<string>('');
+    const [selectedRmIds, setSelectedRmIds] = useState<string[]>([]);
+    const [activePickingLevel, setActivePickingLevel] = useState<number | null>(null);
     const [approverModalVisible, setApproverModalVisible] = useState(false);
     const [loadingApprovers, setLoadingApprovers] = useState(false);
 
     // Submission states
     const [submitting, setSubmitting] = useState(false);
     const [createdAccountResult, setCreatedAccountResult] = useState<any>(null);
+
+    // Check if role is Super Admin (exempt from reporting manager requirement)
+    const isSuperAdminRole = useMemo(() => {
+        return selectedRoles.some(r => r.toLowerCase().includes('super admin'));
+    }, [selectedRoles]);
 
     // Fetch dynamic roles from backend
     useEffect(() => {
@@ -126,114 +132,155 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             const res = await apiClient.get('/admin/approvers');
             if (Array.isArray(res.data)) {
                 setApprovers(res.data);
-                // Pre-select first approver by default for convenience
-                if (res.data.length > 0 && !selectedApproverId) {
-                    setSelectedApproverId(res.data[0].id);
-                }
+                // Pre-select first approver for Level 1 if none set
+                setSelectedRmIds(prev => {
+                    if (prev.length === 0 && res.data.length > 0) {
+                        return [res.data[0].id];
+                    }
+                    return prev;
+                });
             }
         } catch {
             // Keep fallback
         } finally {
             setLoadingApprovers(false);
         }
-    }, [selectedApproverId]);
+}, []);
 
-    useEffect(() => {
-        fetchApprovers();
-    }, [fetchApprovers]);
+useEffect(() => {
+    fetchApprovers();
+}, [fetchApprovers]);
 
-    // Update default code & designation when primary role changes
-    const updateRoleDefaults = (role: string) => {
-        const prefixMap: Record<string, string> = {
-            'Employee': 'FT-EMP',
-            'Reporting Manager': 'FT-MGR',
-            'Project Manager': 'FT-PM',
-            'HR Admin': 'FT-HR',
-            'Management': 'FT-MGMT',
-            'Super Admin': 'FT-SUP',
-        };
-        const defaultDesigMap: Record<string, string> = {
-            'Employee': 'Software Engineer',
-            'Reporting Manager': 'Engineering Manager',
-            'Project Manager': 'Technical Project Manager',
-            'HR Admin': 'HR Business Partner',
-            'Management': 'Director of Engineering',
-            'Super Admin': 'System Administrator',
-        };
-        const defaultDeptMap: Record<string, string> = {
-            'Employee': 'Engineering',
-            'Reporting Manager': 'Engineering',
-            'Project Manager': 'Delivery',
-            'HR Admin': 'Human Resources',
-            'Management': 'Executive',
-            'Super Admin': 'Executive',
-        };
-
-        const prefix = prefixMap[role] || 'FT-USR';
-        const rnd = Math.floor(10 + Math.random() * 89);
-        setEmployeeCode(`${prefix}-${rnd}`);
-        setDesignation(defaultDesigMap[role] || role);
-        setDepartment(defaultDeptMap[role] || 'Engineering');
+// Update default code & designation when primary role changes
+const updateRoleDefaults = (role: string) => {
+    const prefixMap: Record<string, string> = {
+        'Employee': 'FT-EMP',
+        'Reporting Manager': 'FT-MGR',
+        'Project Manager': 'FT-PM',
+        'HR Admin': 'FT-HR',
+        'Management': 'FT-MGMT',
+        'Super Admin': 'FT-SUP',
+    };
+    const defaultDesigMap: Record<string, string> = {
+        'Employee': 'Software Engineer',
+        'Reporting Manager': 'Engineering Manager',
+        'Project Manager': 'Technical Project Manager',
+        'HR Admin': 'HR Business Partner',
+        'Management': 'Director of Engineering',
+        'Super Admin': 'System Administrator',
+    };
+    const defaultDeptMap: Record<string, string> = {
+        'Employee': 'Engineering',
+        'Reporting Manager': 'Engineering',
+        'Project Manager': 'Delivery',
+        'HR Admin': 'Human Resources',
+        'Management': 'Executive',
+        'Super Admin': 'Executive',
     };
 
-    // Toggle role selection in multi-select dropdown
-    const toggleRole = (role: string) => {
-        setSelectedRoles(prev => {
-            let next: string[];
-            if (prev.includes(role)) {
-                if (prev.length === 1) {
-                    Alert.alert('Role Required', 'An account must have at least one role assigned.');
-                    return prev;
-                }
-                next = prev.filter(r => r !== role);
-            } else {
-                next = [...prev, role];
+    const prefix = prefixMap[role] || 'FT-USR';
+    const rnd = Math.floor(10 + Math.random() * 89);
+    setEmployeeCode(`${prefix}-${rnd}`);
+    setDesignation(defaultDesigMap[role] || role);
+    setDepartment(defaultDeptMap[role] || 'Engineering');
+};
+
+// Toggle role selection in multi-select dropdown
+const toggleRole = (role: string) => {
+    setSelectedRoles(prev => {
+        let next: string[];
+        if (prev.includes(role)) {
+            if (prev.length === 1) {
+                Alert.alert('Role Required', 'An account must have at least one role assigned.');
+                return prev;
             }
-            if (next.length > 0 && next[0] !== prev[0]) {
-                updateRoleDefaults(next[0]);
+            next = prev.filter(r => r !== role);
+        } else {
+            next = [...prev, role];
+        }
+        if (next.length > 0 && next[0] !== prev[0]) {
+            updateRoleDefaults(next[0]);
+        }
+        return next;
+    });
+};
+
+// Generate random secure temporary password
+const handleGeneratePassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
+    let pass = '';
+    for (let i = 0; i < 10; i++) {
+        pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setTempPassword(pass);
+};
+
+// Open selector modal to pick RM for a specific level (0: Level 1, 1: Level 2, 2: Level 3)
+const openRmPickerForLevel = (levelIndex: number) => {
+    setActivePickingLevel(levelIndex);
+    setApproverModalVisible(true);
+};
+
+// Add a sequential RM level (up to 3)
+const handleAddRmLevel = () => {
+    if (selectedRmIds.length >= 3) return;
+    const unused = approvers.find(a => !selectedRmIds.includes(a.id));
+    if (unused) {
+        setSelectedRmIds(prev => [...prev, unused.id]);
+    } else if (approvers.length > 0) {
+        openRmPickerForLevel(selectedRmIds.length);
+    }
+};
+
+// Remove a sequential RM level
+const handleRemoveRmLevel = (index: number) => {
+    if (selectedRmIds.length <= 1) {
+        Alert.alert('Minimum Approver', 'At least 1 reporting manager is required.');
+        return;
+    }
+    setSelectedRmIds(prev => prev.filter((_, i) => i !== index));
+};
+
+// Select RM for the active level
+const handleSelectRm = (approverId: string) => {
+    if (activePickingLevel === null) return;
+    setSelectedRmIds(prev => {
+        const next = [...prev];
+        next[activePickingLevel] = approverId;
+        return next;
+    });
+    setApproverModalVisible(false);
+    setActivePickingLevel(null);
+};
+
+// Handle Form Submit
+const handleCreateAccount = async () => {
+    if (!fullName.trim()) {
+        Alert.alert('Required Field', 'Please enter employee full name');
+        return;
+    }
+    if (!email.trim() || !email.includes('@')) {
+        Alert.alert('Invalid Email', 'Please enter a valid work email address');
+        return;
+    }
+    if (!tempPassword.trim() || tempPassword.length < 6) {
+        Alert.alert('Password Requirement', 'Temporary password must be at least 6 characters');
+        return;
+    }
+
+        // Reporting managers check (Required for all non-Super Admin roles)
+        if (!isSuperAdminRole) {
+            if (selectedRmIds.length < 1 || selectedRmIds.length > 3) {
+                Alert.alert(
+                    'Reporting Managers Required',
+                    'Please configure between 1 and 3 reporting managers for the approval workflow.'
+                );
+                return;
             }
-            return next;
-        });
-    };
-
-    // Generate random secure temporary password
-    const handleGeneratePassword = () => {
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
-        let pass = '';
-        for (let i = 0; i < 10; i++) {
-            pass += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        setTempPassword(pass);
-    };
-
-    // Selected approver details
-    const selectedApprover = useMemo(() => {
-        return approvers.find(a => a.id === selectedApproverId);
-    }, [approvers, selectedApproverId]);
-
-    // Handle Form Submit
-    const handleCreateAccount = async () => {
-        if (!fullName.trim()) {
-            Alert.alert('Required Field', 'Please enter employee full name');
-            return;
-        }
-        if (!email.trim() || !email.includes('@')) {
-            Alert.alert('Invalid Email', 'Please enter a valid work email address');
-            return;
-        }
-        if (!tempPassword.trim() || tempPassword.length < 6) {
-            Alert.alert('Password Requirement', 'Temporary password must be at least 6 characters');
-            return;
-        }
-
-        // Conditional Approver check (Mandatory if account has Employee role)
-        const hasEmployeeRole = selectedRoles.includes('Employee');
-        if (hasEmployeeRole && !selectedApproverId) {
-            Alert.alert(
-                'Approver Required',
-                'Please select a Reporting Manager / Approver for the employee account from the dropdown.'
-            );
-            return;
+            if (new Set(selectedRmIds).size !== selectedRmIds.length) {
+                Alert.alert('Duplicate Approvers', 'Please select distinct managers for each approval level.');
+                return;
+            }
         }
 
         if (dateOfBirth.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth.trim())) {
@@ -250,7 +297,8 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                 temporaryPassword: tempPassword.trim(),
                 role: selectedRoles[0] || 'Employee',
                 roles: selectedRoles,
-                reportingManagerId: hasEmployeeRole ? selectedApproverId : null,
+                reportingManagerId: !isSuperAdminRole && selectedRmIds.length > 0 ? selectedRmIds[0] : null,
+                reportingManagerIds: !isSuperAdminRole ? selectedRmIds : [],
                 department,
                 designation: designation.trim(),
                 location,
@@ -276,6 +324,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
         setRoleDropdownOpen(false);
         updateRoleDefaults('Employee');
         handleGeneratePassword();
+        setSelectedRmIds(approvers.length > 0 ? [approvers[0].id] : []);
     };
 
     return (
@@ -365,13 +414,28 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                 )}
                             </View>
 
-                            {createdAccountResult.user?.reportingManagerId && selectedApprover && (
-                                <View style={styles.approverTagBox}>
-                                    <Text style={styles.approverTagText}>
-                                        👥 Assigned Approver: <Text style={{ fontWeight: '700' }}>{selectedApprover.fullName}</Text> ({selectedApprover.role})
-                                    </Text>
-                                </View>
-                            )}
+                                {
+                                    createdAccountResult.user?.reportingManagerIds && createdAccountResult.user.reportingManagerIds.length > 0 ? (
+                                        <View style={styles.approverTagBox}>
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#1e40af', marginBottom: 4 }}>
+                                                    👥 Approval Hierarchy ({createdAccountResult.user.reportingManagerIds.length} Sequential Levels):
+                                                </Text>
+                                                {createdAccountResult.user.reportingManagerIds.map((rmId: string, idx: number) => {
+                                                    const m = approvers.find(a => a.id === rmId);
+                                                    return (
+                                                        <Text key={rmId} style={styles.approverTagText}>
+                                                            • Level {idx + 1}: <Text style={{ fontWeight: '700' }}>{m ? m.fullName : rmId}</Text> {m ? `(${m.role})` : ''}
+                                                        </Text>
+                                                    );
+                                                })}
+                                        </View>
+                            ) : isSuperAdminRole ? (
+                            <View style={[styles.approverTagBox, { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' }]}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#166534' }}>
+                                    ⚡ Super Admin: Auto-Approved (0 Approval Levels Required)
+                                </Text>
+                            </View>
+                            ) : null}
 
                             <View style={styles.successBtnRow}>
                                 <TouchableOpacity
@@ -481,45 +545,88 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                 </View>
                             )}
 
-                            {/* 2. CONDITIONAL APPROVER SELECTION (MANDATORY IF EMPLOYEE ROLE IS ASSIGNED) */}
-                            {selectedRoles.includes('Employee') ? (
+                                {/* 2. MULTI-LEVEL REPORTING MANAGERS APPROVAL HIERARCHY */ }
+                            {isSuperAdminRole ? (
+                                <View style={styles.noApproverNote}>
+                                    <Text style={styles.noApproverEmoji}>⚡</Text>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#166534' }}>Super Admin: Zero Approvals Required</Text>
+                                        <Text style={styles.noApproverText}>
+                                            Super Admin leave requests are auto-approved directly. No reporting managers needed.
+                                        </Text>
+                                    </View>
+                                </View>
+                            ) : (
                                 <View style={styles.approverContainer}>
                                     <View style={styles.approverHeaderRow}>
-                                        <Text style={styles.approverSectionTitle}>ASSIGNED APPROVER / REPORTING MANAGER *</Text>
+                                        <Text style={styles.approverSectionTitle}>APPROVAL WORKFLOW (1 TO 3 RMs) *</Text>
                                         <View style={styles.requiredBadge}>
-                                            <Text style={styles.requiredBadgeText}>MANDATORY FOR EMPLOYEE</Text>
+                                            <Text style={styles.requiredBadgeText}>{selectedRmIds.length} OF 3 CONFIGURED</Text>
                                         </View>
                                     </View>
                                     <Text style={styles.approverHint}>
-                                        Leave requests, comp-off approvals and task escalations will be routed to this approver.
+                                        Sequential approval: Level 1 must allow before advancing to Level 2, then Level 3 for final approval.
                                     </Text>
 
-                                    <TouchableOpacity
-                                        style={styles.approverSelectorBtn}
-                                        onPress={() => setApproverModalVisible(true)}
-                                        activeOpacity={0.8}
-                                    >
-                                        <View style={{ flex: 1 }}>
-                                            {selectedApprover ? (
-                                                <>
-                                                    <Text style={styles.selectedApproverName}>{selectedApprover.fullName}</Text>
-                                                    <Text style={styles.selectedApproverMeta}>
-                                                        {selectedApprover.employeeCode} · {selectedApprover.role} ({selectedApprover.department})
-                                                    </Text>
-                                                </>
-                                            ) : (
-                                                <Text style={styles.placeholderApproverText}>Select an existing approver from list...</Text>
-                                            )}
-                                        </View>
-                                        <Text style={styles.chevronDown}>▼</Text>
-                                    </TouchableOpacity>
-                                </View>
-                            ) : (
-                                <View style={styles.noApproverNote}>
-                                    <Text style={styles.noApproverEmoji}>ℹ️</Text>
-                                    <Text style={styles.noApproverText}>
-                                        Approver selection is not required for account without Employee role ({selectedRoles.join(', ')}).
-                                    </Text>
+                                    {selectedRmIds.map((rmId, idx) => {
+                                        const approver = approvers.find(a => a.id === rmId);
+                                        const isLevel1 = idx === 0;
+                                        const levelLabel = `LEVEL ${idx + 1} APPROVER${isLevel1 ? ' (PRIMARY)' : idx === selectedRmIds.length - 1 ? ' (FINAL)' : ''}`;
+
+                                        return (
+                                            <View key={idx} style={{ marginBottom: 10 }}>
+                                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#0284c7' }}>{levelLabel}</Text>
+                                                    {!isLevel1 && (
+                                                        <TouchableOpacity onPress={() => handleRemoveRmLevel(idx)}>
+                                                            <Text style={{ fontSize: 11, color: '#ef4444', fontWeight: '600' }}>✕ Remove Level</Text>
+                                                        </TouchableOpacity>
+                                                    )}
+                                                </View>
+                                                <TouchableOpacity
+                                                    style={styles.approverSelectorBtn}
+                                                    onPress={() => openRmPickerForLevel(idx)}
+                                                    activeOpacity={0.8}
+                                                >
+                                                    <View style={{ flex: 1 }}>
+                                                        {approver ? (
+                                                            <>
+                                                                <Text style={styles.selectedApproverName}>{approver.fullName}</Text>
+                                                                <Text style={styles.selectedApproverMeta}>
+                                                                    {approver.employeeCode} · {approver.role} ({approver.department})
+                                                                </Text>
+                                                            </>
+                                                        ) : (
+                                                            <Text style={styles.placeholderApproverText}>Select approver for Level {idx + 1}...</Text>
+                                                        )}
+                                                    </View>
+                                                    <Text style={styles.chevronDown}>▼ Change</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        );
+                                    })}
+
+                                    {selectedRmIds.length < 3 && (
+                                        <TouchableOpacity
+                                            style={{
+                                                flexDirection: 'row',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                backgroundColor: '#f0fdf4',
+                                                borderWidth: 1,
+                                                borderColor: '#bbf7d0',
+                                                borderRadius: 8,
+                                                paddingVertical: 10,
+                                                marginTop: 4,
+                                            }}
+                                            onPress={handleAddRmLevel}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={{ color: '#16a34a', fontSize: 13, fontWeight: '700' }}>
+                                                + Add Level {selectedRmIds.length + 1} Reporting Manager
+                                            </Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </View>
                             )}
 
@@ -670,7 +777,9 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalBox}>
-                        <Text style={styles.modalTitle}>Select Reporting Manager / Approver</Text>
+                        <Text style={styles.modalTitle}>
+                            Select Level {activePickingLevel !== null ? activePickingLevel + 1 : 1} Reporting Manager
+                        </Text>
                         <Text style={styles.modalSub}>Choose from verified managers and management approvers</Text>
 
                         {loadingApprovers ? (
@@ -680,26 +789,36 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                         ) : (
                             <ScrollView style={{ maxHeight: 340 }}>
                                 {approvers.map(a => {
-                                    const isSelected = selectedApproverId === a.id;
+                                    const isSelectedAtThisLevel = activePickingLevel !== null && selectedRmIds[activePickingLevel] === a.id;
+                                    const isSelectedAtOtherLevel = selectedRmIds.includes(a.id) && !isSelectedAtThisLevel;
+                                    const existingLevelIndex = selectedRmIds.indexOf(a.id);
+
                                     return (
                                         <TouchableOpacity
                                             key={a.id}
-                                            style={[styles.approverOption, isSelected && styles.approverOptionActive]}
-                                            onPress={() => {
-                                                setSelectedApproverId(a.id);
-                                                setApproverModalVisible(false);
-                                            }}
+                                            style={[
+                                                styles.approverOption,
+                                                isSelectedAtThisLevel && styles.approverOptionActive,
+                                                isSelectedAtOtherLevel && { opacity: 0.5 },
+                                            ]}
+                                            disabled={isSelectedAtOtherLevel}
+                                            onPress={() => handleSelectRm(a.id)}
                                             activeOpacity={0.7}
                                         >
                                             <View style={{ flex: 1 }}>
-                                                <Text style={[styles.approverOptionName, isSelected && { color: '#1d4ed8' }]}>
-                                                    {a.fullName}
-                                                </Text>
-                                                <Text style={styles.approverOptionRole}>
-                                                    {a.employeeCode} · {a.role} ({a.department})
-                                                </Text>
+                                                    <Text style={[styles.approverOptionName, isSelectedAtThisLevel && { color: '#1d4ed8' }]}>
+                                                        {a.fullName}
+                                                    </Text>
+                                                    <Text style={styles.approverOptionRole}>
+                                                        {a.employeeCode} · {a.role} ({a.department})
+                                                    </Text>
+                                                    {isSelectedAtOtherLevel && (
+                                                        <Text style={{ fontSize: 11, color: '#f59e0b', fontWeight: '600', marginTop: 2 }}>
+                                                            Already selected for Level {existingLevelIndex + 1}
+                                                        </Text>
+                                                    )}
                                             </View>
-                                            {isSelected && <Text style={styles.checkMark}>✓</Text>}
+                                            {isSelectedAtThisLevel && <Text style={styles.checkMark}>✓</Text>}
                                         </TouchableOpacity>
                                     );
                                 })}

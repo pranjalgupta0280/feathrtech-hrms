@@ -24,6 +24,7 @@ interface EmployeeItem {
     department: string;
     designation: string;
     shiftStartTime: string;
+    hasCustomShift?: boolean;
 }
 
 export default function AttendanceSettingsScreen({ navigation }: { navigation: any }) {
@@ -41,6 +42,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
 
     // Attendance configuration form state
     const [shiftStartTime, setShiftStartTime] = useState<string>('09:00');
+    const [defaultShiftStartTime, setDefaultShiftStartTime] = useState<string>('09:00');
     const [lateThreshold, setLateThreshold] = useState<number>(15);
     const [allowLateCheckIn, setAllowLateCheckIn] = useState<boolean>(true);
     const [enforceGeofence, setEnforceGeofence] = useState<boolean>(true); // inverse of allowOutsideRadius
@@ -63,6 +65,10 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
 
                 // Populate with company default / first config
                 const configs = res.data.configs || [];
+                const defaultShift = res.data.defaultShiftStartTime || configs[0]?.shiftStartTime || '09:00';
+                setDefaultShiftStartTime(defaultShift);
+                setShiftStartTime(defaultShift);
+
                 if (configs.length > 0) {
                     const cfg = configs[0];
                     setLateThreshold(cfg.lateThreshold ?? 15);
@@ -105,6 +111,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
     const handleSelectAllScope = () => {
         setIsAllEmployees(true);
         setSelectedEmployeeIds([]);
+        setShiftStartTime(defaultShiftStartTime);
         setModalVisible(false);
     };
 
@@ -115,9 +122,10 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
             const next = prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId];
             if (next.length === 1) {
                 const emp = employees.find((e) => e.id === next[0]);
-                if (emp?.shiftStartTime) {
-                    setShiftStartTime(emp.shiftStartTime);
-                }
+                setShiftStartTime(emp?.shiftStartTime || defaultShiftStartTime);
+            } else if (next.length === 0) {
+                setIsAllEmployees(true);
+                setShiftStartTime(defaultShiftStartTime);
             }
             return next;
         });
@@ -128,6 +136,8 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
         setIsAllEmployees(false);
         if (selectedEmployeeIds.length === filteredEmployees.length && filteredEmployees.length > 0) {
             setSelectedEmployeeIds([]);
+            setIsAllEmployees(true);
+            setShiftStartTime(defaultShiftStartTime);
         } else {
             setSelectedEmployeeIds(filteredEmployees.map((e) => e.id));
         }
@@ -139,6 +149,10 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
             const next = prev.filter((id) => id !== empId);
             if (next.length === 0) {
                 setIsAllEmployees(true);
+                setShiftStartTime(defaultShiftStartTime);
+            } else if (next.length === 1) {
+                const emp = employees.find((e) => e.id === next[0]);
+                setShiftStartTime(emp?.shiftStartTime || defaultShiftStartTime);
             }
             return next;
         });
@@ -336,29 +350,36 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                         {selectedEmployeeIds.map((id) => {
                                             const emp = employees.find((e) => e.id === id);
                                             if (!emp) return null;
+                                            const hasCustom = emp.hasCustomShift || (emp.shiftStartTime && emp.shiftStartTime !== defaultShiftStartTime);
                                             return (
-                                                <View key={id} style={styles.employeeBadge}>
-                                                    <Text style={styles.employeeBadgeText} numberOfLines={1}>
-                                                        👤 {emp.name}
-                                                    </Text>
-                                                    <TouchableOpacity
-                                                        onPress={() => handleRemoveSelectedEmployee(id)}
-                                                        style={styles.removeBadgeBtn}
-                                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                                    >
-                                                        <Text style={styles.removeBadgeText}>✕</Text>
-                                                    </TouchableOpacity>
-                                                </View>
-                                            );
+                                                        <View key={id} style={[styles.employeeBadge, hasCustom && styles.employeeBadgeCustom]}>
+                                                            <Text style={[styles.employeeBadgeText, hasCustom && styles.employeeBadgeTextCustom]} numberOfLines={1}>
+                                                                👤 {emp.name} {hasCustom ? '⚡' : ''}
+                                                            </Text>
+                                                            <TouchableOpacity
+                                                                onPress={() => handleRemoveSelectedEmployee(id)}
+                                                                style={styles.removeBadgeBtn}
+                                                                style={[styles.removeBadgeBtn, hasCustom && styles.removeBadgeBtnCustom]}
+                                                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                                            >
+                                                                <Text style={styles.removeBadgeText}>✕</Text>
+                                                                <Text style={[styles.removeBadgeText, hasCustom && styles.removeBadgeTextCustom]}>✕</Text>
+                                                            </TouchableOpacity>
+                                                        </View>
+                                                        );
                                         })}
-                                    </View>
+                                                </View>
                                 </View>
                             )}
-                        </View>
+                                </View>
 
                         {/* SECTION 1: SHIFT TIMINGS & GRACE */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>⏰ Shift Timings & Grace Period</Text>
+                            <View style={styles.sectionCard}>
+                                <Text style={styles.subSectionTitle}>⏰ Shift Timings & Grace Period</Text>
+                                {(() => {
+                                    const singleEmp = selectedEmployeeIds.length === 1 ? employees.find((e) => e.id === selectedEmployeeIds[0]) : null;
+                                    const isShiftModified = !isAllEmployees && (shiftStartTime !== defaultShiftStartTime);
+                                    const empLabel = singleEmp ? singleEmp.name : `${selectedEmployeeIds.length} Staff`;
 
                             <Text style={styles.inputLabel}>
                                 {isAllEmployees ? 'DEFAULT SHIFT START TIME' : 'TARGET SHIFT START TIME (SELECTED STAFF)'}
@@ -383,942 +404,1143 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                 placeholder="e.g. 09:00"
                                 placeholderTextColor="#94a3b8"
                             />
+                                    return (
+                                        <View style={[styles.sectionCard, isShiftModified && styles.sectionCardModified]}>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                                                <Text style={styles.subSectionTitle}>⏰ Shift Timings & Grace Period</Text>
+                                                {isShiftModified ? (
+                                                    <View style={styles.customHighlightBadge}>
+                                                        <Text style={styles.customHighlightBadgeText}>
+                                                            ⚡ Custom Shift for {singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'}
+                                                        </Text>
+                                                    </View>
+                                                ) : (
+                                                    !isAllEmployees && (
+                                                        <View style={styles.standardMatchBadge}>
+                                                            <Text style={styles.standardMatchBadgeText}>✓ Matches Default</Text>
+                                                        </View>
+                                                    )
+                                                )}
+                                            </View>
 
-                            <Text style={styles.inputLabel}>LATE ARRIVAL GRACE WINDOW (MINUTES)</Text>
-                            <View style={styles.quickChipsRow}>
-                                {LATE_PRESETS.map((mins) => (
-                                    <TouchableOpacity
-                                        key={mins}
-                                        style={[styles.chip, lateThreshold === mins && styles.chipActive]}
-                                        onPress={() => setLateThreshold(mins)}
-                                    >
-                                        <Text style={[styles.chipText, lateThreshold === mins && styles.chipTextActive]}>
-                                            {mins} min
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={String(lateThreshold)}
-                                onChangeText={(v) => setLateThreshold(parseInt(v, 10) || 0)}
-                                keyboardType="numeric"
-                                placeholder="Grace period in minutes"
-                                placeholderTextColor="#94a3b8"
-                            />
+                                            <Text style={styles.savedDefaultCountText}>
+                                                Saved Initial Company Shift: <Text style={styles.savedCountStrong}>{defaultShiftStartTime} AM</Text>
+                                            </Text>
 
-                            {/* Allow Late Check-In */}
-                            <View style={styles.toggleRow}>
-                                <View style={{ flex: 1, marginRight: 10 }}>
-                                    <Text style={styles.toggleTitle}>Allow Late Check-In</Text>
-                                    <Text style={styles.toggleSub}>
-                                        If enabled, employees can check in after grace period with a Late badge. If disabled, check-in button locks after cutoff.
-                                    </Text>
-                                </View>
-                                <Switch
-                                    value={allowLateCheckIn}
-                                    onValueChange={setAllowLateCheckIn}
-                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
-                                    thumbColor={allowLateCheckIn ? '#0284c7' : '#f8fafc'}
-                                />
-                            </View>
-                        </View>
-
-                        {/* SECTION 2: GEOFENCING & GPS */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>📍 Office Geofencing & Location</Text>
-
-                            {/* Enforce Geofence Toggle */}
-                            <View style={styles.toggleRow}>
-                                <View style={{ flex: 1, marginRight: 10 }}>
-                                    <Text style={styles.toggleTitle}>Enforce Office Geofence</Text>
-                                    <Text style={styles.toggleSub}>
-                                        Strictly require employees to be within office radius to check in. (Turn off for remote/field staff).
-                                    </Text>
-                                </View>
-                                <Switch
-                                    value={enforceGeofence}
-                                    onValueChange={setEnforceGeofence}
-                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
-                                    thumbColor={enforceGeofence ? '#0284c7' : '#f8fafc'}
-                                />
-                            </View>
-
-                            {enforceGeofence && (
-                                <View style={styles.geofenceConfigBox}>
-                                    <View style={styles.gpsAutoRow}>
-                                        <Text style={styles.inputLabel}>OFFICE GPS COORDINATES</Text>
-                                        <TouchableOpacity
-                                            style={styles.detectGpsBtn}
-                                            onPress={handleAutoDetectGps}
-                                            disabled={detectingGps}
-                                        >
-                                            {detectingGps ? (
-                                                <ActivityIndicator size="small" color="#0284c7" />
-                                            ) : (
-                                                <Text style={styles.detectGpsBtnText}>📍 Auto-Detect Current GPS</Text>
+                                            {/* Explanation banner if modified specifically for employee */}
+                                            {isShiftModified && (
+                                                <View style={styles.modifiedExplanationBox}>
+                                                    <Text style={styles.modifiedExplanationText}>
+                                                        ⚡ Changed specifically for <Text style={{ fontWeight: '700' }}>{empLabel}</Text>: <Text style={{ fontWeight: '800', color: '#0369a1' }}>{shiftStartTime} AM</Text> (Default: {defaultShiftStartTime} AM)
+                                                    </Text>
+                                                    <TouchableOpacity
+                                                        style={styles.revertActionBtn}
+                                                        onPress={() => setShiftStartTime(defaultShiftStartTime)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={styles.revertActionBtnText}>↺ Revert to Default ({defaultShiftStartTime})</Text>
+                                                    </TouchableOpacity>
+                                                </View>
                                             )}
-                                        </TouchableOpacity>
+
+                                            <Text style={[styles.inputLabel, { marginTop: 10 }]}>
+                                                {isAllEmployees ? 'DEFAULT SHIFT START TIME' : 'TARGET SHIFT START TIME (SELECTED STAFF)'}
+                                            </Text>
+                                            <View style={styles.quickChipsRow}>
+                                                {SHIFT_START_PRESETS.map((t) => (
+                                                    <TouchableOpacity
+                                                        key={t}
+                                                        style={[
+                                                            styles.chip,
+                                                            shiftStartTime === t && styles.chipActive,
+                                                            t === defaultShiftStartTime && shiftStartTime !== t && styles.chipDefaultRef,
+                                                        ]}
+                                                        onPress={() => setShiftStartTime(t)}
+                                                    >
+                                                        <Text
+                                                            style={[
+                                                                styles.chipText,
+                                                                shiftStartTime === t && styles.chipTextActive,
+                                                                t === defaultShiftStartTime && shiftStartTime !== t && styles.chipDefaultRefText,
+                                                            ]}
+                                                        >
+                                                            {t} AM{t === defaultShiftStartTime ? ' (Default)' : ''}
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                ))}
+                                            </View>
+                                            <TextInput
+                                                style={[styles.textInput, isShiftModified && styles.textInputModified]}
+                                                value={shiftStartTime}
+                                                onChangeText={setShiftStartTime}
+                                                placeholder="e.g. 09:00"
+                                                placeholderTextColor="#94a3b8"
+                                            />
+
+                                            <Text style={styles.inputLabel}>LATE ARRIVAL GRACE WINDOW (MINUTES)</Text>
+                                            <View style={styles.quickChipsRow}>
+                                                {LATE_PRESETS.map((mins) => (
+                                                    <TouchableOpacity
+                                                        key={mins}
+                                                        style={[styles.chip, lateThreshold === mins && styles.chipActive]}
+                                                        onPress={() => setLateThreshold(mins)}
+                                                    >
+                                                        <Text style={[styles.chipText, lateThreshold === mins && styles.chipTextActive]}>
+                                                            {mins} min
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                ))}
+                                            </View>
+                                            <TextInput
+                                                style={styles.textInput}
+                                                value={String(lateThreshold)}
+                                                onChangeText={(v) => setLateThreshold(parseInt(v, 10) || 0)}
+                                                keyboardType="numeric"
+                                                placeholder="Grace period in minutes"
+                                                placeholderTextColor="#94a3b8"
+                                            />
+
+                                            {/* Allow Late Check-In */}
+                                            <View style={styles.toggleRow}>
+                                                <View style={{ flex: 1, marginRight: 10 }}>
+                                                    <Text style={styles.toggleTitle}>Allow Late Check-In</Text>
+                                                    <Text style={styles.toggleSub}>
+                                                        If enabled, employees can check in after grace period with a Late badge. If disabled, check-in button locks after cutoff.
+                                                    </Text>
+                                                </View>
+                                                <Switch
+                                                    value={allowLateCheckIn}
+                                                    onValueChange={setAllowLateCheckIn}
+                                                    trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
+                                                    thumbColor={allowLateCheckIn ? '#0284c7' : '#f8fafc'}
+                                                />
+                                            </View>
+                                        </View>
+                                    );
+                                })()}
+
+                                {/* SECTION 2: GEOFENCING & GPS */}
+                                <View style={styles.sectionCard}>
+                                    <Text style={styles.subSectionTitle}>📍 Office Geofencing & Location</Text>
+
+                                    {/* Enforce Geofence Toggle */}
+                                    <View style={styles.toggleRow}>
+                                        <View style={{ flex: 1, marginRight: 10 }}>
+                                            <Text style={styles.toggleTitle}>Enforce Office Geofence</Text>
+                                            <Text style={styles.toggleSub}>
+                                                Strictly require employees to be within office radius to check in. (Turn off for remote/field staff).
+                                            </Text>
+                                        </View>
+                                        <Switch
+                                            value={enforceGeofence}
+                                            onValueChange={setEnforceGeofence}
+                                            trackColor={{ false: '#e2e8f0', true: '#bae6fd' }}
+                                            thumbColor={enforceGeofence ? '#0284c7' : '#f8fafc'}
+                                        />
                                     </View>
+
+                                    {enforceGeofence && (
+                                        <View style={styles.geofenceConfigBox}>
+                                            <View style={styles.gpsAutoRow}>
+                                                <Text style={styles.inputLabel}>OFFICE GPS COORDINATES</Text>
+                                                <TouchableOpacity
+                                                    style={styles.detectGpsBtn}
+                                                    onPress={handleAutoDetectGps}
+                                                    disabled={detectingGps}
+                                                >
+                                                    {detectingGps ? (
+                                                        <ActivityIndicator size="small" color="#0284c7" />
+                                                    ) : (
+                                                        <Text style={styles.detectGpsBtnText}>📍 Auto-Detect Current GPS</Text>
+                                                    )}
+                                                </TouchableOpacity>
+                                            </View>
+
+                                            <View style={styles.coordsInputRow}>
+                                                <View style={{ flex: 1, marginRight: 8 }}>
+                                                    <Text style={styles.coordLabel}>Latitude</Text>
+                                                    <TextInput
+                                                        style={styles.textInput}
+                                                        value={officeLat}
+                                                        onChangeText={setOfficeLat}
+                                                        keyboardType="numeric"
+                                                        placeholder="e.g. 28.5355"
+                                                        placeholderTextColor="#94a3b8"
+                                                    />
+                                                </View>
+                                                <View style={{ flex: 1 }}>
+                                                    <Text style={styles.coordLabel}>Longitude</Text>
+                                                    <TextInput
+                                                        style={styles.textInput}
+                                                        value={officeLng}
+                                                        onChangeText={setOfficeLng}
+                                                        keyboardType="numeric"
+                                                        placeholder="e.g. 77.3910"
+                                                        placeholderTextColor="#94a3b8"
+                                                    />
+                                                </View>
+                                            </View>
+
+                                            <Text style={[styles.inputLabel, { marginTop: 12 }]}>ALLOWED OFFICE RADIUS (METERS)</Text>
+                                            <View style={styles.quickChipsRow}>
+                                                {RADIUS_PRESETS.map((r) => (
+                                                    <TouchableOpacity
+                                                        key={r}
+                                                        style={[styles.chip, allowedRadiusMeters === r && styles.chipActive]}
+                                                        onPress={() => setAllowedRadiusMeters(r)}
+                                                    >
+                                                        <Text style={[styles.chipText, allowedRadiusMeters === r && styles.chipTextActive]}>
+                                                            {r}m
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                ))}
+                                            </View>
+                                            <TextInput
+                                                style={styles.textInput}
+                                                value={String(allowedRadiusMeters)}
+                                                onChangeText={(v) => setAllowedRadiusMeters(parseInt(v, 10) || 0)}
+                                                keyboardType="numeric"
+                                                placeholder="Radius in meters"
+                                                placeholderTextColor="#94a3b8"
+                                            />
+                                        </View>
+                                    )}
+                                </View>
+
+                                {/* SECTION 3: WORKING DAYS */}
+                                <View style={styles.sectionCard}>
+                                    <Text style={styles.subSectionTitle}>🗓️ Active Working Days</Text>
+                                    <Text style={styles.toggleSub}>Select standard days when attendance check-in is expected.</Text>
+
+                                    <View style={styles.daysRow}>
+                                        {DAYS_MAP.map((day) => {
+                                            const isSelected = workingDays.includes(day.id);
+                                            return (
+                                                <TouchableOpacity
+                                                    key={day.id}
+                                                    style={[styles.dayBtn, isSelected && styles.dayBtnActive]}
+                                                    onPress={() => toggleWorkingDay(day.id)}
+                                                >
+                                                    <Text style={[styles.dayBtnText, isSelected && styles.dayBtnTextActive]}>
+                                                        {day.label}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
+
+                                {/* SECTION 4: EVENING REMINDERS & AUTO-CHECKOUT */}
+                                <View style={styles.sectionCard}>
+                                    <Text style={styles.subSectionTitle}>🔔 Evening Reminders & Auto-Checkout</Text>
 
                                     <View style={styles.coordsInputRow}>
                                         <View style={{ flex: 1, marginRight: 8 }}>
-                                            <Text style={styles.coordLabel}>Latitude</Text>
+                                            <Text style={styles.inputLabel}>1ST REMINDER</Text>
                                             <TextInput
                                                 style={styles.textInput}
-                                                value={officeLat}
-                                                onChangeText={setOfficeLat}
-                                                keyboardType="numeric"
-                                                placeholder="e.g. 28.5355"
+                                                value={checkoutReminder1}
+                                                onChangeText={setCheckoutReminder1}
+                                                placeholder="e.g. 17:00"
                                                 placeholderTextColor="#94a3b8"
                                             />
                                         </View>
                                         <View style={{ flex: 1 }}>
-                                            <Text style={styles.coordLabel}>Longitude</Text>
+                                            <Text style={styles.inputLabel}>2ND REMINDER</Text>
                                             <TextInput
                                                 style={styles.textInput}
-                                                value={officeLng}
-                                                onChangeText={setOfficeLng}
-                                                keyboardType="numeric"
-                                                placeholder="e.g. 77.3910"
+                                                value={checkoutReminder2}
+                                                onChangeText={setCheckoutReminder2}
+                                                placeholder="e.g. 18:30"
                                                 placeholderTextColor="#94a3b8"
                                             />
                                         </View>
                                     </View>
 
-                                    <Text style={[styles.inputLabel, { marginTop: 12 }]}>ALLOWED OFFICE RADIUS (METERS)</Text>
-                                    <View style={styles.quickChipsRow}>
-                                        {RADIUS_PRESETS.map((r) => (
-                                            <TouchableOpacity
-                                                key={r}
-                                                style={[styles.chip, allowedRadiusMeters === r && styles.chipActive]}
-                                                onPress={() => setAllowedRadiusMeters(r)}
-                                            >
-                                                <Text style={[styles.chipText, allowedRadiusMeters === r && styles.chipTextActive]}>
-                                                    {r}m
-                                                </Text>
-                                            </TouchableOpacity>
-                                        ))}
-                                    </View>
+                                    <Text style={[styles.inputLabel, { marginTop: 10 }]}>AUTO-CHECKOUT CUTOFF TIME (24H)</Text>
                                     <TextInput
                                         style={styles.textInput}
-                                        value={String(allowedRadiusMeters)}
-                                        onChangeText={(v) => setAllowedRadiusMeters(parseInt(v, 10) || 0)}
-                                        keyboardType="numeric"
-                                        placeholder="Radius in meters"
+                                        value={autoCheckoutTime}
+                                        onChangeText={setAutoCheckoutTime}
+                                        placeholder="e.g. 19:00"
                                         placeholderTextColor="#94a3b8"
                                     />
+                                    <Text style={styles.helperText}>
+                                        Unclosed shifts past this time will be automatically closed by the background scheduler.
+                                    </Text>
                                 </View>
-                            )}
-                        </View>
 
-                        {/* SECTION 3: WORKING DAYS */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>🗓️ Active Working Days</Text>
-                            <Text style={styles.toggleSub}>Select standard days when attendance check-in is expected.</Text>
-
-                            <View style={styles.daysRow}>
-                                {DAYS_MAP.map((day) => {
-                                    const isSelected = workingDays.includes(day.id);
-                                    return (
-                                        <TouchableOpacity
-                                            key={day.id}
-                                            style={[styles.dayBtn, isSelected && styles.dayBtnActive]}
-                                            onPress={() => toggleWorkingDay(day.id)}
-                                        >
-                                            <Text style={[styles.dayBtnText, isSelected && styles.dayBtnTextActive]}>
-                                                {day.label}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
-                        </View>
-
-                        {/* SECTION 4: EVENING REMINDERS & AUTO-CHECKOUT */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.subSectionTitle}>🔔 Evening Reminders & Auto-Checkout</Text>
-
-                            <View style={styles.coordsInputRow}>
-                                <View style={{ flex: 1, marginRight: 8 }}>
-                                    <Text style={styles.inputLabel}>1ST REMINDER</Text>
-                                    <TextInput
-                                        style={styles.textInput}
-                                        value={checkoutReminder1}
-                                        onChangeText={setCheckoutReminder1}
-                                        placeholder="e.g. 17:00"
-                                        placeholderTextColor="#94a3b8"
-                                    />
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.inputLabel}>2ND REMINDER</Text>
-                                    <TextInput
-                                        style={styles.textInput}
-                                        value={checkoutReminder2}
-                                        onChangeText={setCheckoutReminder2}
-                                        placeholder="e.g. 18:30"
-                                        placeholderTextColor="#94a3b8"
-                                    />
-                                </View>
-                            </View>
-
-                            <Text style={[styles.inputLabel, { marginTop: 10 }]}>AUTO-CHECKOUT CUTOFF TIME (24H)</Text>
-                            <TextInput
-                                style={styles.textInput}
-                                value={autoCheckoutTime}
-                                onChangeText={setAutoCheckoutTime}
-                                placeholder="e.g. 19:00"
-                                placeholderTextColor="#94a3b8"
-                            />
-                            <Text style={styles.helperText}>
-                                Unclosed shifts past this time will be automatically closed by the background scheduler.
-                            </Text>
-                        </View>
-
-                        {/* SAVE BUTTON */}
-                        <TouchableOpacity
-                            style={styles.saveBtn}
-                            onPress={handleSaveAttendanceConfig}
-                            disabled={saving}
-                            activeOpacity={0.8}
-                        >
-                            {saving ? (
-                                <ActivityIndicator size="small" color="#ffffff" />
-                            ) : (
-                                <Text style={styles.saveBtnText}>
-                                    {isAllEmployees
-                                        ? 'Save Attendance Settings (All Employees)'
-                                        : `Save Shift Timings for ${selectedEmployeeIds.length} Selected Staff`}
-                                </Text>
-                            )}
-                        </TouchableOpacity>
-                    </ScrollView>
+                                {/* SAVE BUTTON */}
+                                <TouchableOpacity
+                                    style={styles.saveBtn}
+                                    onPress={handleSaveAttendanceConfig}
+                                    disabled={saving}
+                                    activeOpacity={0.8}
+                                >
+                                    {saving ? (
+                                        <ActivityIndicator size="small" color="#ffffff" />
+                                    ) : (
+                                        <Text style={styles.saveBtnText}>
+                                            {isAllEmployees
+                                                ? 'Save Attendance Settings (All Employees)'
+                                                : `Save Shift Timings for ${selectedEmployeeIds.length} Selected Staff`}
+                                        </Text>
+                                    )}
+                                </TouchableOpacity>
+                            </ScrollView>
                 )}
 
-                {/* EMPLOYEE MULTI-SELECT & SCOPE MODAL */}
-                <Modal
-                    visible={modalVisible}
-                    animationType="slide"
-                    transparent={true}
-                    onRequestClose={() => setModalVisible(false)}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalContent}>
-                            {/* Modal Header */}
-                            <View style={styles.modalHeader}>
-                                <View>
-                                    <Text style={styles.modalTitle}>Select Target Scope</Text>
-                                    <Text style={styles.modalSub}>Configure company-wide or specific employees</Text>
-                                </View>
-                                <TouchableOpacity
-                                    style={styles.modalCloseBtn}
-                                    onPress={() => setModalVisible(false)}
-                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                >
-                                    <Text style={styles.modalCloseText}>✕</Text>
-                                </TouchableOpacity>
-                            </View>
-
-                            {/* Option 1: All Employees */}
-                            <TouchableOpacity
-                                style={[styles.allEmployeesOption, isAllEmployees && styles.allEmployeesOptionActive]}
-                                onPress={handleSelectAllScope}
-                                activeOpacity={0.7}
+                            {/* EMPLOYEE MULTI-SELECT & SCOPE MODAL */}
+                            <Modal
+                                visible={modalVisible}
+                                animationType="slide"
+                                transparent={true}
+                                onRequestClose={() => setModalVisible(false)}
                             >
-                                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                                    <Text style={{ fontSize: 22, marginRight: 12 }}>🏢</Text>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={[styles.allOptionTitle, isAllEmployees && styles.allOptionTitleActive]}>
-                                            All Employees (Company Default)
-                                        </Text>
-                                        <Text style={styles.allOptionSub}>
-                                            Applies standard timings & rules to all {employees.length} members
-                                        </Text>
-                                    </View>
-                                </View>
-                                <View style={[styles.radioCircle, isAllEmployees && styles.radioCircleActive]}>
-                                    {isAllEmployees && <View style={styles.radioInner} />}
-                                </View>
-                            </TouchableOpacity>
+                                <View style={styles.modalOverlay}>
+                                    <View style={styles.modalContent}>
+                                        {/* Modal Header */}
+                                        <View style={styles.modalHeader}>
+                                            <View>
+                                                <Text style={styles.modalTitle}>Select Target Scope</Text>
+                                                <Text style={styles.modalSub}>Configure company-wide or specific employees</Text>
+                                            </View>
+                                            <TouchableOpacity
+                                                style={styles.modalCloseBtn}
+                                                onPress={() => setModalVisible(false)}
+                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                            >
+                                                <Text style={styles.modalCloseText}>✕</Text>
+                                            </TouchableOpacity>
+                                        </View>
 
-                            <View style={styles.dividerRow}>
-                                <View style={styles.dividerLine} />
-                                <Text style={styles.dividerText}>OR SELECT MULTIPLE EMPLOYEES</Text>
-                                <View style={styles.dividerLine} />
-                            </View>
-
-                            {/* Search and Action Bar */}
-                            <View style={styles.searchBarContainer}>
-                                <TextInput
-                                    style={styles.searchBarInput}
-                                    placeholder="🔍 Search name, dept, or code..."
-                                    placeholderTextColor="#94a3b8"
-                                    value={searchQuery}
-                                    onChangeText={setSearchQuery}
-                                    autoCapitalize="none"
-                                />
-                                {searchQuery.length > 0 && (
-                                    <TouchableOpacity
-                                        style={styles.clearSearchBtn}
-                                        onPress={() => setSearchQuery('')}
-                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                    >
-                                        <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '700' }}>✕</Text>
-                                    </TouchableOpacity>
-                                )}
-                            </View>
-
-                            <View style={styles.multiActionRow}>
-                                <Text style={styles.multiActionCount}>
-                                    {!isAllEmployees ? selectedEmployeeIds.length : 0} of {employees.length} selected
-                                </Text>
-                                <TouchableOpacity
-                                    style={styles.toggleSelectAllBtn}
-                                    onPress={handleToggleSelectAllInCustom}
-                                >
-                                    <Text style={styles.toggleSelectAllText}>
-                                        {!isAllEmployees &&
-                                            selectedEmployeeIds.length === filteredEmployees.length &&
-                                            filteredEmployees.length > 0
-                                            ? 'Deselect All'
-                                            : 'Select All Filtered'}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-
-                            {/* Fast Scrollable list of employees */}
-                            <FlatList
-                                data={filteredEmployees}
-                                keyExtractor={(item) => item.id}
-                                showsVerticalScrollIndicator={false}
-                                style={{ maxHeight: 320 }}
-                                initialNumToRender={15}
-                                maxToRenderPerBatch={20}
-                                renderItem={({ item }) => {
-                                    const isSelected = !isAllEmployees && selectedEmployeeIds.includes(item.id);
-                                    return (
+                                        {/* Option 1: All Employees */}
                                         <TouchableOpacity
-                                            style={[styles.empListItem, isSelected && styles.empListItemSelected]}
-                                            onPress={() => handleToggleEmployee(item.id)}
+                                            style={[styles.allEmployeesOption, isAllEmployees && styles.allEmployeesOptionActive]}
+                                            onPress={handleSelectAllScope}
                                             activeOpacity={0.7}
                                         >
-                                            <View style={[styles.empCheckbox, isSelected && styles.empCheckboxSelected]}>
-                                                {isSelected && <Text style={styles.empCheckmark}>✓</Text>}
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                                <Text style={{ fontSize: 22, marginRight: 12 }}>🏢</Text>
+                                                <View style={{ flex: 1 }}>
+                                                    <Text style={[styles.allOptionTitle, isAllEmployees && styles.allOptionTitleActive]}>
+                                                        All Employees (Company Default)
+                                                    </Text>
+                                                    <Text style={styles.allOptionSub}>
+                                                        Applies standard timings & rules to all {employees.length} members
+                                                    </Text>
+                                                </View>
                                             </View>
-                                            <View style={styles.empAvatar}>
-                                                <Text style={styles.empAvatarText}>
-                                                    {item.name ? item.name.charAt(0).toUpperCase() : 'U'}
-                                                </Text>
-                                            </View>
-                                            <View style={{ flex: 1, marginHorizontal: 8 }}>
-                                                <Text style={styles.empListName} numberOfLines={1}>
-                                                    {item.name}
-                                                </Text>
-                                                <Text style={styles.empListSub} numberOfLines={1}>
-                                                    {item.department || 'General'} • {item.designation || 'Staff'}
-                                                    {item.employeeCode ? ` (${item.employeeCode})` : ''}
-                                                </Text>
-                                            </View>
-                                            <View style={styles.empShiftBadge}>
-                                                <Text style={styles.empShiftText}>⏰ {item.shiftStartTime || '09:00'}</Text>
+                                            <View style={[styles.radioCircle, isAllEmployees && styles.radioCircleActive]}>
+                                                {isAllEmployees && <View style={styles.radioInner} />}
                                             </View>
                                         </TouchableOpacity>
-                                    );
-                                }}
-                                ListEmptyComponent={
-                                    <View style={styles.emptyList}>
-                                        <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
+
+                                        <View style={styles.dividerRow}>
+                                            <View style={styles.dividerLine} />
+                                            <Text style={styles.dividerText}>OR SELECT MULTIPLE EMPLOYEES</Text>
+                                            <View style={styles.dividerLine} />
+                                        </View>
+
+                                        {/* Search and Action Bar */}
+                                        <View style={styles.searchBarContainer}>
+                                            <TextInput
+                                                style={styles.searchBarInput}
+                                                placeholder="🔍 Search name, dept, or code..."
+                                                placeholderTextColor="#94a3b8"
+                                                value={searchQuery}
+                                                onChangeText={setSearchQuery}
+                                                autoCapitalize="none"
+                                            />
+                                            {searchQuery.length > 0 && (
+                                                <TouchableOpacity
+                                                    style={styles.clearSearchBtn}
+                                                    onPress={() => setSearchQuery('')}
+                                                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                                >
+                                                    <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '700' }}>✕</Text>
+                                                </TouchableOpacity>
+                                            )}
+                                        </View>
+
+                                        <View style={styles.multiActionRow}>
+                                            <Text style={styles.multiActionCount}>
+                                                {!isAllEmployees ? selectedEmployeeIds.length : 0} of {employees.length} selected
+                                            </Text>
+                                            <TouchableOpacity
+                                                style={styles.toggleSelectAllBtn}
+                                                onPress={handleToggleSelectAllInCustom}
+                                            >
+                                                <Text style={styles.toggleSelectAllText}>
+                                                    {!isAllEmployees &&
+                                                        selectedEmployeeIds.length === filteredEmployees.length &&
+                                                        filteredEmployees.length > 0
+                                                        ? 'Deselect All'
+                                                        : 'Select All Filtered'}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        </View>
+
+                                        {/* Fast Scrollable list of employees */}
+                                        <FlatList
+                                            data={filteredEmployees}
+                                            keyExtractor={(item) => item.id}
+                                            showsVerticalScrollIndicator={false}
+                                            style={{ maxHeight: 320 }}
+                                            initialNumToRender={15}
+                                            maxToRenderPerBatch={20}
+                                            renderItem={({ item }) => {
+                                                const isSelected = !isAllEmployees && selectedEmployeeIds.includes(item.id);
+                                                const hasCustom = item.hasCustomShift || (item.shiftStartTime && item.shiftStartTime !== defaultShiftStartTime);
+
+                                                return (
+                                                    <TouchableOpacity
+                                                        style={[styles.empListItem, isSelected && styles.empListItemSelected]}
+                                                        onPress={() => handleToggleEmployee(item.id)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <View style={[styles.empCheckbox, isSelected && styles.empCheckboxSelected]}>
+                                                            {isSelected && <Text style={styles.empCheckmark}>✓</Text>}
+                                                        </View>
+                                                        <View style={styles.empAvatar}>
+                                                            <Text style={styles.empAvatarText}>
+                                                                {item.name ? item.name.charAt(0).toUpperCase() : 'U'}
+                                                            </Text>
+                                                        </View>
+                                                        <View style={{ flex: 1, marginHorizontal: 8 }}>
+                                                            <Text style={styles.empListName} numberOfLines={1}>
+                                                                {item.name}
+                                                            </Text>
+                                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                                                <Text style={styles.empListName} numberOfLines={1}>
+                                                                    {item.name}
+                                                                </Text>
+                                                                {hasCustom && (
+                                                                    <View style={styles.empCustomPill}>
+                                                                        <Text style={styles.empCustomPillText}>⚡ Custom Shift</Text>
+                                                                    </View>
+                                                                )}
+                                                            </View>
+                                                            <Text style={styles.empListSub} numberOfLines={1}>
+                                                                {item.department || 'General'} • {item.designation || 'Staff'}
+                                                                {item.employeeCode ? ` (${item.employeeCode})` : ''}
+                                                            </Text>
+                                                        </View>
+                                                        <View style={styles.empShiftBadge}>
+                                                            <Text style={styles.empShiftText}>⏰ {item.shiftStartTime || '09:00'}</Text>
+                                                            <View style={[styles.empShiftBadge, hasCustom && styles.empShiftBadgeCustom]}>
+                                                                <Text style={[styles.empShiftText, hasCustom && styles.empShiftTextCustom]}>
+                                                                    {hasCustom ? `⚡ ${item.shiftStartTime || '09:00'} (Custom)` : `⏰ ${item.shiftStartTime || '09:00'}`}
+                                                                </Text>
+                                                            </View>
+                                                    </TouchableOpacity>
+                                                );
+                                            }}
+                                            ListEmptyComponent={
+                                                <View style={styles.emptyList}>
+                                                    <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
+                                                </View>
+                                            }
+                                        />
+
+                                        {/* Modal Bottom Done Bar */}
+                                        <View style={styles.modalBottomBar}>
+                                            <TouchableOpacity
+                                                style={styles.modalDoneBtn}
+                                                onPress={() => setModalVisible(false)}
+                                            >
+                                                <Text style={styles.modalDoneBtnText}>
+                                                    {isAllEmployees
+                                                        ? 'Apply Company-Wide (All Employees)'
+                                                        : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        </View>
                                     </View>
-                                }
-                            />
+                                </View>
+                            </Modal>
+                        </SafeAreaView>
+                    </KeyboardAwareScreen>
 
-                            {/* Modal Bottom Done Bar */}
-                            <View style={styles.modalBottomBar}>
-                                <TouchableOpacity
-                                    style={styles.modalDoneBtn}
-                                    onPress={() => setModalVisible(false)}
-                                >
-                                    <Text style={styles.modalDoneBtnText}>
-                                        {isAllEmployees
-                                            ? 'Apply Company-Wide (All Employees)'
-                                            : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
-                </Modal>
-            </SafeAreaView>
-        </KeyboardAwareScreen>
-
-    );
+                );
 }
 
-const styles = StyleSheet.create({
-    safeContainer: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
+                const styles = StyleSheet.create({
+                    safeContainer: {
+                    flex: 1,
+                backgroundColor: '#f8fafc',
     },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
+                header: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+                backgroundColor: '#ffffff',
+                borderBottomWidth: 1,
+                borderBottomColor: '#f1f5f9',
     },
-    headerBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#f1f5f9',
+                headerBtn: {
+                    width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#f1f5f9',
     },
-    headerTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#09090b',
+                headerTitle: {
+                    fontSize: 16,
+                fontWeight: '700',
+                color: '#09090b',
     },
-    headerSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
+                headerSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 1,
     },
-    loaderCenter: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
+                loaderCenter: {
+                    flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 20,
     },
-    loaderText: {
-        fontSize: 13,
-        color: '#64748b',
-        marginTop: 10,
+                loaderText: {
+                    fontSize: 13,
+                color: '#64748b',
+                marginTop: 10,
     },
-    container: {
-        flex: 1,
+                container: {
+                    flex: 1,
     },
-    scrollContent: {
-        padding: 16,
-        paddingBottom: 40,
+                scrollContent: {
+                    padding: 16,
+                paddingBottom: 40,
     },
-    sectionCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 16,
-        marginBottom: 14,
+                sectionCard: {
+                    backgroundColor: '#ffffff',
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                padding: 16,
+                marginBottom: 14,
     },
-    subSectionTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#09090b',
-        marginBottom: 12,
+                subSectionTitle: {
+                    fontSize: 14,
+                fontWeight: '700',
+                color: '#09090b',
+                marginBottom: 12,
     },
-    inputLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#475569',
-        textTransform: 'uppercase',
-        letterSpacing: 0.3,
-        marginBottom: 6,
-    },
-
-    // Dropdown Trigger Styles
-    dropdownTrigger: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1.5,
-        borderColor: '#e2e8f0',
-        borderRadius: 12,
-        padding: 12,
-        marginTop: 4,
-    },
-    scopeIconBox: {
-        width: 38,
-        height: 38,
-        borderRadius: 10,
-        backgroundColor: '#e0f2fe',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    scopeIcon: {
-        fontSize: 18,
-    },
-    scopeTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    scopeSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    chevronBox: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-    },
-    chevronText: {
-        fontSize: 12,
-        color: '#64748b',
-        fontWeight: '700',
+                inputLabel: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#475569',
+                textTransform: 'uppercase',
+                letterSpacing: 0.3,
+                marginBottom: 6,
     },
 
-    // Selected Employee Badges on Main Screen
-    selectedPillsContainer: {
-        marginTop: 12,
-        paddingTop: 12,
-        borderTopWidth: 1,
-        borderTopColor: '#f1f5f9',
+                // Dropdown Trigger Styles
+                dropdownTrigger: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#f8fafc',
+                borderWidth: 1.5,
+                borderColor: '#e2e8f0',
+                borderRadius: 12,
+                padding: 12,
+                marginTop: 4,
     },
-    selectedPillsHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
+                scopeIconBox: {
+                    width: 38,
+                height: 38,
+                borderRadius: 10,
+                backgroundColor: '#e0f2fe',
+                alignItems: 'center',
+                justifyContent: 'center',
     },
-    selectedCountText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#475569',
+                scopeIcon: {
+                    fontSize: 18,
     },
-    manageLinkText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0284c7',
+                scopeTitle: {
+                    fontSize: 13,
+                fontWeight: '700',
+                color: '#0f172a',
     },
-    pillsWrap: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
+                scopeSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 2,
     },
-    employeeBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#e0f2fe',
-        borderColor: '#bae6fd',
-        borderWidth: 1,
-        borderRadius: 14,
-        paddingLeft: 10,
-        paddingRight: 6,
-        paddingVertical: 4,
-        maxWidth: 160,
+                chevronBox: {
+                    paddingHorizontal: 8,
+                paddingVertical: 4,
     },
-    employeeBadgeText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#0369a1',
-        flexShrink: 1,
-        marginRight: 4,
-    },
-    removeBadgeBtn: {
-        width: 16,
-        height: 16,
-        borderRadius: 8,
-        backgroundColor: '#bae6fd',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    removeBadgeText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#0284c7',
+                chevronText: {
+                    fontSize: 12,
+                color: '#64748b',
+                fontWeight: '700',
     },
 
-    // Form inputs & toggles
-    quickChipsRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginBottom: 8,
+                // Selected Employee Badges on Main Screen
+                selectedPillsContainer: {
+                    marginTop: 12,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: '#f1f5f9',
     },
-    chip: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
+                selectedPillsHeader: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 8,
     },
-    chipActive: {
-        backgroundColor: '#e0f2fe',
-        borderColor: '#0284c7',
+                selectedCountText: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#475569',
     },
-    chipText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#475569',
+                manageLinkText: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#0284c7',
     },
-    chipTextActive: {
-        color: '#0284c7',
-        fontWeight: '700',
+                pillsWrap: {
+                    flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 6,
     },
-    textInput: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        fontSize: 13,
-        color: '#09090b',
-        marginBottom: 10,
+                employeeBadge: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#e0f2fe',
+                borderColor: '#bae6fd',
+                borderWidth: 1,
+                borderRadius: 14,
+                paddingLeft: 10,
+                paddingRight: 6,
+                paddingVertical: 4,
+                maxWidth: 160,
     },
-    toggleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 10,
-        padding: 12,
-        marginTop: 6,
-        marginBottom: 10,
+                employeeBadgeText: {
+                    fontSize: 11,
+                fontWeight: '600',
+                color: '#0369a1',
+                flexShrink: 1,
+                marginRight: 4,
     },
-    toggleTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
+                removeBadgeBtn: {
+                    width: 16,
+                height: 16,
+                borderRadius: 8,
+                backgroundColor: '#bae6fd',
+                alignItems: 'center',
+                justifyContent: 'center',
     },
-    toggleSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-        lineHeight: 15,
-    },
-    geofenceConfigBox: {
-        backgroundColor: '#f0f9ff',
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#bae6fd',
-        padding: 12,
-        marginBottom: 10,
-    },
-    gpsAutoRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-    },
-    detectGpsBtn: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 8,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#0284c7',
-    },
-    detectGpsBtnText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    coordsInputRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    coordLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#0369a1',
-        marginBottom: 4,
-    },
-    daysRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginTop: 6,
-        marginBottom: 10,
-    },
-    dayBtn: {
-        flex: 1,
-        marginHorizontal: 2,
-        paddingVertical: 8,
-        borderRadius: 8,
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        alignItems: 'center',
-    },
-    dayBtnActive: {
-        backgroundColor: '#0284c7',
-        borderColor: '#0284c7',
-    },
-    dayBtnText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    dayBtnTextActive: {
-        color: '#ffffff',
-        fontWeight: '700',
-    },
-    helperText: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: -4,
-        marginBottom: 14,
-    },
-    saveBtn: {
-        backgroundColor: '#0284c7',
-        borderRadius: 10,
-        paddingVertical: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 6,
-    },
-    saveBtnText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
+                removeBadgeText: {
+                    fontSize: 9,
+                fontWeight: '800',
+                color: '#0284c7',
     },
 
-    // Modal Styles
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.55)',
-        justifyContent: 'flex-end',
+                // Form inputs & toggles
+                quickChipsRow: {
+                    flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 6,
+                marginBottom: 8,
     },
-    modalContent: {
-        backgroundColor: '#ffffff',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        paddingHorizontal: 16,
-        paddingTop: 16,
-        paddingBottom: 24,
-        maxHeight: '85%',
+                chip: {
+                    paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 8,
+                backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
     },
-    modalHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingBottom: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
+                chipActive: {
+                    backgroundColor: '#e0f2fe',
+                borderColor: '#0284c7',
     },
-    modalTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#09090b',
+                chipText: {
+                    fontSize: 12,
+                fontWeight: '600',
+                color: '#475569',
     },
-    modalSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
+                chipTextActive: {
+                    color: '#0284c7',
+                fontWeight: '700',
     },
-    modalCloseBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
+                textInput: {
+                    backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 9,
+                fontSize: 13,
+                color: '#09090b',
+                marginBottom: 10,
     },
-    modalCloseText: {
-        fontSize: 13,
-        color: '#64748b',
-        fontWeight: '700',
+                toggleRow: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                borderRadius: 10,
+                padding: 12,
+                marginTop: 6,
+                marginBottom: 10,
     },
-    allEmployeesOption: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1.5,
-        borderColor: '#e2e8f0',
-        borderRadius: 12,
-        padding: 12,
-        marginTop: 12,
+                toggleTitle: {
+                    fontSize: 13,
+                fontWeight: '700',
+                color: '#0f172a',
     },
-    allEmployeesOptionActive: {
-        backgroundColor: '#f0f9ff',
-        borderColor: '#0284c7',
+                toggleSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 2,
+                lineHeight: 15,
     },
-    allOptionTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
+                geofenceConfigBox: {
+                    backgroundColor: '#f0f9ff',
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: '#bae6fd',
+                padding: 12,
+                marginBottom: 10,
     },
-    allOptionTitleActive: {
-        color: '#0284c7',
+                gpsAutoRow: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 8,
     },
-    allOptionSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
+                detectGpsBtn: {
+                    paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: '#ffffff',
+                borderWidth: 1,
+                borderColor: '#0284c7',
     },
-    radioCircle: {
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        borderWidth: 2,
-        borderColor: '#cbd5e1',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginLeft: 10,
+                detectGpsBtnText: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#0284c7',
     },
-    radioCircleActive: {
-        borderColor: '#0284c7',
+                coordsInputRow: {
+                    flexDirection: 'row',
+                alignItems: 'center',
     },
-    radioInner: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        backgroundColor: '#0284c7',
+                coordLabel: {
+                    fontSize: 10,
+                fontWeight: '700',
+                color: '#0369a1',
+                marginBottom: 4,
     },
-    dividerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginVertical: 14,
+                daysRow: {
+                    flexDirection: 'row',
+                justifyContent: 'space-between',
+                marginTop: 6,
+                marginBottom: 10,
     },
-    dividerLine: {
-        flex: 1,
-        height: 1,
-        backgroundColor: '#e2e8f0',
+                dayBtn: {
+                    flex: 1,
+                marginHorizontal: 2,
+                paddingVertical: 8,
+                borderRadius: 8,
+                backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                alignItems: 'center',
     },
-    dividerText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#94a3b8',
-        marginHorizontal: 10,
-        letterSpacing: 0.5,
+                dayBtnActive: {
+                    backgroundColor: '#0284c7',
+                borderColor: '#0284c7',
     },
-    searchBarContainer: {
-        position: 'relative',
-        marginBottom: 8,
+                dayBtnText: {
+                    fontSize: 11,
+                fontWeight: '600',
+                color: '#64748b',
     },
-    searchBarInput: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        fontSize: 13,
-        color: '#09090b',
-        paddingRight: 32,
+                dayBtnTextActive: {
+                    color: '#ffffff',
+                fontWeight: '700',
     },
-    clearSearchBtn: {
-        position: 'absolute',
-        right: 10,
-        top: 10,
+                helperText: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: -4,
+                marginBottom: 14,
     },
-    multiActionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-        paddingHorizontal: 2,
+                saveBtn: {
+                    backgroundColor: '#0284c7',
+                borderRadius: 10,
+                paddingVertical: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: 6,
     },
-    multiActionCount: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
+                saveBtnText: {
+                    fontSize: 14,
+                fontWeight: '700',
+                color: '#ffffff',
     },
-    toggleSelectAllBtn: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-        backgroundColor: '#f1f5f9',
+
+                // Modal Styles
+                modalOverlay: {
+                    flex: 1,
+                backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                justifyContent: 'flex-end',
     },
-    toggleSelectAllText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0284c7',
+                modalContent: {
+                    backgroundColor: '#ffffff',
+                borderTopLeftRadius: 20,
+                borderTopRightRadius: 20,
+                paddingHorizontal: 16,
+                paddingTop: 16,
+                paddingBottom: 24,
+                maxHeight: '85%',
     },
-    empListItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 8,
-        paddingHorizontal: 8,
-        borderRadius: 10,
-        marginBottom: 4,
-        backgroundColor: '#ffffff',
+                modalHeader: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingBottom: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: '#f1f5f9',
     },
-    empListItemSelected: {
-        backgroundColor: '#f0f9ff',
+                modalTitle: {
+                    fontSize: 16,
+                fontWeight: '700',
+                color: '#09090b',
     },
-    empCheckbox: {
-        width: 20,
-        height: 20,
-        borderRadius: 6,
-        borderWidth: 1.5,
-        borderColor: '#cbd5e1',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 8,
+                modalSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 1,
     },
-    empCheckboxSelected: {
-        backgroundColor: '#0284c7',
-        borderColor: '#0284c7',
+                modalCloseBtn: {
+                    width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: '#f1f5f9',
+                alignItems: 'center',
+                justifyContent: 'center',
     },
-    empCheckmark: {
-        color: '#ffffff',
-        fontSize: 12,
-        fontWeight: '800',
+                modalCloseText: {
+                    fontSize: 13,
+                color: '#64748b',
+                fontWeight: '700',
     },
-    empAvatar: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#e2e8f0',
-        alignItems: 'center',
-        justifyContent: 'center',
+                allEmployeesOption: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: '#f8fafc',
+                borderWidth: 1.5,
+                borderColor: '#e2e8f0',
+                borderRadius: 12,
+                padding: 12,
+                marginTop: 12,
     },
-    empAvatarText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#334155',
+                allEmployeesOptionActive: {
+                    backgroundColor: '#f0f9ff',
+                borderColor: '#0284c7',
     },
-    empListName: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0f172a',
+                allOptionTitle: {
+                    fontSize: 13,
+                fontWeight: '700',
+                color: '#0f172a',
     },
-    empListSub: {
-        fontSize: 10,
-        color: '#64748b',
-        marginTop: 1,
+                allOptionTitleActive: {
+                    color: '#0284c7',
     },
-    empShiftBadge: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
+                allOptionSub: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginTop: 2,
     },
-    empShiftText: {
-        fontSize: 10,
-        fontWeight: '600',
-        color: '#475569',
+                radioCircle: {
+                    width: 20,
+                height: 20,
+                borderRadius: 10,
+                borderWidth: 2,
+                borderColor: '#cbd5e1',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginLeft: 10,
     },
-    emptyList: {
-        padding: 20,
-        alignItems: 'center',
+                radioCircleActive: {
+                    borderColor: '#0284c7',
     },
-    emptyListText: {
-        fontSize: 12,
-        color: '#94a3b8',
+                radioInner: {
+                    width: 10,
+                height: 10,
+                borderRadius: 5,
+                backgroundColor: '#0284c7',
     },
-    modalBottomBar: {
-        paddingTop: 12,
-        borderTopWidth: 1,
-        borderTopColor: '#f1f5f9',
-        marginTop: 6,
+                dividerRow: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                marginVertical: 14,
     },
-    modalDoneBtn: {
-        backgroundColor: '#0284c7',
-        borderRadius: 10,
-        paddingVertical: 12,
-        alignItems: 'center',
+                dividerLine: {
+                    flex: 1,
+                height: 1,
+                backgroundColor: '#e2e8f0',
     },
-    modalDoneBtnText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#ffffff',
+                dividerText: {
+                    fontSize: 10,
+                fontWeight: '700',
+                color: '#94a3b8',
+                marginHorizontal: 10,
+                letterSpacing: 0.5,
+    },
+                searchBarContainer: {
+                    position: 'relative',
+                marginBottom: 8,
+    },
+                searchBarInput: {
+                    backgroundColor: '#f8fafc',
+                borderWidth: 1,
+                borderColor: '#e2e8f0',
+                borderRadius: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                fontSize: 13,
+                color: '#09090b',
+                paddingRight: 32,
+    },
+                clearSearchBtn: {
+                    position: 'absolute',
+                right: 10,
+                top: 10,
+    },
+                multiActionRow: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 8,
+                paddingHorizontal: 2,
+    },
+                multiActionCount: {
+                    fontSize: 11,
+                fontWeight: '600',
+                color: '#64748b',
+    },
+                toggleSelectAllBtn: {
+                    paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 6,
+                backgroundColor: '#f1f5f9',
+    },
+                toggleSelectAllText: {
+                    fontSize: 11,
+                fontWeight: '700',
+                color: '#0284c7',
+    },
+                empListItem: {
+                    flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 8,
+                paddingHorizontal: 8,
+                borderRadius: 10,
+                marginBottom: 4,
+                backgroundColor: '#ffffff',
+    },
+                empListItemSelected: {
+                    backgroundColor: '#f0f9ff',
+    },
+                empCheckbox: {
+                    width: 20,
+                height: 20,
+                borderRadius: 6,
+                borderWidth: 1.5,
+                borderColor: '#cbd5e1',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 8,
+    },
+                empCheckboxSelected: {
+                    backgroundColor: '#0284c7',
+                borderColor: '#0284c7',
+    },
+                empCheckmark: {
+                    color: '#ffffff',
+                fontSize: 12,
+                fontWeight: '800',
+    },
+                empAvatar: {
+                    width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: '#e2e8f0',
+                alignItems: 'center',
+                justifyContent: 'center',
+    },
+                empAvatarText: {
+                    fontSize: 12,
+                fontWeight: '700',
+                color: '#334155',
+    },
+                empListName: {
+                    fontSize: 12,
+                fontWeight: '700',
+                color: '#0f172a',
+    },
+                empListSub: {
+                    fontSize: 10,
+                color: '#64748b',
+                marginTop: 1,
+    },
+                empShiftBadge: {
+                    backgroundColor: '#f1f5f9',
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 6,
+    },
+                empShiftText: {
+                    fontSize: 10,
+                fontWeight: '600',
+                color: '#475569',
+    },
+                emptyList: {
+                    padding: 20,
+                alignItems: 'center',
+    },
+                emptyListText: {
+                    fontSize: 12,
+                color: '#94a3b8',
+    },
+                modalBottomBar: {
+                    paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: '#f1f5f9',
+                marginTop: 6,
+    },
+                modalDoneBtn: {
+                    backgroundColor: '#0284c7',
+                borderRadius: 10,
+                paddingVertical: 12,
+                alignItems: 'center',
+    },
+                modalDoneBtnText: {
+                    fontSize: 13,
+                fontWeight: '700',
+                color: '#ffffff',
+    },
+
+                // Custom Shift Timing Highlights
+                sectionCardModified: {
+                    borderColor: '#0284c7',
+                borderWidth: 1.5,
+                backgroundColor: '#f0f9ff',
+    },
+                savedDefaultCountText: {
+                    fontSize: 11,
+                color: '#64748b',
+                marginBottom: 8,
+    },
+                savedCountStrong: {
+                    fontWeight: '700',
+                color: '#0f172a',
+    },
+                customHighlightBadge: {
+                    backgroundColor: '#0284c7',
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 6,
+    },
+                customHighlightBadgeText: {
+                    fontSize: 10,
+                fontWeight: '700',
+                color: '#ffffff',
+    },
+                standardMatchBadge: {
+                    backgroundColor: '#f1f5f9',
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+                borderRadius: 6,
+    },
+                standardMatchBadgeText: {
+                    fontSize: 10,
+                fontWeight: '600',
+                color: '#64748b',
+    },
+                modifiedExplanationBox: {
+                    backgroundColor: '#e0f2fe',
+                borderColor: '#bae6fd',
+                borderWidth: 1,
+                borderRadius: 8,
+                padding: 8,
+                marginBottom: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 6,
+    },
+                modifiedExplanationText: {
+                    fontSize: 11,
+                color: '#0369a1',
+                flex: 1,
+    },
+                revertActionBtn: {
+                    backgroundColor: '#0284c7',
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 6,
+    },
+                revertActionBtnText: {
+                    fontSize: 10,
+                fontWeight: '700',
+                color: '#ffffff',
+    },
+                chipDefaultRef: {
+                    borderColor: '#0284c7',
+    },
+                chipDefaultRefText: {
+                    color: '#0284c7',
+                fontWeight: '700',
+    },
+                textInputModified: {
+                    borderColor: '#0284c7',
+                borderWidth: 1.5,
+                backgroundColor: '#ffffff',
+    },
+                employeeBadgeCustom: {
+                    backgroundColor: '#e0f2fe',
+                borderColor: '#0284c7',
+    },
+                employeeBadgeTextCustom: {
+                    color: '#0369a1',
+                fontWeight: '700',
+    },
+                removeBadgeBtnCustom: {
+                    backgroundColor: '#bae6fd',
+    },
+                removeBadgeTextCustom: {
+                    color: '#0369a1',
+    },
+                empCustomPill: {
+                    backgroundColor: '#e0f2fe',
+                paddingHorizontal: 5,
+                paddingVertical: 1,
+                borderRadius: 4,
+    },
+                empCustomPillText: {
+                    fontSize: 9,
+                fontWeight: '800',
+                color: '#0284c7',
+    },
+                empShiftBadgeCustom: {
+                    backgroundColor: '#e0f2fe',
+    },
+                empShiftTextCustom: {
+                    color: '#0369a1',
+                fontWeight: '700',
     },
 });
