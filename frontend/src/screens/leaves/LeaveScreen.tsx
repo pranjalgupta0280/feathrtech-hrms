@@ -71,37 +71,40 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
     };
 
     const isManagerOrAdmin = useMemo(() => {
-        if (!user) return false;
+        if (!user && teamRequests.length === 0) return false;
         return (
+            teamRequests.length > 0 ||
             isSuperAdmin(user) ||
             hasPermission(user, ['leave.view_team', 'leave.view_all', 'leave.approve_manager', 'leave.approve_hr']) ||
-            ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user.role)
+            ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user?.role)
         );
-    }, [user]);
+    }, [user, teamRequests.length]);
+
+    const pendingTeamCount = useMemo(() => {
+        return teamRequests.filter((r) => r.status === 'Pending' || r.status === 'Pending HR').length;
+    }, [teamRequests]);
+
+    const approvedTeamCount = useMemo(() => {
+        return teamRequests.filter((r) => r.status === 'Approved').length;
+    }, [teamRequests]);
 
     const fetchLeaveData = async () => {
         try {
             setLoading(true);
-            const [balRes, reqRes, typesRes] = await Promise.all([
+            const [balRes, reqRes, typesRes, teamRes] = await Promise.all([
                 apiClient.get('/leaves/balances').catch(() => ({ data: [] })),
                 apiClient.get('/leaves/requests').catch(() => ({ data: [] })),
                 apiClient.get('/leaves/types').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/team-requests').catch(() => ({ data: [] })),
             ]);
-            console.log("hello");
-            console.log(balRes.data)
             setBalances(Array.isArray(balRes.data) ? balRes.data : []);
             setRequests(Array.isArray(reqRes.data) ? reqRes.data : []);
             const types = Array.isArray(typesRes.data) ? typesRes.data : [];
             setLeaveTypes(types);
             if (types.length > 0 && !selectedTypeId) setSelectedTypeId(types[0].id);
 
-            // If manager or admin, also fetch team leave records
-            if (isManagerOrAdmin) {
-                apiClient.get('/leaves/team-requests')
-                    .then((tRes) => {
-                        if (Array.isArray(tRes.data)) setTeamRequests(tRes.data);
-                    })
-                    .catch(() => { });
+            if (Array.isArray(teamRes.data)) {
+                setTeamRequests(teamRes.data);
             }
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Could not load leave records');
@@ -220,13 +223,23 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                     <Text style={styles.topSub}>Balances, Quotas & History</Text>
                 </View>
 
-                <TouchableOpacity
-                    style={styles.applyBtn}
-                    onPress={() => setApplyModalVisible(true)}
-                    activeOpacity={0.8}
-                >
-                    <Text style={styles.applyBtnText}>+ Apply Leave</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <TouchableOpacity
+                        style={styles.policyBtn}
+                        onPress={() => navigation?.navigate('LeavePolicy')}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.policyBtnText}>📋 Policy</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={styles.applyBtn}
+                        onPress={() => setApplyModalVisible(true)}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.applyBtnText}>+ Apply Leave</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             <ScrollView
@@ -313,8 +326,27 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             onPress={() => setViewMode('team')}
                         >
                             <Text style={[styles.toggleBtnText, viewMode === 'team' && styles.toggleBtnTextActive]}>
-                                Team Leaves ({teamRequests.length})
+                                Team Leaves & Approvals ({teamRequests.length})
                             </Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+                {/* Approvals Hub Shortcut for Managers */}
+                {isManagerOrAdmin && viewMode === 'team' && (
+                    <View style={styles.managerHubBanner}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.managerHubTitle}>Manager Approvals Hub</Text>
+                            <Text style={styles.managerHubSub}>
+                                {pendingTeamCount} pending review · {approvedTeamCount} approved
+                            </Text>
+                        </View>
+                        <TouchableOpacity
+                            style={styles.managerHubBtn}
+                            onPress={() => navigation?.navigate('ManagerDashboard')}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={styles.managerHubBtnText}>Open Approvals Hub ›</Text>
                         </TouchableOpacity>
                     </View>
                 )}
@@ -323,6 +355,10 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                 <View style={styles.filterRow}>
                     {(['All', 'Pending', 'Approved', 'Rejected'] as LeaveFilter[]).map((f) => {
                         const isSelected = filter === f;
+                        const count = viewMode === 'team'
+                            ? (f === 'All' ? teamRequests.length : f === 'Pending' ? pendingTeamCount : f === 'Approved' ? approvedTeamCount : teamRequests.filter(r => r.status === 'Rejected').length)
+                            : (f === 'All' ? requests.length : f === 'Pending' ? requests.filter(r => r.status === 'Pending' || r.status === 'Pending HR').length : f === 'Approved' ? requests.filter(r => r.status === 'Approved').length : requests.filter(r => r.status === 'Rejected').length);
+
                         return (
                             <TouchableOpacity
                                 key={f}
@@ -330,7 +366,7 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                 onPress={() => setFilter(f)}
                             >
                                 <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
-                                    {f}
+                                    {f} ({count})
                                 </Text>
                             </TouchableOpacity>
                         );
@@ -612,6 +648,19 @@ const styles = StyleSheet.create({
     topSub: {
         fontSize: 12,
         color: colors.textMuted,
+    },
+    policyBtn: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        borderRadius: 8,
+    },
+    policyBtnText: {
+        color: '#0f172a',
+        fontSize: 12,
+        fontWeight: '700',
     },
     applyBtn: {
         backgroundColor: colors.primary,
@@ -1095,6 +1144,40 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         color: colors.textPrimary,
         marginLeft: 8,
+    },
+    managerHubBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        marginBottom: 14,
+        gap: 10,
+    },
+    managerHubTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    managerHubSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    managerHubBtn: {
+        backgroundColor: '#0f172a',
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 8,
+    },
+    managerHubBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#ffffff',
     },
 });
 

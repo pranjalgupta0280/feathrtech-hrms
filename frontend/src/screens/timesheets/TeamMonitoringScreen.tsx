@@ -264,9 +264,47 @@ ${employees
                     </TouchableOpacity>
                 </View>
 
-                {/* 2. FILTER PILLS ROW: [This week] [All projects ▼] [Direct reports ▼] */}
+                {/* 2. FILTER PILLS ROW: [Period ▼] [All projects ▼] [Scope ▼] */}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsRow}>
+                    {/* Period Pills */}
+                    {(['this_week', 'next_7_days', 'this_month'] as const).map((p) => {
+                        const label = p === 'this_week' ? 'This week' : p === 'next_7_days' ? 'Next 7 days' : 'This month';
+                        const isActive = period === p;
+                        return (
+                            <TouchableOpacity
+                                key={p}
+                                style={[styles.filterPill, isActive && styles.filterPillActive]}
+                                onPress={() => setPeriod(p)}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={[styles.filterPillText, isActive && styles.filterPillTextActive]}>{label}</Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+
+                    {/* Scope Filter Pill */}
+                    <TouchableOpacity
+                        style={styles.filterDropdownPill}
+                        onPress={() => setIsScopeModalVisible(true)}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.filterDropdownText} numberOfLines={1}>{scopeLabel}</Text>
+                        <Text style={styles.dropdownArrow}>▼</Text>
+                    </TouchableOpacity>
+
+                    {/* Project Filter Pill */}
+                    <TouchableOpacity
+                        style={styles.filterDropdownPill}
+                        onPress={() => setIsProjectModalVisible(true)}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.filterDropdownText} numberOfLines={1}>{selectedProjectName}</Text>
+                        <Text style={styles.dropdownArrow}>▼</Text>
+                    </TouchableOpacity>
+                </ScrollView>
+
                 {/* MODAL: PROJECT FILTER */}
-                {/* <Modal
+                <Modal
                     visible={isProjectModalVisible}
                     transparent
                     animationType="fade"
@@ -275,9 +313,9 @@ ${employees
                     <TouchableOpacity
                         style={styles.modalOverlay}
                         activeOpacity={1}
-                        onPress={() => setIsProjectModalVisible(!isProjectModalVisible)}
-                    > */}
-                {/* <View style={styles.pickerModalContent}>
+                        onPress={() => setIsProjectModalVisible(false)}
+                    >
+                        <View style={styles.pickerModalContent}>
                             <Text style={styles.modalHeading}>Select Project Filter</Text>
                             {projects.map((proj) => (
                                 <TouchableOpacity
@@ -285,7 +323,7 @@ ${employees
                                     style={[styles.modalOptionRow, selectedProjectId === proj.id && styles.modalOptionActive]}
                                     onPress={() => {
                                         setSelectedProjectId(proj.id);
-                                        // setIsProjectModalVisible(false);
+                                        setIsProjectModalVisible(false);
                                     }}
                                 >
                                     <Text
@@ -298,9 +336,9 @@ ${employees
                                     </Text>
                                 </TouchableOpacity>
                             ))}
-                        </View> */}
-                {/* </TouchableOpacity>
-                </Modal> */}
+                        </View>
+                    </TouchableOpacity>
+                </Modal>
 
 
                 {/* 3. 3-CARD ROW: Open, Overdue, On-time */}

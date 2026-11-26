@@ -19,6 +19,7 @@ export { default as EditLeaveRequestScreen } from './leaves/EditLeaveRequestScre
 export { default as TeamLeaveCalendarScreen } from './leaves/TeamLeaveCalendarScreen';
 export { default as LeaveTypeManagementScreen } from './leaves/LeaveTypeManagementScreen';
 export { default as EditLeaveTypeScreen } from './leaves/EditLeaveTypeScreen';
+export { default as LeavePolicyScreen } from './leaves/LeavePolicyScreen';
 
 // 4. Administration & Governance
 export { default as AdminDashboard } from './admin/AdminDashboard';

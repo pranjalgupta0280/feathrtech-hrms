@@ -12,6 +12,7 @@ import {
     TeamLeaveCalendarScreen,
     CompanyCalendarScreen,
     LeaveDetailScreen,
+    LeavePolicyScreen,
     KanbanBoardScreen,
     TaskDetailScreen,
     MainTabsScreen,
@@ -72,6 +73,11 @@ export default function App() {
                 <Stack.Screen
                     name="LeaveDetail"
                     component={LeaveDetailScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="LeavePolicy"
+                    component={LeavePolicyScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
                 <Stack.Screen

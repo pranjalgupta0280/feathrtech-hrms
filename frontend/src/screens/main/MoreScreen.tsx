@@ -40,11 +40,19 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
     }, [refreshUser]);
 
     // Permission gates for Management Console features
+    const canViewManagerApprovals = useMemo(() => {
+        return (
+            isSuperAdmin(user) ||
+            hasPermission(user, ['leave.approve_manager', 'leave.approve_hr', 'leave.view_team']) ||
+            ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user?.role)
+        );
+    }, [user]);
+
     const canViewAdminConsole = useMemo(() => {
         return (
             isSuperAdmin(user) ||
             hasPermission(user, ['leave.approve_manager', 'leave.approve_hr', 'leave.view_all']) ||
-            ['Reporting Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user?.role)
+            ['Reporting Manager', 'Project Manager', 'HR Admin', 'Super Admin', 'Management'].includes(user?.role)
         );
     }, [user]);
 
@@ -235,9 +243,23 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
-                        {canViewAdminConsole && (
+                        {canViewManagerApprovals && (
                             <TouchableOpacity
                                 style={styles.itemRow}
+                                onPress={() => navigation?.navigate('ManagerDashboard')}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Manager Approvals Hub</Text>
+                                    <Text style={styles.itemSub}>Review pending requests, approvals & team leaves</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {canViewAdminConsole && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, canViewManagerApprovals && styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('AdminDashboard')}
                                 activeOpacity={0.7}
                             >
@@ -443,6 +465,18 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
 
                     <TouchableOpacity
                         style={styles.itemRow}
+                        onPress={() => navigation?.navigate('LeavePolicy')}
+                        activeOpacity={0.7}
+                    >
+                        <View style={styles.itemTextCol}>
+                            <Text style={styles.itemTitle}>Company Leave Policy</Text>
+                            <Text style={styles.itemSub}>Guidelines, allowances, entitlements & approval rules</Text>
+                        </View>
+                        <Text style={styles.itemChevron}>›</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.itemRow, styles.itemRowBorder]}
                         onPress={() => navigation?.navigate('CompanyCalendar')}
                         activeOpacity={0.7}
                     >

@@ -22,10 +22,11 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
-    const [activeTab, setActiveTab] = useState<'inbox' | 'calendar' | 'apply'>('inbox');
+    const [activeTab, setActiveTab] = useState<'inbox' | 'approved' | 'calendar' | 'apply'>('inbox');
 
     // Data
     const [inbox, setInbox] = useState<any[]>([]);
+    const [teamRequests, setTeamRequests] = useState<any[]>([]);
     const [teamCalendar, setTeamCalendar] = useState<any[]>([]);
     const [leaveTypes, setLeaveTypes] = useState<any[]>([]);
 
@@ -60,13 +61,15 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [inboxRes, calRes, typesRes] = await Promise.all([
+            const [inboxRes, calRes, typesRes, teamRes] = await Promise.all([
                 apiClient.get('/leaves/manager/inbox').catch(() => ({ data: [] })),
                 apiClient.get('/calendar/team-leave-calendar?startDate=2026-11-01&endDate=2026-11-30').catch(() => ({ data: [] })),
                 apiClient.get('/leaves/types').catch(() => ({ data: [] })),
+                apiClient.get('/leaves/team-requests').catch(() => ({ data: [] })),
             ]);
             setInbox(Array.isArray(inboxRes.data) ? inboxRes.data : []);
             setTeamCalendar(Array.isArray(calRes.data) ? calRes.data : []);
+            setTeamRequests(Array.isArray(teamRes.data) ? teamRes.data : []);
             const types = Array.isArray(typesRes.data) ? typesRes.data : [];
             setLeaveTypes(types);
             if (types.length > 0 && !selectedTypeId) setSelectedTypeId(types[0].id);
@@ -77,6 +80,10 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
             setRefreshing(false);
         }
     };
+
+    const approvedLeaves = React.useMemo(() => {
+        return teamRequests.filter((r) => r.status === 'Approved');
+    }, [teamRequests]);
 
     const handleManagerReview = async (id: string, action: 'Approved' | 'Rejected') => {
         try {
@@ -126,7 +133,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
         setSelectedIds([]);
     };
 
-    const handleTabChange = (tab: 'inbox' | 'calendar' | 'apply') => {
+    const handleTabChange = (tab: 'inbox' | 'approved' | 'calendar' | 'apply') => {
         if (tab !== 'inbox' && selectedIds.length > 0) {
             setSelectedIds([]);
         }
@@ -232,16 +239,27 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
         <SafeAreaView style={styles.safeArea}>
             {/* CLEAN UNCLUTTERED HEADER */}
             <View style={styles.header}>
-                <View>
-                    <Text style={[styles.roleTag, isSelectionMode && { color: '#0284c7' }]}>
-                        {isSelectionMode ? 'MULTI-SELECT MODE' : 'REPORTING MANAGER'}
-                    </Text>
-                    <Text style={styles.userName}>
-                        {isSelectionMode ? `${selectedIds.length} Selected` : user?.fullName || 'Manager'}
-                    </Text>
-                    <Text style={styles.deptText}>
-                        {isSelectionMode ? 'Tap cards to toggle • Approve all with one click' : `${user?.department} • Team Approver`}
-                    </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    {navigation?.canGoBack() && (
+                        <TouchableOpacity
+                            style={styles.backBtn}
+                            onPress={() => navigation.goBack()}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.backBtnText}>‹</Text>
+                        </TouchableOpacity>
+                    )}
+                    <View>
+                        <Text style={[styles.roleTag, isSelectionMode && { color: '#0284c7' }]}>
+                            {isSelectionMode ? 'MULTI-SELECT MODE' : 'REPORTING MANAGER'}
+                        </Text>
+                        <Text style={styles.userName}>
+                            {isSelectionMode ? `${selectedIds.length} Selected` : user?.fullName || 'Manager'}
+                        </Text>
+                        <Text style={styles.deptText}>
+                            {isSelectionMode ? 'Tap cards to toggle • Approve all with one click' : `${user?.department || 'Operations'} • Team Approver`}
+                        </Text>
+                    </View>
                 </View>
                 {isSelectionMode ? (
                     <TouchableOpacity style={styles.exitSelectBtn} onPress={handleCancelSelection} activeOpacity={0.7}>
@@ -346,6 +364,15 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                 >
                     <Text style={[styles.tabText, activeTab === 'inbox' && styles.tabTextActive]}>
                         Approvals ({inbox.length})
+                    </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.tabItem, activeTab === 'approved' && styles.tabItemActive]}
+                    onPress={() => handleTabChange('approved')}
+                    activeOpacity={0.7}
+                >
+                    <Text style={[styles.tabText, activeTab === 'approved' && styles.tabTextActive]}>
+                        Approved ({approvedLeaves.length})
                     </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -503,6 +530,59 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                                     </TouchableOpacity>
                                 );
                             })
+                        )}
+                    </View>
+                )}
+
+                {/* TAB: APPROVED TEAM LEAVES */}
+                {activeTab === 'approved' && (
+                    <View>
+                        <View style={styles.sectionHeaderRow}>
+                            <Text style={styles.sectionTitle}>Approved Team Leaves ({approvedLeaves.length})</Text>
+                        </View>
+                        {approvedLeaves.length === 0 ? (
+                            <View style={styles.emptyCard}>
+                                <Text style={styles.emptyText}>No approved leaves found for your direct reports.</Text>
+                            </View>
+                        ) : (
+                            approvedLeaves.map((req) => (
+                                <TouchableOpacity
+                                    key={req.id}
+                                    style={styles.card}
+                                    activeOpacity={0.8}
+                                    onPress={() => navigation.navigate('LeaveDetail', { leave: req, user })}
+                                >
+                                    <View style={styles.cardTop}>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.empName}>{req.user?.fullName || 'Employee'}</Text>
+                                            <Text style={styles.empMeta}>
+                                                {req.user?.designation || 'Staff'} • {req.user?.department || 'General'}
+                                            </Text>
+                                        </View>
+                                        <View style={[styles.statusBadge, { backgroundColor: '#dcfce7', borderColor: '#86efac' }]}>
+                                            <Text style={[styles.statusBadgeText, { color: '#166534' }]}>
+                                                ✓ Approved
+                                            </Text>
+                                        </View>
+                                    </View>
+
+                                    <View style={styles.detailBox}>
+                                        <Text style={styles.detailType}>
+                                            {req.leaveType?.name || req.leaveTypeName || 'Leave Request'} ({req.sessionType || 'Full Day'})
+                                        </Text>
+                                        <Text style={styles.detailDates}>
+                                            {req.startDate} to {req.endDate} • {req.totalDays} day(s)
+                                        </Text>
+                                        {req.reason ? <Text style={styles.detailReason}>"{req.reason}"</Text> : null}
+                                    </View>
+
+                                    <View style={{ paddingTop: 8, marginTop: 4, borderTopWidth: 1, borderColor: '#f1f5f9' }}>
+                                        <Text style={{ fontSize: 11, color: '#64748b' }}>
+                                            Level {req.currentApprovalLevel || 1} of {req.totalApprovalLevels || 1} • Tap to view approval trail →
+                                        </Text>
+                                    </View>
+                                </TouchableOpacity>
+                            ))
                         )}
                     </View>
                 )}
@@ -1352,5 +1432,19 @@ const styles = StyleSheet.create({
     selectionFooterTextSelected: {
         color: '#0369a1',
         fontWeight: '700',
+    },
+    backBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: '#f1f5f9',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    backBtnText: {
+        fontSize: 22,
+        fontWeight: '600',
+        color: '#0f172a',
+        marginTop: -2,
     },
 });

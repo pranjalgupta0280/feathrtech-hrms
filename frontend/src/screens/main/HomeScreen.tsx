@@ -157,6 +157,7 @@ export default function HomeScreen({
                 notifRes,
                 calendarRes,
                 attRes,
+                inboxRes,
             ] = await Promise.all([
                 apiClient.get('/leaves/balances').catch(() => ({ data: [] })),
 
@@ -184,6 +185,8 @@ export default function HomeScreen({
                 }),
 
                 apiClient.get('/attendance/today').catch(() => ({ data: null })),
+
+                apiClient.get('/leaves/manager/inbox').catch(() => ({ data: [] })),
             ]);
 
             // Process attendance today
@@ -278,6 +281,11 @@ export default function HomeScreen({
                     (r: any) => r.status === 'Pending' || r.status === 'Pending HR'
                 ).length;
                 setLeavesPending(pending);
+            }
+
+            // Compute pending approvals for this manager/approver
+            if (Array.isArray(inboxRes?.data)) {
+                setApprovalsCount(inboxRes.data.length);
             }
 
             // Process tasks
@@ -551,11 +559,11 @@ export default function HomeScreen({
                     {/* Card 3: Approvals */}
                     <TouchableOpacity
                         style={styles.metricCard}
-                        onPress={() => onTabSelect ? onTabSelect('More') : null}
+                        onPress={() => navigation ? navigation.navigate('ManagerDashboard') : (onTabSelect ? onTabSelect('Leave') : null)}
                         activeOpacity={0.8}
                     >
                         <Text style={styles.metricLabel}>Approvals</Text>
-                        <Text style={styles.metricValue}>{approvalsCount}</Text>
+                        <Text style={styles.metricValue}>{approvalsCount ?? 0}</Text>
                         <Text style={styles.metricSub}>to review</Text>
                     </TouchableOpacity>
                 </View>
