@@ -74,7 +74,10 @@ export class AttendanceConfigController {
     saveConfig(
         @Body()
         body: {
-            roleId: string;
+            roleId?: string;
+            targetScope?: 'all' | 'custom';
+            userIds?: string[];
+            shiftStartTime?: string;
             allowOutsideRadius?: boolean;
             lateThreshold?: number;
             allowLateCheckIn?: boolean;

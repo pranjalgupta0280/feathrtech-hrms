@@ -132,7 +132,7 @@ export class AdminController {
     }
 
     @Patch('work-settings')
-    @RequirePermission('timesheet.export', 'leave.manage_types')
+    @RequirePermission('timesheet.export', 'leave.manage_types', 'role.edit', 'project.create', 'settings.attendance_edit')
     @ApiOperation({ summary: 'Update work settings' })
     saveWorkSettings(@CurrentUser() actor: User, @Body() settings: any) {
         return this.adminService.saveWorkSettings(actor, settings);

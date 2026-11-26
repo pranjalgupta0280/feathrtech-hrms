@@ -38,31 +38,31 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                 {/* ========================================================
                     CARD 1: ATTENDANCE & SHIFTS (NAVIGATES TO DEDICATED SCREEN)
                     ======================================================== */}
-                        <TouchableOpacity
-                            style={styles.card}
-                            onPress={() => navigation.navigate('AttendanceSettings')}
-                            activeOpacity={0.7}
-                        >
-                            <View style={styles.cardHeader}>
-                                <View style={styles.cardIconBox}>
-                                    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
-                                        <Path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </Svg>
+                <TouchableOpacity
+                    style={styles.card}
+                    onPress={() => navigation.navigate('AttendanceSettings')}
+                    activeOpacity={0.7}
+                >
+                    <View style={styles.cardHeader}>
+                        <View style={styles.cardIconBox}>
+                            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
+                                <Path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </Svg>
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 14 }}>
+                            <View style={styles.cardTitleRow}>
+                                <Text style={styles.cardTitle}>Attendance & Shift Rules</Text>
+                                <View style={styles.activeTag}>
+                                    <Text style={styles.activeTagText}>Configured</Text>
                                 </View>
-                                    <View style={{ flex: 1, marginLeft: 14 }}>
-                                        <View style={styles.cardTitleRow}>
-                                            <Text style={styles.cardTitle}>Attendance & Shift Rules</Text>
-                                            <View style={styles.activeTag}>
-                                                <Text style={styles.activeTagText}>Configured</Text>
-                                            </View>
-                                        </View>
-                                        <Text style={styles.cardSub}>
-                                            Office timings, geofencing coordinates, grace period & reminders
-                                        </Text>
-                                    </View>
-                                <Text style={styles.chevronIcon}>›</Text>
                             </View>
-                        </TouchableOpacity>
+                            <Text style={styles.cardSub}>
+                                Office timings, geofencing coordinates, grace period & reminders
+                            </Text>
+                        </View>
+                        <Text style={styles.chevronIcon}>›</Text>
+                    </View>
+                </TouchableOpacity>
 
                 {/* ========================================================
                     CARD 2: LEAVE & QUOTA POLICIES (PLACEHOLDER)
@@ -76,42 +76,42 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                         <View style={[styles.cardIconBox, { backgroundColor: '#fef3c7' }]}>
                             <Text style={{ fontSize: 20 }}>🏖️</Text>
                         </View>
-                            <View style={{ flex: 1, marginLeft: 14 }}>
-                                <View style={styles.cardTitleRow}>
-                                    <Text style={styles.cardTitle}>Leave Policies & Quotas</Text>
-                                    <View style={[styles.activeTag, { backgroundColor: '#f1f5f9' }]}>
-                                        <Text style={[styles.activeTagText, { color: '#64748b' }]}>Planned</Text>
-                                    </View>
+                        <View style={{ flex: 1, marginLeft: 14 }}>
+                            <View style={styles.cardTitleRow}>
+                                <Text style={styles.cardTitle}>Leave Policies & Quotas</Text>
+                                <View style={[styles.activeTag, { backgroundColor: '#f1f5f9' }]}>
+                                    <Text style={[styles.activeTagText, { color: '#64748b' }]}>Planned</Text>
                                 </View>
-                                <Text style={styles.cardSub}>
-                                    Annual allocations, carry-forward caps, sandwich rules & notice days
-                                </Text>
                             </View>
-                            <Text style={styles.chevronIcon}>›</Text>
+                            <Text style={styles.cardSub}>
+                                Annual allocations, carry-forward caps, sandwich rules & notice days
+                            </Text>
                         </View>
+                        <Text style={styles.chevronIcon}>›</Text>
+                    </View>
                 </TouchableOpacity>
 
                 {/* ========================================================
-                    CARD 3: TASK ENGINE & ASSIGNEES (PLACEHOLDER)
+                    CARD 3: TASK ENGINE & ASSIGNEES
                     ======================================================== */}
                 <TouchableOpacity
                     style={styles.card}
-                    onPress={() => Alert.alert('Coming Soon', 'Task Engine & Assignee limit configurations will be integrated in the next update.')}
+                    onPress={() => navigation.navigate('TaskWorkflowSettings')}
                     activeOpacity={0.7}
                 >
                     <View style={styles.cardHeader}>
                         <View style={[styles.cardIconBox, { backgroundColor: '#e0e7ff' }]}>
                             <Text style={{ fontSize: 20 }}>📋</Text>
                         </View>
-                            <View style={{ flex: 1, marginLeft: 14 }}>
-                                <View style={styles.cardTitleRow}>
-                                    <Text style={styles.cardTitle}>Task Engine & Max Assignees</Text>
-                                    <View style={[styles.activeTag, { backgroundColor: '#f1f5f9' }]}>
-                                        <Text style={[styles.activeTagText, { color: '#64748b' }]}>Planned</Text>
+                        <View style={{ flex: 1, marginLeft: 14 }}>
+                            <View style={styles.cardTitleRow}>
+                                <Text style={styles.cardTitle}>Task Engine & Max Assignees</Text>
+                                    <View style={styles.activeTag}>
+                                        <Text style={styles.activeTagText}>Configured</Text>
                                     </View>
                                 </View>
                                 <Text style={styles.cardSub}>
-                                    Max assignees per task, watchers, priority weights & task code prefix
+                                    Max assignees, watchers, individual WIP task limits & sequential prefixes
                                 </Text>
                             </View>
                             <Text style={styles.chevronIcon}>›</Text>
@@ -130,19 +130,19 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                         <View style={[styles.cardIconBox, { backgroundColor: '#f3e8ff' }]}>
                             <Text style={{ fontSize: 20 }}>📊</Text>
                         </View>
-                            <View style={{ flex: 1, marginLeft: 14 }}>
-                                <View style={styles.cardTitleRow}>
-                                    <Text style={styles.cardTitle}>Timesheet & Capacity Monitoring</Text>
-                                    <View style={[styles.activeTag, { backgroundColor: '#f1f5f9' }]}>
-                                        <Text style={[styles.activeTagText, { color: '#64748b' }]}>Planned</Text>
-                                    </View>
+                        <View style={{ flex: 1, marginLeft: 14 }}>
+                            <View style={styles.cardTitleRow}>
+                                <Text style={styles.cardTitle}>Timesheet & Capacity Monitoring</Text>
+                                <View style={[styles.activeTag, { backgroundColor: '#f1f5f9' }]}>
+                                    <Text style={[styles.activeTagText, { color: '#64748b' }]}>Planned</Text>
                                 </View>
-                                <Text style={styles.cardSub}>
-                                    Weekly timesheet lock cutoff, daily hours limit & overload warning thresholds
-                                </Text>
                             </View>
-                            <Text style={styles.chevronIcon}>›</Text>
+                            <Text style={styles.cardSub}>
+                                Weekly timesheet lock cutoff, daily hours limit & overload warning thresholds
+                            </Text>
                         </View>
+                        <Text style={styles.chevronIcon}>›</Text>
+                    </View>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>

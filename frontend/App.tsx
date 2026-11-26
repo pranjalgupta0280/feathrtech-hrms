@@ -32,6 +32,7 @@ import {
     AttendanceDashboardScreen,
     SettingsScreen,
     AttendanceSettingsScreen,
+    TaskWorkflowSettingsScreen,
 } from './src/screens';
 const Stack = createNativeStackNavigator();
 
@@ -169,6 +170,11 @@ export default function App() {
                 <Stack.Screen
                     name="AttendanceSettings"
                     component={AttendanceSettingsScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="TaskWorkflowSettings"
+                    component={TaskWorkflowSettingsScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>

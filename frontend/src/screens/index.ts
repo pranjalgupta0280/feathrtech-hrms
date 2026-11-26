@@ -49,3 +49,4 @@ export { default as AttendanceDashboardScreen } from './attendance/AttendanceDas
 // 9. System Settings & Configurations
 export { default as SettingsScreen } from './settings/SettingsScreen';
 export { default as AttendanceSettingsScreen } from './settings/AttendanceSettingsScreen';
+export { default as TaskWorkflowSettingsScreen } from './settings/TaskWorkflowSettingsScreen';
