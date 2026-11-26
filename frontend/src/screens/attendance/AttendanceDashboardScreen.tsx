@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     StyleSheet,
     View,
@@ -49,6 +49,11 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
     const [selectedStaff, setSelectedStaff] = useState<any | null>(null);
     const [actionLoading, setActionLoading] = useState<boolean>(false);
 
+    // Calendar Picker Modal state
+    const [calendarModalVisible, setCalendarModalVisible] = useState<boolean>(false);
+    const [calendarYear, setCalendarYear] = useState<number>(selectedDate.getFullYear());
+    const [calendarMonth, setCalendarMonth] = useState<number>(selectedDate.getMonth());
+
     const dateStr = selectedDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
     const fetchDashboard = useCallback(async () => {
@@ -79,6 +84,96 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
             setSelectedDate(next);
         }
     };
+
+    // Calendar Modal Handlers
+    const openCalendarModal = () => {
+        setCalendarYear(selectedDate.getFullYear());
+        setCalendarMonth(selectedDate.getMonth());
+        setCalendarModalVisible(true);
+    };
+
+    const handleCalendarPrevMonth = () => {
+        if (calendarMonth === 0) {
+            setCalendarYear((y) => y - 1);
+            setCalendarMonth(11);
+        } else {
+            setCalendarMonth((m) => m - 1);
+        }
+    };
+
+    const handleCalendarNextMonth = () => {
+        const today = new Date();
+        if (
+            calendarYear > today.getFullYear() ||
+            (calendarYear === today.getFullYear() && calendarMonth >= today.getMonth())
+        ) {
+            return;
+        }
+        if (calendarMonth === 11) {
+            setCalendarYear((y) => y + 1);
+            setCalendarMonth(0);
+        } else {
+            setCalendarMonth((m) => m + 1);
+        }
+    };
+
+    const handleSelectDateFromCalendar = (dateString: string) => {
+        const [y, m, d] = dateString.split('-').map(Number);
+        setSelectedDate(new Date(y, m - 1, d, 12, 0, 0));
+        setCalendarModalVisible(false);
+    };
+
+    const handleQuickDateSelect = (type: 'today' | 'yesterday') => {
+        const d = new Date();
+        if (type === 'yesterday') {
+            d.setDate(d.getDate() - 1);
+        }
+        setSelectedDate(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0));
+        setCalendarModalVisible(false);
+    };
+
+    const MONTH_NAMES = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const WEEK_DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+    const calendarGrid = useMemo(() => {
+        const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+        const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+        const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+        const cells: Array<{
+            day: number | null;
+            dateString: string | null;
+            isToday: boolean;
+            isSelected: boolean;
+            isFuture: boolean;
+        }> = [];
+
+        for (let i = 0; i < firstDay; i++) {
+            cells.push({ day: null, dateString: null, isToday: false, isSelected: false, isFuture: false });
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+            const mStr = String(calendarMonth + 1).padStart(2, '0');
+            const dStr = String(d).padStart(2, '0');
+            const cellDateStr = `${calendarYear}-${mStr}-${dStr}`;
+            const isToday = cellDateStr === todayStr;
+            const isSelected = cellDateStr === dateStr;
+            const isFuture = cellDateStr > todayStr;
+
+            cells.push({
+                day: d,
+                dateString: cellDateStr,
+                isToday,
+                isSelected,
+                isFuture,
+            });
+        }
+
+        return cells;
+    }, [calendarYear, calendarMonth, dateStr]);
 
     const handleAction = async (action: string) => {
         if (!selectedStaff) return;
@@ -119,7 +214,6 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
         { id: 'late', label: 'Late', count: dashboardData.counts.late },
         { id: 'completed', label: 'Done', count: dashboardData.counts.completed },
         { id: 'absent', label: 'Absent', count: dashboardData.counts.absent },
-        { id: 'night_shift', label: 'Night', count: dashboardData.counts.night_shift },
     ];
 
     const getStatusStyle = (status: string) => {
@@ -162,14 +256,30 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                         <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                     </Svg>
                 </TouchableOpacity>
-                <Text style={styles.dateTitleText}>
-                    {selectedDate.toLocaleDateString('en-US', {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                    })}
-                </Text>
+
+                <TouchableOpacity
+                    style={styles.dateCenterBtn}
+                    onPress={openCalendarModal}
+                    activeOpacity={0.7}
+                >
+                    <View style={styles.calendarIconBadge}>
+                        <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
+                            <Path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </Svg>
+                    </View>
+                    <Text style={styles.dateTitleText}>
+                        {selectedDate.toLocaleDateString('en-US', {
+                            weekday: 'short',
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                        })}
+                    </Text>
+                    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth={2.5}>
+                        <Path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </Svg>
+                </TouchableOpacity>
+
                 <TouchableOpacity
                     style={[styles.dateNavBtn, dateStr === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) && { opacity: 0.3 }]}
                     onPress={handleNextDay}
@@ -302,10 +412,6 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                                     <Text style={[styles.sheetActionText, { color: '#dc2626' }]}>Mark Absent</Text>
                                 </TouchableOpacity>
 
-                                <TouchableOpacity style={styles.sheetActionBtn} onPress={() => handleAction('toggle_night')}>
-                                    <Text style={styles.sheetActionText}>Toggle Night Shift</Text>
-                                </TouchableOpacity>
-
                                 {selectedStaff?.attendanceId && (
                                     <TouchableOpacity style={[styles.sheetActionBtn, { borderBottomWidth: 0 }]} onPress={() => handleAction('delete')}>
                                         <Text style={[styles.sheetActionText, { color: '#dc2626' }]}>Delete Record</Text>
@@ -313,6 +419,148 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                                 )}
                             </View>
                         )}
+                    </View>
+                </View>
+            </Modal>
+
+            {/* CALENDAR PICKER MODAL */}
+            <Modal
+                visible={calendarModalVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setCalendarModalVisible(false)}
+            >
+                <View style={styles.calendarModalBackdrop}>
+                    <TouchableOpacity
+                        style={StyleSheet.absoluteFill}
+                        activeOpacity={1}
+                        onPress={() => setCalendarModalVisible(false)}
+                    />
+                    <View style={styles.calendarModalCard}>
+                        {/* Header with Month/Year Navigation */}
+                        <View style={styles.calendarHeaderRow}>
+                            <TouchableOpacity
+                                style={styles.calendarNavBtn}
+                                onPress={handleCalendarPrevMonth}
+                            >
+                                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2}>
+                                    <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                                </Svg>
+                            </TouchableOpacity>
+
+                            <Text style={styles.calendarMonthText}>
+                                {MONTH_NAMES[calendarMonth]} {calendarYear}
+                            </Text>
+
+                            <TouchableOpacity
+                                style={[
+                                    styles.calendarNavBtn,
+                                    (calendarYear > new Date().getFullYear() ||
+                                        (calendarYear === new Date().getFullYear() &&
+                                            calendarMonth >= new Date().getMonth())) && { opacity: 0.3 },
+                                ]}
+                                onPress={handleCalendarNextMonth}
+                                disabled={
+                                    calendarYear > new Date().getFullYear() ||
+                                    (calendarYear === new Date().getFullYear() &&
+                                        calendarMonth >= new Date().getMonth())
+                                }
+                            >
+                                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2}>
+                                    <Path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                                </Svg>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Quick Presets */}
+                        <View style={styles.calendarQuickPresetsRow}>
+                            <TouchableOpacity
+                                style={[
+                                    styles.quickPresetChip,
+                                    dateStr ===
+                                        new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) &&
+                                        styles.quickPresetChipActive,
+                                ]}
+                                onPress={() => handleQuickDateSelect('today')}
+                            >
+                                <Text
+                                    style={[
+                                        styles.quickPresetText,
+                                        dateStr ===
+                                            new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) &&
+                                            styles.quickPresetTextActive,
+                                    ]}
+                                >
+                                    Today
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.quickPresetChip}
+                                onPress={() => handleQuickDateSelect('yesterday')}
+                            >
+                                <Text style={styles.quickPresetText}>Yesterday</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Weekday Row */}
+                        <View style={styles.calendarWeekRow}>
+                            {WEEK_DAYS.map((day) => (
+                                <Text key={day} style={styles.calendarWeekDayText}>
+                                    {day}
+                                </Text>
+                            ))}
+                        </View>
+
+                        {/* Days Grid */}
+                        <View style={styles.calendarGrid}>
+                            {calendarGrid.map((item, index) => {
+                                if (item.day === null) {
+                                    return <View key={`empty-${index}`} style={styles.calendarDayCell} />;
+                                }
+
+                                return (
+                                    <TouchableOpacity
+                                        key={`day-${item.dateString}`}
+                                        style={[
+                                            styles.calendarDayCell,
+                                            item.isSelected && styles.calendarDaySelected,
+                                            item.isToday && !item.isSelected && styles.calendarDayToday,
+                                            item.isFuture && styles.calendarDayDisabled,
+                                        ]}
+                                        disabled={item.isFuture}
+                                        onPress={() => item.dateString && handleSelectDateFromCalendar(item.dateString)}
+                                    >
+                                        <Text
+                                            style={[
+                                                styles.calendarDayText,
+                                                item.isSelected && styles.calendarDayTextSelected,
+                                                item.isToday && !item.isSelected && styles.calendarDayTextToday,
+                                                item.isFuture && styles.calendarDayTextDisabled,
+                                            ]}
+                                        >
+                                            {item.day}
+                                        </Text>
+                                        {item.isToday && (
+                                            <View
+                                                style={[
+                                                    styles.todayDot,
+                                                    item.isSelected && { backgroundColor: '#ffffff' },
+                                                ]}
+                                            />
+                                        )}
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+
+                        {/* Close button */}
+                        <TouchableOpacity
+                            style={styles.calendarCloseBtn}
+                            onPress={() => setCalendarModalVisible(false)}
+                        >
+                            <Text style={styles.calendarCloseText}>Cancel</Text>
+                        </TouchableOpacity>
                     </View>
                 </View>
             </Modal>
@@ -538,5 +786,160 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         color: '#1e293b',
+    },
+    dateCenterBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f8fafc',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        gap: 6,
+    },
+    calendarIconBadge: {
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        backgroundColor: '#e0f2fe',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    calendarModalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.45)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+    },
+    calendarModalCard: {
+        width: '100%',
+        maxWidth: 360,
+        backgroundColor: '#ffffff',
+        borderRadius: 20,
+        padding: 18,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.15,
+        shadowRadius: 16,
+        elevation: 8,
+    },
+    calendarHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 12,
+    },
+    calendarNavBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: '#f1f5f9',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    calendarMonthText: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#09090b',
+    },
+    calendarQuickPresetsRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginBottom: 12,
+    },
+    quickPresetChip: {
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 14,
+        backgroundColor: '#f1f5f9',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    quickPresetChipActive: {
+        backgroundColor: '#e0f2fe',
+        borderColor: '#0284c7',
+    },
+    quickPresetText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    quickPresetTextActive: {
+        color: '#0284c7',
+        fontWeight: '700',
+    },
+    calendarWeekRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+        paddingHorizontal: 4,
+    },
+    calendarWeekDayText: {
+        width: 38,
+        textAlign: 'center',
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#94a3b8',
+    },
+    calendarGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+    },
+    calendarDayCell: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 4,
+    },
+    calendarDaySelected: {
+        backgroundColor: '#0284c7',
+    },
+    calendarDayToday: {
+        borderWidth: 1.5,
+        borderColor: '#0284c7',
+    },
+    calendarDayDisabled: {
+        opacity: 0.3,
+    },
+    calendarDayText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#1e293b',
+    },
+    calendarDayTextSelected: {
+        color: '#ffffff',
+        fontWeight: '800',
+    },
+    calendarDayTextToday: {
+        color: '#0284c7',
+        fontWeight: '800',
+    },
+    calendarDayTextDisabled: {
+        color: '#cbd5e1',
+    },
+    todayDot: {
+        width: 4,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: '#0284c7',
+        position: 'absolute',
+        bottom: 3,
+    },
+    calendarCloseBtn: {
+        marginTop: 14,
+        alignItems: 'center',
+        paddingVertical: 10,
+        backgroundColor: '#f8fafc',
+        borderRadius: 10,
+    },
+    calendarCloseText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#64748b',
     },
 });

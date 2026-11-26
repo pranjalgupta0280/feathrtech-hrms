@@ -38,6 +38,18 @@ export class AttendanceConfigController {
 
     /*
     ============================
+    GET OVERVIEW (admin)
+    ============================
+    */
+    @Get('overview')
+    @RequirePermission('settings.attendance_view', 'attendance.view_all')
+    @ApiOperation({ summary: 'Get overview of roles and company attendance configuration' })
+    getOverview(@CurrentUser() user: User) {
+        return this.service.getOverview(user);
+    }
+
+    /*
+    ============================
     GET ROLE CONFIG (admin)
     ============================
     */

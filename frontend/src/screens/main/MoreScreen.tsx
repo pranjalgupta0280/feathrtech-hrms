@@ -389,6 +389,20 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             </TouchableOpacity>
                         )}
 
+                        {canViewWorkSettings && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('Settings')}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Settings & Configurations</Text>
+                                    <Text style={styles.itemSub}>Attendance timings, geofencing & company parameters</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
+
 
                     </View>
                 )}

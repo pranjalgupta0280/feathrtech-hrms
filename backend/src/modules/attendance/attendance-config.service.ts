@@ -14,6 +14,9 @@ export class AttendanceConfigService {
 
         @InjectRepository(Role)
         private roleRepo: Repository<Role>,
+
+        @InjectRepository(User)
+        private userRepo: Repository<User>,
     ) { }
 
     /*
@@ -22,20 +25,58 @@ export class AttendanceConfigService {
     ============================
     */
     async getMyConfig(user: User) {
-        const role = user.roles?.[0];
+        const fullUser = await this.userRepo.findOne({
+            where: { id: user.id },
+            relations: { roles: true },
+        });
+
+        const role = fullUser?.roles?.[0] || user.roles?.[0];
+        let baseConfig: any;
+
         if (!role) {
+                baseConfig = {
+                    allowOutsideRadius: true,
+                    lateThreshold: 15,
+                    allowLateCheckIn: true,
+                    checkoutReminder1: null,
+                    checkoutReminder2: null,
+                    nightShiftRefreshTime: '00:00',
+                    autoCheckoutTime: null,
+                    workingDays: [1, 2, 3, 4, 5],
+                    officeLat: null,
+                    officeLng: null,
+                    allowedRadiusMeters: 300,
+                };
+            } else {
+                baseConfig = await this.getConfig(role.id, user);
+            }
+
             return {
-                allowOutsideRadius: true,
-                lateThreshold: 15,
-                allowLateCheckIn: true,
-                checkoutReminder1: null,
-                checkoutReminder2: null,
-                nightShiftRefreshTime: '00:00',
-                autoCheckoutTime: null,
-                workingDays: [1, 2, 3, 4, 5],
+                ...baseConfig,
+                shiftStartTime: fullUser?.shiftStartTime || user.shiftStartTime || '09:00',
             };
         }
-        return this.getConfig(role.id, user);
+
+    /*
+    ============================
+    GET OVERVIEW (roles & configs)
+    ============================
+    */
+    async getOverview(currentUser: User) {
+        const roles = await this.roleRepo.find({ order: { name: 'ASC' } });
+        const whereClause: any = {};
+        if (currentUser.companyId) {
+            whereClause.companyId = currentUser.companyId;
+        }
+        const configs = await this.repo.find({
+            where: whereClause,
+            relations: { role: true },
+        });
+
+        return {
+            roles: roles.map((r) => ({ id: r.id, name: r.name, slug: r.slug })),
+            configs,
+        };
     }
 
     /*
@@ -62,7 +103,6 @@ export class AttendanceConfigService {
                 allowLateCheckIn: true,
                 checkoutReminder1: null,
                 checkoutReminder2: null,
-                nightShiftRefreshTime: '00:00',
                 autoCheckoutTime: null,
                 workingDays: [1, 2, 3, 4, 5],
                 officeLat: null,
@@ -73,7 +113,6 @@ export class AttendanceConfigService {
 
         return {
             ...config,
-            nightShiftRefreshTime: config.nightShiftRefreshTime || '00:00',
         };
     }
 
@@ -90,7 +129,35 @@ export class AttendanceConfigService {
             allowLateCheckIn?: boolean;
             checkoutReminder1?: string | null;
             checkoutReminder2?: string | null;
-            nightShiftRefreshTime?: string;
+            autoCheckoutTime?: string | null;
+            workingDays?: number[];
+            officeLat?: number | null;
+            officeLng?: number | null;
+            allowedRadiusMeters?: number;
+        },
+        currentUser: User,
+    ) {
+        if (data.roleId === 'all') {
+            const roles = await this.roleRepo.find();
+            const results = [];
+            for (const r of roles) {
+                const res = await this.saveSingleRoleConfig({ ...data, roleId: r.id }, currentUser);
+                results.push(res);
+            }
+            return { message: 'Updated attendance configuration for all roles', updatedCount: results.length };
+        }
+
+        return this.saveSingleRoleConfig(data, currentUser);
+    }
+
+    private async saveSingleRoleConfig(
+        data: {
+            roleId: string;
+            allowOutsideRadius?: boolean;
+            lateThreshold?: number;
+            allowLateCheckIn?: boolean;
+            checkoutReminder1?: string | null;
+            checkoutReminder2?: string | null;
             autoCheckoutTime?: string | null;
             workingDays?: number[];
             officeLat?: number | null;
@@ -124,11 +191,10 @@ export class AttendanceConfigService {
         if (data.allowOutsideRadius !== undefined) config.allowOutsideRadius = data.allowOutsideRadius;
         if (data.lateThreshold !== undefined) config.lateThreshold = data.lateThreshold;
         if (data.allowLateCheckIn !== undefined) config.allowLateCheckIn = data.allowLateCheckIn;
-        config.checkoutReminder1 = data.checkoutReminder1 ?? null;
-        config.checkoutReminder2 = data.checkoutReminder2 ?? null;
-        config.nightShiftRefreshTime = data.nightShiftRefreshTime || '00:00';
-        config.autoCheckoutTime = data.autoCheckoutTime ?? null;
-        if (data.workingDays) config.workingDays = data.workingDays;
+        if (data.checkoutReminder1 !== undefined) config.checkoutReminder1 = data.checkoutReminder1;
+        if (data.checkoutReminder2 !== undefined) config.checkoutReminder2 = data.checkoutReminder2;
+        if (data.autoCheckoutTime !== undefined) config.autoCheckoutTime = data.autoCheckoutTime;
+        if (data.workingDays !== undefined) config.workingDays = data.workingDays;
         if (data.officeLat !== undefined) config.officeLat = data.officeLat;
         if (data.officeLng !== undefined) config.officeLng = data.officeLng;
         if (data.allowedRadiusMeters !== undefined) config.allowedRadiusMeters = data.allowedRadiusMeters;

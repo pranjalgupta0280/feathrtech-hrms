@@ -98,6 +98,7 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
                             setShiftInfo((prev) => ({
                                 ...prev,
                                 lateThreshold: res.data.lateThreshold ?? 15,
+                                shiftStartTime: res.data.shiftStartTime || prev.shiftStartTime,
                             }));
                         }
                     })

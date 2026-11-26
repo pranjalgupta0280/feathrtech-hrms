@@ -45,3 +45,7 @@ export { default as NotificationCenterScreen } from './main/NotificationCenterSc
 export { default as AttendanceCheckInScreen } from './attendance/AttendanceCheckInScreen';
 export { default as AttendanceDetailScreen } from './attendance/AttendanceDetailScreen';
 export { default as AttendanceDashboardScreen } from './attendance/AttendanceDashboardScreen';
+
+// 9. System Settings & Configurations
+export { default as SettingsScreen } from './settings/SettingsScreen';
+export { default as AttendanceSettingsScreen } from './settings/AttendanceSettingsScreen';
