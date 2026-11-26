@@ -37,11 +37,27 @@ export class LeaveRequest {
     @Column({ type: 'text' })
     reason: string;
 
-    @Column({ length: 32, default: 'Pending' }) // 'Pending', 'Approved', 'Rejected', 'Cancelled'
+    @Column({ length: 32, default: 'Pending' }) // 'Pending', 'Approved', 'Rejected', 'Cancelled', 'Returned'
     status: string;
 
     @Column({ name: 'is_escalated', default: false })
     isEscalated: boolean;
+
+    @Column({ name: 'current_approval_level', type: 'int', default: 1 })
+    currentApprovalLevel: number;
+
+    @Column({ name: 'total_approval_levels', type: 'int', default: 1 })
+    totalApprovalLevels: number;
+
+    @Column({ name: 'approval_trail', type: 'jsonb', default: () => "'[]'" })
+    approvalTrail: Array<{
+        level: number;
+        approverId: string;
+        approverName: string;
+        action: string;
+        remarks?: string;
+        timestamp: string;
+    }>;
 
     @Column({ name: 'approver_id', type: 'uuid', nullable: true })
     approverId: string | null;

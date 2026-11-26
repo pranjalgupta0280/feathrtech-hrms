@@ -60,3 +60,4 @@ __pycache__/
 *.tmp
 *.bak
 test_*.js
+test-*.ps1

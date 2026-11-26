@@ -303,10 +303,38 @@ export class AdminService implements OnModuleInit {
         if (dto.designation !== undefined) emp.designation = dto.designation;
         if (dto.department !== undefined) emp.department = dto.department;
         if (dto.location !== undefined) emp.location = dto.location;
-        if (dto.reportingManagerId !== undefined) {
-            emp.reportingManagerId = typeof dto.reportingManagerId === 'string' && dto.reportingManagerId.trim()
-                ? dto.reportingManagerId.trim()
-                : null;
+
+        // Multi-level reporting managers update
+        if (emp.role === UserRole.SUPER_ADMIN) {
+            emp.reportingManagerIds = [];
+            emp.reportingManagerId = null;
+        } else if (dto.reportingManagerIds !== undefined) {
+            if (Array.isArray(dto.reportingManagerIds)) {
+                const cleaned = dto.reportingManagerIds
+                    .map((x: any) => (typeof x === 'string' ? x.trim() : ''))
+                    .filter((x: string) => x.length > 0);
+                if (cleaned.length < 1 || cleaned.length > 3) {
+                    throw new BadRequestException('Please select between 1 and 3 reporting managers');
+                }
+                if (new Set(cleaned).size !== cleaned.length) {
+                    throw new BadRequestException('Reporting managers must be distinct');
+                }
+                for (const rmId of cleaned) {
+                    const mgr = await this.userRepo.findOne({ where: { id: rmId } });
+                    if (!mgr) {
+                        throw new BadRequestException(`Reporting manager with ID ${rmId} does not exist`);
+                    }
+                }
+                emp.reportingManagerIds = cleaned;
+                emp.reportingManagerId = cleaned[0] || null;
+            }
+        } else if (dto.reportingManagerId !== undefined) {
+            const singleId =
+                typeof dto.reportingManagerId === 'string' && dto.reportingManagerId.trim()
+                    ? dto.reportingManagerId.trim()
+                    : null;
+            emp.reportingManagerId = singleId;
+            emp.reportingManagerIds = singleId ? [singleId] : [];
         }
         if (dto.joiningDate !== undefined) {
             emp.joiningDate = typeof dto.joiningDate === 'string' && dto.joiningDate.trim()
@@ -597,174 +625,193 @@ export class AdminService implements OnModuleInit {
 }
 
     // --- Available Approvers for Employee Assignment ---
-    async getAvailableApprovers(actor ?: User) {
-    const whereConds: any[] = [
-        { role: UserRole.REPORTING_MANAGER, isActive: true },
-        { role: UserRole.MANAGEMENT, isActive: true },
-        { role: UserRole.HR_ADMIN, isActive: true },
-    ];
-    if (actor?.companyId) {
-        whereConds.forEach((c) => (c.companyId = actor.companyId));
-    }
-    return this.userRepo.find({
-        where: whereConds,
-        select: ['id', 'employeeCode', 'fullName', 'email', 'role', 'department', 'designation'],
-        order: { fullName: 'ASC' },
-    });
-}
-
-    // --- Super Admin Create User Account (Conditional Approver) ---
-    async createUserAccount(actor: User, dto: any) {
-    if (!dto.fullName || !dto.fullName.trim()) {
-        throw new BadRequestException('Full name is mandatory');
-    }
-    if (!dto.email || !dto.email.trim()) {
-        throw new BadRequestException('Email address is mandatory');
-    }
-
-    const normalizedEmail = dto.email.trim().toLowerCase();
-    const existingEmail = await this.userRepo.findOne({ where: { email: normalizedEmail } });
-    if (existingEmail) {
-        throw new BadRequestException(`An account with email '${normalizedEmail}' already exists`);
-    }
-
-    // CONDITIONAL APPROVER RULE:
-    // For employee, selecting an approver is mandatory. Other roles do not need one.
-    let assignedApproverId: string | null = null;
-    const hasEmployeeRole = (dto.role === UserRole.EMPLOYEE) ||
-        (Array.isArray(dto.roles) && dto.roles.some((r: string) => r.toLowerCase() === 'employee'));
-    if (hasEmployeeRole) {
-        if (!dto.reportingManagerId) {
-            throw new BadRequestException('Please select an approver for employee account from the existing approver list');
-        }
-        const approver = await this.userRepo.findOne({ where: { id: dto.reportingManagerId } });
-        if (!approver) {
-            throw new BadRequestException('The selected approver does not exist');
-        }
-        assignedApproverId = approver.id;
-    } else {
-        // "other post dont need one"
-        assignedApproverId = null;
-    }
-
-    // Determine system role enum for backward compatibility
-    let targetRoleEnum = UserRole.EMPLOYEE;
-    if (dto.role && Object.values(UserRole).includes(dto.role as UserRole)) {
-        targetRoleEnum = dto.role as UserRole;
-    }
-
-    // Auto-generate employeeCode if not provided
-    let code = dto.employeeCode?.trim();
-    if (!code) {
-        const rolePrefixMap: Record<string, string> = {
-            [UserRole.EMPLOYEE]: 'FT-EMP',
-            [UserRole.REPORTING_MANAGER]: 'FT-MGR',
-            [UserRole.PROJECT_MANAGER]: 'FT-PM',
-            [UserRole.HR_ADMIN]: 'FT-HR',
-            [UserRole.MANAGEMENT]: 'FT-MGMT',
-            [UserRole.SUPER_ADMIN]: 'FT-SUP',
-        };
-        const prefix = rolePrefixMap[targetRoleEnum] || 'FT-USER';
-        const count = await this.userRepo.count({ where: { role: targetRoleEnum } });
-        code = `${prefix}-${String(count + 1).padStart(2, '0')}`;
-    }
-
-    const existingCode = await this.userRepo.findOne({ where: { employeeCode: code } });
-    if (existingCode) {
-        code = `${code}-${Math.floor(100 + Math.random() * 900)}`;
-    }
-
-    const temporaryPassword = (dto.temporaryPassword || 'TempPass@2026').trim();
-
-    // Collect all role identifiers (from dto.roles array or single dto.role)
-    let roleIdentifiers: string[] = [];
-    if (Array.isArray(dto.roles) && dto.roles.length > 0) {
-        roleIdentifiers = dto.roles;
-    } else if (dto.role) {
-        roleIdentifiers = [dto.role];
-    }
-
-    let matchedRoles: Role[] = [];
-    for (const roleIdOrName of roleIdentifiers) {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roleIdOrName);
-        const whereConditions: any[] = [
-            { name: roleIdOrName },
-            { slug: roleIdOrName.toLowerCase().replace(/\s+/g, '_') },
+    async getAvailableApprovers(actor?: User) {
+        const whereConds: any[] = [
+            { role: UserRole.REPORTING_MANAGER, isActive: true },
+            { role: UserRole.PROJECT_MANAGER, isActive: true },
+            { role: UserRole.MANAGEMENT, isActive: true },
+            { role: UserRole.HR_ADMIN, isActive: true },
+            { role: UserRole.SUPER_ADMIN, isActive: true },
         ];
-        if (isUuid) {
-            whereConditions.push({ id: roleIdOrName });
+        if (actor?.companyId) {
+            whereConds.forEach((c) => (c.companyId = actor.companyId));
         }
-        const matched = await this.roleRepo.findOne({ where: whereConditions });
-        if (matched && !matchedRoles.some(r => r.id === matched.id)) {
-            matchedRoles.push(matched);
-        }
-    }
-    if (matchedRoles.length === 0) {
-        const defaultRole = await this.roleRepo.findOne({
-            where: { name: targetRoleEnum },
+        return this.userRepo.find({
+            where: whereConds,
+            select: ['id', 'employeeCode', 'fullName', 'email', 'role', 'department', 'designation'],
+            order: { fullName: 'ASC' },
         });
-        if (defaultRole) matchedRoles.push(defaultRole);
     }
 
-    const systemRoleMatch = matchedRoles.find(r => Object.values(UserRole).includes(r.name as UserRole));
-    if (systemRoleMatch) {
-        targetRoleEnum = systemRoleMatch.name as UserRole;
+    // --- Super Admin Create User Account (Multi-Level Approval Workflow) ---
+    async createUserAccount(actor: User, dto: any) {
+        if (!dto.fullName || !dto.fullName.trim()) {
+            throw new BadRequestException('Full name is mandatory');
+        }
+        if (!dto.email || !dto.email.trim()) {
+            throw new BadRequestException('Email address is mandatory');
+        }
+
+        const normalizedEmail = dto.email.trim().toLowerCase();
+        const existingEmail = await this.userRepo.findOne({ where: { email: normalizedEmail } });
+        if (existingEmail) {
+            throw new BadRequestException(`An account with email '${normalizedEmail}' already exists`);
+        }
+
+        // Determine system role enum
+        let targetRoleEnum = UserRole.EMPLOYEE;
+        if (dto.role && Object.values(UserRole).includes(dto.role as UserRole)) {
+            targetRoleEnum = dto.role as UserRole;
+        }
+
+        // Collect all role identifiers
+        let roleIdentifiers: string[] = [];
+        if (Array.isArray(dto.roles) && dto.roles.length > 0) {
+            roleIdentifiers = dto.roles;
+        } else if (dto.role) {
+            roleIdentifiers = [dto.role];
+        }
+
+        let matchedRoles: Role[] = [];
+        for (const roleIdOrName of roleIdentifiers) {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roleIdOrName);
+            const whereConditions: any[] = [
+                { name: roleIdOrName },
+                { slug: roleIdOrName.toLowerCase().replace(/\s+/g, '_') },
+            ];
+            if (isUuid) {
+                whereConditions.push({ id: roleIdOrName });
+            }
+            const matched = await this.roleRepo.findOne({ where: whereConditions });
+            if (matched && !matchedRoles.some(r => r.id === matched.id)) {
+                matchedRoles.push(matched);
+            }
+        }
+        if (matchedRoles.length === 0) {
+            const defaultRole = await this.roleRepo.findOne({
+                where: { name: targetRoleEnum },
+            });
+            if (defaultRole) matchedRoles.push(defaultRole);
+        }
+
+        const systemRoleMatch = matchedRoles.find(r => Object.values(UserRole).includes(r.name as UserRole));
+        if (systemRoleMatch) {
+            targetRoleEnum = systemRoleMatch.name as UserRole;
+        }
+
+        // MULTI-LEVEL REPORTING MANAGERS RULE:
+        // Super Admin needs 0 approvers (auto-approved).
+        // All other roles must have at least 1 and at most 3 reporting managers.
+        const isSuperAdmin =
+            targetRoleEnum === UserRole.SUPER_ADMIN ||
+            dto.role === UserRole.SUPER_ADMIN ||
+            matchedRoles.some(r => r.name === UserRole.SUPER_ADMIN);
+
+        let assignedRmIds: string[] = [];
+        if (isSuperAdmin) {
+            assignedRmIds = [];
+        } else {
+            if (Array.isArray(dto.reportingManagerIds)) {
+                assignedRmIds = dto.reportingManagerIds
+                    .map((x: any) => (typeof x === 'string' ? x.trim() : ''))
+                    .filter((x: string) => x.length > 0);
+            } else if (dto.reportingManagerId && typeof dto.reportingManagerId === 'string' && dto.reportingManagerId.trim().length > 0) {
+                assignedRmIds = [dto.reportingManagerId.trim()];
+            }
+
+            if (assignedRmIds.length < 1 || assignedRmIds.length > 3) {
+                throw new BadRequestException('Please select between 1 and 3 reporting managers for approval workflow');
+            }
+            if (new Set(assignedRmIds).size !== assignedRmIds.length) {
+                throw new BadRequestException('Reporting managers must be distinct and cannot contain duplicates');
+            }
+            for (const rmId of assignedRmIds) {
+                const approver = await this.userRepo.findOne({ where: { id: rmId } });
+                if (!approver) {
+                    throw new BadRequestException(`The selected reporting manager (${rmId}) does not exist`);
+                }
+            }
+        }
+
+        // Auto-generate employeeCode if not provided
+        let code = dto.employeeCode?.trim();
+        if (!code) {
+            const rolePrefixMap: Record<string, string> = {
+                [UserRole.EMPLOYEE]: 'FT-EMP',
+                [UserRole.REPORTING_MANAGER]: 'FT-MGR',
+                [UserRole.PROJECT_MANAGER]: 'FT-PM',
+                [UserRole.HR_ADMIN]: 'FT-HR',
+                [UserRole.MANAGEMENT]: 'FT-MGMT',
+                [UserRole.SUPER_ADMIN]: 'FT-SUP',
+            };
+            const prefix = rolePrefixMap[targetRoleEnum] || 'FT-USER';
+            const count = await this.userRepo.count({ where: { role: targetRoleEnum } });
+            code = `${prefix}-${String(count + 1).padStart(2, '0')}`;
+        }
+
+        const existingCode = await this.userRepo.findOne({ where: { employeeCode: code } });
+        if (existingCode) {
+            code = `${code}-${Math.floor(100 + Math.random() * 900)}`;
+        }
+
+        const temporaryPassword = (dto.temporaryPassword || 'TempPass@2026').trim();
+
+        const newUser = this.userRepo.create({
+            employeeCode: code,
+            fullName: dto.fullName.trim(),
+            email: normalizedEmail,
+            passwordHash: temporaryPassword,
+            role: targetRoleEnum,
+            roles: matchedRoles,
+            reportingManagerId: assignedRmIds[0] || null,
+            reportingManagerIds: assignedRmIds,
+            companyId: actor.companyId || null,
+            department: dto.department?.trim() || (targetRoleEnum === UserRole.HR_ADMIN ? 'Human Resources' : 'Engineering'),
+            designation: dto.designation?.trim() || (targetRoleEnum === UserRole.EMPLOYEE ? 'Software Engineer' : (matchedRoles[0]?.name || dto.role)),
+            location: dto.location?.trim() || 'Noida',
+            joiningDate: dto.joiningDate || new Date().toISOString().split('T')[0],
+            dateOfBirth: dto.dateOfBirth || null,
+            gender: dto.gender || 'Not Specified',
+            employmentType: dto.employmentType || 'Full-Time',
+            isActive: true,
+        });
+
+        const savedUser = await this.userRepo.save(newUser);
+
+        // Initialize 2026 default leave balances for this user
+        const leaveTypes = await this.leaveTypeRepo.find({ where: { isActive: true } });
+        if (leaveTypes.length > 0) {
+            const initialBalances = leaveTypes.map(lt =>
+                this.balanceRepo.create({
+                    userId: savedUser.id,
+                    leaveTypeId: lt.id,
+                    year: 2026,
+                    allocated: lt.defaultQuota,
+                    consumed: 0,
+                    pending: 0,
+                })
+            );
+            await this.balanceRepo.save(initialBalances).catch(() => { });
+        }
+
+        return {
+            message: `Account created successfully for ${savedUser.fullName}`,
+            user: {
+                id: savedUser.id,
+                employeeCode: savedUser.employeeCode,
+                fullName: savedUser.fullName,
+                email: savedUser.email,
+                role: savedUser.role,
+                roles: matchedRoles.map(r => r.name),
+                department: savedUser.department,
+                designation: savedUser.designation,
+                location: savedUser.location,
+                joiningDate: savedUser.joiningDate,
+                dateOfBirth: savedUser.dateOfBirth,
+                reportingManagerId: savedUser.reportingManagerId,
+                reportingManagerIds: savedUser.reportingManagerIds,
+            },
+            temporaryPassword,
+        };
     }
-
-    const newUser = this.userRepo.create({
-        employeeCode: code,
-        fullName: dto.fullName.trim(),
-        email: normalizedEmail,
-        passwordHash: temporaryPassword,
-        role: targetRoleEnum,
-        roles: matchedRoles,
-        reportingManagerId: assignedApproverId,
-        companyId: actor.companyId || null,
-        department: dto.department?.trim() || (targetRoleEnum === UserRole.HR_ADMIN ? 'Human Resources' : 'Engineering'),
-        designation: dto.designation?.trim() || (targetRoleEnum === UserRole.EMPLOYEE ? 'Software Engineer' : (matchedRoles[0]?.name || dto.role)),
-        location: dto.location?.trim() || 'Noida',
-        joiningDate: dto.joiningDate || new Date().toISOString().split('T')[0],
-        dateOfBirth: dto.dateOfBirth || null,
-        gender: dto.gender || 'Not Specified',
-        employmentType: dto.employmentType || 'Full-Time',
-        isActive: true,
-    });
-
-    const savedUser = await this.userRepo.save(newUser);
-
-    // Initialize 2026 default leave balances for this user
-    const leaveTypes = await this.leaveTypeRepo.find({ where: { isActive: true } });
-    if (leaveTypes.length > 0) {
-        const initialBalances = leaveTypes.map(lt =>
-            this.balanceRepo.create({
-                userId: savedUser.id,
-                leaveTypeId: lt.id,
-                year: 2026,
-                allocated: lt.defaultQuota,
-                consumed: 0,
-                pending: 0,
-            })
-        );
-        await this.balanceRepo.save(initialBalances).catch(() => { });
-    }
-
-    return {
-        message: `Account created successfully for ${savedUser.fullName}`,
-        user: {
-            id: savedUser.id,
-            employeeCode: savedUser.employeeCode,
-            fullName: savedUser.fullName,
-            email: savedUser.email,
-            role: savedUser.role,
-            roles: matchedRoles.map(r => r.name),
-            department: savedUser.department,
-            designation: savedUser.designation,
-            location: savedUser.location,
-            joiningDate: savedUser.joiningDate,
-            dateOfBirth: savedUser.dateOfBirth,
-            reportingManagerId: savedUser.reportingManagerId,
-        },
-        temporaryPassword,
-    };
-}
                     }

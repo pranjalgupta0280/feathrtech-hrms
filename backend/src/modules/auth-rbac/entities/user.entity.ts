@@ -70,6 +70,9 @@ export class User {
     @Column({ name: 'reporting_manager_id', type: 'uuid', nullable: true })
     reportingManagerId: string | null;
 
+    @Column({ name: 'reporting_manager_ids', type: 'jsonb', default: () => "'[]'" })
+    reportingManagerIds: string[];
+
     @Column({ name: 'joining_date', type: 'date' })
     joiningDate: string;
 

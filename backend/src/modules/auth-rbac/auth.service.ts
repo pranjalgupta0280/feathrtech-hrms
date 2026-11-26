@@ -20,6 +20,28 @@ export class AuthService implements OnModuleInit {
         const count = await this.userRepo.count();
         if (count === 0) {
             await this.seedAllPersonas();
+        } else {
+            // Self-heal: ensure existing users have reportingManagerIds populated
+            const users = await this.userRepo.find();
+            for (const u of users) {
+                let modified = false;
+                if (!Array.isArray(u.reportingManagerIds) || u.reportingManagerIds.length === 0) {
+                    if (u.role === UserRole.SUPER_ADMIN) {
+                        u.reportingManagerIds = [];
+                        u.reportingManagerId = null;
+                        modified = true;
+                    } else if (u.reportingManagerId) {
+                        u.reportingManagerIds = [u.reportingManagerId];
+                        modified = true;
+                    } else {
+                        u.reportingManagerIds = [];
+                        modified = true;
+                    }
+                }
+                if (modified) {
+                    await this.userRepo.save(u);
+                }
+            }
         }
     }
 
@@ -274,8 +296,18 @@ export class AuthService implements OnModuleInit {
     }
 
     async findById(id: string): Promise<User | null> {
+        if (!id || typeof id !== 'string') return null;
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+        if (!isUuid) return null;
         return this.userRepo.findOne({
             where: { id },
+            relations: { roles: { permissions: true }, directPermissions: true },
+        });
+    }
+
+    async findByRole(role: string): Promise<User | null> {
+        return this.userRepo.findOne({
+            where: { role: role as UserRole },
             relations: { roles: { permissions: true }, directPermissions: true },
         });
     }

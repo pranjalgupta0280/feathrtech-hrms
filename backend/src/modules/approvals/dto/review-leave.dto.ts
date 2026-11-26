@@ -12,6 +12,7 @@ export enum ApprovalAction {
     APPROVED = 'Approved',
     REJECTED = 'Rejected',
     RETURNED = 'Returned',
+    ALLOWED = 'Allowed',
 }
 
 export class ReviewLeaveDto {

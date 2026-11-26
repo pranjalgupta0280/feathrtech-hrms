@@ -65,6 +65,7 @@ export class ApprovalsService {
         if (
             ![
                 ApprovalAction.APPROVED,
+                ApprovalAction.ALLOWED,
                 ApprovalAction.REJECTED,
                 ApprovalAction.RETURNED,
             ].includes(action)
@@ -72,61 +73,169 @@ export class ApprovalsService {
             throw new BadRequestException('Invalid approval action.');
         }
 
-        // Paid leave has a pending balance reservation.
-        // Unpaid/LOP leave does not.
-        if (!request.isUnpaid) {
-            const leaveYear = Number(request.startDate.slice(0, 4));
+        const trail = Array.isArray(request.approvalTrail) ? request.approvalTrail : [];
+        const applicant = request.user || (await this.userRepo.findOne({ where: { id: request.userId } }));
+        const rmList = Array.isArray(applicant?.reportingManagerIds) && applicant.reportingManagerIds.length > 0
+            ? applicant.reportingManagerIds
+            : (applicant?.reportingManagerId ? [applicant.reportingManagerId] : []);
 
-            const balance = await this.leaveBalanceRepo.findOne({
-                where: {
-                    userId: request.userId,
-                    leaveTypeId: request.leaveTypeId,
-                    year: leaveYear,
-                },
+        const currentLevel = request.currentApprovalLevel || 1;
+        const totalLevels = request.totalApprovalLevels || rmList.length || 1;
+        const isUnpaid = request.isUnpaid || (request.reason && request.reason.startsWith('[Unpaid/LOP]'));
+        const days = Number(request.totalDays);
+
+        if (action === ApprovalAction.APPROVED || action === ApprovalAction.ALLOWED) {
+            if (currentLevel < totalLevels && rmList.length > currentLevel) {
+                // Intermediate level approval -> Advance to next RM
+                const nextLevel = currentLevel + 1;
+                const nextApproverId = rmList[nextLevel - 1];
+
+                trail.push({
+                    level: currentLevel,
+                    approverId: currentUser.id,
+                    approverName: currentUser.fullName,
+                    action: 'Allowed',
+                    remarks: dto.comments || `Allowed at Level ${currentLevel} by ${currentUser.fullName}`,
+                    timestamp: new Date().toISOString(),
+                });
+
+                request.approvalTrail = trail;
+                request.currentApprovalLevel = nextLevel;
+                request.approverId = nextApproverId;
+                request.status = 'Pending';
+                await this.leaveRequestRepo.save(request);
+
+                return {
+                    message: `Leave request allowed by ${currentUser.fullName} and forwarded to Level ${nextLevel} reviewer`,
+                    requestId: request.id,
+                    status: request.status,
+                    currentApprovalLevel: nextLevel,
+                    totalApprovalLevels: totalLevels,
+                    approverId: nextApproverId,
+                    approvalTrail: request.approvalTrail,
+                };
+            } else {
+                // Final level approval!
+                trail.push({
+                    level: currentLevel,
+                    approverId: currentUser.id,
+                    approverName: currentUser.fullName,
+                    action: 'Approved',
+                    remarks: dto.comments || `Final approval granted by ${currentUser.fullName}`,
+                    timestamp: new Date().toISOString(),
+                });
+
+                request.approvalTrail = trail;
+                request.status = 'Approved';
+
+                if (!isUnpaid) {
+                    const leaveYear = Number(request.startDate.slice(0, 4));
+                    const balance = await this.leaveBalanceRepo.findOne({
+                        where: {
+                            userId: request.userId,
+                            leaveTypeId: request.leaveTypeId,
+                            year: leaveYear,
+                        },
+                    });
+
+                    if (balance) {
+                        const pending = Number(balance.pending);
+                        balance.pending = Math.max(0, pending - days);
+                        balance.consumed = Number(balance.consumed) + days;
+                        await this.leaveBalanceRepo.save(balance);
+                    }
+                }
+
+                await this.leaveRequestRepo.save(request);
+
+                return {
+                    message: 'Leave request fully approved',
+                    requestId: request.id,
+                    status: 'Approved',
+                    currentApprovalLevel: request.currentApprovalLevel,
+                    totalApprovalLevels: request.totalApprovalLevels,
+                    approvalTrail: request.approvalTrail,
+                };
+            }
+        } else if (action === ApprovalAction.RETURNED) {
+            trail.push({
+                level: currentLevel,
+                approverId: currentUser.id,
+                approverName: currentUser.fullName,
+                action: 'Returned',
+                remarks: dto.remarks?.trim() || dto.comments?.trim() || 'Returned for review',
+                timestamp: new Date().toISOString(),
             });
 
-            if (!balance) {
-                throw new NotFoundException(
-                    'Leave balance ledger not found for employee',
-                );
-            }
-
-            const pending = Number(balance.pending);
-            const days = Number(request.totalDays);
-
-            if (pending < days) {
-                throw new BadRequestException(
-                    'The pending leave balance is inconsistent. Please contact HR.',
-                );
-            }
-
-            // Every final approval action releases the pending reservation.
-            balance.pending = pending - days;
-
-            if (action === ApprovalAction.APPROVED) {
-                balance.consumed =
-                    Number(balance.consumed) + days;
-            }
-
-            await this.leaveBalanceRepo.save(balance);
-        }
-
-        if (action === ApprovalAction.APPROVED) {
-            request.status = 'Approved';
-        } else if (action === ApprovalAction.REJECTED) {
-            request.status = 'Rejected';
-        } else {
+            request.approvalTrail = trail;
             request.status = 'Returned';
-            request.returnRemarks = dto.remarks?.trim() ?? null;
+            request.returnRemarks = dto.remarks?.trim() || dto.comments?.trim() || 'Returned for review';
+
+            if (!isUnpaid) {
+                const leaveYear = Number(request.startDate.slice(0, 4));
+                const balance = await this.leaveBalanceRepo.findOne({
+                    where: {
+                        userId: request.userId,
+                        leaveTypeId: request.leaveTypeId,
+                        year: leaveYear,
+                    },
+                });
+
+                if (balance) {
+                    const pending = Number(balance.pending);
+                    balance.pending = Math.max(0, pending - days);
+                    await this.leaveBalanceRepo.save(balance);
+                }
+            }
+
+            await this.leaveRequestRepo.save(request);
+
+            return {
+                message: `Leave request returned to employee for review by ${currentUser.fullName}`,
+                requestId: request.id,
+                status: 'Returned',
+                returnRemarks: request.returnRemarks,
+                approvalTrail: request.approvalTrail,
+            };
+        } else {
+            // Rejected
+            trail.push({
+                level: currentLevel,
+                approverId: currentUser.id,
+                approverName: currentUser.fullName,
+                action: 'Rejected',
+                remarks: dto.comments || 'Rejected',
+                timestamp: new Date().toISOString(),
+            });
+
+            request.approvalTrail = trail;
+            request.status = 'Rejected';
+
+            if (!isUnpaid) {
+                const leaveYear = Number(request.startDate.slice(0, 4));
+                const balance = await this.leaveBalanceRepo.findOne({
+                    where: {
+                        userId: request.userId,
+                        leaveTypeId: request.leaveTypeId,
+                        year: leaveYear,
+                    },
+                });
+
+                if (balance) {
+                    const pending = Number(balance.pending);
+                    balance.pending = Math.max(0, pending - days);
+                    await this.leaveBalanceRepo.save(balance);
+                }
+            }
+
+            await this.leaveRequestRepo.save(request);
+
+            return {
+                message: `Leave request rejected by ${currentUser.fullName}`,
+                requestId: request.id,
+                status: 'Rejected',
+                approvalTrail: request.approvalTrail,
+            };
         }
-
-        await this.leaveRequestRepo.save(request);
-
-        return {
-            message: `Leave request successfully ${request.status.toLowerCase()}`,
-            requestId: request.id,
-            status: request.status,
-            returnRemarks: request.returnRemarks,
-        };
     }
 }

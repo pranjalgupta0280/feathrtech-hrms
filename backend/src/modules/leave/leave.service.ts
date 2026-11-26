@@ -467,11 +467,69 @@ export class LeaveService implements OnModuleInit {
             }
         }
 
-        const isDirectToHr = [
-            UserRole.REPORTING_MANAGER,
-            UserRole.PROJECT_MANAGER,
-            UserRole.MANAGEMENT,
-        ].includes(user.role) || !user.reportingManagerId;
+        const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
+
+        // 1. Super Admin: No approval needed - auto-approved immediately
+        if (isSuperAdmin) {
+            const leaveRequest = this.leaveRequestRepo.create({
+                userId,
+                leaveTypeId: leaveType.id,
+                startDate: dto.startDate,
+                endDate: dto.endDate,
+                totalDays: dto.totalDays,
+                sessionType: dto.sessionType,
+                reason: isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason,
+                status: 'Approved',
+                approverId: null,
+                currentApprovalLevel: 0,
+                totalApprovalLevels: 0,
+                approvalTrail: [
+                    {
+                        level: 0,
+                        approverId: user.id,
+                        approverName: user.fullName,
+                        action: 'Auto-Approved (Super Admin)',
+                        remarks: 'Super Admin auto-approval - no review required',
+                        timestamp: new Date().toISOString(),
+                    },
+                ],
+                attachmentUrl: dto.attachmentUrl || null,
+                isEscalated: false,
+                isUnpaid,
+                companyId: user.companyId || null,
+            });
+
+            const savedRequest = await this.leaveRequestRepo.save(leaveRequest);
+
+            // Deduct directly from balance if paid
+            if (!isUnpaid) {
+                await this.leaveBalanceRepo.increment(
+                    { userId, leaveTypeId: leaveType.id, year: 2026 },
+                    'consumed',
+                    dto.totalDays,
+                );
+            }
+
+            return {
+                message: 'Leave application auto-approved for Super Admin (no approval needed)',
+                requestId: savedRequest.id,
+                approverId: null,
+                currentApprovalLevel: 0,
+                totalApprovalLevels: 0,
+                isUnpaid,
+                status: 'Approved',
+            };
+        }
+
+        // 2. Other roles: Multi-level sequential reporting manager workflow (1 to 3 RMs)
+        const rmList = Array.isArray(user.reportingManagerIds) && user.reportingManagerIds.length > 0
+            ? user.reportingManagerIds
+            : (user.reportingManagerId ? [user.reportingManagerId] : []);
+
+        const hasManagers = rmList.length > 0;
+        const initialApproverId = hasManagers ? rmList[0] : null;
+        const totalLevels = hasManagers ? rmList.length : 1;
+        const initialStatus = hasManagers ? 'Pending' : 'Pending HR';
 
         const leaveRequest = this.leaveRequestRepo.create({
             userId,
@@ -480,29 +538,32 @@ export class LeaveService implements OnModuleInit {
             endDate: dto.endDate,
             totalDays: dto.totalDays,
             sessionType: dto.sessionType,
-            // Optionally tag the reason if unpaid
             reason: isUnpaid ? `[Unpaid/LOP] ${dto.reason}` : dto.reason,
-            status: isDirectToHr ? 'Pending HR' : 'Pending',
-            approverId: isDirectToHr ? null : user.reportingManagerId,
+            status: initialStatus,
+            approverId: initialApproverId,
+            currentApprovalLevel: 1,
+            totalApprovalLevels: totalLevels,
+            approvalTrail: [],
             attachmentUrl: dto.attachmentUrl || null,
             isEscalated: false,
+            isUnpaid,
             companyId: user.companyId || null,
         });
 
         const savedRequest = await this.leaveRequestRepo.save(leaveRequest);
 
-        // Targeted Notification (Table 14)
-        if (leaveRequest.approverId) {
+        // Targeted Notification for Level 1 Approver
+        if (initialApproverId) {
             this.notificationsService.createNotification({
-                userId: leaveRequest.approverId,
+                userId: initialApproverId,
                 actorId: userId,
                 type: 'NEW_LEAVE_REQUEST',
-                title: 'New Leave Request: ' + user.fullName,
-                body: leaveType.name + ' (' + dto.totalDays + 'd) submitted for your review.',
+                title: `New Leave Request (Level 1 of ${totalLevels}): ${user.fullName}`,
+                body: `${leaveType.name} (${dto.totalDays}d) submitted for Level 1 review.`,
                 targetScreen: 'LeaveDetail',
                 targetParams: { leaveId: savedRequest.id, mode: 'review' },
             }).catch(() => { });
-        } else if (isDirectToHr) {
+        } else {
             this.userRepo.find({ where: { role: UserRole.HR_ADMIN, isActive: true } }).then((hrs) => {
                 for (const hr of hrs) {
                     this.notificationsService.createNotification({
@@ -510,7 +571,7 @@ export class LeaveService implements OnModuleInit {
                         actorId: userId,
                         type: 'NEW_LEAVE_REQUEST',
                         title: `Direct HR Approval: ${user.fullName} (${user.role})`,
-                        body: `${leaveType.name} (${dto.totalDays}d) submitted directly to HR for approval (no middle review).`,
+                        body: `${leaveType.name} (${dto.totalDays}d) submitted to HR for review.`,
                         targetScreen: 'AdminDashboard',
                         targetParams: { tab: 'approvals' },
                     }).catch(() => { });
@@ -518,7 +579,7 @@ export class LeaveService implements OnModuleInit {
             }).catch(() => { });
         }
 
-        // ONLY increment pending balance if it is NOT an unpaid request
+        // Increment pending balance if paid
         if (!isUnpaid) {
             await this.leaveBalanceRepo.increment(
                 { userId, leaveTypeId: leaveType.id, year: 2026 },
@@ -528,13 +589,15 @@ export class LeaveService implements OnModuleInit {
         }
 
         return {
-            message: isDirectToHr
-                ? 'Leave application submitted directly to HR for approval (no middle review state)'
-                : (isUnpaid ? 'Unpaid leave application submitted successfully' : 'Leave application submitted successfully'),
+            message: hasManagers
+                ? `Leave application submitted for Level 1 approval (${totalLevels} total levels)`
+                : 'Leave application submitted directly to HR for approval',
             requestId: savedRequest.id,
-            approverId: isDirectToHr ? null : user.reportingManagerId,
+            approverId: initialApproverId,
+            currentApprovalLevel: 1,
+            totalApprovalLevels: totalLevels,
             isUnpaid,
-            status: isDirectToHr ? 'Pending HR' : 'Pending',
+            status: initialStatus,
         };
     }
 
@@ -629,16 +692,8 @@ export class LeaveService implements OnModuleInit {
     }
 
     async getManagerPendingInbox(managerId: string) {
-        const directReports = await this.userRepo.find({
-            where: { reportingManagerId: managerId },
-            select: ['id'],
-        });
-
-        const reportIds = directReports.map((r) => r.id);
-        if (reportIds.length === 0) return [];
-
         return this.leaveRequestRepo.find({
-            where: reportIds.map((id) => ({ userId: id, status: 'Pending' })),
+            where: { approverId: managerId, status: 'Pending' },
             relations: ['user', 'leaveType'],
             order: { createdAt: 'ASC' },
         });
@@ -825,54 +880,238 @@ export class LeaveService implements OnModuleInit {
             results,
         };
     }
-    async managerReviewRequest(managerId: string, requestId: string, action: 'Approved' | 'Rejected', comments?: string) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user'] });
+    async managerReviewRequest(
+        managerId: string,
+        requestId: string,
+        action: 'Approved' | 'Allowed' | 'Rejected' | 'Returned',
+        comments?: string,
+    ) {
+        const req = await this.leaveRequestRepo.findOne({
+            where: { id: requestId },
+            relations: ['user', 'leaveType'],
+        });
         if (!req) throw new NotFoundException('Leave request not found');
 
-        const isApplicantDirectToHr = [
-            UserRole.REPORTING_MANAGER,
-            UserRole.PROJECT_MANAGER,
-            UserRole.MANAGEMENT,
-        ].includes(req.user?.role) || !req.user?.reportingManagerId;
+        const reviewer = await this.userRepo.findOne({ where: { id: managerId } });
+        if (!reviewer) throw new NotFoundException('Reviewer not found');
 
-        if (isApplicantDirectToHr) {
-            throw new BadRequestException('This leave request is from a manager/approver and goes directly to HR for approval. Middle manager review is not applicable.');
+        if (!['Pending', 'Pending HR'].includes(req.status)) {
+            throw new BadRequestException(`This request is not pending review (current status: ${req.status}).`);
         }
 
-        if (req.status !== 'Pending') {
-            throw new BadRequestException('This request is not pending manager review.');
+        const isGlobalAdmin = [UserRole.SUPER_ADMIN, UserRole.HR_ADMIN].includes(reviewer.role);
+        if (!isGlobalAdmin && req.approverId !== managerId) {
+            throw new ForbiddenException('You are not authorized to review this leave request at this stage.');
         }
 
-        const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
+        const isUnpaid = req.isUnpaid || (req.reason && req.reason.startsWith('[Unpaid/LOP]'));
+        const days = Number(req.totalDays);
+        const trail = Array.isArray(req.approvalTrail) ? req.approvalTrail : [];
 
-        if (action === 'Approved') {
-            // Forward to second-layer HR approval inbox instead of fully approving
-            req.status = 'Pending HR';
-            await this.leaveRequestRepo.save(req);
-        } else {
-            req.status = 'Rejected';
+        if (action === 'Approved' || action === 'Allowed') {
+            const applicant = req.user;
+            const rmList = Array.isArray(applicant?.reportingManagerIds) && applicant.reportingManagerIds.length > 0
+                ? applicant.reportingManagerIds
+                : (applicant?.reportingManagerId ? [applicant.reportingManagerId] : []);
+
+            const currentLevel = req.currentApprovalLevel || 1;
+            const totalLevels = req.totalApprovalLevels || rmList.length || 1;
+
+            if (currentLevel < totalLevels && rmList.length > currentLevel) {
+                // Advance to next RM level
+                const nextLevel = currentLevel + 1;
+                const nextApproverId = rmList[nextLevel - 1];
+                const nextApprover = await this.userRepo.findOne({ where: { id: nextApproverId } });
+
+                trail.push({
+                    level: currentLevel,
+                    approverId: reviewer.id,
+                    approverName: reviewer.fullName,
+                    action: 'Allowed',
+                    remarks: comments || `Allowed at Level ${currentLevel} by ${reviewer.fullName}`,
+                    timestamp: new Date().toISOString(),
+                });
+
+                req.approvalTrail = trail;
+                req.currentApprovalLevel = nextLevel;
+                req.approverId = nextApproverId;
+                req.status = 'Pending';
+                await this.leaveRequestRepo.save(req);
+
+                // Notify next RM
+                if (nextApproverId) {
+                    this.notificationsService.createNotification({
+                        userId: nextApproverId,
+                        actorId: managerId,
+                        type: 'NEW_LEAVE_REQUEST',
+                        title: `Leave Review Required (Level ${nextLevel} of ${totalLevels}): ${applicant.fullName}`,
+                        body: `Allowed by Level ${currentLevel} (${reviewer.fullName}). Now awaiting your Level ${nextLevel} review.`,
+                        targetScreen: 'LeaveDetail',
+                        targetParams: { leaveId: req.id, mode: 'review' },
+                    }).catch(() => { });
+                }
+
+                // Notify applicant
+                this.notificationsService.createNotification({
+                    userId: req.userId,
+                    actorId: managerId,
+                    type: 'LEAVE_DECIDED',
+                    title: `Leave Allowed at Level ${currentLevel}`,
+                    body: `Your leave request has been allowed by ${reviewer.fullName} and moved to Level ${nextLevel} (${nextApprover?.fullName || 'Next RM'}).`,
+                    targetScreen: 'LeaveDetail',
+                    targetParams: { leaveId: req.id },
+                }).catch(() => { });
+
+                return {
+                    message: `Leave request allowed by ${reviewer.fullName} and forwarded to Level ${nextLevel} reviewer`,
+                    requestId: req.id,
+                    status: req.status,
+                    currentApprovalLevel: nextLevel,
+                    totalApprovalLevels: totalLevels,
+                    approverId: nextApproverId,
+                    approvalTrail: req.approvalTrail,
+                };
+            } else {
+                // Final level reached -> Fully Approved
+                trail.push({
+                    level: currentLevel,
+                    approverId: reviewer.id,
+                    approverName: reviewer.fullName,
+                    action: 'Approved',
+                    remarks: comments || `Final approval granted by ${reviewer.fullName}`,
+                    timestamp: new Date().toISOString(),
+                });
+
+                req.approvalTrail = trail;
+                req.status = 'Approved';
+                await this.leaveRequestRepo.save(req);
+
+                // Deduct from pending and add to consumed
+                if (!isUnpaid) {
+                    await this.leaveBalanceRepo.decrement(
+                        { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                        'pending',
+                        days,
+                    );
+                    await this.leaveBalanceRepo.increment(
+                        { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                        'consumed',
+                        days,
+                    );
+                }
+
+                // Notify applicant
+                this.notificationsService.createNotification({
+                    userId: req.userId,
+                    actorId: managerId,
+                    type: 'LEAVE_DECIDED',
+                    title: 'Leave Request Approved',
+                    body: `Your leave request for ${req.startDate} to ${req.endDate} has received final approval.`,
+                    targetScreen: 'LeaveDetail',
+                    targetParams: { leaveId: req.id },
+                }).catch(() => { });
+
+                return {
+                    message: 'Leave request fully approved',
+                    requestId: req.id,
+                    status: 'Approved',
+                    currentApprovalLevel: req.currentApprovalLevel,
+                    totalApprovalLevels: req.totalApprovalLevels,
+                    approvalTrail: req.approvalTrail,
+                };
+            }
+        } else if (action === 'Returned') {
+            trail.push({
+                level: req.currentApprovalLevel || 1,
+                approverId: reviewer.id,
+                approverName: reviewer.fullName,
+                action: 'Returned',
+                remarks: comments || 'Returned for review',
+                timestamp: new Date().toISOString(),
+            });
+
+            req.approvalTrail = trail;
+            req.status = 'Returned';
+            req.returnRemarks = comments || 'Returned for review';
+            if (comments) {
+                req.reason = `[Returned by ${reviewer.fullName}: ${comments}] ${req.reason}`;
+            }
             await this.leaveRequestRepo.save(req);
 
-            // Return pending balance if it was a paid leave
+            // Release held pending balance back to employee
             if (!isUnpaid) {
                 await this.leaveBalanceRepo.decrement(
                     { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
                     'pending',
-                    Number(req.totalDays),
+                    days,
                 );
             }
-        }
 
-        return {
-            message: action === 'Approved'
-                ? 'Leave request approved by manager and forwarded to HR for final review'
-                : 'Leave request rejected by manager successfully',
-            requestId: req.id,
-            status: req.status,
-        };
+            this.notificationsService.createNotification({
+                userId: req.userId,
+                actorId: managerId,
+                type: 'LEAVE_RETURNED',
+                title: 'Leave Request Sent Back for Clarification',
+                body: `Returned by ${reviewer.fullName}: ${comments || 'Please revise and resubmit.'}`,
+                targetScreen: 'EditLeaveRequest',
+                targetParams: { leaveId: req.id },
+            }).catch(() => { });
+
+            return {
+                message: `Leave request returned to employee for review by ${reviewer.fullName}`,
+                requestId: req.id,
+                status: 'Returned',
+                approvalTrail: req.approvalTrail,
+            };
+        } else {
+            // Rejected
+            trail.push({
+                level: req.currentApprovalLevel || 1,
+                approverId: reviewer.id,
+                approverName: reviewer.fullName,
+                action: 'Rejected',
+                remarks: comments || 'Rejected',
+                timestamp: new Date().toISOString(),
+            });
+
+            req.approvalTrail = trail;
+            req.status = 'Rejected';
+            await this.leaveRequestRepo.save(req);
+
+            // Release held pending balance
+            if (!isUnpaid) {
+                await this.leaveBalanceRepo.decrement(
+                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    'pending',
+                    days,
+                );
+            }
+
+            this.notificationsService.createNotification({
+                userId: req.userId,
+                actorId: managerId,
+                type: 'LEAVE_DECIDED',
+                title: 'Leave Request Rejected',
+                body: `Your leave request was rejected by ${reviewer.fullName}.`,
+                targetScreen: 'LeaveDetail',
+                targetParams: { leaveId: req.id },
+            }).catch(() => { });
+
+            return {
+                message: `Leave request rejected by ${reviewer.fullName}`,
+                requestId: req.id,
+                status: 'Rejected',
+                approvalTrail: req.approvalTrail,
+            };
+        }
     }
 
-    async managerBulkReviewRequests(managerId: string, requestIds: string[], action: 'Approved' | 'Rejected', comments?: string) {
+    async managerBulkReviewRequests(
+        managerId: string,
+        requestIds: string[],
+        action: 'Approved' | 'Allowed' | 'Rejected' | 'Returned',
+        comments?: string,
+    ) {
         if (!Array.isArray(requestIds) || requestIds.length === 0) {
             throw new BadRequestException('No leave request IDs provided for bulk review');
         }
@@ -891,59 +1130,15 @@ export class LeaveService implements OnModuleInit {
         const failureCount = results.filter(r => !r.success).length;
 
         return {
-            message: `${successCount} leave request(s) ${action.toLowerCase()} successfully${failureCount > 0 ? `, ${failureCount} failed` : ''}`,
+            message: `${successCount} leave request(s) processed successfully${failureCount > 0 ? `, ${failureCount} failed` : ''}`,
             successCount,
             failureCount,
             results,
         };
     }
+
     async returnRequest(approverId: string, requestId: string, comments: string) {
-        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
-        if (!req) throw new NotFoundException('Leave request not found');
-
-        if (!['Pending', 'Pending HR'].includes(req.status)) {
-            throw new BadRequestException('Only pending leave requests can be returned for clarification.');
-        }
-
-        if (!comments || comments.trim() === '') {
-            throw new BadRequestException('A comment/reason is mandatory when returning a request.');
-        }
-
-        const isUnpaid = req.reason.startsWith('[Unpaid/LOP]');
-
-        // Update status to Returned and append comment
-        req.status = 'Returned';
-        req.reason = `[Returned by Approver: ${comments}] ${req.reason}`;
-        await this.leaveRequestRepo.save(req);
-
-        this.notificationsService.createNotification({
-            userId: req.userId,
-            actorId: approverId,
-            type: 'LEAVE_RETURNED',
-            title: 'Leave Request Sent Back',
-            body: `Your leave request has been sent back for clarification: ${comments}`,
-            targetScreen: 'EditLeaveRequest',
-            targetParams: {
-                leaveId: req.id,
-            },
-        }).catch((error) => {
-            console.error('Failed to notify employee about returned leave:', error);
-        });
-
-        // Release the held pending balance back to the employee while they edit/resubmit
-        if (!isUnpaid) {
-            await this.leaveBalanceRepo.decrement(
-                { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
-                'pending',
-                Number(req.totalDays),
-            );
-        }
-
-        return {
-            message: 'Leave request returned to employee for clarification successfully',
-            requestId: req.id,
-            status: req.status,
-        };
+        return this.managerReviewRequest(approverId, requestId, 'Returned', comments);
     }
     async editAndResubmit(
         userId: string,
@@ -1027,12 +1222,29 @@ export class LeaveService implements OnModuleInit {
         req.reason = dto.reason.trim();
         req.attachmentUrl = dto.attachmentUrl ?? req.attachmentUrl;
         req.isUnpaid = isUnpaid;
+        req.returnRemarks = null;
 
-        // Send it back to the approval inbox.
-        req.status = 'Pending';
+        // Reset to Level 1 and primary RM
+        const applicant = await this.userRepo.findOne({ where: { id: userId } });
+        const rmList = Array.isArray(applicant?.reportingManagerIds) && applicant.reportingManagerIds.length > 0
+            ? applicant.reportingManagerIds
+            : (applicant?.reportingManagerId ? [applicant.reportingManagerId] : []);
 
-        // Keep the existing approverId so it returns to the same approver.
-        // Do not create a second LeaveRequest.
+        const trail = Array.isArray(req.approvalTrail) ? req.approvalTrail : [];
+        trail.push({
+            level: 0,
+            approverId: userId,
+            approverName: applicant?.fullName || 'Employee',
+            action: 'Resubmitted',
+            remarks: dto.reason.trim(),
+            timestamp: new Date().toISOString(),
+        });
+
+        req.approvalTrail = trail;
+        req.currentApprovalLevel = 1;
+        req.totalApprovalLevels = rmList.length || 1;
+        req.approverId = rmList.length > 0 ? rmList[0] : null;
+        req.status = rmList.length > 0 ? 'Pending' : 'Pending HR';
 
         await this.leaveRequestRepo.save(req);
 
