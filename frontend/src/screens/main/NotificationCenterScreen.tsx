@@ -136,12 +136,6 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
                 leave: { id: params.leaveId || 'leave-1' },
                 mode: params.mode || 'view',
             });
-        }
-        if (screen === 'LeaveDetail') {
-            navigation.navigate('LeaveDetail', {
-                leave: { id: params.leaveId || 'leave-1' },
-                mode: params.mode || 'view',
-            });
         } else if (screen === 'TaskDetail') {
             navigation.navigate('TaskDetail', {
                 task: { id: params.taskId || 'task-1', title: item.title },

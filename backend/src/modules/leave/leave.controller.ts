@@ -197,9 +197,6 @@ export class LeaveController {
         }
 
         @Get('manager/inbox')
-        @UseGuards(RolesGuard)
-        @Roles(UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-        @RequirePermission('leave.approve_manager', 'leave.view_team')
         @ApiOperation({ summary: 'Get manager direct report pending approvals' })
         getManagerInbox(@CurrentUser() user: User) {
             return this.leaveService.getManagerPendingInbox(user.id);
@@ -227,28 +224,25 @@ export class LeaveController {
         }
 
         @Post('manager-bulk-review')
-        @RequirePermission('leave.approve_manager', 'leave.approve_hr')
         @ApiOperation({ summary: 'Bulk approve or reject leave requests at the Manager review layer' })
         managerBulkReview(
             @CurrentUser() user: User,
-            @Body() dto: { requestIds: string[]; action: 'Approved' | 'Rejected'; comments?: string },
+            @Body() dto: { requestIds: string[]; action: 'Approved' | 'Allowed' | 'Rejected' | 'Returned'; comments?: string },
         ) {
             return this.leaveService.managerBulkReviewRequests(user.id, dto.requestIds, dto.action, dto.comments);
         }
 
         @Post(':id/manager-review')
-        @RequirePermission('leave.approve_manager', 'leave.approve_hr')
-        @ApiOperation({ summary: 'Approve or reject a leave request at the Manager review layer (forwards to Pending HR)' })
+        @ApiOperation({ summary: 'Approve or reject a leave request at the Manager review layer (forwards to next RM or final Approved)' })
         managerReview(
             @CurrentUser() user: User,
             @Param('id') requestId: string,
-            @Body() dto: { action: 'Approved' | 'Rejected'; comments?: string },
+            @Body() dto: { action: 'Approved' | 'Allowed' | 'Rejected' | 'Returned'; comments?: string },
         ) {
             return this.leaveService.managerReviewRequest(user.id, requestId, dto.action, dto.comments);
         }
 
         @Post(':id/return')
-        @RequirePermission('leave.return', 'leave.approve_manager', 'leave.approve_hr')
         @ApiOperation({ summary: 'Return a pending leave request back to the employee for clarification' })
         returnRequest(
             @CurrentUser() user: User,

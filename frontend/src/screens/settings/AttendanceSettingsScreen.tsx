@@ -358,11 +358,9 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                             </Text>
                                                             <TouchableOpacity
                                                                 onPress={() => handleRemoveSelectedEmployee(id)}
-                                                                style={styles.removeBadgeBtn}
                                                                 style={[styles.removeBadgeBtn, hasCustom && styles.removeBadgeBtnCustom]}
                                                                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                                             >
-                                                                <Text style={styles.removeBadgeText}>✕</Text>
                                                                 <Text style={[styles.removeBadgeText, hasCustom && styles.removeBadgeTextCustom]}>✕</Text>
                                                             </TouchableOpacity>
                                                         </View>
@@ -374,54 +372,29 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                 </View>
 
                         {/* SECTION 1: SHIFT TIMINGS & GRACE */}
-                            <View style={styles.sectionCard}>
-                                <Text style={styles.subSectionTitle}>⏰ Shift Timings & Grace Period</Text>
-                                {(() => {
-                                    const singleEmp = selectedEmployeeIds.length === 1 ? employees.find((e) => e.id === selectedEmployeeIds[0]) : null;
-                                    const isShiftModified = !isAllEmployees && (shiftStartTime !== defaultShiftStartTime);
-                                    const empLabel = singleEmp ? singleEmp.name : `${selectedEmployeeIds.length} Staff`;
+                        {(() => {
+                            const singleEmp = selectedEmployeeIds.length === 1 ? employees.find((e) => e.id === selectedEmployeeIds[0]) : null;
+                            const isShiftModified = !isAllEmployees && (shiftStartTime !== defaultShiftStartTime);
+                            const empLabel = singleEmp ? singleEmp.name : `${selectedEmployeeIds.length} Staff`;
 
-                            <Text style={styles.inputLabel}>
-                                {isAllEmployees ? 'DEFAULT SHIFT START TIME' : 'TARGET SHIFT START TIME (SELECTED STAFF)'}
-                            </Text>
-                            <View style={styles.quickChipsRow}>
-                                {SHIFT_START_PRESETS.map((t) => (
-                                    <TouchableOpacity
-                                        key={t}
-                                        style={[styles.chip, shiftStartTime === t && styles.chipActive]}
-                                        onPress={() => setShiftStartTime(t)}
-                                    >
-                                        <Text style={[styles.chipText, shiftStartTime === t && styles.chipTextActive]}>
-                                            {t} AM
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={shiftStartTime}
-                                onChangeText={setShiftStartTime}
-                                placeholder="e.g. 09:00"
-                                placeholderTextColor="#94a3b8"
-                            />
-                                    return (
-                                        <View style={[styles.sectionCard, isShiftModified && styles.sectionCardModified]}>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                                                <Text style={styles.subSectionTitle}>⏰ Shift Timings & Grace Period</Text>
-                                                {isShiftModified ? (
-                                                    <View style={styles.customHighlightBadge}>
-                                                        <Text style={styles.customHighlightBadgeText}>
-                                                            ⚡ Custom Shift for {singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'}
-                                                        </Text>
-                                                    </View>
-                                                ) : (
-                                                    !isAllEmployees && (
-                                                        <View style={styles.standardMatchBadge}>
-                                                            <Text style={styles.standardMatchBadgeText}>✓ Matches Default</Text>
-                                                        </View>
-                                                    )
-                                                )}
+                            return (
+                                <View style={[styles.sectionCard, isShiftModified && styles.sectionCardModified]}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                                        <Text style={styles.subSectionTitle}>⏰ Shift Timings & Grace Period</Text>
+                                        {isShiftModified ? (
+                                            <View style={styles.customHighlightBadge}>
+                                                <Text style={styles.customHighlightBadgeText}>
+                                                    ⚡ Custom Shift for {singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'}
+                                                </Text>
                                             </View>
+                                        ) : (
+                                            !isAllEmployees && (
+                                                <View style={styles.standardMatchBadge}>
+                                                    <Text style={styles.standardMatchBadgeText}>✓ Matches Default</Text>
+                                                </View>
+                                            )
+                                        )}
+                                    </View>
 
                                             <Text style={styles.savedDefaultCountText}>
                                                 Saved Initial Company Shift: <Text style={styles.savedCountStrong}>{defaultShiftStartTime} AM</Text>
@@ -808,9 +781,6 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                             </Text>
                                                         </View>
                                                         <View style={{ flex: 1, marginHorizontal: 8 }}>
-                                                            <Text style={styles.empListName} numberOfLines={1}>
-                                                                {item.name}
-                                                            </Text>
                                                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                                                 <Text style={styles.empListName} numberOfLines={1}>
                                                                     {item.name}
@@ -826,13 +796,11 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                                 {item.employeeCode ? ` (${item.employeeCode})` : ''}
                                                             </Text>
                                                         </View>
-                                                        <View style={styles.empShiftBadge}>
-                                                            <Text style={styles.empShiftText}>⏰ {item.shiftStartTime || '09:00'}</Text>
-                                                            <View style={[styles.empShiftBadge, hasCustom && styles.empShiftBadgeCustom]}>
-                                                                <Text style={[styles.empShiftText, hasCustom && styles.empShiftTextCustom]}>
-                                                                    {hasCustom ? `⚡ ${item.shiftStartTime || '09:00'} (Custom)` : `⏰ ${item.shiftStartTime || '09:00'}`}
-                                                                </Text>
-                                                            </View>
+                                                        <View style={[styles.empShiftBadge, hasCustom && styles.empShiftBadgeCustom]}>
+                                                            <Text style={[styles.empShiftText, hasCustom && styles.empShiftTextCustom]}>
+                                                                {hasCustom ? `⚡ ${item.shiftStartTime || '09:00'} (Custom)` : `⏰ ${item.shiftStartTime || '09:00'}`}
+                                                            </Text>
+                                                        </View>
                                                     </TouchableOpacity>
                                                 );
                                             }}

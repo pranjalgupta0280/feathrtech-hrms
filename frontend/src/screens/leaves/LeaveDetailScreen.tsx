@@ -20,6 +20,7 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
     const initialLeave = route.params?.leave || {};
     const [leave, setLeave] = useState<any>(initialLeave);
     const [currentUser, setCurrentUser] = useState<any>(route.params?.user || null);
+    const [loadingDetail, setLoadingDetail] = useState(!initialLeave?.status);
     const [loadingAction, setLoadingAction] = useState(false);
     const [returnModalVisible, setReturnModalVisible] = useState(false);
     const [returnComments, setReturnComments] = useState('');
@@ -42,7 +43,12 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                 })
                 .catch(() => {
                     // silently fallback to initialLeave
+                })
+                .finally(() => {
+                    setLoadingDetail(false);
                 });
+        } else {
+            setLoadingDetail(false);
         }
     }, [leave.id]);
 
@@ -83,7 +89,7 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
         if (isDirectToHr) {
             return 'HR Admin (Direct Approval)';
         }
-        return leave.manager?.fullName || leave.approverName || 'Reporting Manager';
+        return leave.approver?.fullName || leave.manager?.fullName || leave.approverName || 'Reporting Manager';
     }, [isDirectToHr, leave]);
 
     const employeeName = useMemo(() => {
@@ -110,21 +116,41 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
         return ['Pending', 'Pending HR', 'Approved'].includes(leave.status);
     }, [leave.status]);
 
+    const currentApproverId = leave.approverId || leave.approver_id || leave.approver?.id;
+    const currentApplicantId = leave.userId || leave.user_id || leave.user?.id;
+
     const isApplicant = useMemo(() => {
-        if (!currentUser) return false;
-        if (!leave.userId) return false;
-        return currentUser.id === leave.userId;
-    }, [currentUser, leave]);
+        if (!currentUser?.id || !currentApplicantId) return false;
+        return currentUser.id === currentApplicantId;
+    }, [currentUser, currentApplicantId]);
+
+    const isAssignedApprover = useMemo(() => {
+        if (!currentUser?.id || !currentApproverId) return false;
+        return currentUser.id === currentApproverId;
+    }, [currentUser, currentApproverId]);
 
     const userRole = currentUser?.role || '';
 
-    const canApproveAsManager = useMemo(() => {
+    const canApprove = useMemo(() => {
         if (isApplicant) return false;
-        if (leave.status !== 'Pending') return false;
+        if (!['Pending', 'Pending HR'].includes(leave.status)) return false;
+
+        // 1. Designated level approver (RM1, RM2, or RM3)
+        if (isAssignedApprover) return true;
+
+        // 2. Super Admin override
         if (isSuperAdmin(currentUser)) return true;
-        if (hasPermission(currentUser, 'leave.approve_manager')) return true;
-        return ['Reporting Manager', 'Management', 'HR Admin'].includes(userRole);
-    }, [isApplicant, leave.status, currentUser, userRole]);
+
+        // 3. HR Admin clearance
+        if (['HR Admin'].includes(userRole) || hasPermission(currentUser, 'leave.approve_hr')) return true;
+
+        // 4. Role match when approverId is unset or matched
+        if (['Reporting Manager', 'Management', 'Project Manager'].includes(userRole) || hasPermission(currentUser, 'leave.approve_manager')) {
+            if (!currentApproverId || isAssignedApprover) return true;
+        }
+
+        return false;
+    }, [isApplicant, leave.status, isAssignedApprover, currentUser, userRole, currentApproverId]);
 
     const canApproveAsHr = useMemo(() => {
         if (isApplicant) return false;
@@ -134,7 +160,7 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
         return ['HR Admin', 'Management'].includes(userRole);
     }, [isApplicant, leave.status, currentUser, userRole]);
 
-    const isApprover = canApproveAsManager || canApproveAsHr;
+    const isApprover = canApprove;
     const isIntermediateLevel = (leave.currentApprovalLevel || 1) < (leave.totalApprovalLevels || 1);
     const nextLevelNum = (leave.currentApprovalLevel || 1) + 1;
 
@@ -286,6 +312,27 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
             ]
         );
     }, [leave.id]);
+
+    if (loadingDetail) {
+        return (
+            <SafeAreaView style={styles.safeArea}>
+                <View style={styles.navBar}>
+                    <TouchableOpacity
+                        style={styles.backButton}
+                        onPress={() => navigation.goBack()}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.backButtonText}>‹</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.navTitle}>Leave Details</Text>
+                </View>
+                <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                    <ActivityIndicator size="large" color="#18181b" />
+                    <Text style={{ marginTop: 12, color: '#71717a', fontSize: 13 }}>Loading leave details...</Text>
+                </View>
+            </SafeAreaView>
+        );
+    }
 
     return (
         <SafeAreaView style={styles.safeArea}>

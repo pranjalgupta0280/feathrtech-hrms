@@ -119,7 +119,7 @@ export const DEFAULT_ROLE_PERMISSIONS_MAP: Record<string, string[]> = {
 
     'Management': [
         'project.view_all', 'task.view_all', 'task.view_assigned',
-        'leave.view_all', 'leave.view_own', 'leave.apply', 'leave.cancel_own',
+        'leave.view_all', 'leave.view_own', 'leave.apply', 'leave.cancel_own', 'leave.view_team', 'leave.approve_manager', 'leave.return',
         'attendance.view_all', 'attendance.view_own', 'attendance.checkin', 'attendance.checkout',
         'timesheet.view_team', 'timesheet.view_own', 'timesheet.log', 'timesheet.export',
         'user.view_directory', 'audit.view',
@@ -128,7 +128,7 @@ export const DEFAULT_ROLE_PERMISSIONS_MAP: Record<string, string[]> = {
     'Project Manager': [
         'project.create', 'project.edit', 'project.view_all', 'project.assign_members',
         'task.create', 'task.view_all', 'task.view_assigned', 'task.edit_assigned', 'task.edit_all', 'task.assign', 'task.review',
-        'leave.apply', 'leave.cancel_own', 'leave.view_own',
+        'leave.apply', 'leave.cancel_own', 'leave.view_own', 'leave.view_team', 'leave.approve_manager', 'leave.return',
         'attendance.checkin', 'attendance.checkout', 'attendance.view_own', 'attendance.view_team',
         'timesheet.log', 'timesheet.view_own', 'timesheet.view_team',
         'user.view_directory',
