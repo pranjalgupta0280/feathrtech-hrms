@@ -54,8 +54,8 @@ export class LeaveType {
     @Column({ name: 'backdate_days', type: 'int', default: 0 })
     backdateDays: number; // e.g. 0 days
 
-    @Column({ name: 'approval_workflow', length: 120, default: 'RM; HR if more than 5 days' })
-    approvalWorkflow: string;
+    @Column({ name: 'approval_workflow', length: 120, nullable: true })
+    approvalWorkflow?: string | null;
 
     @Column({ name: 'effective_from', type: 'date', default: '2027-01-01' })
     effectiveFrom: string; // 'YYYY-MM-DD'

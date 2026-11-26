@@ -513,8 +513,8 @@ export class AdminService implements OnModuleInit {
 
     // --- 7. Work Settings ---
     async getWorkSettings() {
-    const conf = await this.configRepo.findOne({ where: { key: 'WORK_SETTINGS' } });
-    const data = conf?.data || {};
+        const conf = await this.configRepo.findOne({ where: { key: 'WORK_SETTINGS' } });
+        const data = conf?.data || {};
 
         const users = await this.userRepo.find({
             where: { isActive: true },
@@ -522,107 +522,110 @@ export class AdminService implements OnModuleInit {
             select: ['id', 'fullName', 'employeeCode', 'department', 'designation'],
         });
 
+        const defaultWip = data.defaultWipLimit ?? 5;
         const employees = users.map((u) => {
             const override = data.userOverrides?.[u.id];
+            const maxTasks = override?.maxConcurrentTasks ?? defaultWip;
             return {
                 id: u.id,
                 name: u.fullName,
                 employeeCode: u.employeeCode,
                 department: u.department,
                 designation: u.designation,
-                maxConcurrentTasks: override?.maxConcurrentTasks ?? data.defaultWipLimit ?? 5,
+                maxConcurrentTasks: maxTasks,
+                hasCustomWip: override?.maxConcurrentTasks !== undefined && override.maxConcurrentTasks !== defaultWip,
                 warnLeaveOverlap: override?.warnLeaveOverlap ?? data.warnLeaveOverlap ?? true,
             };
         });
 
         return {
-    settings: {
-        maxAssignees: data.maxAssignees ?? 10,
-        maxWatchers: data.maxWatchers ?? 10,
-        defaultWipLimit: data.defaultWipLimit ?? 5,
-        defaultSprintDurationDays: data.defaultSprintDurationDays ?? 14,
-        overdueGraceDays: data.overdueGraceDays ?? 1,
-        taskCodePrefix: data.taskCodePrefix ?? 'TK-',
-        taskCodeStartNumber: data.taskCodeStartNumber ?? 101,
-        warnLeaveOverlap: data.warnLeaveOverlap ?? true,
-        autoCloseOnSubtasksDone: data.autoCloseOnSubtasksDone ?? false,
-        timeLogLockDay: data.timeLogLockDay ?? 'Monday (11:59 PM)',
-        dailyTimesheetReminder: data.dailyTimesheetReminder ?? true,
-        reminderTime: data.reminderTime ?? '18:00',
-        taskPriorities: data.taskPriorities ?? ['Critical', 'High', 'Medium', 'Low'],
-        taskStatuses: data.taskStatuses ?? ['To Do', 'In Progress', 'In Review', 'Done', 'Blocked'],
-        userOverrides: data.userOverrides || {},
-    },
-    employees,
-};
+            settings: {
+                maxAssignees: data.maxAssignees ?? 10,
+                maxWatchers: data.maxWatchers ?? 10,
+                defaultWipLimit: data.defaultWipLimit ?? 5,
+                defaultSprintDurationDays: data.defaultSprintDurationDays ?? 14,
+                overdueGraceDays: data.overdueGraceDays ?? 1,
+                taskCodePrefix: data.taskCodePrefix ?? 'TK-',
+                taskCodeStartNumber: data.taskCodeStartNumber ?? 101,
+                warnLeaveOverlap: data.warnLeaveOverlap ?? true,
+                autoCloseOnSubtasksDone: data.autoCloseOnSubtasksDone ?? false,
+                timeLogLockDay: data.timeLogLockDay ?? 'Monday (11:59 PM)',
+                dailyTimesheetReminder: data.dailyTimesheetReminder ?? true,
+                reminderTime: data.reminderTime ?? '18:00',
+                taskPriorities: data.taskPriorities ?? ['Critical', 'High', 'Medium', 'Low'],
+                taskStatuses: data.taskStatuses ?? ['To Do', 'In Progress', 'In Review', 'Done', 'Blocked'],
+                userOverrides: data.userOverrides || {},
+            },
+            employees,
+        };
     }
 
     async saveWorkSettings(actor: User, body: any) {
-    let conf = await this.configRepo.findOne({ where: { key: 'WORK_SETTINGS' } });
-    const existingData = conf?.data || {};
-    const userOverrides = existingData.userOverrides || {};
+        let conf = await this.configRepo.findOne({ where: { key: 'WORK_SETTINGS' } });
+        const existingData = conf?.data || {};
+        const userOverrides = existingData.userOverrides || {};
 
-    if (body.targetScope === 'custom' && Array.isArray(body.userIds) && body.userIds.length > 0) {
-        // Apply workload / WIP overrides to specific selected employees
-        for (const uid of body.userIds) {
-            userOverrides[uid] = {
-                ...(userOverrides[uid] || {}),
-                ...(body.maxConcurrentTasks !== undefined ? { maxConcurrentTasks: body.maxConcurrentTasks } : {}),
-                ...(body.warnLeaveOverlap !== undefined ? { warnLeaveOverlap: body.warnLeaveOverlap } : {}),
-            };
+        if (body.targetScope === 'custom' && Array.isArray(body.userIds) && body.userIds.length > 0) {
+            // Apply workload / WIP overrides to specific selected employees
+            for (const uid of body.userIds) {
+                userOverrides[uid] = {
+                    ...(userOverrides[uid] || {}),
+                    ...(body.maxConcurrentTasks !== undefined ? { maxConcurrentTasks: body.maxConcurrentTasks } : {}),
+                    ...(body.warnLeaveOverlap !== undefined ? { warnLeaveOverlap: body.warnLeaveOverlap } : {}),
+                };
+            }
+        } else if (body.targetScope === 'all') {
+            // Company-wide WIP limit default
+            if (body.maxConcurrentTasks !== undefined) {
+                existingData.defaultWipLimit = body.maxConcurrentTasks;
+            }
         }
-    } else if (body.targetScope === 'all') {
-        // Company-wide WIP limit default
-        if (body.maxConcurrentTasks !== undefined) {
-            existingData.defaultWipLimit = body.maxConcurrentTasks;
-        }
+
+        // Apply general system work settings fields
+        const updated = {
+            ...existingData,
+            userOverrides,
+            ...(body.maxAssignees !== undefined ? { maxAssignees: body.maxAssignees } : {}),
+            ...(body.maxWatchers !== undefined ? { maxWatchers: body.maxWatchers } : {}),
+            ...(body.defaultWipLimit !== undefined ? { defaultWipLimit: body.defaultWipLimit } : {}),
+            ...(body.defaultSprintDurationDays !== undefined ? { defaultSprintDurationDays: body.defaultSprintDurationDays } : {}),
+            ...(body.overdueGraceDays !== undefined ? { overdueGraceDays: body.overdueGraceDays } : {}),
+            ...(body.taskCodePrefix !== undefined ? { taskCodePrefix: body.taskCodePrefix } : {}),
+            ...(body.taskCodeStartNumber !== undefined ? { taskCodeStartNumber: body.taskCodeStartNumber } : {}),
+            ...(body.warnLeaveOverlap !== undefined ? { warnLeaveOverlap: body.warnLeaveOverlap } : {}),
+            ...(body.autoCloseOnSubtasksDone !== undefined ? { autoCloseOnSubtasksDone: body.autoCloseOnSubtasksDone } : {}),
+            ...(body.timeLogLockDay !== undefined ? { timeLogLockDay: body.timeLogLockDay } : {}),
+            ...(body.dailyTimesheetReminder !== undefined ? { dailyTimesheetReminder: body.dailyTimesheetReminder } : {}),
+            ...(body.reminderTime !== undefined ? { reminderTime: body.reminderTime } : {}),
+        };
+
+        await this.configRepo.save({ key: 'WORK_SETTINGS', data: updated });
+
+        return { message: 'Work settings saved successfully', settings: updated };
     }
-
-    // Apply general system work settings fields
-    const updated = {
-        ...existingData,
-        userOverrides,
-        ...(body.maxAssignees !== undefined ? { maxAssignees: body.maxAssignees } : {}),
-        ...(body.maxWatchers !== undefined ? { maxWatchers: body.maxWatchers } : {}),
-        ...(body.defaultWipLimit !== undefined ? { defaultWipLimit: body.defaultWipLimit } : {}),
-        ...(body.defaultSprintDurationDays !== undefined ? { defaultSprintDurationDays: body.defaultSprintDurationDays } : {}),
-        ...(body.overdueGraceDays !== undefined ? { overdueGraceDays: body.overdueGraceDays } : {}),
-        ...(body.taskCodePrefix !== undefined ? { taskCodePrefix: body.taskCodePrefix } : {}),
-        ...(body.taskCodeStartNumber !== undefined ? { taskCodeStartNumber: body.taskCodeStartNumber } : {}),
-        ...(body.warnLeaveOverlap !== undefined ? { warnLeaveOverlap: body.warnLeaveOverlap } : {}),
-        ...(body.autoCloseOnSubtasksDone !== undefined ? { autoCloseOnSubtasksDone: body.autoCloseOnSubtasksDone } : {}),
-        ...(body.timeLogLockDay !== undefined ? { timeLogLockDay: body.timeLogLockDay } : {}),
-        ...(body.dailyTimesheetReminder !== undefined ? { dailyTimesheetReminder: body.dailyTimesheetReminder } : {}),
-        ...(body.reminderTime !== undefined ? { reminderTime: body.reminderTime } : {}),
-    };
-
-    await this.configRepo.save({ key: 'WORK_SETTINGS', data: updated });
-
-    return { message: 'Work settings saved successfully', settings: updated };
-}
 
     // --- 8. Notification Templates ---
     async getNotificationTemplates() {
-    const conf = await this.configRepo.findOne({ where: { key: 'NOTIFICATION_TEMPLATES' } });
-    return conf?.data || [];
-}
-
-    async saveNotificationTemplate(actor: User, template: any) {
-    let conf = await this.configRepo.findOne({ where: { key: 'NOTIFICATION_TEMPLATES' } });
-    let list: any[] = conf?.data || [];
-
-    const idx = list.findIndex(t => t.key === template.key);
-
-    if (idx >= 0) {
-        list[idx] = { ...list[idx], ...template };
-    } else {
-        list.push(template);
+        const conf = await this.configRepo.findOne({ where: { key: 'NOTIFICATION_TEMPLATES' } });
+        return conf?.data || [];
     }
 
-    await this.configRepo.save({ key: 'NOTIFICATION_TEMPLATES', data: list });
+    async saveNotificationTemplate(actor: User, template: any) {
+        let conf = await this.configRepo.findOne({ where: { key: 'NOTIFICATION_TEMPLATES' } });
+        let list: any[] = conf?.data || [];
 
-    return { message: 'Notification template saved successfully', templates: list };
-}
+        const idx = list.findIndex(t => t.key === template.key);
+
+        if (idx >= 0) {
+            list[idx] = { ...list[idx], ...template };
+        } else {
+            list.push(template);
+        }
+
+        await this.configRepo.save({ key: 'NOTIFICATION_TEMPLATES', data: list });
+
+        return { message: 'Notification template saved successfully', templates: list };
+    }
 
     // --- Available Approvers for Employee Assignment ---
     async getAvailableApprovers(actor?: User) {
@@ -814,4 +817,4 @@ export class AdminService implements OnModuleInit {
             temporaryPassword,
         };
     }
-                    }
+}

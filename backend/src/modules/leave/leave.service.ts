@@ -206,8 +206,32 @@ export class LeaveService implements OnModuleInit {
             userBalanceMap[b.userId][code] = Number(b.allocated);
         }
 
+        const defaultQuotas: Record<string, number> = {};
+        for (const lt of leaveTypes) {
+            defaultQuotas[lt.code] = Number(lt.defaultQuota ?? lt.entitlement ?? 0);
+        }
+
         const employees = users.map((u) => {
-            const userQuotas = userBalanceMap[u.id] || {};
+            const rawQuotas = userBalanceMap[u.id] || {};
+            const userQuotas: Record<string, number> = {};
+            const customQuotas: Record<string, boolean> = {};
+
+            for (const lt of leaveTypes) {
+                const def = defaultQuotas[lt.code] ?? 0;
+                if (rawQuotas[lt.code] !== undefined) {
+                    userQuotas[lt.code] = rawQuotas[lt.code];
+                    customQuotas[lt.code] = rawQuotas[lt.code] !== def;
+                } else if (rawQuotas[lt.id] !== undefined) {
+                    userQuotas[lt.code] = rawQuotas[lt.id];
+                    customQuotas[lt.code] = rawQuotas[lt.id] !== def;
+                } else {
+                    userQuotas[lt.code] = def;
+                    customQuotas[lt.code] = false;
+                }
+            }
+
+            const hasCustomQuota = Object.values(customQuotas).some(Boolean);
+
             return {
                 id: u.id,
                 name: u.fullName,
@@ -215,11 +239,14 @@ export class LeaveService implements OnModuleInit {
                 department: u.department,
                 designation: u.designation,
                 quotas: userQuotas,
+                customQuotas,
+                hasCustomQuota,
             };
         });
 
         return {
             leaveTypes,
+            defaultQuotas,
             employees,
             currentYear,
         };
@@ -265,8 +292,9 @@ export class LeaveService implements OnModuleInit {
                 const numericQuota = Number(quotaVal);
                 if (isNaN(numericQuota)) continue;
 
+                const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
                 const lt = await this.leaveTypeRepo.findOne({
-                    where: [{ id: key }, { code: key.toUpperCase() }],
+                    where: isUuid ? { id: key } : { code: key.toUpperCase() },
                 });
                 if (lt) {
                     lt.defaultQuota = numericQuota;
@@ -283,8 +311,9 @@ export class LeaveService implements OnModuleInit {
                     const numericQuota = Number(quotaVal);
                     if (isNaN(numericQuota)) continue;
 
+                    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
                     const lt = await this.leaveTypeRepo.findOne({
-                        where: [{ id: key }, { code: key.toUpperCase() }],
+                        where: isUuid ? { id: key } : { code: key.toUpperCase() },
                     });
                     if (!lt) continue;
 
@@ -380,9 +409,6 @@ export class LeaveService implements OnModuleInit {
             noticeDays: dto.noticeDays ?? 7,
             maxDaysPerRequest: dto.maxDaysPerRequest ?? null,
             backdateDays: dto.backdateDays ?? 0,
-
-            approvalWorkflow:
-                dto.approvalWorkflow ?? 'RM; HR if more than 5 days',
 
             effectiveFrom: dto.effectiveFrom ?? '2027-01-01',
 
@@ -1359,12 +1385,12 @@ export class LeaveService implements OnModuleInit {
             .leftJoinAndSelect('req.leaveType', 'leaveType')
             .where('req.status IN (:...statuses)', { statuses: ['Pending', 'Pending HR', 'Returned'] });
 
-            const canViewAll = userHasPermission(user, 'leave.view_all') || ['HR Admin', 'Super Admin', 'Management'].includes(user.role);
-            const canViewTeam = userHasPermission(user, 'leave.view_team') || ['Reporting Manager', 'Project Manager'].includes(user.role);
-            if (!canViewAll && (user.role === 'Employee' || !canViewTeam)) {
-                query.andWhere('req.userId = :userId', { userId: user.id });
-            }
-
-            return await query.getMany();
+        const canViewAll = userHasPermission(user, 'leave.view_all') || ['HR Admin', 'Super Admin', 'Management'].includes(user.role);
+        const canViewTeam = userHasPermission(user, 'leave.view_team') || ['Reporting Manager', 'Project Manager'].includes(user.role);
+        if (!canViewAll && (user.role === 'Employee' || !canViewTeam)) {
+            query.andWhere('req.userId = :userId', { userId: user.id });
         }
+
+        return await query.getMany();
     }
+}

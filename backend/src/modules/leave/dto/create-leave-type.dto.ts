@@ -78,11 +78,6 @@ export class CreateLeaveTypeDto {
     @Min(0)
     backdateDays?: number;
 
-    @ApiPropertyOptional({ example: 'RM; HR if more than 5 days' })
-    @IsOptional()
-    @IsString()
-    approvalWorkflow?: string;
-
     @ApiPropertyOptional({ example: '2027-01-01' })
     @IsOptional()
     @IsDateString()

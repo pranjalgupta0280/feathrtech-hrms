@@ -79,15 +79,18 @@ export class AttendanceConfigService {
             select: ['id', 'fullName', 'employeeCode', 'department', 'designation', 'shiftStartTime'],
         });
 
+        const defaultShift = '09:00';
         return {
             roles: roles.map((r) => ({ id: r.id, name: r.name, slug: r.slug })),
+            defaultShiftStartTime: defaultShift,
             employees: users.map((u) => ({
                 id: u.id,
                 name: u.fullName,
                 employeeCode: u.employeeCode,
                 department: u.department,
                 designation: u.designation,
-                shiftStartTime: u.shiftStartTime || '09:00',
+                shiftStartTime: u.shiftStartTime || defaultShift,
+                hasCustomShift: Boolean(u.shiftStartTime && u.shiftStartTime !== defaultShift),
             })),
             configs,
         };
@@ -154,53 +157,53 @@ export class AttendanceConfigService {
         },
         currentUser: User,
     ) {
-            // 1. If specific userIds are provided, update their individual shift start time
-            if (Array.isArray(data.userIds) && data.userIds.length > 0 && data.shiftStartTime) {
-                for (const uid of data.userIds) {
-                    await this.userRepo.update({ id: uid }, { shiftStartTime: data.shiftStartTime });
-                }
-            } else if (data.targetScope === 'all' && data.shiftStartTime) {
-                const userWhere: any = { isActive: true };
-                if (currentUser.companyId) userWhere.companyId = currentUser.companyId;
-                await this.userRepo.update(userWhere, { shiftStartTime: data.shiftStartTime });
+        // 1. If specific userIds are provided, update their individual shift start time
+        if (Array.isArray(data.userIds) && data.userIds.length > 0 && data.shiftStartTime) {
+            for (const uid of data.userIds) {
+                await this.userRepo.update({ id: uid }, { shiftStartTime: data.shiftStartTime });
             }
-
-            // 2. Save company/role config
-            const effectiveRoleId = data.roleId || 'all';
-            if (effectiveRoleId === 'all') {
-                const roles = await this.roleRepo.find();
-                const results = [];
-                for (const r of roles) {
-                    const res = await this.saveSingleRoleConfig({ ...data, roleId: r.id }, currentUser);
-                    results.push(res);
-                }
-                return {
-                    message: data.targetScope === 'custom'
-                        ? `Attendance configuration updated for ${data.userIds?.length || 0} selected employees`
-                        : 'Attendance configuration updated for all employees',
-                    updatedCount: results.length,
-                };
-            }
-
-            return this.saveSingleRoleConfig({ ...data, roleId: effectiveRoleId }, currentUser);
+        } else if (data.targetScope === 'all' && data.shiftStartTime) {
+            const userWhere: any = { isActive: true };
+            if (currentUser.companyId) userWhere.companyId = currentUser.companyId;
+            await this.userRepo.update(userWhere, { shiftStartTime: data.shiftStartTime });
         }
 
+        // 2. Save company/role config
+        const effectiveRoleId = data.roleId || 'all';
+        if (effectiveRoleId === 'all') {
+            const roles = await this.roleRepo.find();
+            const results = [];
+            for (const r of roles) {
+                const res = await this.saveSingleRoleConfig({ ...data, roleId: r.id }, currentUser);
+                results.push(res);
+            }
+            return {
+                message: data.targetScope === 'custom'
+                    ? `Attendance configuration updated for ${data.userIds?.length || 0} selected employees`
+                    : 'Attendance configuration updated for all employees',
+                updatedCount: results.length,
+            };
+        }
+
+        return this.saveSingleRoleConfig({ ...data, roleId: effectiveRoleId }, currentUser);
+    }
+
     private async saveSingleRoleConfig(
-            data: {
-                roleId: string;
-                allowOutsideRadius?: boolean;
-                lateThreshold?: number;
-                allowLateCheckIn?: boolean;
-                checkoutReminder1?: string | null;
-                checkoutReminder2?: string | null;
-                autoCheckoutTime?: string | null;
-                workingDays?: number[];
-                officeLat?: number | null;
-                officeLng?: number | null;
-                allowedRadiusMeters?: number;
-            },
-            currentUser: User,
-        ) {
+        data: {
+            roleId: string;
+            allowOutsideRadius?: boolean;
+            lateThreshold?: number;
+            allowLateCheckIn?: boolean;
+            checkoutReminder1?: string | null;
+            checkoutReminder2?: string | null;
+            autoCheckoutTime?: string | null;
+            workingDays?: number[];
+            officeLat?: number | null;
+            officeLng?: number | null;
+            allowedRadiusMeters?: number;
+        },
+        currentUser: User,
+    ) {
         const role = await this.roleRepo.findOne({
             where: { id: data.roleId },
         });
