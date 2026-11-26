@@ -15,6 +15,10 @@ import { UserRole } from '../../common/constants/roles.enum';
 import { userHasPermission, isSuperAdminUser } from '../../common/utils/rbac.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateLeaveTypeDto } from '../leave/dto/create-leave-type.dto';
+import { CompanyLeavePolicy } from './entities/company-leave-policy.entity';
+import { SaveLeavePolicyDto } from './dto/save-leave-policy.dto';
+import * as fs from 'fs';
+const pdf = require('pdf-parse');
 
 @Injectable()
 export class LeaveService implements OnModuleInit {
@@ -22,6 +26,7 @@ export class LeaveService implements OnModuleInit {
         @InjectRepository(LeaveType) private leaveTypeRepo: Repository<LeaveType>,
         @InjectRepository(LeaveBalance) private leaveBalanceRepo: Repository<LeaveBalance>,
         @InjectRepository(LeaveRequest) private leaveRequestRepo: Repository<LeaveRequest>,
+        @InjectRepository(CompanyLeavePolicy) private policyRepo: Repository<CompanyLeavePolicy>,
         @InjectRepository(User) private userRepo: Repository<User>,
         private readonly notificationsService: NotificationsService,
     ) { }
@@ -702,27 +707,41 @@ export class LeaveService implements OnModuleInit {
             return query.getMany();
         }
 
-        const directReports = await this.userRepo.find({
-            where: { reportingManagerId: currentUser.id },
-            select: ['id'],
-        });
+        const query = this.leaveRequestRepo
+            .createQueryBuilder('lr')
+            .leftJoinAndSelect('lr.user', 'user')
+            .leftJoinAndSelect('lr.leaveType', 'leaveType')
+            .where(
+                '(lr.approverId = :userId OR user.reportingManagerId = :userId OR CAST(user.reportingManagerIds AS text) LIKE :userIdPattern OR CAST(lr.approvalTrail AS text) LIKE :userIdPattern)',
+                { userId: currentUser.id, userIdPattern: `%"${currentUser.id}"%` }
+            )
+            .orderBy('lr.createdAt', 'DESC');
 
-        const reportIds = directReports.map((r) => r.id);
-        if (reportIds.length === 0) return [];
+        if (currentUser.companyId) {
+            query.andWhere('(user.companyId = :companyId OR lr.companyId = :companyId)', { companyId: currentUser.companyId });
+        }
 
-        return this.leaveRequestRepo.find({
-            where: reportIds.map((id) => ({ userId: id })),
-            relations: ['user', 'leaveType'],
-            order: { createdAt: 'DESC' },
-        });
+        return query.getMany();
     }
 
-    async getManagerPendingInbox(managerId: string) {
-        return this.leaveRequestRepo.find({
-            where: { approverId: managerId, status: 'Pending' },
-            relations: ['user', 'leaveType'],
-            order: { createdAt: 'ASC' },
-        });
+    async getManagerPendingInbox(managerId: string, companyId?: string | null) {
+        const query = this.leaveRequestRepo
+            .createQueryBuilder('lr')
+            .leftJoinAndSelect('lr.user', 'user')
+            .leftJoinAndSelect('lr.leaveType', 'leaveType')
+            .where('lr.approverId = :managerId AND lr.status = :status', {
+                managerId,
+                status: 'Pending',
+            })
+            .orderBy('lr.createdAt', 'ASC');
+
+        if (companyId) {
+            query.andWhere('(user.companyId = :companyId OR lr.companyId = :companyId)', {
+                companyId,
+            });
+        }
+
+        return query.getMany();
     }
 
     async adjustBalance(adminId: string, dto: AdjustBalanceDto) {
@@ -766,6 +785,7 @@ export class LeaveService implements OnModuleInit {
             status: 'Approved',
             approverId: adminId,
             isEscalated: false,
+            companyId: user.companyId || null,
         });
 
         const saved = await this.leaveRequestRepo.save(leaveRequest);
@@ -805,27 +825,56 @@ export class LeaveService implements OnModuleInit {
         }
     }
 
-    async getEscalatedRequests() {
-        return this.leaveRequestRepo.find({
-            where: { status: 'Pending', isEscalated: true },
-            relations: ['user', 'leaveType'],
-            order: { createdAt: 'ASC' },
-        });
+    async getEscalatedRequests(currentUser?: User) {
+        const query = this.leaveRequestRepo
+            .createQueryBuilder('lr')
+            .leftJoinAndSelect('lr.user', 'user')
+            .leftJoinAndSelect('lr.leaveType', 'leaveType')
+            .where('lr.status = :status AND lr.isEscalated = :isEscalated', {
+                status: 'Pending',
+                isEscalated: true,
+            })
+            .orderBy('lr.createdAt', 'ASC');
+
+        if (currentUser?.companyId) {
+            query.andWhere('(user.companyId = :companyId OR lr.companyId = :companyId)', {
+                companyId: currentUser.companyId,
+            });
+        }
+
+        return query.getMany();
     }
-    async getHRPendingInbox() {
-        return this.leaveRequestRepo.find({
-            where: [
-                { status: 'Pending HR' },
-                { status: 'Pending', approverId: IsNull() },
-            ],
-            relations: ['user', 'leaveType'],
-            order: { createdAt: 'ASC' },
-        });
+    async getHRPendingInbox(currentUser?: User) {
+        const query = this.leaveRequestRepo
+            .createQueryBuilder('lr')
+            .leftJoinAndSelect('lr.user', 'user')
+            .leftJoinAndSelect('lr.leaveType', 'leaveType')
+            .where('(lr.status = :statusHr OR (lr.status = :statusPending AND lr.approverId IS NULL))', {
+                statusHr: 'Pending HR',
+                statusPending: 'Pending',
+            })
+            .orderBy('lr.createdAt', 'ASC');
+
+        if (currentUser?.companyId) {
+            query.andWhere('(user.companyId = :companyId OR lr.companyId = :companyId)', {
+                companyId: currentUser.companyId,
+            });
+        }
+
+        return query.getMany();
     }
 
     async hrReviewRequest(hrId: string, requestId: string, action: 'Approved' | 'Rejected', comments?: string) {
         const req = await this.leaveRequestRepo.findOne({ where: { id: requestId }, relations: ['user', 'leaveType'] });
         if (!req) throw new NotFoundException('Leave request not found');
+
+        const hrUser = await this.userRepo.findOne({ where: { id: hrId } });
+        if (hrUser?.companyId) {
+            const reqCompanyId = req.companyId || req.user?.companyId;
+            if (reqCompanyId && reqCompanyId !== hrUser.companyId) {
+                throw new BadRequestException('You do not have permission to review leave requests from another company.');
+            }
+        }
 
         if (!['Pending HR', 'Pending'].includes(req.status)) {
             throw new BadRequestException('This request is not pending HR review.');
@@ -1383,14 +1432,180 @@ export class LeaveService implements OnModuleInit {
     async getPendingRequests(user: User) {
         const query = this.leaveRequestRepo.createQueryBuilder('req')
             .leftJoinAndSelect('req.leaveType', 'leaveType')
+            .leftJoinAndSelect('req.user', 'user')
             .where('req.status IN (:...statuses)', { statuses: ['Pending', 'Pending HR', 'Returned'] });
+
+        if (user?.companyId) {
+            query.andWhere('(user.companyId = :companyId OR req.companyId = :companyId)', {
+                companyId: user.companyId,
+            });
+        }
 
         const canViewAll = userHasPermission(user, 'leave.view_all') || ['HR Admin', 'Super Admin', 'Management'].includes(user.role);
         const canViewTeam = userHasPermission(user, 'leave.view_team') || ['Reporting Manager', 'Project Manager'].includes(user.role);
         if (!canViewAll && (user.role === 'Employee' || !canViewTeam)) {
-            query.andWhere('req.userId = :userId', { userId: user.id });
+            query.andWhere(
+                '(req.userId = :userId OR req.approverId = :userId OR user.reportingManagerId = :userId OR CAST(user.reportingManagerIds AS text) LIKE :userIdPattern)',
+                { userId: user.id, userIdPattern: `%"${user.id}"%` }
+            );
         }
 
         return await query.getMany();
     }
+
+    async getCompanyLeavePolicy(user: User) {
+        let policy: CompanyLeavePolicy | null = null;
+        if (user.companyId) {
+            policy = await this.policyRepo.findOne({
+                where: { companyId: user.companyId },
+                order: { updatedAt: 'DESC' },
+            });
+        }
+        if (!policy) {
+            policy = await this.policyRepo.findOne({
+                where: { companyId: IsNull() },
+                order: { updatedAt: 'DESC' },
+            });
+        }
+
+        if (!policy) {
+            return {
+                id: 'default-policy',
+                companyId: user.companyId || null,
+                title: 'Company Leave Policy & Guidelines 2026',
+                version: 'v1.0 (Standard)',
+                effectiveDate: '2026-01-01',
+                content: DEFAULT_LEAVE_POLICY_TEXT,
+                documentUrl: null,
+                fileName: null,
+                updatedById: null,
+                updatedByName: 'System Default',
+                updatedAt: new Date().toISOString(),
+                isDefault: true,
+            };
+        }
+
+        return policy;
+    }
+
+    async saveCompanyLeavePolicy(actor: User, dto: SaveLeavePolicyDto) {
+        if (!isSuperAdminUser(actor)) {
+            throw new ForbiddenException('Only Super Admin is authorized to edit or update the company leave policy.');
+        }
+
+        let policy: CompanyLeavePolicy | null = null;
+        if (actor.companyId) {
+            policy = await this.policyRepo.findOne({ where: { companyId: actor.companyId } });
+        } else {
+            policy = await this.policyRepo.findOne({ where: { companyId: IsNull() } });
+        }
+
+        if (!policy) {
+            policy = this.policyRepo.create({
+                companyId: actor.companyId || null,
+                title: dto.title?.trim() || 'Company Leave Policy',
+                version: dto.version?.trim() || 'v1.0',
+                effectiveDate: dto.effectiveDate || new Date().toISOString().split('T')[0],
+                content: dto.content,
+                documentUrl: dto.documentUrl || null,
+                fileName: dto.fileName || null,
+                updatedById: actor.id,
+                updatedByName: actor.fullName,
+            });
+        } else {
+            if (dto.title) policy.title = dto.title.trim();
+            if (dto.version) policy.version = dto.version.trim();
+            if (dto.effectiveDate) policy.effectiveDate = dto.effectiveDate;
+            policy.content = dto.content;
+            if (dto.documentUrl !== undefined) policy.documentUrl = dto.documentUrl;
+            if (dto.fileName !== undefined) policy.fileName = dto.fileName;
+            policy.updatedById = actor.id;
+            policy.updatedByName = actor.fullName;
+        }
+
+        const saved = await this.policyRepo.save(policy);
+        return {
+            message: 'Leave policy updated and published successfully',
+            policy: saved,
+        };
+    }
+
+    async parseLeavePolicyPdf(actor: User, file: Express.Multer.File) {
+        if (!isSuperAdminUser(actor)) {
+            throw new ForbiddenException('Only Super Admin is authorized to upload and parse leave policy documents.');
+        }
+        if (!file) {
+            throw new BadRequestException('No PDF file uploaded');
+        }
+
+        try {
+            const dataBuffer = fs.readFileSync(file.path);
+            let rawText = '';
+            let totalPages = 1;
+
+            if (pdf && pdf.PDFParse) {
+                const parser = new pdf.PDFParse({ data: dataBuffer });
+                await parser.load();
+                const res = await parser.getText();
+                rawText = (res && res.text) ? res.text : '';
+                totalPages = res?.total || 1;
+                if (typeof parser.destroy === 'function') {
+                    await parser.destroy();
+                }
+            } else if (typeof pdf === 'function') {
+                const pdfData = await pdf(dataBuffer);
+                rawText = pdfData?.text || '';
+                totalPages = pdfData?.numpages || 1;
+            }
+
+            const cleanedText = rawText
+                .replace(/\r\n/g, '\n')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+
+            const documentUrl = `/uploads/policies/${file.filename}`;
+
+            return {
+                message: 'PDF document scraped successfully',
+                text: cleanedText,
+                documentUrl,
+                fileName: file.originalname,
+                numPages: totalPages,
+            };
+        } catch (err: any) {
+            throw new BadRequestException('Failed to scrape data from PDF: ' + (err.message || 'Corrupt or unsupported PDF file'));
+        }
+    }
 }
+
+const DEFAULT_LEAVE_POLICY_TEXT = `# Company Leave Policy & Guidelines
+
+## 1. Objective & Scope
+This policy outlines leave entitlements, application rules, and approval workflows for all employees. The annual leave calendar cycle operates from January 1 to December 31.
+
+## 2. Leave Categories & Annual Quotas
+- **Casual Leave (CL): 12 Days/Year**
+  Intended for personal exigencies, family obligations, and unforeseen events. Can be availed up to 3 consecutive days with at least 24 hours prior manager notice.
+- **Sick Leave (SL): 10 Days/Year**
+  Intended for personal illness or medical appointments. A recognized medical practitioner certificate is mandatory for sick leave exceeding 2 continuous days.
+- **Earned / Privilege Leave (EL): 15 Days/Year**
+  Accrued monthly for planned vacations and extended rest. Advance application of at least 7 days is required.
+- **Compensatory Off (Comp-Off):**
+  Granted when an employee works on a recognized weekend off or public holiday with manager pre-approval. Valid for 60 calendar days from the date of work.
+- **Loss of Pay (LOP / Unpaid Leave):**
+  Applicable when available paid leave balance is exhausted or upon employee request.
+
+## 3. Approval Workflow Hierarchy
+1. **Reporting Manager (RM1):** First-line review. The manager may Allow (forwarding to next level), Return for employee revision, or Reject.
+2. **Sequential Escalation (RM2 / RM3):** If multiple reporting managers are configured, the request sequences through RM1 → RM2 → RM3.
+3. **Final Approval:** Upon completion of manager reviews (or direct HR review if no managers assigned), the request is formally Approved.
+4. **Super Admin Exemption:** Super Admin leave requests require no approval and are auto-approved instantly.
+
+## 4. Multi-Tenant SLA & 48-Hour Escalation
+Approvers are expected to act on leave requests within 48 hours of submission. Unactioned requests automatically escalate to the Company HR/Admin dashboard for review.
+
+## 5. Sandwich Rule & Weekend Offs
+Holidays or designated weekly offs falling between two leave days are treated in accordance with company labor compliance standards.
+
+## 6. Return & Resubmission
+If an approver returns a leave request for clarification, the employee may adjust dates, reasons, or attachments and resubmit without losing their hold queue.`;

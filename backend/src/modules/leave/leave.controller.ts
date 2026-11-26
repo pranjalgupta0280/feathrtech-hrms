@@ -31,6 +31,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
+import { SaveLeavePolicyDto } from './dto/save-leave-policy.dto';
 
 @ApiTags('02. Leave Management')
 @Controller(['api/v1/leaves', 'api/v1/leave'])
@@ -38,6 +39,49 @@ import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
 @ApiBearerAuth('jwt-auth')
 export class LeaveController {
     constructor(private readonly leaveService: LeaveService) { }
+
+    @Get('policy')
+    @ApiOperation({ summary: 'Get current company leave policy (Accessible to all authenticated users)' })
+    getCompanyPolicy(@CurrentUser() user: User) {
+        return this.leaveService.getCompanyLeavePolicy(user);
+    }
+
+    @Post('policy')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Create or update company leave policy (Super Admin only)' })
+    saveCompanyPolicy(@CurrentUser() user: User, @Body() dto: SaveLeavePolicyDto) {
+        return this.leaveService.saveCompanyLeavePolicy(user, dto);
+    }
+
+    @Post('policy/upload-pdf')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.SUPER_ADMIN)
+    @UseInterceptors(
+        FileInterceptor('file', {
+            storage: diskStorage({
+                destination: './uploads/policies',
+                filename: (req, file, cb) => {
+                    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+                    cb(null, `policy-${uniqueSuffix}${extname(file.originalname)}`);
+                },
+            }),
+            limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB max
+            fileFilter: (req, file, cb) => {
+                if (!file.mimetype.match(/\/(pdf)$/)) {
+                    return cb(new BadRequestException('Only PDF files are allowed for leave policy scraping'), false);
+                }
+                cb(null, true);
+            },
+        }),
+    )
+    @ApiOperation({ summary: 'Upload a policy PDF document, scrape text and return extracted content (Super Admin only)' })
+    uploadAndParsePolicyPdf(
+        @CurrentUser() user: User,
+        @UploadedFile() file: Express.Multer.File,
+    ) {
+        return this.leaveService.parseLeavePolicyPdf(user, file);
+    }
 
     @Get('balances')
     @ApiOperation({ summary: 'Get current year leave balances & quotas for logged-in user' })
@@ -67,27 +111,18 @@ export class LeaveController {
     }
 
     @Get('team-requests')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-    @RequirePermission('leave.view_team', 'leave.view_all')
     @ApiOperation({ summary: 'Get leave requests for direct reports (Managers) or all company leaves (HR/Admin)' })
     getTeamRequests(@CurrentUser() user: User) {
         return this.leaveService.getTeamOrAllRequests(user);
     }
 
     @Get('all-records')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-    @RequirePermission('leave.view_all')
     @ApiOperation({ summary: 'Get all company leave records across the organization for Management & HR' })
     getAllLeaveRecords(@CurrentUser() user: User) {
         return this.leaveService.getTeamOrAllRequests(user);
     }
 
     @Get('admin/records')
-    @UseGuards(RolesGuard)
-    @Roles(UserRole.REPORTING_MANAGER, UserRole.MANAGEMENT, UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
-    @RequirePermission('leave.view_all')
     @ApiOperation({ summary: 'Get all company leave records for Admin/Management view' })
     getAdminLeaveRecords(@CurrentUser() user: User) {
         return this.leaveService.getTeamOrAllRequests(user);
@@ -165,8 +200,8 @@ export class LeaveController {
         @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
         @RequirePermission('leave.approve_hr', 'leave.view_all')
         @ApiOperation({ summary: 'Get all leave requests escalated to HR due to 48-hour manager timeout' })
-        getEscalatedInbox() {
-            return this.leaveService.getEscalatedRequests();
+        getEscalatedInbox(@CurrentUser() user: User) {
+            return this.leaveService.getEscalatedRequests(user);
         }
 
         @Get('admin/escalations')
@@ -174,8 +209,8 @@ export class LeaveController {
         @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
         @RequirePermission('leave.approve_hr', 'leave.view_all')
         @ApiOperation({ summary: 'Get 48h escalated requests (alias for HR/Admin)' })
-        getAdminEscalations() {
-            return this.leaveService.getEscalatedRequests();
+        getAdminEscalations(@CurrentUser() user: User) {
+            return this.leaveService.getEscalatedRequests(user);
         }
 
         @Get('hr-inbox')
@@ -183,8 +218,8 @@ export class LeaveController {
         @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
         @RequirePermission('leave.approve_hr', 'leave.view_all')
         @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval' })
-        getHRInbox() {
-            return this.leaveService.getHRPendingInbox();
+        getHRInbox(@CurrentUser() user: User) {
+            return this.leaveService.getHRPendingInbox(user);
         }
 
         @Get('admin/inbox')
@@ -192,14 +227,14 @@ export class LeaveController {
         @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGEMENT)
         @RequirePermission('leave.approve_hr', 'leave.view_all')
         @ApiOperation({ summary: 'Get leave requests waiting for second-layer HR approval (alias for HR/Admin)' })
-        getAdminInbox() {
-            return this.leaveService.getHRPendingInbox();
+        getAdminInbox(@CurrentUser() user: User) {
+            return this.leaveService.getHRPendingInbox(user);
         }
 
         @Get('manager/inbox')
         @ApiOperation({ summary: 'Get manager direct report pending approvals' })
         getManagerInbox(@CurrentUser() user: User) {
-            return this.leaveService.getManagerPendingInbox(user.id);
+            return this.leaveService.getManagerPendingInbox(user.id, user.companyId);
         }
 
         @Post('hr-bulk-review')

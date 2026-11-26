@@ -314,28 +314,40 @@ export class TeamMonitoringService implements OnModuleInit {
             // 1. Resolve employees under this manager's scope
             let employees: User[] = [];
             const isExecutive = [UserRole.MANAGEMENT, UserRole.SUPER_ADMIN, UserRole.HR_ADMIN].includes(currentUser.role);
+            const showAll = query.scope === 'all_reports' && isExecutive;
 
-            if (query.scope === 'all_reports' && isExecutive) {
-                const whereClause: any = {
-                    role: In([UserRole.EMPLOYEE, UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER]),
-                };
+            if (showAll) {
+                const qb = this.userRepo.createQueryBuilder('u')
+                    .where('u.role IN (:...roles)', {
+                        roles: [UserRole.EMPLOYEE, UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER],
+                    });
                 if (currentUser.companyId) {
-                    whereClause.companyId = currentUser.companyId;
+                    qb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
                 }
-                employees = await this.userRepo.find({
-                    where: whereClause,
-                });
+                employees = await qb.getMany();
             } else {
-                // Direct reports
-                const whereClause: any = {
-                    reportingManagerId: currentUser.id,
-                };
+                // Direct reports: check both legacy reportingManagerId and reportingManagerIds array (RM1, RM2, RM3)
+                const qb = this.userRepo.createQueryBuilder('u')
+                    .where(
+                        '(u.reportingManagerId = :mgrId OR CAST(u.reportingManagerIds AS text) LIKE :mgrIdPattern)',
+                        { mgrId: currentUser.id, mgrIdPattern: `%"${currentUser.id}"%` }
+                    );
                 if (currentUser.companyId) {
-                    whereClause.companyId = currentUser.companyId;
+                    qb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
                 }
-                employees = await this.userRepo.find({
-                    where: whereClause,
-                });
+                employees = await qb.getMany();
+
+                // If executive has 0 direct reports and scope wasn't explicitly forced to 'direct_reports', fallback to all company reports
+                if (employees.length === 0 && isExecutive && !query.scope) {
+                    const fallbackQb = this.userRepo.createQueryBuilder('u')
+                        .where('u.role IN (:...roles)', {
+                            roles: [UserRole.EMPLOYEE, UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER],
+                        });
+                    if (currentUser.companyId) {
+                        fallbackQb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
+                    }
+                    employees = await fallbackQb.getMany();
+                }
             }
 
             // Fetch all active projects for the dropdown
