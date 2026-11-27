@@ -1,3 +1,4 @@
+import './global.css';
 import React from 'react';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -35,6 +36,7 @@ import {
     AttendanceSettingsScreen,
     TaskWorkflowSettingsScreen,
     LeaveSettingsScreen,
+    WorkSettingsScreen,
 } from './src/screens';
 const Stack = createNativeStackNavigator();
 
@@ -187,6 +189,11 @@ export default function App() {
                 <Stack.Screen
                     name="LeaveSettings"
                     component={LeaveSettingsScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="WorkSettings"
+                    component={WorkSettingsScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>

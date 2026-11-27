@@ -119,11 +119,11 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                 </TouchableOpacity>
 
                 {/* ========================================================
-                    CARD 4: TIMESHEETS & WORKLOAD (PLACEHOLDER)
+                    CARD 4: TIMESHEETS & WORKLOAD RULES
                     ======================================================== */}
                 <TouchableOpacity
                     style={styles.card}
-                    onPress={() => Alert.alert('Coming Soon', 'Timesheet & Workload threshold configurations will be integrated in the next update.')}
+                    onPress={() => navigation.navigate('WorkSettings')}
                     activeOpacity={0.7}
                 >
                     <View style={styles.cardHeader}>
@@ -132,13 +132,13 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                         </View>
                         <View style={{ flex: 1, marginLeft: 14 }}>
                             <View style={styles.cardTitleRow}>
-                                <Text style={styles.cardTitle}>Timesheet & Capacity Monitoring</Text>
-                                <View style={[styles.activeTag, { backgroundColor: '#f1f5f9' }]}>
-                                    <Text style={[styles.activeTagText, { color: '#64748b' }]}>Planned</Text>
+                                <Text style={styles.cardTitle}>Timesheet & Work Settings</Text>
+                                <View style={styles.activeTag}>
+                                    <Text style={styles.activeTagText}>Configured</Text>
                                 </View>
                             </View>
                             <Text style={styles.cardSub}>
-                                Weekly timesheet lock cutoff, daily hours limit & overload warning thresholds
+                                Weekly auto-lock cutoffs, daily evening reminders & notification alert templates
                             </Text>
                         </View>
                         <Text style={styles.chevronIcon}>›</Text>
