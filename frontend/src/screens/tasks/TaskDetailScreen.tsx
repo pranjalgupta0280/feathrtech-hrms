@@ -670,7 +670,12 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                                             styles.dropdownToggleBtn,
                                             projectDropdownOpen && styles.dropdownTriggerActive,
                                         ]}
-                                        onPress={() => setProjectDropdownOpen(!projectDropdownOpen)}
+                                        onPress={() => {
+                                            if (!projectDropdownOpen) {
+                                                fetchProjects();
+                                            }
+                                            setProjectDropdownOpen(!projectDropdownOpen);
+                                        }}
                                         activeOpacity={0.8}
                                     >
                                         <View style={{ flex: 1, marginRight: 8 }}>
