@@ -400,20 +400,6 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         {canViewWorkSettings && (
                             <TouchableOpacity
                                 style={[styles.itemRow, styles.itemRowBorder]}
-                                onPress={() => navigation?.navigate('AdminHub', { initialTab: 'settings' })}
-                                activeOpacity={0.7}
-                            >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Work Settings & Templates</Text>
-                                    <Text style={styles.itemSub}>Timesheet lock day & notification templates</Text>
-                                </View>
-                                <Text style={styles.itemChevron}>›</Text>
-                            </TouchableOpacity>
-                        )}
-
-                        {canViewWorkSettings && (
-                            <TouchableOpacity
-                                style={[styles.itemRow, styles.itemRowBorder]}
                                 onPress={() => navigation?.navigate('Settings')}
                                 activeOpacity={0.7}
                             >

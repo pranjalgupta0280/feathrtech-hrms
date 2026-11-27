@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-    StyleSheet,
     View,
     Text,
     TouchableOpacity,
@@ -10,6 +9,7 @@ import {
     ScrollView,
     SafeAreaView,
     Platform,
+    Linking,
 } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
@@ -29,6 +29,7 @@ interface AttendanceCheckInScreenProps {
 export default function AttendanceCheckInScreen({ navigation, route }: AttendanceCheckInScreenProps) {
     const mode = route?.params?.mode || 'checkin';
     const isCheckOut = mode === 'checkout';
+    const isPhotoRequired = !isCheckOut;
 
     const [loading, setLoading] = useState<boolean>(false);
     const [currentTime, setCurrentTime] = useState<string>('');
@@ -110,12 +111,12 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
                     if (isMounted) {
                         setLocationName('Location permission denied (Remote check-in)');
                         setLocationStatus('remote');
-                        setLocationCoords({ lat: 28.5355, lng: 77.3910 }); // Safe fallback
+                        setLocationCoords({ lat: 28.5355, lng: 77.3910 }); // Existing fallback
                     }
                     return;
                 }
 
-                // Get coordinates with quick timeout for maximum smoothness
+                // Get current coordinates
                 const loc = await Location.getCurrentPositionAsync({
                     accuracy: Location.Accuracy.Balanced,
                 });
@@ -124,7 +125,7 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
                     const { latitude, longitude } = loc.coords;
                     setLocationCoords({ lat: latitude, lng: longitude });
 
-                    // Reverse geocode address smoothly
+                    // Reverse geocode address
                     try {
                         const addresses = await Location.reverseGeocodeAsync({
                             latitude,
@@ -143,7 +144,7 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
 
                     setLocationStatus('verified');
                 }
-            } catch (err) {
+            } catch {
                 if (isMounted) {
                     setLocationName('Using fallback coordinates (Remote)');
                     setLocationStatus('remote');
@@ -159,18 +160,24 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
         };
     }, []);
 
-    // 3. Take Selfie using Camera
+    // 3. Capture the attendance selfie using the front camera only.
     const handleCaptureSelfie = async () => {
         try {
             const { status } = await ImagePicker.requestCameraPermissionsAsync();
+
             if (status !== 'granted') {
                 Alert.alert(
                     'Camera Permission Required',
-                    'Please enable camera permissions to capture your attendance selfie, or select from gallery.',
+                    'Camera access is required to capture your attendance selfie. Please enable camera permission in your device settings.',
                     [
-                        { text: 'Choose from Gallery', onPress: handlePickFromGallery },
                         { text: 'Cancel', style: 'cancel' },
-                    ]
+                        {
+                            text: 'Open Settings',
+                            onPress: () => {
+                                void Linking.openSettings();
+                            },
+                        },
+                    ],
                 );
                 return;
             }
@@ -179,35 +186,17 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
                 cameraType: ImagePicker.CameraType.front,
                 allowsEditing: true,
                 aspect: [1, 1],
-                quality: 0.5, // 50% JPEG quality for fast ~60KB upload
-            });
-
-            if (!result.canceled && result.assets && result.assets.length > 0) {
-                setPhotoUri(result.assets[0].uri);
-            }
-        } catch (err: any) {
-            Alert.alert('Camera Error', 'Could not open camera. You can select an image from gallery instead.', [
-                { text: 'Gallery', onPress: handlePickFromGallery },
-                { text: 'Cancel', style: 'cancel' },
-            ]);
-        }
-    };
-
-    // Fallback: Pick from gallery
-    const handlePickFromGallery = async () => {
-        try {
-            const result = await ImagePicker.launchImageLibraryAsync({
-                mediaTypes: ImagePicker.MediaTypeOptions.Images,
-                allowsEditing: true,
-                aspect: [1, 1],
                 quality: 0.5,
             });
 
-            if (!result.canceled && result.assets && result.assets.length > 0) {
+            if (!result.canceled && result.assets?.length > 0) {
                 setPhotoUri(result.assets[0].uri);
             }
-        } catch (err: any) {
-            Alert.alert('Error', 'Failed to pick photo');
+        } catch {
+            Alert.alert(
+                'Camera Error',
+                'Could not open the camera. Please check camera permission and try again.',
+            );
         }
     };
 
@@ -215,27 +204,38 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
     const handleConfirm = async () => {
         if (loading) return;
 
+        // A camera selfie is mandatory for check-in.
+        if (isPhotoRequired && !photoUri) {
+            Alert.alert(
+                'Selfie Required',
+                'Please capture your attendance selfie using the camera before checking in.',
+                [{ text: 'OK' }],
+            );
+            return;
+        }
+
         setLoading(true);
         try {
             const endpoint = isCheckOut ? '/attendance/checkout' : '/attendance/checkin';
 
             const formData = new FormData();
-            formData.append('lat', String(locationCoords?.lat || 0));
-            formData.append('lng', String(locationCoords?.lng || 0));
+            formData.append('lat', String(locationCoords?.lat ?? 0));
+            formData.append('lng', String(locationCoords?.lng ?? 0));
 
+            // Include the image whenever one has been captured.
             if (photoUri) {
-                const filename = photoUri.split('/').pop() || 'selfie.jpg';
-                const match = /\.(\w+)$/.exec(filename);
-                const type = match ? `image/${match[1]}` : 'image/jpeg';
-                // @ts-ignore
+                const filename = photoUri.split('/').pop()?.split('?')[0] || 'attendance-selfie.jpg';
+                const extension = filename.split('.').pop()?.toLowerCase();
+                const type = extension === 'png' ? 'image/png' : 'image/jpeg';
+
                 formData.append('photo', {
                     uri: Platform.OS === 'ios' ? photoUri.replace('file://', '') : photoUri,
                     name: filename,
                     type,
-                });
+                } as any);
             }
 
-            const res = await apiClient.post(endpoint, formData, {
+            await apiClient.post(endpoint, formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data',
                 },
@@ -252,13 +252,11 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
                     {
                         text: 'OK',
                         onPress: () => {
-                            if (route?.params?.onSuccess) {
-                                route.params.onSuccess();
-                            }
+                            route?.params?.onSuccess?.();
                             navigation.goBack();
                         },
                     },
-                ]
+                ],
             );
         } catch (err: any) {
             const msg = err.response?.data?.message || `Failed to ${isCheckOut ? 'check out' : 'check in'}`;
@@ -268,12 +266,14 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
         }
     };
 
+    const canSubmit = !loading && (!isPhotoRequired || !!photoUri);
+
     return (
-        <SafeAreaView style={styles.safeContainer}>
+        <SafeAreaView className="flex-1 bg-slate-50">
             {/* TOP HEADER */}
-            <View style={styles.header}>
+            <View className="flex-row items-center justify-between border-b border-slate-100 bg-white px-4 py-3.5">
                 <TouchableOpacity
-                    style={styles.backButton}
+                    className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                     onPress={() => navigation.goBack()}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
@@ -281,428 +281,187 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
                         <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                     </Svg>
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>{isCheckOut ? 'Shift Check-Out' : 'Daily Check-In'}</Text>
-                <View style={{ width: 36 }} />
+
+                <Text className="text-base font-bold text-zinc-950">
+                    {isCheckOut ? 'Shift Check-Out' : 'Daily Check-In'}
+                </Text>
+                <View className="w-9" />
             </View>
 
             <ScrollView
-                style={styles.scrollContainer}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1"
+                keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
             >
-                {/* 1. TIME & DATE HERO CARD */}
-                <View style={styles.heroCard}>
-                    <Text style={styles.heroDateText}>{currentDate}</Text>
-                    <Text style={styles.heroTimeText}>{currentTime || '--:--:--'}</Text>
+                <View className="p-4 pb-10">
+                    {/* 1. TIME & DATE HERO CARD */}
+                    <View className="mb-4 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 py-6 shadow-sm">
+                        <Text className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            {currentDate}
+                        </Text>
+                        <Text className="my-1 text-4xl font-extrabold tracking-tight text-zinc-950">
+                            {currentTime || '--:--:--'}
+                        </Text>
 
-                    <View style={styles.statusRow}>
-                        <View style={[styles.statusBadge, isCheckOut ? styles.badgeCheckOut : (shiftInfo.isLate ? styles.badgeLate : styles.badgeOnTime)]}>
-                            <View style={[styles.statusDot, isCheckOut ? styles.dotCheckOut : (shiftInfo.isLate ? styles.dotLate : styles.dotOnTime)]} />
-                            <Text style={[styles.statusBadgeText, isCheckOut ? styles.badgeTextCheckOut : (shiftInfo.isLate ? styles.badgeTextLate : styles.badgeTextOnTime)]}>
-                                {isCheckOut ? 'Ending Shift' : (shiftInfo.isLate ? 'Late Check-In' : 'On-Time Shift')}
-                            </Text>
-                        </View>
-                    </View>
-                </View>
-
-                {/* 2. LOCATION & GEOFENCE STATUS */}
-                <View style={styles.sectionCard}>
-                    <View style={styles.sectionHeaderRow}>
-                        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
-                            <Path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                            <Circle cx={12} cy={11} r={3} stroke="#0284c7" strokeWidth={2} />
-                        </Svg>
-                        <Text style={styles.sectionTitle}>Location Verification</Text>
-                    </View>
-
-                    <View style={styles.locationContentRow}>
-                        <View style={{ flex: 1 }}>
-                            <Text style={styles.locationMainText}>{locationName}</Text>
-                            <Text style={styles.locationSubText}>
-                                {locationStatus === 'verified'
-                                    ? 'Within authorized workplace perimeter'
-                                    : 'Remote work check-in permitted'}
-                            </Text>
-                        </View>
-                        <View style={[styles.geofencePill, locationStatus === 'verified' ? styles.geofencePillOk : styles.geofencePillRemote]}>
-                            <Text style={[styles.geofencePillText, locationStatus === 'verified' ? styles.geofenceTextOk : styles.geofenceTextRemote]}>
-                                {locationStatus === 'verified' ? 'Verified' : 'Remote'}
-                            </Text>
-                        </View>
-                    </View>
-                </View>
-
-                {/* 3. SELFIE PHOTO VERIFICATION */}
-                <View style={styles.sectionCard}>
-                    <View style={styles.sectionHeaderRow}>
-                        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
-                            <Path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                            <Circle cx={12} cy={13} r={4} stroke="#0284c7" strokeWidth={2} />
-                        </Svg>
-                        <Text style={styles.sectionTitle}>Verification Selfie (Optional)</Text>
-                    </View>
-
-                    {photoUri ? (
-                        <View style={styles.photoPreviewBox}>
-                            <Image source={{ uri: photoUri }} style={styles.previewImage} />
-                            <View style={styles.photoActionRow}>
-                                <TouchableOpacity style={styles.retakeBtn} onPress={handleCaptureSelfie} activeOpacity={0.8}>
-                                    <Text style={styles.retakeBtnText}>Retake Photo</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={styles.removeBtn} onPress={() => setPhotoUri(null)} activeOpacity={0.8}>
-                                    <Text style={styles.removeBtnText}>Remove</Text>
-                                </TouchableOpacity>
+                        <View className="mt-2">
+                            <View
+                                className={`flex-row items-center self-start rounded-full px-3 py-1.5 ${isCheckOut
+                                        ? 'bg-sky-100'
+                                        : shiftInfo.isLate
+                                            ? 'bg-amber-100'
+                                            : 'bg-green-100'
+                                    }`}
+                            >
+                                <View
+                                    className={`mr-1.5 h-2 w-2 rounded-full ${isCheckOut
+                                            ? 'bg-sky-600'
+                                            : shiftInfo.isLate
+                                                ? 'bg-amber-600'
+                                                : 'bg-green-600'
+                                        }`}
+                                />
+                                <Text
+                                    className={`text-xs font-bold ${isCheckOut
+                                            ? 'text-sky-700'
+                                            : shiftInfo.isLate
+                                                ? 'text-amber-700'
+                                                : 'text-green-700'
+                                        }`}
+                                >
+                                    {isCheckOut ? 'Ending Shift' : (shiftInfo.isLate ? 'Late Check-In' : 'On-Time Shift')}
+                                </Text>
                             </View>
                         </View>
-                    ) : (
-                        <View style={styles.cameraPlaceholderBox}>
-                            <TouchableOpacity style={styles.cameraButton} onPress={handleCaptureSelfie} activeOpacity={0.8}>
-                                <View style={styles.cameraIconCircle}>
-                                    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
-                                        <Path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                                        <Circle cx={12} cy={13} r={3} stroke="#0284c7" strokeWidth={2} />
-                                    </Svg>
-                                </View>
-                                <Text style={styles.cameraBtnTitle}>Take Live Selfie</Text>
-                                <Text style={styles.cameraBtnSubtitle}>Tap to open front camera</Text>
-                            </TouchableOpacity>
+                    </View>
 
-                            <TouchableOpacity style={styles.galleryLink} onPress={handlePickFromGallery}>
-                                <Text style={styles.galleryLinkText}>or select image from device</Text>
-                            </TouchableOpacity>
-                        </View>
-                    )}
-                </View>
-
-                {/* 4. SHIFT POLICY SUMMARY */}
-                <View style={styles.infoBanner}>
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth={2}>
-                        <Circle cx={12} cy={12} r={10} />
-                        <Path d="M12 16v-4M12 8h.01" />
-                    </Svg>
-                    <Text style={styles.infoBannerText}>
-                        {isCheckOut
-                            ? 'Checking out will finalize today\'s total logged duration and record your shift.'
-                            : `Shift starts at ${shiftInfo.shiftStartTime} AM. Check-in within ${shiftInfo.lateThreshold} mins is counted as on-time.`}
-                    </Text>
-                </View>
-
-                {/* 5. CONFIRMATION BUTTON */}
-                <TouchableOpacity
-                    style={[styles.confirmButton, isCheckOut ? styles.confirmButtonCheckOut : null, loading && { opacity: 0.7 }]}
-                    onPress={handleConfirm}
-                    disabled={loading}
-                    activeOpacity={0.8}
-                >
-                    {loading ? (
-                        <ActivityIndicator size="small" color="#ffffff" />
-                    ) : (
-                        <View style={styles.confirmBtnRow}>
-                            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.5}>
-                                <Path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    {/* 2. LOCATION & GEOFENCE STATUS */}
+                    <View className="mb-3.5 rounded-2xl border border-slate-200 bg-white p-4">
+                        <View className="mb-3 flex-row items-center">
+                            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
+                                <Path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                <Circle cx={12} cy={11} r={3} stroke="#0284c7" strokeWidth={2} />
                             </Svg>
-                            <Text style={styles.confirmButtonText}>
-                                {isCheckOut ? 'Confirm Check-Out' : 'Confirm Check-In'}
+                            <Text className="ml-2 text-sm font-bold text-slate-800">Location Verification</Text>
+                        </View>
+
+                        <View className="flex-row items-center justify-between">
+                            <View className="mr-3 flex-1">
+                                <Text className="mb-0.5 text-sm font-semibold text-zinc-950">
+                                    {locationName}
+                                </Text>
+                                <Text className="text-xs text-slate-500">
+                                    {locationStatus === 'verified'
+                                        ? 'Within authorized workplace perimeter'
+                                        : 'Remote work check-in permitted'}
+                                </Text>
+                            </View>
+
+                            <View className={`rounded-xl px-2.5 py-1 ${locationStatus === 'verified' ? 'bg-emerald-50' : 'bg-slate-100'}`}>
+                                <Text className={`text-[11px] font-bold ${locationStatus === 'verified' ? 'text-emerald-600' : 'text-slate-600'}`}>
+                                    {locationStatus === 'verified' ? 'Verified' : 'Remote'}
+                                </Text>
+                            </View>
+                        </View>
+                    </View>
+
+                    {/* 3. REQUIRED CAMERA SELFIE */}
+                    <View className="mb-3.5 rounded-2xl border border-slate-200 bg-white p-4">
+                        <View className="mb-3 flex-row items-center">
+                            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
+                                <Path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                                <Circle cx={12} cy={13} r={4} stroke="#0284c7" strokeWidth={2} />
+                            </Svg>
+                            <Text className="ml-2 text-sm font-bold text-slate-800">
+                                Attendance Selfie {isPhotoRequired ? '(Required)' : '(Optional)'}
                             </Text>
                         </View>
-                    )}
-                </TouchableOpacity>
 
-                <View style={{ height: 40 }} />
+                        {photoUri ? (
+                            <View className="items-center">
+                                <Image
+                                    source={{ uri: photoUri }}
+                                    className="mb-3 h-36 w-36 rounded-xl bg-slate-200"
+                                    resizeMode="cover"
+                                />
+                                <View className="flex-row items-center gap-3">
+                                    <TouchableOpacity
+                                        className="rounded-lg bg-sky-100 px-4 py-2"
+                                        onPress={handleCaptureSelfie}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text className="text-xs font-bold text-sky-700">Retake Photo</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        className="rounded-lg bg-red-100 px-4 py-2"
+                                        onPress={() => setPhotoUri(null)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text className="text-xs font-bold text-red-600">Remove</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        ) : (
+                            <View className="items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6">
+                                <TouchableOpacity
+                                    className="w-full items-center justify-center"
+                                    onPress={handleCaptureSelfie}
+                                    activeOpacity={0.8}
+                                >
+                                    <View className="mb-2 h-12 w-12 items-center justify-center rounded-full bg-sky-100">
+                                        <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
+                                            <Path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                                            <Circle cx={12} cy={13} r={3} stroke="#0284c7" strokeWidth={2} />
+                                        </Svg>
+                                    </View>
+                                    <Text className="text-sm font-bold text-sky-700">Capture Attendance Selfie</Text>
+                                    <Text className="mt-1 text-xs text-slate-500">Tap to open the front camera</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+
+                        {isPhotoRequired && !photoUri && (
+                            <Text className="mt-3 text-center text-xs font-medium text-amber-700">
+                                A camera selfie is required before you can check in.
+                            </Text>
+                        )}
+                    </View>
+
+                    {/* 4. SHIFT POLICY SUMMARY */}
+                    <View className="mb-5 flex-row items-start rounded-xl bg-slate-100 px-3 py-2.5">
+                        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth={2}>
+                            <Circle cx={12} cy={12} r={10} />
+                            <Path d="M12 16v-4M12 8h.01" />
+                        </Svg>
+                        <Text className="ml-2 flex-1 text-xs leading-4 text-slate-600">
+                            {isCheckOut
+                                ? 'Checking out will finalize today\'s total logged duration and record your shift.'
+                                : `Shift starts at ${shiftInfo.shiftStartTime} AM. Check-in within ${shiftInfo.lateThreshold} mins is counted as on-time.`}
+                        </Text>
+                    </View>
+
+                    {/* 5. CONFIRMATION BUTTON */}
+                    <TouchableOpacity
+                        className={`items-center justify-center rounded-2xl py-4 shadow-md ${isCheckOut ? 'bg-slate-900' : 'bg-sky-600'
+                            } ${canSubmit ? 'opacity-100' : 'opacity-50'}`}
+                        onPress={handleConfirm}
+                        disabled={!canSubmit}
+                        activeOpacity={0.8}
+                    >
+                        {loading ? (
+                            <ActivityIndicator size="small" color="#ffffff" />
+                        ) : (
+                            <View className="flex-row items-center justify-center gap-2">
+                                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.5}>
+                                    <Path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                </Svg>
+                                <Text className="text-[15px] font-bold tracking-wide text-white">
+                                    {isCheckOut ? 'Confirm Check-Out' : 'Confirm Check-In'}
+                                </Text>
+                            </View>
+                        )}
+                    </TouchableOpacity>
+                </View>
             </ScrollView>
         </SafeAreaView>
     );
 }
-
-const styles = StyleSheet.create({
-    safeContainer: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    backButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#f1f5f9',
-    },
-    headerTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    scrollContainer: {
-        flex: 1,
-    },
-    scrollContent: {
-        padding: 16,
-    },
-    heroCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        paddingVertical: 24,
-        paddingHorizontal: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 2,
-    },
-    heroDateText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#64748b',
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-        marginBottom: 4,
-    },
-    heroTimeText: {
-        fontSize: 34,
-        fontWeight: '800',
-        color: '#09090b',
-        fontVariant: ['tabular-nums'],
-        letterSpacing: -0.5,
-        marginVertical: 4,
-    },
-    statusRow: {
-        marginTop: 8,
-    },
-    statusBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 20,
-    },
-    badgeOnTime: {
-        backgroundColor: '#dcfce7',
-    },
-    badgeLate: {
-        backgroundColor: '#fef3c7',
-    },
-    badgeCheckOut: {
-        backgroundColor: '#e0f2fe',
-    },
-    statusDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        marginRight: 6,
-    },
-    dotOnTime: {
-        backgroundColor: '#16a34a',
-    },
-    dotLate: {
-        backgroundColor: '#d97706',
-    },
-    dotCheckOut: {
-        backgroundColor: '#0284c7',
-    },
-    statusBadgeText: {
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    badgeTextOnTime: {
-        color: '#16a34a',
-    },
-    badgeTextLate: {
-        color: '#b45309',
-    },
-    badgeTextCheckOut: {
-        color: '#0284c7',
-    },
-    sectionCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        padding: 16,
-        marginBottom: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    sectionHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 12,
-    },
-    sectionTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#1e293b',
-        marginLeft: 8,
-    },
-    locationContentRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    locationMainText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#09090b',
-        marginBottom: 2,
-    },
-    locationSubText: {
-        fontSize: 12,
-        color: '#64748b',
-    },
-    geofencePill: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 12,
-    },
-    geofencePillOk: {
-        backgroundColor: '#ecfdf5',
-    },
-    geofencePillRemote: {
-        backgroundColor: '#f1f5f9',
-    },
-    geofencePillText: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    geofenceTextOk: {
-        color: '#059669',
-    },
-    geofenceTextRemote: {
-        color: '#475569',
-    },
-    cameraPlaceholderBox: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 12,
-        borderWidth: 1.5,
-        borderColor: '#cbd5e1',
-        borderStyle: 'dashed',
-        paddingVertical: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    cameraButton: {
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    cameraIconCircle: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        backgroundColor: '#e0f2fe',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 8,
-    },
-    cameraBtnTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    cameraBtnSubtitle: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    galleryLink: {
-        marginTop: 10,
-        paddingVertical: 4,
-    },
-    galleryLinkText: {
-        fontSize: 12,
-        color: '#64748b',
-        textDecorationLine: 'underline',
-    },
-    photoPreviewBox: {
-        alignItems: 'center',
-    },
-    previewImage: {
-        width: 140,
-        height: 140,
-        borderRadius: 14,
-        backgroundColor: '#e2e8f0',
-        marginBottom: 12,
-    },
-    photoActionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    retakeBtn: {
-        paddingHorizontal: 14,
-        paddingVertical: 6,
-        borderRadius: 8,
-        backgroundColor: '#e0f2fe',
-    },
-    retakeBtnText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    removeBtn: {
-        paddingHorizontal: 14,
-        paddingVertical: 6,
-        borderRadius: 8,
-        backgroundColor: '#fee2e2',
-    },
-    removeBtnText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#ef4444',
-    },
-    infoBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f1f5f9',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        marginBottom: 20,
-    },
-    infoBannerText: {
-        flex: 1,
-        fontSize: 12,
-        color: '#475569',
-        marginLeft: 8,
-        lineHeight: 16,
-    },
-    confirmButton: {
-        backgroundColor: '#0284c7',
-        borderRadius: 14,
-        paddingVertical: 15,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: '#0284c7',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 8,
-        elevation: 3,
-    },
-    confirmButtonCheckOut: {
-        backgroundColor: '#0f172a',
-        shadowColor: '#0f172a',
-    },
-    confirmBtnRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-    },
-    confirmButtonText: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#ffffff',
-        letterSpacing: 0.2,
-    },
-});

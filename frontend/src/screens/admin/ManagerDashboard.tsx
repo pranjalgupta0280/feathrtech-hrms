@@ -384,7 +384,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                         Schedule ({teamCalendar.length})
                     </Text>
                 </TouchableOpacity>
-                <TouchableOpacity
+                {/* <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'apply' && styles.tabItemActive]}
                     onPress={() => handleTabChange('apply')}
                     activeOpacity={0.7}
@@ -392,7 +392,7 @@ export default function ManagerDashboard({ navigation }: { navigation: any }) {
                     <Text style={[styles.tabText, activeTab === 'apply' && styles.tabTextActive]}>
                         Apply Leave
                     </Text>
-                </TouchableOpacity>
+                </TouchableOpacity> */}
             </View>
 
             <ScrollView

@@ -52,3 +52,4 @@ export { default as SettingsScreen } from './settings/SettingsScreen';
 export { default as AttendanceSettingsScreen } from './settings/AttendanceSettingsScreen';
 export { default as TaskWorkflowSettingsScreen } from './settings/TaskWorkflowSettingsScreen';
 export { default as LeaveSettingsScreen } from './settings/LeaveSettingsScreen';
+export { default as WorkSettingsScreen } from './settings/WorkSettingsScreen';

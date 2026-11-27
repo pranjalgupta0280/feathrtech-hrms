@@ -21,11 +21,11 @@ import { colors } from '../../constants/theme';
 import { hasPermission, isSuperAdmin } from '../../utils/permissions';
 import DatePickerField from '../../components/DatePickerField';
 
-type AdminHubTab = 'policies' | 'directory' | 'roles' | 'operations' | 'settings';
+type AdminHubTab = 'directory' | 'roles' | 'operations';
 
 export default function AdminHubScreen({ navigation, route }: { navigation: any; route?: any }) {
     const [currentUser, setCurrentUser] = useState<any>(null);
-    const [activeTab, setActiveTab] = useState<AdminHubTab>(route?.params?.initialTab || 'policies');
+    const [activeTab, setActiveTab] = useState<AdminHubTab>(route?.params?.initialTab || 'directory');
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -42,10 +42,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     }, []);
 
     // Tab & Feature Permissions
-    const canViewPolicies = useMemo(() => {
-        return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin' || hasPermission(currentUser, 'leave.manage_types');
-    }, [currentUser]);
-
     const canViewDirectory = useMemo(() => {
         return (
             isSuperAdmin(currentUser) ||
@@ -63,10 +59,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
     const canViewOperations = useMemo(() => {
         return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin' || hasPermission(currentUser, 'leave.adjust_balance');
-    }, [currentUser]);
-
-    const canViewSettings = useMemo(() => {
-        return isSuperAdmin(currentUser) || currentUser?.role === 'HR Admin' || hasPermission(currentUser, ['leave.manage_types', 'timesheet.export']);
     }, [currentUser]);
 
     const canCreateUser = useMemo(() => {
@@ -98,20 +90,15 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         if (!currentUser) return;
         if (activeTab === 'roles' && !canViewRoles) {
             if (canViewDirectory) setActiveTab('directory');
-            else if (canViewPolicies) setActiveTab('policies');
             else if (canViewOperations) setActiveTab('operations');
-            else if (canViewSettings) setActiveTab('settings');
-        } else if (activeTab === 'policies' && !canViewPolicies) {
+        } else if (activeTab === 'operations' && !canViewOperations) {
             if (canViewDirectory) setActiveTab('directory');
             else if (canViewRoles) setActiveTab('roles');
+        } else if (activeTab === 'directory' && !canViewDirectory) {
+            if (canViewRoles) setActiveTab('roles');
             else if (canViewOperations) setActiveTab('operations');
-            else if (canViewSettings) setActiveTab('settings');
         }
-    }, [currentUser, activeTab, canViewRoles, canViewDirectory, canViewPolicies, canViewOperations, canViewSettings]);
-
-    // Tab 1: Policies & Workflows
-    const [policies, setPolicies] = useState<any[]>([]);
-    const [workflows, setWorkflows] = useState<any[]>([]);
+    }, [currentUser, activeTab, canViewRoles, canViewDirectory, canViewOperations]);
 
     // Tab 2: HR Directory
     const [employees, setEmployees] = useState<any[]>([]);
@@ -154,40 +141,20 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [importText, setImportText] = useState('');
     const [importResult, setImportResult] = useState<any>(null);
 
-    // Tab 5: Settings
-    const [workSettings, setWorkSettings] = useState<any>({
-        timeLogLockDay: 'Monday (11:59 PM)',
-        dailyTimesheetReminder: true,
-        workloadRedThreshold: 100,
-    });
-    const [notificationTemplates, setNotificationTemplates] = useState<any[]>([]);
-
     const fetchAllData = useCallback(async () => {
         try {
             setLoading(true);
             const [
-                polRes,
-                wfRes,
                 empRes,
-                wsRes,
-                notifRes,
                 rolesRes,
                 permsRes,
             ] = await Promise.all([
-                apiClient.get('/admin/leave-policies').catch(() => ({ data: [] })),
-                apiClient.get('/admin/approval-workflows').catch(() => ({ data: [] })),
                 apiClient.get('/admin/employees').catch(() => ({ data: [] })),
-                apiClient.get('/admin/work-settings').catch(() => ({ data: {} })),
-                apiClient.get('/admin/notification-templates').catch(() => ({ data: [] })),
                 apiClient.get('/roles').catch(() => ({ data: [] })),
                 apiClient.get('/permissions').catch(() => ({ data: { grouped: {} } })),
             ]);
 
-            setPolicies(Array.isArray(polRes.data) ? polRes.data : []);
-            setWorkflows(Array.isArray(wfRes.data) ? wfRes.data : []);
             setEmployees(Array.isArray(empRes.data) ? empRes.data : []);
-            if (wsRes.data && Object.keys(wsRes.data).length > 0) setWorkSettings(wsRes.data);
-            setNotificationTemplates(Array.isArray(notifRes.data) ? notifRes.data : []);
             setRoles(Array.isArray(rolesRes.data) ? rolesRes.data : []);
             apiClient.get('/admin/approvers').then(res => {
                 if (Array.isArray(res.data)) setAvailableApprovers(res.data);
@@ -425,21 +392,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         }
     };
 
-    // Work Settings Update Handler
-    const handleToggleTimesheetReminder = async (val: boolean) => {
-        const updated = { ...workSettings, dailyTimesheetReminder: val };
-        setWorkSettings(updated);
-        apiClient.patch('/admin/work-settings', updated).catch(() => { });
-    };
-
-    // Notification Template Toggle
-    const handleToggleNotificationTemplate = async (key: string, enabled: boolean) => {
-        setNotificationTemplates(prev =>
-            prev.map(t => (t.key === key ? { ...t, isEnabled: enabled } : t))
-        );
-        apiClient.post('/admin/notification-templates', { key, isEnabled: enabled }).catch(() => { });
-    };
-
     // Role Management Handlers
     const handleOpenCreateRole = () => {
         setIsEditingRole(false);
@@ -562,7 +514,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                     </TouchableOpacity>
                     <View>
                         <Text style={styles.headerTitle}>Admin Hub </Text>
-                        <Text style={styles.headerSub}>Governance, Policies & Settings</Text>
+                        <Text style={styles.headerSub}>Governance, Roles & Directory</Text>
                     </View>
                 </View>
             </View>
@@ -574,18 +526,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.topTabsScroll}
                 >
-                    {canViewPolicies && (
-                        <TouchableOpacity
-                            style={[styles.topTabBtn, activeTab === 'policies' && styles.topTabBtnActive]}
-                            onPress={() => setActiveTab('policies')}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={[styles.topTabText, activeTab === 'policies' && styles.topTabTextActive]}>
-                                Policies
-                            </Text>
-                        </TouchableOpacity>
-                    )}
-
                     {canViewDirectory && (
                         <TouchableOpacity
                             style={[styles.topTabBtn, activeTab === 'directory' && styles.topTabBtnActive]}
@@ -621,18 +561,6 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             </Text>
                         </TouchableOpacity>
                     )}
-
-                    {canViewSettings && (
-                        <TouchableOpacity
-                            style={[styles.topTabBtn, activeTab === 'settings' && styles.topTabBtnActive]}
-                            onPress={() => setActiveTab('settings')}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={[styles.topTabText, activeTab === 'settings' && styles.topTabTextActive]}>
-                                Settings
-                            </Text>
-                        </TouchableOpacity>
-                    )}
                 </ScrollView>
             </View>
 
@@ -649,86 +577,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                     <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 40 }} />
                 ) : (
                     <>
-                        {/* TAB 1: POLICIES, WORKFLOWS & WEEKLY OFFS */}
-                        {activeTab === 'policies' && (
-                            <View>
-                                {/* Quick shortcut to Edit Leave Types */}
-                                <TouchableOpacity
-                                    style={styles.actionHeroCard}
-                                    onPress={() => navigation.navigate('LeaveTypeManagement', { initialTab: 'edit' })}
-                                    activeOpacity={0.8}
-                                >
-                                    <View style={styles.actionHeroLeft}>
-                                        <Text style={styles.actionHeroEmoji}>⚙️</Text>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.actionHeroTitle}>Configure Leave Types </Text>
-                                            <Text style={styles.actionHeroSub}>Edit quotas, accrual, carry-forward cap & rules</Text>
-                                        </View>
-                                    </View>
-                                    <Text style={styles.actionHeroArrow}>›</Text>
-                                </TouchableOpacity>
 
-                                {/* Leave Policy Groups */}
-                                <Text style={styles.sectionHeading}>LEAVE POLICIES & ASSIGNMENTS</Text>
-                                {policies.map(pol => (
-                                    <View key={pol.id} style={styles.card}>
-                                        <View style={styles.cardHeaderRow}>
-                                            <Text style={styles.cardTitle}>{pol.name}</Text>
-                                            {pol.isDefault && (
-                                                <View style={styles.pillBadge}>
-                                                    <Text style={styles.pillBadgeText}>DEFAULT</Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                        <Text style={styles.cardSub}>{pol.description}</Text>
-
-                                        <View style={styles.badgeRow}>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>📍 {pol.location}</Text></View>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>💼 {pol.employmentType}</Text></View>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>👥 {pol.assignedEmployeesCount} staff</Text></View>
-                                        </View>
-
-                                        <View style={styles.entitlementsRow}>
-                                            {Object.entries(pol.entitlements || {}).map(([k, v]) => (
-                                                <View key={k} style={styles.entitlementBox}>
-                                                    <Text style={styles.entitleKey}>{k}</Text>
-                                                    <Text style={styles.entitleVal}>{String(v)}d</Text>
-                                                </View>
-                                            ))}
-                                        </View>
-                                    </View>
-                                ))}
-
-                                {/* Approval Workflows */}
-                                <Text style={styles.sectionHeading}>APPROVAL WORKFLOWS (TABLE 12)</Text>
-                                {workflows.map(wf => (
-                                    <View key={wf.id} style={styles.card}>
-                                        <View style={styles.cardHeaderRow}>
-                                            <Text style={styles.cardTitle}>{wf.name}</Text>
-                                            <View style={[styles.pillBadge, { backgroundColor: '#f0fdf4' }]}>
-                                                <Text style={[styles.pillBadgeText, { color: '#166534' }]}>
-                                                    {wf.levelsCount} Level{wf.levelsCount > 1 ? 's' : ''}
-                                                </Text>
-                                            </View>
-                                        </View>
-
-                                        <View style={styles.timelineList}>
-                                            {wf.levels?.map((lvl: any, idx: number) => (
-                                                <View key={idx} style={styles.timelineRow}>
-                                                    <View style={styles.stepCircle}><Text style={styles.stepNum}>{lvl.level}</Text></View>
-                                                    <View style={{ flex: 1 }}>
-                                                        <Text style={styles.stepRole}>{lvl.role}</Text>
-                                                        <Text style={styles.stepDesc}>
-                                                            {lvl.action} · Escalates after {lvl.timeoutHours || 48}h
-                                                        </Text>
-                                                    </View>
-                                                </View>
-                                            ))}
-                                        </View>
-                                    </View>
-                                ))}
-                            </View>
-                        )}
 
                         {/* TAB 2: HR DIRECTORY & PROFILES */}
                         {activeTab === 'directory' && (
@@ -789,16 +638,16 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         </View>
 
                                         <View style={styles.badgeRow}>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>📍 {emp.location || 'Noida'}</Text></View>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>📅 Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>{emp.location || 'Noida'}</Text></View>
+                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
                                             {emp.role === 'Super Admin' ? (
                                                 <View style={[styles.metaChip, { backgroundColor: '#f0fdf4' }]}>
-                                                    <Text style={[styles.metaChipText, { color: '#166534', fontWeight: '700' }]}>⚡ Super Admin (Exempt)</Text>
+                                                    <Text style={[styles.metaChipText, { color: '#166534', fontWeight: '700' }]}> Super Admin (Exempt)</Text>
                                                 </View>
                                             ) : (
                                                 <View style={[styles.metaChip, { backgroundColor: '#eff6ff' }]}>
                                                     <Text style={[styles.metaChipText, { color: '#1d4ed8' }]}>
-                                                        👥 {Array.isArray(emp.reportingManagerIds) && emp.reportingManagerIds.length > 0 ? emp.reportingManagerIds.length : (emp.reportingManagerId ? 1 : 0)} Level RM Flow
+                                                        {Array.isArray(emp.reportingManagerIds) && emp.reportingManagerIds.length > 0 ? emp.reportingManagerIds.length : (emp.reportingManagerId ? 1 : 0)} Level RM Flow
                                                     </Text>
                                                 </View>
                                             )}
@@ -971,62 +820,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             </View>
                         )}
 
-                        {/* TAB 4: SETTINGS & AUDIT LOG */}
-                        {activeTab === 'settings' && (
-                            <View>
-                                <Text style={styles.sectionHeading}>ORGANIZATIONAL WORK SETTINGS</Text>
-                                <View style={styles.card}>
-                                    <View style={styles.toggleRow}>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.toggleTitle}>Weekly Timesheet Lock</Text>
-                                            <Text style={styles.toggleSub}>{workSettings.timeLogLockDay}</Text>
-                                        </View>
-                                    </View>
 
-                                    <View style={[styles.toggleRow, { borderTopWidth: 1, borderTopColor: '#f4f4f5', paddingTop: 10, marginTop: 10 }]}>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.toggleTitle}>Daily Timesheet Reminder (Evening)</Text>
-                                            <Text style={styles.toggleSub}>Pushes 6:00 PM reminder on working days</Text>
-                                        </View>
-                                        <Switch
-                                            value={workSettings.dailyTimesheetReminder}
-                                            onValueChange={handleToggleTimesheetReminder}
-                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                            thumbColor={workSettings.dailyTimesheetReminder ? '#2563eb' : '#f4f4f5'}
-                                        />
-                                    </View>
-
-                                    <View style={[styles.toggleRow, { borderTopWidth: 1, borderTopColor: '#f4f4f5', paddingTop: 10, marginTop: 10 }]}>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.toggleTitle}>Team Monitoring Load Warning</Text>
-                                            <Text style={styles.toggleSub}>Highlights red when workload &gt; {workSettings.workloadRedThreshold}%</Text>
-                                        </View>
-                                    </View>
-                                </View>
-
-                                <Text style={styles.sectionHeading}>NOTIFICATION TEMPLATES (TABLE 14)</Text>
-                                {notificationTemplates.map(tpl => (
-                                    <View key={tpl.key} style={styles.card}>
-                                        <View style={styles.cardHeaderRow}>
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={styles.cardTitle}>{tpl.name}</Text>
-                                                <Text style={styles.cardSub}>Recipient: {tpl.recipient}</Text>
-                                            </View>
-                                            <Switch
-                                                value={tpl.isEnabled !== false}
-                                                onValueChange={(val) => handleToggleNotificationTemplate(tpl.key, val)}
-                                                trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                                thumbColor={tpl.isEnabled ? '#2563eb' : '#f4f4f5'}
-                                            />
-                                        </View>
-                                        <View style={styles.templatePreview}>
-                                            <Text style={styles.tplTitle}>{tpl.title}</Text>
-                                            <Text style={styles.tplBody}>{tpl.body}</Text>
-                                        </View>
-                                    </View>
-                                ))}
-                            </View>
-                        )}
                     </>
                 )}
             </ScrollView>
