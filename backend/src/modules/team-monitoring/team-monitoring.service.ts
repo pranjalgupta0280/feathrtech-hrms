@@ -80,7 +80,9 @@ export class TeamMonitoringService implements OnModuleInit {
      * Reports: Rohan Verma, Isha Kapoor, Aarav Mehta, Kabir Singh, Priya Nair
      */
     async seedTeamMonitoringSample() {
-        let manager = await this.userRepo.findOne({ where: { email: 'neha.sharma@feathrtech.internal' } });
+        let manager = await this.userRepo.findOne({
+            where: [{ employeeCode: 'FT-MGR-07' }, { email: 'neha.sharma@feathrtech.com' }, { email: 'neha.sharma@feathrtech.internal' }],
+        });
         if (!manager) {
             manager = await this.userRepo.save(
                 this.userRepo.create({
@@ -110,7 +112,9 @@ export class TeamMonitoringService implements OnModuleInit {
         const seededUsers: User[] = [];
         for (let i = 0; i < reportNames.length; i++) {
             const item = reportNames[i];
-            let user = await this.userRepo.findOne({ where: { email: item.email } });
+            let user = await this.userRepo.findOne({
+                where: [{ employeeCode: `FT-DEV-0${i + 1}` }, { email: item.email }, { email: item.email.replace('.internal', '.com') }],
+            });
             if (!user) {
                 user = await this.userRepo.save(
                     this.userRepo.create({

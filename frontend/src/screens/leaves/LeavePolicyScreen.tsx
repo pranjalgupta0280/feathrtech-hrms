@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-    StyleSheet,
+    KeyboardAvoidingView,
+    Keyboard,
     Text,
     View,
     ScrollView,
@@ -34,6 +35,24 @@ interface LeavePolicyData {
 }
 
 export default function LeavePolicyScreen({ navigation }: { navigation?: any }) {
+    const scrollViewRef = useRef<any>(null);
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+    useEffect(() => {
+        const showSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+            (e) => setKeyboardHeight(e?.endCoordinates?.height ?? 320)
+        );
+        const hideSub = Keyboard.addListener(
+            Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+            () => setKeyboardHeight(0)
+        );
+        return () => { showSub.remove(); hideSub.remove(); };
+    }, []);
+
+    const scrollToInput = useCallback(() => {
+        setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 150);
+    }, []);
     const [policy, setPolicy] = useState<LeavePolicyData | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -76,7 +95,7 @@ export default function LeavePolicyScreen({ navigation }: { navigation?: any }) 
                 setPolicy(res.data);
                 setTitleInput(res.data.title || 'Company Leave Policy');
                 setVersionInput(res.data.version || 'v1.0');
-                setEffectiveDateInput(res.data.effectiveDate || '2026-01-01');
+                setEffectiveDateInput(res.data.effectiveDate || '');
                 setContentInput(res.data.content || '');
                 setDocumentUrl(res.data.documentUrl || null);
                 setFileName(res.data.fileName || null);
@@ -168,20 +187,20 @@ export default function LeavePolicyScreen({ navigation }: { navigation?: any }) 
         if (!policy?.documentUrl) return;
         const fullUrl = policy.documentUrl.startsWith('http')
             ? policy.documentUrl
-            : `http://localhost:4000${policy.documentUrl}`;
+            : `${apiClient.defaults.baseURL || ''}${policy.documentUrl}`;
         Linking.openURL(fullUrl).catch(() => {
             Alert.alert('File Link', `Document available at:\n${fullUrl}`);
         });
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1 bg-slate-50">
             {/* Top Bar */}
-            <View style={styles.topBar}>
-                <View style={styles.topBarLeft}>
+            <View className="flex-row items-center justify-between px-4 py-3 bg-white border-b border-slate-100">
+                <View className="flex-row items-center gap-2.5 flex-1">
                     {navigation?.canGoBack() && (
                         <TouchableOpacity
-                            style={styles.backBtn}
+                            className="p-1.5 mr-0.5"
                             onPress={() => navigation.goBack()}
                             activeOpacity={0.7}
                         >
@@ -191,14 +210,14 @@ export default function LeavePolicyScreen({ navigation }: { navigation?: any }) 
                         </TouchableOpacity>
                     )}
                     <View>
-                        <Text style={styles.topTitle}>Leave Policy</Text>
-                        <Text style={styles.topSub}>Rules, entitlements & workflow guidelines</Text>
+                        <Text className="text-lg font-extrabold text-zinc-950">Leave Policy</Text>
+                        <Text className="text-[11.5px] font-medium text-slate-500 mt-px">Rules, entitlements & workflow guidelines</Text>
                     </View>
                 </View>
 
                 {isSuperAdmin && (
                     <TouchableOpacity
-                        style={[styles.editModeBtn, isEditing && styles.editModeBtnActive]}
+                        className={isEditing ? "py-1.5 px-3 rounded-lg bg-slate-100 border border-slate-300" : "py-1.5 px-3 rounded-lg bg-blue-50 border border-blue-200"}
                         onPress={() => {
                             if (isEditing) {
                                 setIsEditing(false);
@@ -209,7 +228,7 @@ export default function LeavePolicyScreen({ navigation }: { navigation?: any }) 
                         }}
                         activeOpacity={0.8}
                     >
-                        <Text style={[styles.editModeBtnText, isEditing && styles.editModeBtnTextActive]}>
+                        <Text className={isEditing ? "text-xs font-bold text-slate-600" : "text-xs font-bold text-blue-700"}>
                             {isEditing ? '✕ Cancel' : '✏️ Edit Policy'}
                         </Text>
                     </TouchableOpacity>
@@ -217,159 +236,169 @@ export default function LeavePolicyScreen({ navigation }: { navigation?: any }) 
             </View>
 
             {loading ? (
-                <View style={styles.loadingContainer}>
+                <View className="flex-1 items-center justify-center gap-2.5">
                     <ActivityIndicator size="large" color={colors.primary} />
-                    <Text style={styles.loadingText}>Loading leave policy...</Text>
+                    <Text className="text-[13px] font-medium text-slate-500">Loading leave policy...</Text>
                 </View>
             ) : isEditing ? (
                 /* ================= EDIT MODE (SUPER ADMIN ONLY) ================= */
-                <ScrollView
-                    style={styles.container}
-                    contentContainerStyle={styles.scrollContent}
-                    keyboardShouldPersistTaps="handled"
+                <KeyboardAvoidingView
+                    className="flex-1"
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                    keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
                 >
-                    {/* Method Switcher Tabs: Type vs PDF */}
-                    <View style={styles.tabSwitcher}>
-                        <TouchableOpacity
-                            style={[styles.tabButton, editTab === 'type' && styles.tabButtonActive]}
-                            onPress={() => setEditTab('type')}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={[styles.tabButtonText, editTab === 'type' && styles.tabButtonTextActive]}>
-                                ✍️ Type Directly
-                            </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[styles.tabButton, editTab === 'pdf' && styles.tabButtonActive]}
-                            onPress={() => setEditTab('pdf')}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={[styles.tabButtonText, editTab === 'pdf' && styles.tabButtonTextActive]}>
-                                📄 Upload & Scrape PDF
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    {editTab === 'pdf' ? (
-                        /* PDF UPLOAD & SCRAPE ZONE */
-                        <View style={styles.pdfCard}>
-                            <Text style={styles.cardSectionTitle}>Upload Policy Document (PDF)</Text>
-                            <Text style={styles.cardSectionSub}>
-                                Upload an existing leave policy PDF. The system will extract and format the text automatically so you can review and publish it.
-                            </Text>
-
+                    <ScrollView
+                        ref={scrollViewRef}
+                        className="flex-1"
+                        contentContainerClassName="p-4 flex-grow"
+                        contentContainerStyle={{ paddingBottom: keyboardHeight > 0 ? keyboardHeight + 100 : 160 }}
+                        keyboardShouldPersistTaps="handled"
+                        keyboardDismissMode="none"
+                        showsVerticalScrollIndicator={false}
+                    >
+                        {/* Method Switcher Tabs: Type vs PDF */}
+                        <View className="flex-row bg-slate-200 rounded-xl p-[3px] mb-3.5">
                             <TouchableOpacity
-                                style={styles.dropZone}
-                                onPress={handlePickPdf}
-                                disabled={scrapingPdf}
-                                activeOpacity={0.8}
+                                className={editTab === "type" ? "flex-1 py-2.5 items-center rounded-lg bg-white" : "flex-1 py-2.5 items-center rounded-lg"}
+                                onPress={() => setEditTab('type')}
+                                activeOpacity={0.7}
                             >
-                                {scrapingPdf ? (
-                                    <View style={styles.scrapingState}>
-                                        <ActivityIndicator size="small" color="#2563eb" />
-                                        <Text style={styles.scrapingText}>Scraping data from PDF document...</Text>
-                                    </View>
-                                ) : (
-                                    <View style={styles.dropZoneContent}>
-                                        <Text style={styles.dropZoneIcon}>📥</Text>
-                                        <Text style={styles.dropZoneTitle}>Tap to Browse PDF</Text>
-                                        <Text style={styles.dropZoneHint}>Supports official company HR policy PDFs up to 10 MB</Text>
+                                <Text className={editTab === "type" ? "text-xs font-semibold text-zinc-950" : "text-xs font-semibold text-slate-500"}>
+                                    ✍️ Type Directly
+                                </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                className={editTab === "pdf" ? "flex-1 py-2.5 items-center rounded-lg bg-white" : "flex-1 py-2.5 items-center rounded-lg"}
+                                onPress={() => setEditTab('pdf')}
+                                activeOpacity={0.7}
+                            >
+                                <Text className={editTab === "pdf" ? "text-xs font-semibold text-zinc-950" : "text-xs font-semibold text-slate-500"}>
+                                    📄 Upload & Scrape PDF
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {editTab === 'pdf' ? (
+                            /* PDF UPLOAD & SCRAPE ZONE */
+                            <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-3.5">
+                                <Text className="text-sm font-extrabold text-zinc-950">Upload Policy Document (PDF)</Text>
+                                <Text className="text-[11.5px] font-medium text-slate-500 mt-1 mb-3 leading-4">
+                                    Upload an existing leave policy PDF. The system will extract and format the text automatically so you can review and publish it.
+                                </Text>
+
+                                <TouchableOpacity
+                                    className="border-[1.5px] border-blue-300 border-dashed rounded-xl bg-slate-50 py-6 items-center justify-center"
+                                    onPress={handlePickPdf}
+                                    disabled={scrapingPdf}
+                                    activeOpacity={0.8}
+                                >
+                                    {scrapingPdf ? (
+                                        <View className="flex-row items-center gap-2">
+                                            <ActivityIndicator size="small" color="#2563eb" />
+                                            <Text className="text-xs font-semibold text-blue-600">Scraping data from PDF document...</Text>
+                                        </View>
+                                    ) : (
+                                        <View className="items-center gap-1">
+                                            <Text className="text-[28px] mb-1">📥</Text>
+                                            <Text className="text-sm font-bold text-blue-700">Tap to Browse PDF</Text>
+                                            <Text className="text-[11px] font-medium text-slate-400">Supports official company HR policy PDFs up to 10 MB</Text>
+                                        </View>
+                                    )}
+                                </TouchableOpacity>
+
+                                {fileName && (
+                                    <View className="mt-2.5 bg-blue-50 rounded-lg py-1.5 px-2.5">
+                                        <Text className="text-[11px] font-semibold text-blue-700">📎 Current Attached File: {fileName}</Text>
                                     </View>
                                 )}
-                            </TouchableOpacity>
+                            </View>
+                        ) : null}
+
+                        {/* METADATA FIELDS */}
+                        <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-3.5">
+                            <Text className="text-sm font-extrabold text-zinc-950">Policy Details</Text>
+
+                            <Text className="text-[11px] font-bold text-slate-500 mt-2 mb-1">Policy Title</Text>
+                            <TextInput
+                                className="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] text-zinc-950 font-semibold"
+                                value={titleInput}
+                                onChangeText={setTitleInput}
+                                placeholder="e.g. FeathrTech Leave Policy 2026"
+                                placeholderTextColor="#94a3b8"
+                            />
+
+                            <View className="flex-row gap-2.5">
+                                <View className="flex-1">
+                                    <Text className="text-[11px] font-bold text-slate-500 mt-2 mb-1">Version</Text>
+                                    <TextInput
+                                        className="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] text-zinc-950 font-semibold"
+                                        value={versionInput}
+                                        onChangeText={setVersionInput}
+                                        placeholder="e.g. v2.1"
+                                        placeholderTextColor="#94a3b8"
+                                    />
+                                </View>
+                                <View className="flex-1">
+                                    <Text className="text-[11px] font-bold text-slate-500 mt-2 mb-1">Effective Date (YYYY-MM-DD)</Text>
+                                    <TextInput
+                                        className="bg-slate-50 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] text-zinc-950 font-semibold"
+                                        value={effectiveDateInput}
+                                        onChangeText={setEffectiveDateInput}
+                                        placeholder="2026-01-01"
+                                        placeholderTextColor="#94a3b8"
+                                    />
+                                </View>
+                            </View>
 
                             {fileName && (
-                                <View style={styles.attachedFileBadge}>
-                                    <Text style={styles.attachedFileText}>📎 Current Attached File: {fileName}</Text>
+                                <View className="flex-row items-center justify-between mt-2.5 pt-2 border-t border-slate-100">
+                                    <Text className="text-[11px] font-semibold text-sky-600 flex-1">📎 Scraped Attachment: {fileName}</Text>
+                                    <TouchableOpacity onPress={() => { setDocumentUrl(null); setFileName(null); }}>
+                                        <Text className="text-[11px] font-bold text-red-600 ml-2">Remove</Text>
+                                    </TouchableOpacity>
                                 </View>
                             )}
                         </View>
-                    ) : null}
 
-                    {/* METADATA FIELDS */}
-                    <View style={styles.metaFormCard}>
-                        <Text style={styles.cardSectionTitle}>Policy Details</Text>
-
-                        <Text style={styles.fieldLabel}>Policy Title</Text>
-                        <TextInput
-                            style={styles.textInput}
-                            value={titleInput}
-                            onChangeText={setTitleInput}
-                            placeholder="e.g. FeathrTech Leave Policy 2026"
-                            placeholderTextColor="#94a3b8"
-                        />
-
-                        <View style={styles.twoColRow}>
-                            <View style={styles.halfCol}>
-                                <Text style={styles.fieldLabel}>Version</Text>
-                                <TextInput
-                                    style={styles.textInput}
-                                    value={versionInput}
-                                    onChangeText={setVersionInput}
-                                    placeholder="e.g. v2.1"
-                                    placeholderTextColor="#94a3b8"
-                                />
+                        {/* POLICY CONTENT TEXT EDITOR */}
+                        <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-3.5">
+                            <View className="flex-row items-center justify-between mb-2">
+                                <Text className="text-sm font-extrabold text-zinc-950">Policy Content & Clauses</Text>
+                                <Text className="text-[11px] font-semibold text-slate-400">{contentInput.length} chars</Text>
                             </View>
-                            <View style={styles.halfCol}>
-                                <Text style={styles.fieldLabel}>Effective Date (YYYY-MM-DD)</Text>
-                                <TextInput
-                                    style={styles.textInput}
-                                    value={effectiveDateInput}
-                                    onChangeText={setEffectiveDateInput}
-                                    placeholder="2026-01-01"
-                                    placeholderTextColor="#94a3b8"
-                                />
-                            </View>
+                            <TextInput
+                                className="bg-slate-50 rounded-xl border border-slate-200 p-3 text-[12.5px] leading-[18px] text-zinc-950 min-h-[260px]"
+                                value={contentInput}
+                                onChangeText={setContentInput}
+                                multiline
+                                onFocus={scrollToInput}
+                                placeholder="Enter policy markdown, clauses, entitlements, and escalation rules..."
+                                placeholderTextColor="#94a3b8"
+                                textAlignVertical="top"
+                            />
                         </View>
 
-                        {fileName && (
-                            <View style={styles.fileLinkedRow}>
-                                <Text style={styles.fileLinkedText}>📎 Scraped Attachment: {fileName}</Text>
-                                <TouchableOpacity onPress={() => { setDocumentUrl(null); setFileName(null); }}>
-                                    <Text style={styles.removeFileText}>Remove</Text>
-                                </TouchableOpacity>
-                            </View>
-                        )}
-                    </View>
+                        <TouchableOpacity
+                            className={saving ? "bg-zinc-950 rounded-xl py-[13px] items-center justify-center opacity-60" : "bg-zinc-950 rounded-xl py-[13px] items-center justify-center"}
+                            onPress={handleSavePolicy}
+                            disabled={saving}
+                            activeOpacity={0.8}
+                        >
+                            {saving ? (
+                                <ActivityIndicator size="small" color="#ffffff" />
+                            ) : (
+                                <Text className="text-sm font-bold text-white">✓ Save & Publish Leave Policy</Text>
+                            )}
+                        </TouchableOpacity>
 
-                    {/* POLICY CONTENT TEXT EDITOR */}
-                    <View style={styles.editorCard}>
-                        <View style={styles.editorHeaderRow}>
-                            <Text style={styles.cardSectionTitle}>Policy Content & Clauses</Text>
-                            <Text style={styles.charCount}>{contentInput.length} chars</Text>
-                        </View>
-                        <TextInput
-                            style={styles.contentTextArea}
-                            value={contentInput}
-                            onChangeText={setContentInput}
-                            multiline
-                            placeholder="Enter policy markdown, clauses, entitlements, and escalation rules..."
-                            placeholderTextColor="#94a3b8"
-                            textAlignVertical="top"
-                        />
-                    </View>
-
-                    {/* SAVE & PUBLISH ACTION */}
-                    <TouchableOpacity
-                        style={[styles.publishBtn, saving && styles.publishBtnDisabled]}
-                        onPress={handleSavePolicy}
-                        disabled={saving}
-                        activeOpacity={0.8}
-                    >
-                        {saving ? (
-                            <ActivityIndicator size="small" color="#ffffff" />
-                        ) : (
-                            <Text style={styles.publishBtnText}>✓ Save & Publish Leave Policy</Text>
-                        )}
-                    </TouchableOpacity>
-
-                    <View style={{ height: 40 }} />
-                </ScrollView>
+                        <View className="h-8" />
+                    </ScrollView>
+                </KeyboardAvoidingView>
             ) : (
                 /* ================= READ MODE (SEEN BY ALL) ================= */
                 <ScrollView
-                    style={styles.container}
-                    contentContainerStyle={styles.scrollContent}
+                    className="flex-1"
+                    contentContainerClassName="p-4"
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
@@ -380,25 +409,25 @@ export default function LeavePolicyScreen({ navigation }: { navigation?: any }) 
                     showsVerticalScrollIndicator={false}
                 >
                     {/* Header Summary Card */}
-                    <View style={styles.summaryCard}>
-                        <View style={styles.summaryTopRow}>
-                            <View style={styles.badgeVersion}>
-                                <Text style={styles.badgeVersionText}>{policy?.version || 'v1.0'}</Text>
+                    <View className="bg-white rounded-2xl p-4 border border-slate-200 mb-3.5">
+                        <View className="flex-row items-center justify-between mb-2">
+                            <View className="bg-sky-100 px-2 py-1 rounded-md">
+                                <Text className="text-[11px] font-bold text-sky-700">{policy?.version || 'v1.0'}</Text>
                             </View>
                             {policy?.effectiveDate && (
-                                <Text style={styles.effectiveDateText}>
+                                <Text className="text-[11px] font-semibold text-slate-500">
                                     Effective from {policy.effectiveDate}
                                 </Text>
                             )}
                         </View>
 
-                        <Text style={styles.policyTitle}>{policy?.title || 'Company Leave Policy'}</Text>
-                        <Text style={styles.policySubtitle}>
+                        <Text className="text-lg font-extrabold text-zinc-950 mb-1">{policy?.title || 'Company Leave Policy'}</Text>
+                        <Text className="text-[12.5px] font-medium text-slate-600 leading-[18px] mb-2">
                             Official corporate guidelines on leave allowances, manager approval tiers, and time-off SLA policies.
                         </Text>
 
                         {policy?.updatedByName && (
-                            <Text style={styles.policyMeta}>
+                            <Text className="text-[10.5px] font-medium text-slate-400">
                                 Last updated by {policy.updatedByName} on{' '}
                                 {policy.updatedAt ? new Date(policy.updatedAt).toLocaleDateString() : 'Active'}
                             </Text>
@@ -407,25 +436,25 @@ export default function LeavePolicyScreen({ navigation }: { navigation?: any }) 
                         {/* PDF Download / View Pill if PDF attached */}
                         {policy?.documentUrl && (
                             <TouchableOpacity
-                                style={styles.pdfDownloadPill}
+                                className="flex-row items-center bg-slate-50 rounded-xl py-2 px-2.5 mt-3 border border-slate-200 gap-2"
                                 onPress={handleOpenOriginalPdf}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.pdfDownloadIcon}>📄</Text>
-                                <Text style={styles.pdfDownloadText} numberOfLines={1}>
+                                <Text className="text-sm">📄</Text>
+                                <Text className="flex-1 text-xs font-bold text-sky-600" numberOfLines={1}>
                                     View / Download Original PDF ({policy.fileName || 'Policy Document'})
                                 </Text>
-                                <Text style={styles.pdfChevron}>›</Text>
+                                <Text className="text-sm text-slate-500 font-extrabold">›</Text>
                             </TouchableOpacity>
                         )}
                     </View>
 
                     {/* Policy Body Document */}
-                    <View style={styles.policyBodyCard}>
+                    <View className="bg-white rounded-2xl p-[18px] border border-slate-200 mb-4">
                         {policy?.content ? (
                             renderPolicyContent(policy.content)
                         ) : (
-                            <Text style={styles.emptyContentText}>
+                            <Text className="text-[13px] text-slate-400 italic text-center my-5">
                                 No leave policy details available yet.
                             </Text>
                         )}
@@ -433,18 +462,18 @@ export default function LeavePolicyScreen({ navigation }: { navigation?: any }) 
 
                     {isSuperAdmin && (
                         <TouchableOpacity
-                            style={styles.floatingEditBtn}
+                            className="bg-zinc-950 py-3 rounded-xl items-center justify-center"
                             onPress={() => {
                                 setIsEditing(true);
                                 setEditTab('type');
                             }}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.floatingEditText}>✏️ Edit Company Leave Policy</Text>
+                            <Text className="text-[13px] font-bold text-white">✏️ Edit Company Leave Policy</Text>
                         </TouchableOpacity>
                     )}
 
-                    <View style={{ height: 40 }} />
+                    <View className="h-10" />
                 </ScrollView>
             )}
         </SafeAreaView>
@@ -457,13 +486,13 @@ function renderPolicyContent(text: string) {
     return lines.map((line, idx) => {
         const trimmed = line.trim();
         if (!trimmed) {
-            return <View key={idx} style={{ height: 8 }} />;
+            return <View key={idx} className="h-2" />;
         }
 
         // H1 Heading
         if (trimmed.startsWith('# ')) {
             return (
-                <Text key={idx} style={styles.heading1}>
+                <Text key={idx} className="text-[17px] font-extrabold text-slate-900 mt-1.5 mb-2">
                     {trimmed.replace(/^#\s+/, '')}
                 </Text>
             );
@@ -472,8 +501,8 @@ function renderPolicyContent(text: string) {
         // H2 Heading
         if (trimmed.startsWith('## ')) {
             return (
-                <View key={idx} style={styles.heading2Container}>
-                    <Text style={styles.heading2}>
+                <View key={idx} className="mt-3.5 mb-1.5 pb-1 border-b border-slate-100">
+                    <Text className="text-[14.5px] font-extrabold text-slate-800">
                         {trimmed.replace(/^##\s+/, '')}
                     </Text>
                 </View>
@@ -483,7 +512,7 @@ function renderPolicyContent(text: string) {
         // H3 Heading
         if (trimmed.startsWith('### ')) {
             return (
-                <Text key={idx} style={styles.heading3}>
+                <Text key={idx} className="text-[13px] font-bold text-slate-700 mt-2 mb-1">
                     {trimmed.replace(/^###\s+/, '')}
                 </Text>
             );
@@ -496,10 +525,10 @@ function renderPolicyContent(text: string) {
             const boldMatch = rawItem.match(/^\*\*(.*?)\*\*(.*)/);
             if (boldMatch) {
                 return (
-                    <View key={idx} style={styles.bulletRow}>
-                        <Text style={styles.bulletDot}>•</Text>
-                        <Text style={styles.bulletText}>
-                            <Text style={styles.bulletBold}>{boldMatch[1]}</Text>
+                    <View key={idx} className="flex-row items-start mb-1 pl-1">
+                        <Text className="text-[13px] text-slate-500 w-[14px] -mt-px">•</Text>
+                        <Text className="flex-1 text-[12.5px] leading-[18px] text-slate-700">
+                            <Text className="font-bold text-slate-900">{boldMatch[1]}</Text>
                             {boldMatch[2]}
                         </Text>
                     </View>
@@ -507,9 +536,9 @@ function renderPolicyContent(text: string) {
             }
 
             return (
-                <View key={idx} style={styles.bulletRow}>
-                    <Text style={styles.bulletDot}>•</Text>
-                    <Text style={styles.bulletText}>{rawItem}</Text>
+                <View key={idx} className="flex-row items-start mb-1 pl-1">
+                    <Text className="text-[13px] text-slate-500 w-[14px] -mt-px">•</Text>
+                    <Text className="flex-1 text-[12.5px] leading-[18px] text-slate-700">{rawItem}</Text>
                 </View>
             );
         }
@@ -521,12 +550,12 @@ function renderPolicyContent(text: string) {
             const boldMatch = rawItem.match(/^\*\*(.*?)\*\*(.*)/);
 
             return (
-                <View key={idx} style={styles.bulletRow}>
-                    <Text style={styles.numberedPrefix}>{num}</Text>
-                    <Text style={styles.bulletText}>
+                <View key={idx} className="flex-row items-start mb-1 pl-1">
+                    <Text className="text-xs font-bold text-slate-500 w-[18px]">{num}</Text>
+                    <Text className="flex-1 text-[12.5px] leading-[18px] text-slate-700">
                         {boldMatch ? (
                             <>
-                                <Text style={styles.bulletBold}>{boldMatch[1]}</Text>
+                                <Text className="font-bold text-slate-900">{boldMatch[1]}</Text>
                                 {boldMatch[2]}
                             </>
                         ) : (
@@ -539,453 +568,10 @@ function renderPolicyContent(text: string) {
 
         // Standard Paragraph
         return (
-            <Text key={idx} style={styles.paragraph}>
+            <Text key={idx} className="text-[12.5px] leading-[19px] text-slate-700 mb-1.5">
                 {trimmed}
             </Text>
         );
     });
 }
 
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    topBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    topBarLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        flex: 1,
-    },
-    backBtn: {
-        padding: 6,
-        marginRight: 2,
-    },
-    topTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    topSub: {
-        fontSize: 11.5,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 1,
-    },
-    editModeBtn: {
-        paddingVertical: 7,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-        backgroundColor: '#eff6ff',
-        borderWidth: 1,
-        borderColor: '#bfdbfe',
-    },
-    editModeBtnActive: {
-        backgroundColor: '#f1f5f9',
-        borderColor: '#cbd5e1',
-    },
-    editModeBtnText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#1d4ed8',
-    },
-    editModeBtnTextActive: {
-        color: '#475569',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        padding: 16,
-    },
-    loadingContainer: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-    },
-    loadingText: {
-        fontSize: 13,
-        fontWeight: '500',
-        color: '#64748b',
-    },
-
-    // Summary Card
-    summaryCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 14,
-    },
-    summaryTopRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-    },
-    badgeVersion: {
-        backgroundColor: '#e0f2fe',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    badgeVersionText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0369a1',
-    },
-    effectiveDateText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    policyTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#09090b',
-        marginBottom: 4,
-    },
-    policySubtitle: {
-        fontSize: 12.5,
-        fontWeight: '500',
-        color: '#475569',
-        lineHeight: 18,
-        marginBottom: 8,
-    },
-    policyMeta: {
-        fontSize: 10.5,
-        fontWeight: '500',
-        color: '#94a3b8',
-    },
-    pdfDownloadPill: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        paddingVertical: 8,
-        paddingHorizontal: 10,
-        marginTop: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        gap: 8,
-    },
-    pdfDownloadIcon: {
-        fontSize: 14,
-    },
-    pdfDownloadText: {
-        flex: 1,
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    pdfChevron: {
-        fontSize: 14,
-        color: '#64748b',
-        fontWeight: '800',
-    },
-
-    // Policy Body Card
-    policyBodyCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 18,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 16,
-    },
-    emptyContentText: {
-        fontSize: 13,
-        color: '#94a3b8',
-        fontStyle: 'italic',
-        textAlign: 'center',
-        marginVertical: 20,
-    },
-
-    // Typography
-    heading1: {
-        fontSize: 17,
-        fontWeight: '800',
-        color: '#0f172a',
-        marginTop: 6,
-        marginBottom: 8,
-    },
-    heading2Container: {
-        marginTop: 14,
-        marginBottom: 6,
-        paddingBottom: 4,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    heading2: {
-        fontSize: 14.5,
-        fontWeight: '800',
-        color: '#1e293b',
-    },
-    heading3: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#334155',
-        marginTop: 8,
-        marginBottom: 4,
-    },
-    paragraph: {
-        fontSize: 12.5,
-        lineHeight: 19,
-        color: '#334155',
-        marginBottom: 6,
-    },
-    bulletRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        marginBottom: 5,
-        paddingLeft: 4,
-    },
-    bulletDot: {
-        fontSize: 13,
-        color: '#64748b',
-        width: 14,
-        marginTop: -1,
-    },
-    numberedPrefix: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#64748b',
-        width: 18,
-    },
-    bulletText: {
-        flex: 1,
-        fontSize: 12.5,
-        lineHeight: 18,
-        color: '#334155',
-    },
-    bulletBold: {
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-
-    floatingEditBtn: {
-        backgroundColor: '#09090b',
-        paddingVertical: 12,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    floatingEditText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-
-    // EDIT MODE STYLES
-    tabSwitcher: {
-        flexDirection: 'row',
-        backgroundColor: '#e2e8f0',
-        borderRadius: 10,
-        padding: 3,
-        marginBottom: 14,
-    },
-    tabButton: {
-        flex: 1,
-        paddingVertical: 9,
-        alignItems: 'center',
-        borderRadius: 8,
-    },
-    tabButtonActive: {
-        backgroundColor: '#ffffff',
-        shadowColor: '#000',
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        elevation: 1,
-    },
-    tabButtonText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    tabButtonTextActive: {
-        color: '#09090b',
-        fontWeight: '700',
-    },
-    pdfCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 14,
-    },
-    cardSectionTitle: {
-        fontSize: 14,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    cardSectionSub: {
-        fontSize: 11.5,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 3,
-        marginBottom: 12,
-        lineHeight: 16,
-    },
-    dropZone: {
-        borderWidth: 1.5,
-        borderColor: '#93c5fd',
-        borderStyle: 'dashed',
-        borderRadius: 12,
-        backgroundColor: '#f8fafc',
-        paddingVertical: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    dropZoneContent: {
-        alignItems: 'center',
-        gap: 4,
-    },
-    dropZoneIcon: {
-        fontSize: 28,
-        marginBottom: 4,
-    },
-    dropZoneTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#1d4ed8',
-    },
-    dropZoneHint: {
-        fontSize: 11,
-        fontWeight: '500',
-        color: '#94a3b8',
-    },
-    scrapingState: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    scrapingText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#2563eb',
-    },
-    attachedFileBadge: {
-        marginTop: 10,
-        backgroundColor: '#eff6ff',
-        borderRadius: 8,
-        paddingVertical: 6,
-        paddingHorizontal: 10,
-    },
-    attachedFileText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#1d4ed8',
-    },
-    metaFormCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 14,
-    },
-    fieldLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#64748b',
-        marginTop: 8,
-        marginBottom: 4,
-    },
-    textInput: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        paddingHorizontal: 10,
-        paddingVertical: 8,
-        fontSize: 13,
-        color: '#09090b',
-        fontWeight: '600',
-    },
-    twoColRow: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    halfCol: {
-        flex: 1,
-    },
-    fileLinkedRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginTop: 10,
-        paddingTop: 8,
-        borderTopWidth: 1,
-        borderTopColor: '#f1f5f9',
-    },
-    fileLinkedText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#0284c7',
-        flex: 1,
-    },
-    removeFileText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#dc2626',
-        marginLeft: 8,
-    },
-    editorCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 14,
-    },
-    editorHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-    },
-    charCount: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#94a3b8',
-    },
-    contentTextArea: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 12,
-        fontSize: 12.5,
-        lineHeight: 18,
-        color: '#09090b',
-        minHeight: 260,
-    },
-    publishBtn: {
-        backgroundColor: '#09090b',
-        borderRadius: 12,
-        paddingVertical: 13,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    publishBtnDisabled: {
-        opacity: 0.6,
-    },
-    publishBtnText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-});
