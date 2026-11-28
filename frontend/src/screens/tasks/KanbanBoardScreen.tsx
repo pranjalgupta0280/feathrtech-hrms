@@ -167,28 +167,22 @@ export default function KanbanBoardScreen({ navigation, onTabSelect }: { navigat
         fetchWatchers();
 }, [fetchProjects]);
 
-// Refresh Kanban board when screen comes into focus
-// Refresh Kanban board & projects when screen comes into focus
-useFocusEffect(
-    useCallback(() => {
-        fetchKanbanBoard();
-    }, [selectedProjectId])
+    // Refresh Kanban board & projects when screen comes into focus
+    useFocusEffect(
+        useCallback(() => {
+            fetchKanbanBoard();
             fetchProjects();
         }, [selectedProjectId, fetchProjects])
     );
 
-// When create modal opens, dueDate changes, or project changes, re-evaluate assignee availability
-// When create modal opens, dueDate changes, or project changes, re-evaluate assignee availability & refresh projects
-useEffect(() => {
-    if (createModalVisible && dueDate) {
-        fetchAssigneeAvailability(dueDate, taskProjectId);
+    // When create modal opens, dueDate changes, or project changes, re-evaluate assignee availability & refresh projects
+    useEffect(() => {
         if (createModalVisible) {
             fetchProjects();
             if (dueDate) {
                 fetchAssigneeAvailability(dueDate, taskProjectId);
             }
         }
-    }, [createModalVisible, dueDate, taskProjectId]);
     }, [createModalVisible, dueDate, taskProjectId, fetchProjects]);
 
 const isManagerOrAdmin = useMemo(() => {
@@ -207,15 +201,6 @@ const isManagerOrAdmin = useMemo(() => {
     }
     return false;
 }, [currentUser, projects]);
-
-const fetchProjects = async () => {
-    try {
-        const res = await apiClient.get('/tasks/projects');
-        setProjects(Array.isArray(res.data) ? res.data : []);
-    } catch {
-        // retain empty
-    }
-};
 
 const fetchWatchers = async () => {
     try {
@@ -914,7 +899,6 @@ return (
                                     styles.dropdownToggleBtn,
                                     projectDropdownOpen && styles.dropdownTriggerActive,
                                 ]}
-                                onPress={() => setProjectDropdownOpen(!projectDropdownOpen)}
                                 onPress={() => {
                                     if (!projectDropdownOpen) {
                                         fetchProjects();

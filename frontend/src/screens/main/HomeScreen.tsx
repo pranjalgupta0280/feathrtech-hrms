@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -8,6 +7,8 @@ import {
     ActivityIndicator,
     Alert,
     RefreshControl,
+    KeyboardAvoidingView,
+    Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -426,601 +427,248 @@ export default function HomeScreen({
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
-            <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={refreshing}
-                        onRefresh={() => {
-                            setRefreshing(true);
-                            fetchDashboardData();
-                        }}
-                        tintColor="#09090b"
-                    />
-                }
-                showsVerticalScrollIndicator={false}
-            >
-                {/* 1. TOP HEADER: Greeting + Date + Notification Bell */}
-                <View style={styles.headerRow}>
-                    <View style={styles.headerLeft}>
-                        <Text style={styles.greetingTitle}>{greetingText}</Text>
-                        <Text style={styles.greetingSub}>{currentDateFormatted}</Text>
-                    </View>
-
-                    {/* Bell Icon with badge */}
-                    <TouchableOpacity
-                        style={styles.bellButton}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                            if (navigation) {
-                                navigation.navigate('NotificationCenter', {
-                                    onUnreadChange: (newCount: number) => setUnreadNotificationCount(newCount),
-                                });
-                            }
-                        }}
-                    >
-                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                            <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                            <Path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                        </Svg>
-                        {unreadNotificationCount > 0 && (
-                            <View style={styles.bellBadge}>
-                                <Text style={styles.bellBadgeText}>
-                                    {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                                </Text>
-                            </View>
-                        )}
-                    </TouchableOpacity>
-                </View>
-
-                {/* 2. ATTENDANCE TODAY WIDGET CARD */}
-                <TouchableOpacity
-                    style={styles.attendanceCard}
-                    activeOpacity={0.9}
-                    onPress={() => navigation.navigate('AttendanceDetail')}
+        <SafeAreaView className="flex-1 bg-slate-50">
+            <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+                <ScrollView
+                    className="flex-1"
+                    contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32, gap: 12 }}
+                    keyboardShouldPersistTaps="handled"
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={() => {
+                                setRefreshing(true);
+                                fetchDashboardData();
+                            }}
+                            tintColor="#09090b"
+                        />
+                    }
+                    showsVerticalScrollIndicator={false}
                 >
-                    <View style={styles.attendanceLeft}>
-                        <View style={styles.attendanceTitleRow}>
-                            <Text style={styles.attendanceLabel}>Attendance today</Text>
-                            <View style={[styles.existingBadge, isCheckedIn ? styles.badgeActive : isCompleted ? styles.badgeCompleted : null]}>
-                                <Text style={[styles.existingBadgeText, isCheckedIn ? styles.badgeTextActive : isCompleted ? styles.badgeTextCompleted : null]}>
-                                    {isCheckedIn ? 'active' : isCompleted ? 'completed' : 'idle'}
-                                </Text>
-                            </View>
-                            <Text style={styles.attendanceHistoryLink}>Details ›</Text>
+                    {/* 1. TOP HEADER: Greeting + Date + Notification Bell */}
+                    <View className="flex-row justify-between items-center py-1">
+                        <View className="flex-1">
+                            <Text className="text-xl font-extrabold text-slate-900 tracking-tight">{greetingText}</Text>
+                            <Text className="text-[13px] text-slate-500 mt-0.5 font-medium">{currentDateFormatted}</Text>
                         </View>
-                        <Text style={styles.checkInTimeText}>
-                            {isCheckedIn
-                                ? `Checked in ${checkInTime}`
-                                : isCompleted
-                                    ? `Completed (${checkInTime} - ${checkOutTime || 'done'})`
-                                    : 'Not checked in'}
-                        </Text>
-                        <Text style={styles.durationText}>
-                            {durationText}
-                        </Text>
-                    </View>
 
-                    <TouchableOpacity
-                        style={[
-                            styles.checkInOutBtn,
-                            !isCheckedIn && !isCompleted && styles.checkInOutBtnActive,
-                            isCompleted && styles.checkInOutBtnDisabled,
-                            attendanceLoading && { opacity: 0.6 }
-                        ]}
-                        onPress={handleToggleAttendance}
-                        disabled={attendanceLoading || isCompleted}
-                        activeOpacity={isCompleted ? 1 : 0.8}
-                    >
-                        {attendanceLoading ? (
-                            <ActivityIndicator size="small" color={isCheckedIn ? '#0284c7' : '#ffffff'} />
-                        ) : (
-                            <Text
-                                style={[
-                                    styles.checkInOutBtnText,
-                                    !isCheckedIn && !isCompleted && styles.checkInOutBtnTextActive,
-                                    isCompleted && styles.checkInOutBtnTextDisabled
-                                ]}
-                            >
-                                {isCheckedIn ? 'Check out' : isCompleted ? 'Shift done' : 'Check in'}
-                            </Text>
-                        )}
-                    </TouchableOpacity>
-                </TouchableOpacity>
-
-                {/* 3. ROW OF 3 METRIC TILES */}
-                <View style={styles.metricsRow}>
-                    {/* Card 1: Leaves left */}
-                    <TouchableOpacity
-                        style={styles.metricCard}
-                        onPress={() => onTabSelect ? onTabSelect('Leave') : null}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.metricLabel}>Leaves left</Text>
-                        <Text style={[styles.metricValue, { color: '#16a34a' }]}>{leavesLeft}</Text>
-                        <Text style={styles.metricSub}>{leavesPending} pending</Text>
-                    </TouchableOpacity>
-
-                    {/* Card 2: Due today */}
-                    <TouchableOpacity
-                        style={styles.metricCard}
-                        onPress={() => onTabSelect ? onTabSelect('Tasks') : (navigation ? navigation.navigate('KanbanBoard') : null)}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.metricLabel}>Due today</Text>
-                        <Text style={styles.metricValue}>{tasksDueToday}</Text>
-                        <Text style={[styles.metricSub, { color: '#dc2626', fontWeight: '700' }]}>
-                            {tasksOverdue} overdue
-                        </Text>
-                    </TouchableOpacity>
-
-                    {/* Card 3: Approvals */}
-                    <TouchableOpacity
-                        style={styles.metricCard}
-                        onPress={() => navigation ? navigation.navigate('ManagerDashboard') : (onTabSelect ? onTabSelect('Leave') : null)}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.metricLabel}>Approvals</Text>
-                        <Text style={styles.metricValue}>{approvalsCount ?? 0}</Text>
-                        <Text style={styles.metricSub}>to review</Text>
-                    </TouchableOpacity>
-                </View>
-
-                {/* 4. MY TASKS SECTION */}
-                <View style={styles.sectionCard}>
-                    <View style={styles.sectionHeaderRow}>
-                        <Text style={styles.sectionHeading}>My tasks</Text>
+                        {/* Bell Icon with badge */}
                         <TouchableOpacity
-                            onPress={() => onTabSelect ? onTabSelect('Tasks') : (navigation ? navigation.navigate('KanbanBoard') : null)}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={styles.sectionLink}>See all</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    {myTasks.map((t, idx) => (
-                        <TouchableOpacity
-                            key={t.id || idx}
-                            style={[styles.taskItemRow, idx > 0 && styles.taskItemRowBorder]}
+                            className="w-10 h-10 rounded-full bg-white border border-slate-200 items-center justify-center relative"
+                            activeOpacity={0.8}
                             onPress={() => {
                                 if (navigation) {
-                                    navigation.navigate('TaskDetail', {
-                                        task: t.rawTask || {
-                                            id: t.id,
-                                            title: t.title,
-                                            taskCode: 'TK-101',
-                                            status: t.status === 'In progress' ? 'In Progress' : 'To Do',
-                                            priority: t.status === 'Overdue' ? 'Critical' : 'High',
-                                            dueDate: '2026-10-07',
-                                        },
-                                        user,
+                                    navigation.navigate('NotificationCenter', {
+                                        onUnreadChange: (newCount: number) => setUnreadNotificationCount(newCount),
                                     });
                                 }
                             }}
-                            activeOpacity={0.7}
                         >
-                            {/* Left colored vertical stripe */}
-                            <View style={[styles.taskStripe, { backgroundColor: t.color }]} />
-
-                            <View style={styles.taskTextCol}>
-                                <Text style={styles.taskTitle} numberOfLines={1}>{t.title}</Text>
-                                <Text style={styles.taskSub} numberOfLines={1}>
-                                    {t.projectCode} · {t.dueDateText}
-                                </Text>
-                            </View>
-
-                            {/* Status badge pill */}
-                            <View style={[
-                                styles.statusPill,
-                                t.status === 'Overdue' && styles.statusPillOverdue,
-                                t.status === 'In progress' && styles.statusPillInProgress,
-                                t.status === 'To do' && styles.statusPillToDo,
-                            ]}>
-                                <Text style={[
-                                    styles.statusPillText,
-                                    t.status === 'Overdue' && styles.statusPillTextOverdue,
-                                    t.status === 'In progress' && styles.statusPillTextInProgress,
-                                    t.status === 'To do' && styles.statusPillTextToDo,
-                                ]}>
-                                    {t.status}
-                                </Text>
-                            </View>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                {/* 5. UPCOMING HOLIDAYS SECTION */}
-                <View style={styles.sectionCard}>
-                    <View style={styles.sectionHeaderRow}>
-                        <Text style={styles.sectionHeading}>Upcoming holidays</Text>
-                        <TouchableOpacity
-                            onPress={() => onTabSelect ? onTabSelect('Calendar') : (navigation ? navigation.navigate('CompanyCalendar') : null)}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={styles.sectionLink}>Calendar</Text>
+                            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                                <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                                <Path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                            </Svg>
+                            {unreadNotificationCount > 0 && (
+                                <View className="absolute -top-0.5 -right-0.5 bg-red-600 rounded-lg min-w-[17px] h-[17px] items-center justify-center px-1 border-[1.5px] border-white">
+                                    <Text className="text-white text-[9px] font-black">
+                                        {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                                    </Text>
+                                </View>
+                            )}
                         </TouchableOpacity>
                     </View>
 
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.holidaysScroll}>
-                        {holidays.map((h) => (
-                            <View key={h.id} style={styles.holidayTile}>
-                                <Text style={styles.holidayDate}>{h.dateLabel}</Text>
-                                <Text style={styles.holidayName} numberOfLines={1}>{h.name}</Text>
+                    {/* 2. ATTENDANCE TODAY WIDGET CARD */}
+                    <TouchableOpacity
+                        className="bg-white rounded-2xl p-4 border border-slate-200 flex-row justify-between items-center"
+                        activeOpacity={0.9}
+                        onPress={() => navigation.navigate('AttendanceDetail')}
+                    >
+                        <View className="flex-1">
+                            <View className="flex-row items-center gap-1.5 mb-1">
+                                <Text className="text-xs text-slate-500 font-semibold">Attendance today</Text>
+                                <View className={`rounded-lg px-1.5 py-0.5 ${isCheckedIn ? "bg-green-100" : isCompleted ? "bg-sky-100" : "bg-slate-100"}`}>
+                                    <Text className={`text-[10px] font-semibold ${isCheckedIn ? "text-green-700" : isCompleted ? "text-sky-700" : "text-slate-500"}`}>
+                                        {isCheckedIn ? 'active' : isCompleted ? 'completed' : 'idle'}
+                                    </Text>
+                                </View>
+                                <Text className="text-[11px] text-sky-600 font-bold ml-1">Details ›</Text>
+                            </View>
+                            <Text className="text-[17px] font-extrabold text-slate-900">
+                                {isCheckedIn
+                                    ? `Checked in `
+                                    : isCompleted
+                                        ? `Completed (${checkInTime} - ${checkOutTime || 'done'})`
+                                        : 'Not checked in'}
+                            </Text>
+                            <Text className="text-xs text-slate-500 mt-0.5">
+                                {durationText}
+                            </Text>
+                        </View>
+
+                        <TouchableOpacity
+                            className={`border-[1.5px] rounded-full px-4 py-2 ${!isCheckedIn && !isCompleted ? "border-sky-600 bg-sky-600" : isCompleted ? "border-slate-300 bg-slate-100" : "border-sky-600 bg-white"}`} style={attendanceLoading ? { opacity: 0.6 } : undefined}
+                            onPress={handleToggleAttendance}
+                            disabled={attendanceLoading || isCompleted}
+                            activeOpacity={isCompleted ? 1 : 0.8}
+                        >
+                            {attendanceLoading ? (
+                                <ActivityIndicator size="small" color={isCheckedIn ? '#0284c7' : '#ffffff'} />
+                            ) : (
+                                <Text
+                                    className={`text-[13px] font-bold ${!isCheckedIn && !isCompleted ? "text-white" : isCompleted ? "text-slate-400" : "text-sky-600"}`}
+                                >
+                                    {isCheckedIn ? 'Check out' : isCompleted ? 'Shift done' : 'Check in'}
+                                </Text>
+                            )}
+                        </TouchableOpacity>
+                    </TouchableOpacity>
+
+                    {/* 3. ROW OF 3 METRIC TILES */}
+                    <View className="flex-row gap-2.5">
+                        {/* Card 1: Leaves left */}
+                        <TouchableOpacity
+                            className="flex-1 bg-white rounded-2xl p-3 border border-slate-200"
+                            onPress={() => onTabSelect ? onTabSelect('Leave') : null}
+                            activeOpacity={0.8}
+                        >
+                            <Text className="text-xs font-semibold text-slate-500">Leaves left</Text>
+                            <Text className="text-[22px] font-extrabold my-0.5 text-green-600">{leavesLeft}</Text>
+                            <Text className="text-[11px] text-slate-500 font-medium">{leavesPending} pending</Text>
+                        </TouchableOpacity>
+
+                        {/* Card 2: Due today */}
+                        <TouchableOpacity
+                            className="flex-1 bg-white rounded-2xl p-3 border border-slate-200"
+                            onPress={() => onTabSelect ? onTabSelect('Tasks') : (navigation ? navigation.navigate('KanbanBoard') : null)}
+                            activeOpacity={0.8}
+                        >
+                            <Text className="text-xs font-semibold text-slate-500">Due today</Text>
+                            <Text className="text-[22px] font-extrabold text-slate-900 my-0.5">{tasksDueToday}</Text>
+                            <Text className="text-[11px] font-bold text-red-600">
+                                {tasksOverdue} overdue
+                            </Text>
+                        </TouchableOpacity>
+
+                        {/* Card 3: Approvals */}
+                        <TouchableOpacity
+                            className="flex-1 bg-white rounded-2xl p-3 border border-slate-200"
+                            onPress={() => navigation ? navigation.navigate('ManagerDashboard') : (onTabSelect ? onTabSelect('Leave') : null)}
+                            activeOpacity={0.8}
+                        >
+                            <Text className="text-xs font-semibold text-slate-500">Approvals</Text>
+                            <Text className="text-[22px] font-extrabold text-slate-900 my-0.5">{approvalsCount ?? 0}</Text>
+                            <Text className="text-[11px] text-slate-500 font-medium">to review</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* 4. MY TASKS SECTION */}
+                    <View className="bg-white rounded-2xl p-4 border border-slate-200">
+                        <View className="flex-row justify-between items-center mb-3">
+                            <Text className="text-base font-extrabold text-slate-900">My tasks</Text>
+                            <TouchableOpacity
+                                onPress={() => onTabSelect ? onTabSelect('Tasks') : (navigation ? navigation.navigate('KanbanBoard') : null)}
+                                activeOpacity={0.7}
+                            >
+                                <Text className="text-[13px] font-bold text-sky-600">See all</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {myTasks.map((t, idx) => (
+                            <TouchableOpacity
+                                key={t.id || idx}
+                                className={`flex-row items-center py-2.5 ${idx > 0 ? "border-t border-slate-100" : ""}`}
+                                onPress={() => {
+                                    if (navigation) {
+                                        navigation.navigate('TaskDetail', {
+                                            task: t.rawTask || {
+                                                id: t.id,
+                                                title: t.title,
+                                                taskCode: 'TK-101',
+                                                status: t.status === 'In progress' ? 'In Progress' : 'To Do',
+                                                priority: t.status === 'Overdue' ? 'Critical' : 'High',
+                                                dueDate: '2026-10-07',
+                                            },
+                                            user,
+                                        });
+                                    }
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                {/* Left colored vertical stripe */}
+                                <View className="w-1 h-8 rounded-sm mr-2.5" style={{ backgroundColor: t.color }} />
+
+                                <View className="flex-1">
+                                    <Text className="text-sm font-bold text-slate-900" numberOfLines={1}>{t.title}</Text>
+                                    <Text className="text-xs text-slate-500 mt-0.5" numberOfLines={1}>
+                                        {t.projectCode} · {t.dueDateText}
+                                    </Text>
+                                </View>
+
+                                {/* Status badge pill */}
+                                <View className={`rounded-xl px-2.5 py-1 ${t.status === "Overdue" ? "bg-red-100" : t.status === "In progress" ? "bg-sky-100" : "bg-slate-100"}`}>
+                                    <Text className={`text-[11px] font-bold ${t.status === "Overdue" ? "text-red-800" : t.status === "In progress" ? "text-sky-700" : "text-slate-600"}`}>
+                                        {t.status}
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+
+                    {/* 5. UPCOMING HOLIDAYS SECTION */}
+                    <View className="bg-white rounded-2xl p-4 border border-slate-200">
+                        <View className="flex-row justify-between items-center mb-3">
+                            <Text className="text-base font-extrabold text-slate-900">Upcoming holidays</Text>
+                            <TouchableOpacity
+                                onPress={() => onTabSelect ? onTabSelect('Calendar') : (navigation ? navigation.navigate('CompanyCalendar') : null)}
+                                activeOpacity={0.7}
+                            >
+                                <Text className="text-[13px] font-bold text-sky-600">Calendar</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                            {holidays.map((h) => (
+                                <View key={h.id} className="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-200 min-w-[105px]">
+                                    <Text className="text-[11px] font-extrabold text-red-700 mb-0.5">{h.dateLabel}</Text>
+                                    <Text className="text-[13px] font-extrabold text-slate-900" numberOfLines={1}>{h.name}</Text>
+                                </View>
+                            ))}
+                        </ScrollView>
+                    </View>
+
+                    {/* 6. CELEBRATIONS SECTION */}
+                    <View className="bg-white rounded-2xl p-4 border border-slate-200">
+                        <View className="flex-row justify-between items-center mb-3">
+                            <Text className="text-base font-extrabold text-slate-900">Celebrations</Text>
+                            <TouchableOpacity activeOpacity={0.7}>
+                                <Text className="text-[13px] font-bold text-sky-600">All</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {celebrations.map((c, idx) => (
+                            <View key={c.id} className={`flex-row items-center py-2.5 ${idx > 0 ? "border-t border-slate-100" : ""}`}>
+                                <View className="w-9 h-9 rounded-full bg-sky-100 items-center justify-center mr-2.5">
+                                    <Text className="text-xs font-extrabold text-sky-600">{c.initials}</Text>
+                                </View>
+                                <View className="flex-1">
+                                    <Text className="text-[13px] font-bold text-slate-900">{c.name}</Text>
+                                    <Text className="text-xs text-slate-500 mt-0.5">{c.occasion}</Text>
+                                </View>
+                                {idx === 0 && (
+                                    <TouchableOpacity
+                                        className="border-[1.5px] border-sky-600 rounded-2xl px-3.5 py-1 bg-white"
+                                        onPress={() => handleWish(c.name)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text className="text-xs font-bold text-sky-600">Wish</Text>
+                                    </TouchableOpacity>
+                                )}
                             </View>
                         ))}
-                    </ScrollView>
-                </View>
-
-                {/* 6. CELEBRATIONS SECTION */}
-                <View style={styles.sectionCard}>
-                    <View style={styles.sectionHeaderRow}>
-                        <Text style={styles.sectionHeading}>Celebrations</Text>
-                        <TouchableOpacity activeOpacity={0.7}>
-                            <Text style={styles.sectionLink}>All</Text>
-                        </TouchableOpacity>
                     </View>
-
-                    {celebrations.map((c, idx) => (
-                        <View key={c.id} style={[styles.celebrationRow, idx > 0 && styles.celebrationRowBorder]}>
-                            <View style={styles.celebrationAvatar}>
-                                <Text style={styles.celebrationAvatarText}>{c.initials}</Text>
-                            </View>
-                            <View style={styles.celebrationTextCol}>
-                                <Text style={styles.celebrationName}>{c.name}</Text>
-                                <Text style={styles.celebrationSub}>{c.occasion}</Text>
-                            </View>
-                            {idx === 0 && (
-                                <TouchableOpacity
-                                    style={styles.wishBtn}
-                                    onPress={() => handleWish(c.name)}
-                                    activeOpacity={0.8}
-                                >
-                                    <Text style={styles.wishBtnText}>Wish</Text>
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                    ))}
-                </View>
-            </ScrollView>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }
-
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 24,
-        gap: 12,
-    },
-    headerRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 4,
-    },
-    headerLeft: {
-        flex: 1,
-    },
-    greetingTitle: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#0f172a',
-        letterSpacing: -0.3,
-    },
-    greetingSub: {
-        fontSize: 13,
-        color: '#64748b',
-        marginTop: 2,
-        fontWeight: '500',
-    },
-    bellButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        alignItems: 'center',
-        justifyContent: 'center',
-        position: 'relative',
-    },
-    bellBadge: {
-        position: 'absolute',
-        top: -2,
-        right: -2,
-        backgroundColor: '#dc2626',
-        borderRadius: 9,
-        minWidth: 17,
-        height: 17,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 4,
-        borderWidth: 1.5,
-        borderColor: '#ffffff',
-    },
-    bellBadgeText: {
-        color: '#ffffff',
-        fontSize: 9,
-        fontWeight: '900',
-    },
-    attendanceCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    attendanceLeft: {
-        flex: 1,
-    },
-    attendanceTitleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        marginBottom: 4,
-    },
-    attendanceHistoryLink: {
-        fontSize: 11,
-        color: '#0284c7',
-        fontWeight: '700',
-        marginLeft: 4,
-    },
-    attendanceLabel: {
-        fontSize: 12,
-        color: '#64748b',
-        fontWeight: '600',
-    },
-    existingBadge: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 6,
-        paddingVertical: 1.5,
-        borderRadius: 8,
-    },
-    existingBadgeText: {
-        fontSize: 10,
-        color: '#64748b',
-        fontWeight: '600',
-    },
-    badgeActive: {
-        backgroundColor: '#dcfce7',
-    },
-    badgeTextActive: {
-        color: '#15803d',
-    },
-    badgeCompleted: {
-        backgroundColor: '#e0f2fe',
-    },
-    badgeTextCompleted: {
-        color: '#0369a1',
-    },
-    checkInTimeText: {
-        fontSize: 17,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    durationText: {
-        fontSize: 12,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    checkInOutBtn: {
-        borderWidth: 1.5,
-        borderColor: '#0284c7',
-        borderRadius: 22,
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        backgroundColor: '#ffffff',
-    },
-    checkInOutBtnActive: {
-        backgroundColor: '#0284c7',
-    },
-    checkInOutBtnText: {
-        color: '#0284c7',
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    checkInOutBtnTextActive: {
-        color: '#ffffff',
-    },
-    checkInOutBtnDisabled: {
-        backgroundColor: '#f1f5f9',
-        borderColor: '#cbd5e1',
-    },
-    checkInOutBtnTextDisabled: {
-        color: '#94a3b8',
-    },
-    metricsRow: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    metricCard: {
-        flex: 1,
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        padding: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    metricLabel: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    metricValue: {
-        fontSize: 22,
-        fontWeight: '800',
-        color: '#0f172a',
-        marginVertical: 2,
-    },
-    metricSub: {
-        fontSize: 11,
-        color: '#64748b',
-        fontWeight: '500',
-    },
-    sectionCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    sectionHeaderRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 12,
-    },
-    sectionHeading: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    sectionLink: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    taskItemRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 10,
-    },
-    taskItemRowBorder: {
-        borderTopWidth: 1,
-        borderColor: '#f1f5f9',
-    },
-    taskStripe: {
-        width: 3.5,
-        height: 32,
-        borderRadius: 2,
-        marginRight: 10,
-    },
-    taskTextCol: {
-        flex: 1,
-    },
-    taskTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    taskSub: {
-        fontSize: 12,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    statusPill: {
-        paddingHorizontal: 9,
-        paddingVertical: 3.5,
-        borderRadius: 12,
-        backgroundColor: '#f1f5f9',
-    },
-    statusPillOverdue: {
-        backgroundColor: '#fee2e2',
-    },
-    statusPillInProgress: {
-        backgroundColor: '#e0f2fe',
-    },
-    statusPillToDo: {
-        backgroundColor: '#f1f5f9',
-    },
-    statusPillText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#475569',
-    },
-    statusPillTextOverdue: {
-        color: '#991b1b',
-    },
-    statusPillTextInProgress: {
-        color: '#0369a1',
-    },
-    statusPillTextToDo: {
-        color: '#475569',
-    },
-    holidaysScroll: {
-        gap: 10,
-    },
-    holidayTile: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        minWidth: 105,
-    },
-    holidayDate: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#b91c1c',
-        marginBottom: 2,
-    },
-    holidayName: {
-        fontSize: 13,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    celebrationRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 10,
-    },
-    celebrationRowBorder: {
-        borderTopWidth: 1,
-        borderColor: '#f1f5f9',
-    },
-    celebrationAvatar: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#e0f2fe',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 10,
-    },
-    celebrationAvatarText: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#0284c7',
-    },
-    celebrationTextCol: {
-        flex: 1,
-    },
-    celebrationName: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    celebrationSub: {
-        fontSize: 12,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    wishBtn: {
-        borderWidth: 1.5,
-        borderColor: '#0284c7',
-        borderRadius: 16,
-        paddingHorizontal: 14,
-        paddingVertical: 5,
-        backgroundColor: '#ffffff',
-    },
-    wishBtnText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-});
-
