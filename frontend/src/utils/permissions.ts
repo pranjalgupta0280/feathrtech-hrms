@@ -3,9 +3,12 @@
 
 export function isSuperAdmin(user: any): boolean {
     if (!user) return false;
-    if (user.role === 'Super Admin') return true;
+    if (typeof user.role === 'string' && user.role.toLowerCase().includes('super admin')) return true;
     if (Array.isArray(user.roles)) {
-        return user.roles.some((r: any) => (r.name || r.slug || r) === 'Super Admin' || (r.name || r.slug || r) === 'super_admin');
+        return user.roles.some((r: any) => {
+            const val = String(r.name || r.slug || r).toLowerCase();
+            return val.includes('super admin') || val.includes('super_admin');
+        });
     }
     return false;
 }

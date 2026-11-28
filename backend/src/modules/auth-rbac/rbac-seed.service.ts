@@ -82,6 +82,7 @@ export const SYSTEM_PERMISSIONS: PermissionDefinition[] = [
     { key: 'user.view_directory', module: 'users', action: 'view_directory', description: 'View employee company directory and profiles' },
     { key: 'user.edit_profile', module: 'users', action: 'edit_profile', description: 'Edit employee organizational HR details' },
     { key: 'user.edit_permissions', module: 'users', action: 'edit_permissions', description: 'Edit and customize granular permissions for user accounts' },
+    { key: 'user.edit_password', module: 'users', action: 'edit_password', description: 'Reset or update passwords for employee accounts' },
     { key: 'user.deactivate', module: 'users', action: 'deactivate', description: 'Activate or deactivate employee accounts' },
 
     // ==========================================

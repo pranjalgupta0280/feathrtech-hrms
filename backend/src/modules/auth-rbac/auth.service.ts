@@ -191,26 +191,50 @@ export class AuthService implements OnModuleInit {
 
         // Shorthand aliases resolution
         const aliases: Record<string, string> = {
-            'admin': 'super.admin@feathrtech.internal',
-            'superadmin': 'super.admin@feathrtech.internal',
-            'super.admin': 'super.admin@feathrtech.internal',
-            'admin@feathrtech.internal': 'super.admin@feathrtech.internal',
-            'admin@feathrtech.com': 'super.admin@feathrtech.internal',
-            'hr': 'hr.admin.01@feathrtech.internal',
-            'hr.admin': 'hr.admin.01@feathrtech.internal',
-            'hr@feathrtech.internal': 'hr.admin.01@feathrtech.internal',
-            'manager': 'manager.01@feathrtech.internal',
-            'manager@feathrtech.internal': 'manager.01@feathrtech.internal',
-            'employee': 'employee.01@feathrtech.internal',
-            'employee@feathrtech.internal': 'employee.01@feathrtech.internal',
+            'admin': 'super.admin@feathrtech.com',
+            'superadmin': 'super.admin@feathrtech.com',
+            'super.admin': 'super.admin@feathrtech.com',
+            'super.admin@feathrtech.internal': 'super.admin@feathrtech.com',
+            'super.admin@feathrtech.com': 'super.admin@feathrtech.com',
+            'admin@feathrtech.internal': 'super.admin@feathrtech.com',
+            'admin@feathrtech.com': 'super.admin@feathrtech.com',
+            'hr': 'hr.admin.01@feathrtech.com',
+            'hr.admin': 'hr.admin.01@feathrtech.com',
+            'hr.admin.01': 'hr.admin.01@feathrtech.com',
+            'hr.admin.01@feathrtech.internal': 'hr.admin.01@feathrtech.com',
+            'hr.admin.01@feathrtech.com': 'hr.admin.01@feathrtech.com',
+            'hr@feathrtech.internal': 'hr.admin.01@feathrtech.com',
+            'hr@feathrtech.com': 'hr.admin.01@feathrtech.com',
+            'manager': 'manager.01@feathrtech.com',
+            'manager.01': 'manager.01@feathrtech.com',
+            'manager.01@feathrtech.internal': 'manager.01@feathrtech.com',
+            'manager.01@feathrtech.com': 'manager.01@feathrtech.com',
+            'manager@feathrtech.internal': 'manager.01@feathrtech.com',
+            'manager@feathrtech.com': 'manager.01@feathrtech.com',
+            'employee': 'emp.01@feathrtech.com',
+            'emp.01': 'emp.01@feathrtech.com',
+            'emp.01@feathrtech.com': 'emp.01@feathrtech.com',
+            'emp.01@feathrtech.internal': 'emp.01@feathrtech.com',
+            'employee.01': 'emp.01@feathrtech.com',
+            'employee.01@feathrtech.internal': 'emp.01@feathrtech.com',
+            'employee.01@feathrtech.com': 'emp.01@feathrtech.com',
+            'employee@feathrtech.internal': 'emp.01@feathrtech.com',
+            'employee@feathrtech.com': 'emp.01@feathrtech.com',
+            'aarav.mehta': 'aarav.mehta@feathrtech.com',
+            'aarav.mehta@feathrtech.internal': 'aarav.mehta@feathrtech.com',
+            'aarav.mehta@feathrtech.com': 'aarav.mehta@feathrtech.com',
         };
 
         if (aliases[inputEmail]) {
             inputEmail = aliases[inputEmail];
-        } else if (inputEmail.endsWith('@feathrtech.com')) {
-            inputEmail = inputEmail.replace('@feathrtech.com', '@feathrtech.internal');
+        } else if (inputEmail.endsWith('@feathrtech.internal')) {
+            inputEmail = inputEmail.replace('@feathrtech.internal', '@feathrtech.com');
         } else if (!inputEmail.includes('@')) {
-            inputEmail = `${inputEmail}@feathrtech.internal`;
+            inputEmail = `${inputEmail}@feathrtech.com`;
+        }
+
+        if (inputEmail.startsWith('employee.')) {
+            inputEmail = inputEmail.replace('employee.', 'emp.');
         }
 
         // Dedicated Platform Admin check (dev@gmail.com / dev@mail.com)
@@ -390,6 +414,27 @@ export class AuthService implements OnModuleInit {
         user.passwordHash = newPass.trim();
         await this.userRepo.save(user);
         return { message: 'Password changed successfully' };
+    }
+
+    async getSuperAdminContact(currentUser?: User) {
+        let superAdmin: User | null = null;
+        if (currentUser?.companyId) {
+            superAdmin = await this.userRepo.findOne({
+                where: { role: UserRole.SUPER_ADMIN, companyId: currentUser.companyId, isActive: true },
+                select: ['id', 'fullName', 'email', 'designation'],
+            });
+        }
+        if (!superAdmin) {
+            superAdmin = await this.userRepo.findOne({
+                where: { role: UserRole.SUPER_ADMIN, isActive: true },
+                select: ['id', 'fullName', 'email', 'designation'],
+            });
+        }
+        return {
+            name: superAdmin?.fullName || 'Vikram Rathore (Super Admin)',
+            email: superAdmin?.email || 'super.admin@feathrtech.com',
+            designation: superAdmin?.designation || 'Super Administrator',
+        };
     }
 
     verifyToken(token: string) {

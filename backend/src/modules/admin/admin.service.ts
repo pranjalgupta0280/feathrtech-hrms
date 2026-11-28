@@ -303,6 +303,14 @@ export class AdminService implements OnModuleInit {
         if (dto.designation !== undefined) emp.designation = dto.designation;
         if (dto.department !== undefined) emp.department = dto.department;
         if (dto.location !== undefined) emp.location = dto.location;
+        if (dto.email !== undefined && typeof dto.email === 'string' && dto.email.trim()) {
+            const newEmail = dto.email.trim().toLowerCase();
+            const existing = await this.userRepo.findOne({ where: { email: newEmail } });
+            if (existing && existing.id !== emp.id) {
+                throw new BadRequestException(`Email ${newEmail} is already in use by another account`);
+            }
+            emp.email = newEmail;
+        }
 
         // Multi-level reporting managers update
         if (emp.role === UserRole.SUPER_ADMIN) {
@@ -391,9 +399,25 @@ export class AdminService implements OnModuleInit {
             emp.directPermissions = matchedPerms;
         }
 
+        if (dto.newPassword && typeof dto.newPassword === 'string' && dto.newPassword.trim().length >= 6) {
+            emp.passwordHash = dto.newPassword.trim();
+        }
+
         const saved = await this.userRepo.save(emp);
 
         return { message: 'HR profile updated successfully', employee: saved };
+    }
+
+    async resetEmployeePassword(actor: User, id: string, newPassword: string) {
+        if (!newPassword || newPassword.trim().length < 6) {
+            throw new BadRequestException('New password must be at least 6 characters long');
+        }
+        const emp = await this.userRepo.findOne({ where: { id } });
+        if (!emp) throw new NotFoundException('Employee not found');
+
+        emp.passwordHash = newPassword.trim();
+        await this.userRepo.save(emp);
+        return { message: `Password for ${emp.fullName} has been updated successfully.` };
     }
 
     // --- 5. Year-End Processing (Table 12) ---

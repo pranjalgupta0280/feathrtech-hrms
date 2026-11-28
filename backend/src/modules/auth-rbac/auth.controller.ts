@@ -79,4 +79,10 @@ export class AuthController {
     ) {
         return this.authService.changePassword(userId, dto.currentPassword || '', dto.newPassword);
     }
+
+    @Get('super-admin-contact')
+    @ApiOperation({ summary: 'Get Super Admin contact name and email for forgot password' })
+    async getSuperAdminContact(@CurrentUser() user?: User) {
+        return this.authService.getSuperAdminContact(user);
+    }
 }

@@ -93,6 +93,17 @@ export class AdminController {
         return this.adminService.updateEmployeeProfile(actor, id, dto);
     }
 
+    @Patch('employees/:id/reset-password')
+    @RequirePermission('user.edit_password')
+    @ApiOperation({ summary: 'Reset or edit employee password (Super Admin / user.edit_password)' })
+    resetEmployeePassword(
+        @CurrentUser() actor: User,
+        @Param('id') id: string,
+        @Body() body: { newPassword: string },
+    ) {
+        return this.adminService.resetEmployeePassword(actor, id, body.newPassword);
+    }
+
     // 5. Year-End Processing
     @Get('year-end/preview')
     @RequirePermission('leave.manage_types', 'leave.adjust_balance')
