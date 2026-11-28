@@ -180,20 +180,20 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1" style={{ backgroundColor: colors.background }}>
             {/* Header */}
-            <View style={styles.header}>
-                <View style={styles.headerLeft}>
+            <View className="flex-row items-center justify-between px-4 py-3 border-b" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                <View className="flex-row items-center">
                     <TouchableOpacity
-                        style={styles.backBtn}
+                        className="mr-3 py-[5px] px-[9px] rounded-md bg-[#f4f4f5]"
                         onPress={() => navigation.goBack()}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.backBtnText}>‹ Back</Text>
+                        <Text className="text-[14px] font-semibold text-[#18181b]">‹ Back</Text>
                     </TouchableOpacity>
                     <View>
-                        <Text style={styles.headerTitle}>Notifications</Text>
-                        <Text style={styles.headerSub}>
+                        <Text className="text-[18px] font-bold text-[#09090b]">Notifications</Text>
+                        <Text className="text-[12px] text-[#71717a] mt-[1px]">
                             {unreadCount > 0 ? `${unreadCount} unread update${unreadCount > 1 ? 's' : ''}` : 'All caught up'}
                         </Text>
                     </View>
@@ -201,17 +201,17 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
 
                 {unreadCount > 0 && (
                     <TouchableOpacity
-                        style={styles.markAllBtn}
+                        className="py-[6px] px-[10px] rounded-md bg-[#eff6ff]"
                         onPress={handleMarkAllAsRead}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.markAllText}>Mark all read</Text>
+                        <Text className="text-[12px] font-bold text-[#2563eb]">Mark all read</Text>
                     </TouchableOpacity>
                 )}
             </View>
 
             {/* Filter Tabs */}
-            <View style={styles.tabsRow}>
+            <View className="flex-row bg-[#f4f4f5] mx-4 mt-3 mb-1 rounded-lg p-1">
                 <TouchableOpacity
                     style={[styles.tabBtn, activeTab === 'all' && styles.tabBtnActive]}
                     onPress={() => setActiveTab('all')}
@@ -235,7 +235,7 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
 
             {/* Notifications List */}
             <ScrollView
-                style={styles.container}
+                className="flex-1"
                 contentContainerStyle={styles.scrollContent}
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563eb" />
@@ -245,12 +245,12 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
                 {loading && !refreshing ? (
                     <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 40 }} />
                 ) : filteredNotifications.length === 0 ? (
-                    <View style={styles.emptyCard}>
-                        <Text style={styles.emptyIcon}>🔔</Text>
-                        <Text style={styles.emptyTitle}>
+                    <View className="p-8 items-center rounded-xl border mt-[30px]" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                        <Text className="text-[36px] mb-2">🔔</Text>
+                        <Text className="text-[16px] font-bold text-[#09090b] mb-1">
                             {activeTab === 'unread' ? 'No Unread Notifications' : 'No Notifications'}
                         </Text>
-                        <Text style={styles.emptySub}>
+                        <Text className="text-[13px] text-[#71717a] text-center">
                             {activeTab === 'unread'
                                 ? 'All system alerts and task updates have been viewed.'
                                 : 'You have no notifications in your inbox.'}
@@ -271,19 +271,19 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
                                 onPress={() => handleNotificationPress(item)}
                                 activeOpacity={0.8}
                             >
-                                <View style={styles.cardHeader}>
-                                    <View style={styles.iconCircle}>
-                                        <Text style={styles.iconEmoji}>{badge.icon}</Text>
+                                <View className="flex-row items-start">
+                                    <View className="w-9 h-9 rounded-[18px] bg-[#f4f4f5] items-center justify-center">
+                                        <Text className="text-[17px]">{badge.icon}</Text>
                                     </View>
 
                                     <View style={{ flex: 1, marginLeft: 10 }}>
-                                        <View style={styles.topRow}>
+                                        <View className="flex-row items-center justify-between mb-[3px]">
                                             <View style={[styles.typePill, { backgroundColor: badge.bg }]}>
                                                 <Text style={[styles.typePillText, { color: badge.color }]}>
                                                     {badge.tag}
                                                 </Text>
                                             </View>
-                                            <Text style={styles.timeText}>{formatTimeAgo(item.createdAt)}</Text>
+                                            <Text className="text-[11px] text-[#71717a]">{formatTimeAgo(item.createdAt)}</Text>
                                         </View>
 
                                         <Text
@@ -297,7 +297,7 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
                                     </View>
 
                                     {/* Unread dot indicator */}
-                                    {isUnread && <View style={styles.unreadDot} />}
+                                    {isUnread && <View className="w-2 h-2 rounded bg-[#2563eb] ml-2 mt-1" />}
                                 </View>
 
                                 <Text
@@ -309,8 +309,8 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
                                     {item.body}
                                 </Text>
 
-                                <View style={styles.cardFooter}>
-                                    <Text style={styles.targetHint}>
+                                <View className="flex-row justify-end mt-2 pt-[6px] border-t" style={{ borderTopColor: 'rgba(0,0,0,0.04)' }}>
+                                    <Text className="text-[11px] font-semibold text-[#2563eb]">
                                         Opens {item.targetScreen} →
                                     </Text>
                                 </View>

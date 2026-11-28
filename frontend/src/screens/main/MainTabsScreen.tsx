@@ -41,7 +41,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
     }, [route?.params?.initialTab, route?.params?.timestamp]);
 
     return (
-        <View style={styles.container}>
+        <View className="flex-1 bg-[#f8fafc]">
             {/* Active Screen View with Keep-Alive for 60fps instant transitions */}
             <Animated.View style={[styles.screenArea, { opacity: fadeAnim }]}>
                 <View
@@ -114,10 +114,10 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
             </Animated.View>
 
             {/* Bottom Tab Bar (Pixel-perfect match to design spec) */}
-            <View style={styles.tabBar}>
+            <View className="flex-row bg-[#ffffff] border-t border-[#e2e8f0] py-2 pb-4">
                 {/* 1. Home */}
                 <TouchableOpacity
-                    style={styles.tabItem}
+                    className="flex-1 items-center justify-center gap-[3px]"
                     onPress={() => handleTabSelect('Home')}
                     activeOpacity={0.7}
                 >
@@ -141,7 +141,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
 
                 {/* 2. Leave */}
                 <TouchableOpacity
-                    style={styles.tabItem}
+                    className="flex-1 items-center justify-center gap-[3px]"
                     onPress={() => handleTabSelect('Leave')}
                     activeOpacity={0.7}
                 >
@@ -165,7 +165,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
 
                 {/* 3. Calendar */}
                 <TouchableOpacity
-                    style={styles.tabItem}
+                    className="flex-1 items-center justify-center gap-[3px]"
                     onPress={() => handleTabSelect('Calendar')}
                     activeOpacity={0.7}
                 >
@@ -189,7 +189,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
 
                 {/* 4. Tasks */}
                 <TouchableOpacity
-                    style={styles.tabItem}
+                    className="flex-1 items-center justify-center gap-[3px]"
                     onPress={() => handleTabSelect('Tasks')}
                     activeOpacity={0.7}
                 >
@@ -213,7 +213,7 @@ export default function MainTabsScreen({ navigation, route }: { navigation: any;
 
                 {/* 5. More */}
                 <TouchableOpacity
-                    style={styles.tabItem}
+                    className="flex-1 items-center justify-center gap-[3px]"
                     onPress={() => handleTabSelect('More')}
                     activeOpacity={0.7}
                 >

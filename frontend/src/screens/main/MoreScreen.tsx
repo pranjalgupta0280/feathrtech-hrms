@@ -228,28 +228,28 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
         : 'U';
 
     return (
-        <SafeAreaView style={styles.safeArea}>
-            <View style={styles.topBar}>
-                <Text style={styles.topTitle}>More & Settings</Text>
+        <SafeAreaView className="flex-1" style={{ backgroundColor: colors.background }}>
+            <View className="px-4 py-[14px] border-b" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                <Text className="text-[18px] font-extrabold" style={{ color: colors.textPrimary }}>More & Settings</Text>
             </View>
 
-            <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <ScrollView className="flex-1" contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {/* Profile Card */}
-                <View style={styles.profileCard}>
-                    <View style={styles.avatar}>
-                        <Text style={styles.avatarText}>{userInitials}</Text>
+                <View className="flex-row items-center rounded-2xl p-4 border gap-[14px]" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                    <View className="w-13 h-13 rounded-[26px] items-center justify-center" style={{ backgroundColor: colors.primary }}>
+                        <Text className="text-[18px] font-extrabold" style={{ color: colors.primaryText }}>{userInitials}</Text>
                     </View>
-                    <View style={styles.profileTextCol}>
-                        <Text style={styles.userName}>{user?.fullName || 'User Profile'}</Text>
-                        <Text style={styles.userRole}>{user?.role || 'Employee'} · {user?.department || 'Engineering'}</Text>
-                        <Text style={styles.userEmail}>{user?.email || 'user@feathrtech.internal'}</Text>
+                    <View className="flex-1">
+                        <Text className="text-[16px] font-extrabold" style={{ color: colors.textPrimary }}>{user?.fullName || 'User Profile'}</Text>
+                        <Text className="text-[12px] font-semibold mt-[2px]" style={{ color: colors.textSecondary }}>{user?.role || 'Employee'} · {user?.department || 'Engineering'}</Text>
+                        <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>{user?.email || 'user@feathrtech.internal'}</Text>
                     </View>
                 </View>
 
                 {/* Manager / Admin shortcuts */}
                 {hasAnyManagementAccess && (
-                    <View style={styles.sectionCard}>
-                        <Text style={styles.sectionHeading}>MANAGEMENT CONSOLE</Text>
+                    <View className="rounded-2xl p-[14px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                        <Text className="text-[11px] font-extrabold tracking-[0.5px] mb-[10px]" style={{ color: colors.textSecondary }}>MANAGEMENT CONSOLE</Text>
 
                         {canCreateUser && (
                             <TouchableOpacity
@@ -257,25 +257,25 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('CreateUserAccount')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Create User Account</Text>
-                                    <Text style={styles.itemSub}>Provision accounts, assign approvers & set temp passwords</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Create User Account</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Provision accounts, assign approvers & set temp passwords</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
                         {canViewManagerApprovals && (
                             <TouchableOpacity
-                                style={styles.itemRow}
+                                className="flex-row items-center py-[10px] gap-3"
                                 onPress={() => navigation?.navigate('ManagerDashboard')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Manager Approvals Hub</Text>
-                                    <Text style={styles.itemSub}>Review pending requests, approvals & team leaves</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Manager Approvals Hub</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Review pending requests, approvals & team leaves</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -285,11 +285,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('AdminDashboard')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Admin Console & Approvals</Text>
-                                    <Text style={styles.itemSub}>Review leave requests & balance ledger</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Admin Console & Approvals</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Review leave requests & balance ledger</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -299,11 +299,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('TeamLeaveCalendar')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Team Leave Calendar</Text>
-                                    <Text style={styles.itemSub}>View department schedule & overlaps</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Team Leave Calendar</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>View department schedule & overlaps</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -313,11 +313,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('TeamMonitoring')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Team Monitoring </Text>
-                                    <Text style={styles.itemSub}>Workload %, Utilisation %, Overdue & Capacity</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Team Monitoring </Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Workload %, Utilisation %, Overdue & Capacity</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -327,11 +327,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('AttendanceDashboard')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Team Attendance Roster</Text>
-                                    <Text style={styles.itemSub}>Daily roster, late/absent breakdown & overrides</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Team Attendance Roster</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Daily roster, late/absent breakdown & overrides</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -341,11 +341,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('Portfolio')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Portfolio & Project Timeline</Text>
-                                    <Text style={styles.itemSub}>Gantt charts, milestones & health </Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Portfolio & Project Timeline</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Gantt charts, milestones & health </Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -355,11 +355,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('LeaveTypeManagement', { initialTab: 'edit' })}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Leave Types & Policy Rules</Text>
-                                    <Text style={styles.itemSub}>Edit quotas, accrual, carry-forward & workflow</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Leave Types & Policy Rules</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Edit quotas, accrual, carry-forward & workflow</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -369,11 +369,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'operations', openAdjustModal: true })}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Balance Adjustments</Text>
-                                    <Text style={styles.itemSub}>Credit or debit leave for one employee or many (from a file)</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Balance Adjustments</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Credit or debit leave for one employee or many (from a file)</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -383,11 +383,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('ManageCalendarEvents')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Manage Offs & Celebrations</Text>
-                                    <Text style={styles.itemSub}>Declare company offs, holidays, birthdays & celebrations</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Manage Offs & Celebrations</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Declare company offs, holidays, birthdays & celebrations</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -397,11 +397,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('AdminHub')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Admin Hub & Governance </Text>
-                                    <Text style={styles.itemSub}>Policies, workflows, HR profiles, year-end & imports</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Admin Hub & Governance </Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Policies, workflows, HR profiles, year-end & imports</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -411,11 +411,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'directory' })}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Employee HR Profiles (Table 12)</Text>
-                                    <Text style={styles.itemSub}>Edit joining date, DOB, department, manager & active status</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Employee HR Profiles (Table 12)</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Edit joining date, DOB, department, manager & active status</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -425,11 +425,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('AdminHub', { initialTab: 'operations' })}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Year-End Processing & Imports</Text>
-                                    <Text style={styles.itemSub}>Preview carry-forward, lapse, encashment & spreadsheet imports</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Year-End Processing & Imports</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Preview carry-forward, lapse, encashment & spreadsheet imports</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -439,11 +439,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 onPress={() => navigation?.navigate('Settings')}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.itemTextCol}>
-                                    <Text style={styles.itemTitle}>Settings & Configurations</Text>
-                                    <Text style={styles.itemSub}>Attendance timings, geofencing & company parameters</Text>
+                                <View className="flex-1">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Settings & Configurations</Text>
+                                    <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Attendance timings, geofencing & company parameters</Text>
                                 </View>
-                                <Text style={styles.itemChevron}>›</Text>
+                                <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                             </TouchableOpacity>
                         )}
 
@@ -452,20 +452,20 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                 )}
 
                 {/* Time & Timesheet (SCR-TK-06) */}
-                <View style={styles.sectionCard}>
-                    <Text style={styles.sectionHeading}>TIME & WORKLOAD</Text>
+                <View className="rounded-2xl p-[14px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                    <Text className="text-[11px] font-extrabold tracking-[0.5px] mb-[10px]" style={{ color: colors.textSecondary }}>TIME & WORKLOAD</Text>
 
                     <TouchableOpacity
-                        style={styles.itemRow}
+                        className="flex-row items-center py-[10px] gap-3"
                         onPress={() => navigation?.navigate('Timesheet')}
                         activeOpacity={0.7}
                     >
                         {/* <Text style={styles.itemEmoji}>⏱️</Text> */}
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Timesheet & Time Logging</Text>
-                            <Text style={styles.itemSub}>Weekly logged hours, attended hours & log task time</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Timesheet & Time Logging</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Weekly logged hours, attended hours & log task time</Text>
                         </View>
-                        <Text style={styles.itemChevron}>›</Text>
+                        <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -473,28 +473,28 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         onPress={() => navigation?.navigate('AttendanceDetail')}
                         activeOpacity={0.7}
                     >
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Attendance & Shift History</Text>
-                            <Text style={styles.itemSub}>Monthly calendar, in/out timestamps, hours & selfies</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Attendance & Shift History</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Monthly calendar, in/out timestamps, hours & selfies</Text>
                         </View>
-                        <Text style={styles.itemChevron}>›</Text>
+                        <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                     </TouchableOpacity>
                 </View>
 
                 {/* General Features */}
-                <View style={styles.sectionCard}>
-                    <Text style={styles.sectionHeading}>ORGANIZATION</Text>
+                <View className="rounded-2xl p-[14px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                    <Text className="text-[11px] font-extrabold tracking-[0.5px] mb-[10px]" style={{ color: colors.textSecondary }}>ORGANIZATION</Text>
 
                     <TouchableOpacity
-                        style={styles.itemRow}
+                        className="flex-row items-center py-[10px] gap-3"
                         onPress={() => navigation?.navigate('LeavePolicy')}
                         activeOpacity={0.7}
                     >
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Company Leave Policy</Text>
-                            <Text style={styles.itemSub}>Guidelines, allowances, entitlements & approval rules</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Company Leave Policy</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Guidelines, allowances, entitlements & approval rules</Text>
                         </View>
-                        <Text style={styles.itemChevron}>›</Text>
+                        <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -503,11 +503,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         activeOpacity={0.7}
                     >
                         {/* <Text style={styles.itemEmoji}>📅</Text> */}
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Company Holiday Calendar</Text>
-                            <Text style={styles.itemSub}>Official holidays and optional leaves</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Company Holiday Calendar</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Official holidays and optional leaves</Text>
                         </View>
-                        <Text style={styles.itemChevron}>›</Text>
+                        <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -516,11 +516,11 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         activeOpacity={0.7}
                     >
                         {/* <Text style={styles.itemEmoji}>⚡</Text> */}
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Full Kanban Board</Text>
-                            <Text style={styles.itemSub}>Sprint tasks, workload, and backlog</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Full Kanban Board</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Sprint tasks, workload, and backlog</Text>
                         </View>
-                        <Text style={styles.itemChevron}>›</Text>
+                        <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -529,42 +529,42 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         activeOpacity={0.7}
                     >
                         {/* <Text style={styles.itemEmoji}>🗂️</Text> */}
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Project Portfolio & Gantt Timeline</Text>
-                            <Text style={styles.itemSub}>Track milestones, project health, and schedules</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Project Portfolio & Gantt Timeline</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Track milestones, project health, and schedules</Text>
                         </View>
-                        <Text style={styles.itemChevron}>›</Text>
+                        <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={styles.itemRow}
+                        className="flex-row items-center py-[10px] gap-3"
                         onPress={() => navigation?.navigate('GanttChart')}
                         activeOpacity={0.7}
                     >
                         {/* <Text style={styles.itemEmoji}>📊</Text> */}
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Gantt Chart & Bottlenecks</Text>
-                            <Text style={styles.itemSub}>Task-wise completion & critical delay tracking</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Gantt Chart & Bottlenecks</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Task-wise completion & critical delay tracking</Text>
                         </View>
-                        <Text style={styles.itemChevron}>›</Text>
+                        <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                     </TouchableOpacity>
                 </View>
 
                 {/* Account & Security */}
-                <View style={styles.sectionCard}>
-                    <Text style={styles.sectionHeading}>ACCOUNT & SECURITY</Text>
+                <View className="rounded-2xl p-[14px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                    <Text className="text-[11px] font-extrabold tracking-[0.5px] mb-[10px]" style={{ color: colors.textSecondary }}>ACCOUNT & SECURITY</Text>
 
                     <TouchableOpacity
-                        style={styles.itemRow}
+                        className="flex-row items-center py-[10px] gap-3"
                         onPress={() => setChangePasswordVisible(true)}
                         activeOpacity={0.7}
                     >
                         {/* <Text style={styles.itemEmoji}>🔑</Text> */}
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Change Password</Text>
-                            <Text style={styles.itemSub}>Update temporary password or set a new one</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Change Password</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Update temporary password or set a new one</Text>
                         </View>
-                        <Text style={styles.itemChevron}>›</Text>
+                        <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                     </TouchableOpacity>
 
                     {!isSuperAdmin(user) && (
@@ -573,23 +573,23 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             onPress={handleForgotPasswordPress}
                             activeOpacity={0.7}
                         >
-                            <View style={styles.itemTextCol}>
-                                <Text style={styles.itemTitle}>Forgot Password?</Text>
-                                <Text style={styles.itemSub}>Contact Super Admin to reset account credentials</Text>
+                            <View className="flex-1">
+                                <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Forgot Password?</Text>
+                                <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Contact Super Admin to reset account credentials</Text>
                             </View>
-                            <Text style={styles.itemChevron}>›</Text>
+                            <Text className="text-[20px] font-bold" style={{ color: colors.textMuted }}>›</Text>
                         </TouchableOpacity>
                     )}
                 </View>
 
                 {/* App Information */}
-                <View style={styles.sectionCard}>
-                    <Text style={styles.sectionHeading}>SYSTEM</Text>
-                    <View style={styles.itemRow}>
+                <View className="rounded-2xl p-[14px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                    <Text className="text-[11px] font-extrabold tracking-[0.5px] mb-[10px]" style={{ color: colors.textSecondary }}>SYSTEM</Text>
+                    <View className="flex-row items-center py-[10px] gap-3">
                         {/* <Text style={styles.itemEmoji}>ℹ️</Text> */}
-                        <View style={styles.itemTextCol}>
-                            <Text style={styles.itemTitle}>Feathr PMS Mobile</Text>
-                            <Text style={styles.itemSub}>Version 3.2.0 · Enterprise Platform</Text>
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Feathr PMS Mobile</Text>
+                            <Text className="text-[11px] mt-[2px]" style={{ color: colors.textMuted }}>Version 3.2.0 · Enterprise Platform</Text>
                         </View>
                     </View>
                 </View>
@@ -597,19 +597,19 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                 {/* Forgot Password Button at the last of More Tab (Non-Super Admin only) */}
                 {!isSuperAdmin(user) && (
                     <TouchableOpacity
-                        style={styles.forgotPasswordFooterBtn}
+                        className="items-center justify-center py-3 mx-4 mb-[10px] rounded-lg bg-[#eff6ff] border border-[#bfdbfe]"
                         onPress={handleForgotPasswordPress}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.forgotPasswordFooterText}>
+                        <Text className="text-[13px] font-semibold text-[#2563eb]">
                             Forgot Password? Contact Super Admin
                         </Text>
                     </TouchableOpacity>
                 )}
 
                 {/* Logout Button */}
-                <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
-                    <Text style={styles.logoutBtnText}>Sign Out</Text>
+                <TouchableOpacity className="bg-[#fee2e2] border border-[#fca5a5] rounded-xl py-[14px] items-center mt-[6px]" onPress={handleLogout} activeOpacity={0.8}>
+                    <Text className="text-[#991b1b] text-[14px] font-bold">Sign Out</Text>
                 </TouchableOpacity>
             </ScrollView>
 
@@ -620,16 +620,16 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                 animationType="fade"
                 onRequestClose={() => setChangePasswordVisible(false)}
             >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalBox}>
-                        <Text style={styles.modalHeader}>Change Password</Text>
-                        <Text style={styles.modalSub}>
+                <View className="flex-1 justify-center items-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+                    <View className="max-w-105 bg-[#ffffff] rounded-2xl p-[18px]" style={{ width: '100%' }}>
+                        <Text className="text-[17px] font-bold text-[#09090b]">Change Password</Text>
+                        <Text className="text-[12px] text-[#71717a] mt-[2px] mb-3 leading-[16px]">
                             Account: {user?.email || 'User'}. Replace your temporary password with a secure new password.
                         </Text>
 
-                        <Text style={styles.modalInputLabel}>CURRENT / TEMP PASSWORD</Text>
+                        <Text className="text-[10px] font-bold text-[#52525b] mb-1 mt-2">CURRENT / TEMP PASSWORD</Text>
                         <TextInput
-                            style={styles.modalInput}
+                            className="border border-[#e4e4e7] rounded-lg px-3 py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                             placeholder="Enter current or temporary password"
                             placeholderTextColor="#9ca3af"
                             value={currentPass}
@@ -638,9 +638,9 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             autoCapitalize="none"
                         />
 
-                        <Text style={styles.modalInputLabel}>NEW PASSWORD (MIN 6 CHARS) *</Text>
+                        <Text className="text-[10px] font-bold text-[#52525b] mb-1 mt-2">NEW PASSWORD (MIN 6 CHARS) *</Text>
                         <TextInput
-                            style={styles.modalInput}
+                            className="border border-[#e4e4e7] rounded-lg px-3 py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                             placeholder="Enter new password"
                             placeholderTextColor="#9ca3af"
                             value={newPass}
@@ -649,9 +649,9 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             autoCapitalize="none"
                         />
 
-                        <Text style={styles.modalInputLabel}>CONFIRM NEW PASSWORD *</Text>
+                        <Text className="text-[10px] font-bold text-[#52525b] mb-1 mt-2">CONFIRM NEW PASSWORD *</Text>
                         <TextInput
-                            style={styles.modalInput}
+                            className="border border-[#e4e4e7] rounded-lg px-3 py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                             placeholder="Re-enter new password"
                             placeholderTextColor="#9ca3af"
                             value={confirmPass}
@@ -660,24 +660,24 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                             autoCapitalize="none"
                         />
 
-                        <View style={styles.modalActions}>
+                        <View className="flex-row justify-end gap-[10px] mt-[18px]">
                             <TouchableOpacity
-                                style={styles.modalCancelBtn}
+                                className="px-[14px] py-[9px] rounded-lg bg-[#f4f4f5]"
                                 onPress={() => setChangePasswordVisible(false)}
                                 disabled={changingPassword}
                             >
-                                <Text style={styles.modalCancelText}>Cancel</Text>
+                                <Text className="text-[13px] font-semibold text-[#52525b]">Cancel</Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
-                                style={styles.modalSaveBtn}
+                                className="px-4 py-[9px] rounded-lg bg-[#2563eb]"
                                 onPress={handleChangePassword}
                                 disabled={changingPassword}
                             >
                                 {changingPassword ? (
                                     <ActivityIndicator color="#ffffff" size="small" />
                                 ) : (
-                                    <Text style={styles.modalSaveText}>Update Password</Text>
+                                    <Text className="text-[13px] font-bold text-[#ffffff]">Update Password</Text>
                                 )}
                             </TouchableOpacity>
                         </View>
