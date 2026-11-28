@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -12,7 +11,7 @@ import {
     TextInput,
     Switch,
     KeyboardAvoidingView,
-    Platform,
+    Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import apiClient from '../../api/client';
@@ -371,10 +370,10 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
     // Reusable Member Search Input with Autocomplete Dropdown
     const renderMemberSearchField = (placeholder: string, occasion: 'Birthday' | 'Anniversary') => (
-        <View style={styles.searchMemberWrapper}>
-            <View style={styles.inputWithIconBox}>
+        <View className="relative z-[50px] mb-[8px]">
+            <View className="flex-row items-center border border-[#e4e4e7] rounded-[8px] bg-[#fafafa] px-[10px]">
                 <TextInput
-                    style={styles.inputWithIcon}
+                    className="flex-1 py-[9px] px-[4px] text-[14px] text-[#09090b]"
                     placeholder={placeholder}
                     placeholderTextColor="#9ca3af"
                     value={celebPerson}
@@ -387,7 +386,7 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                 />
                 {celebPerson.length > 0 && (
                     <TouchableOpacity
-                        style={styles.clearBtn}
+                        className="p-[4px]"
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         onPress={() => {
                             setCelebPerson('');
@@ -395,31 +394,31 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                             setMemberSearchFocused(true);
                         }}
                     >
-                        <Text style={styles.clearBtnText}>✕</Text>
+                        <Text className="text-[13px] text-[#94a3b8] font-bold">✕</Text>
                     </TouchableOpacity>
                 )}
             </View>
 
             {/* Auto-filled notification badge */}
             {autoFilledBadge && (
-                <View style={styles.autoFillSuccessBanner}>
-                    <Text style={styles.autoFillSuccessText}>{autoFilledBadge}</Text>
+                <View className="flex-row items-center bg-[#fdf2f8] border border-[#fbcfe8] rounded-[8px] px-[10px] py-[6px] mt-[6px] mb-[2px]">
+                    <Text className="text-[12px] font-semibold text-[#be185d] flex-1">{autoFilledBadge}</Text>
                 </View>
             )}
 
             {/* Suggestions Dropdown */}
             {memberSearchFocused && memberSuggestions.length > 0 && (
-                <View style={styles.suggestionsDropdown}>
-                    <View style={styles.suggestionsHeader}>
-                        <Text style={styles.suggestionsHeaderText}>
+                <View className="bg-[#ffffff] rounded-[10px] border border-[#e2e8f0] mt-[4px] max-h-[220px] overflow-hidden" style={inlineStyles.suggestionsDropdown}>
+                    <View className="px-[12px] py-[6px] bg-[#f8fafc] border-b border-b-[#f1f5f9] flex-row justify-between items-center">
+                        <Text className="text-[10px] font-bold text-[#64748b] uppercase tracking-[0.4px]">
                             {occasion === 'Birthday' ? 'Select Member (Auto-fills Birthday)' : 'Select Member (Auto-fills Milestone)'}
                         </Text>
                         <TouchableOpacity onPress={() => setMemberSearchFocused(false)}>
-                            <Text style={{ fontSize: 11, color: '#64748b', fontWeight: '600' }}>Close</Text>
+                            <Text className="text-[11px] text-[#64748b] font-semibold">Close</Text>
                         </TouchableOpacity>
                     </View>
                     <ScrollView
-                        style={{ maxHeight: 200 }}
+                        className="max-h-[200px]"
                         keyboardShouldPersistTaps="handled"
                         nestedScrollEnabled
                     >
@@ -461,21 +460,21 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                             return (
                                 <TouchableOpacity
                                     key={m.id}
-                                    style={styles.suggestionRow}
+                                    className="flex-row items-center px-[12px] py-[10px] border-b border-b-[#f8fafc]"
                                     onPress={() => handleSelectMember(m)}
                                     activeOpacity={0.7}
                                 >
-                                    <View style={styles.suggestionAvatar}>
-                                        <Text style={styles.suggestionAvatarText}>{initials}</Text>
+                                    <View className="w-[30px] h-[30px] rounded-[15px] bg-[#fce7f3] items-center justify-center mr-[10px]">
+                                        <Text className="text-[11px] font-bold text-[#db2777]">{initials}</Text>
                                     </View>
-                                    <View style={{ flex: 1, marginRight: 8 }}>
-                                        <Text style={styles.suggestionName} numberOfLines={1}>{m.fullName}</Text>
-                                        <Text style={styles.suggestionSub} numberOfLines={1}>
+                                    <View className="flex-1 mr-[8px]">
+                                        <Text className="text-[13px] font-bold text-[#0f172a]" numberOfLines={1}>{m.fullName}</Text>
+                                        <Text className="text-[11px] text-[#64748b] mt-[1px]" numberOfLines={1}>
                                             {m.designation || m.department || 'Employee'}
                                         </Text>
                                     </View>
-                                    <View style={[styles.suggestionBadge, hasDate ? styles.suggestionBadgeActive : null]}>
-                                        <Text style={[styles.suggestionBadgeText, hasDate ? styles.suggestionBadgeTextActive : null]}>
+                                    <View className={["px-[8px] py-[3px] rounded-[8px] bg-[#f1f5f9]", (hasDate ? "bg-[#fdf2f8]" : '')].filter(Boolean).join(' ')}>
+                                        <Text className={["text-[11px] font-semibold text-[#64748b]", (hasDate ? "text-[#db2777] font-bold" : '')].filter(Boolean).join(' ')}>
                                             {dateBadge}
                                         </Text>
                                     </View>
@@ -717,37 +716,37 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     const renderWeeklyOffCard = (wo: any, idx: number) => {
         const days = Array.isArray(wo.daysOff) ? wo.daysOff : [];
         return (
-            <View key={wo.id || idx} style={styles.weeklyCard}>
-                <View style={styles.cardHeaderRow}>
-                    <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={styles.weeklyCardTitle}>{wo.location}</Text>
-                            <View style={styles.recurringBadge}>
-                                <Text style={styles.recurringBadgeText}>🔁 RECURRING</Text>
+            <View key={wo.id || idx} className="rounded-[12px] p-[14px] mb-[10px] border" style={inlineStyles.weeklyCard}>
+                <View className="flex-row items-center justify-between mb-[6px]">
+                    <View className="flex-1">
+                        <View className="flex-row items-center gap-[6px]">
+                            <Text className="text-[15px] font-bold text-[#0f172a]">{wo.location}</Text>
+                            <View className="bg-[#e0f2fe] px-[6px] py-[2px] rounded-[4px]">
+                                <Text className="text-[9px] font-extrabold text-[#0369a1]">🔁 RECURRING</Text>
                             </View>
                         </View>
-                        <Text style={styles.weeklyCardSub}>{wo.pattern}</Text>
+                        <Text className="text-[12px] text-[#64748b] mt-[2px]">{wo.pattern}</Text>
                     </View>
-                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 30 }}>
+                    <View className="flex-row gap-[6px] items-center mt-[30px]">
                         <TouchableOpacity
-                            style={styles.editPillBtn}
+                            className="bg-[#e0f2fe] px-[8px] py-[4px] rounded-[6px]"
                             onPress={() => openEditWeeklyOff(wo)}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.editPillBtnText}> Edit</Text>
+                            <Text className="text-[11px] font-bold text-[#0369a1]"> Edit</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                            style={styles.deletePillBtn}
+                            className="bg-[#fee2e2] px-[8px] py-[4px] rounded-[6px]"
                             onPress={() => handleDeleteWeeklyOff(wo)}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.deletePillBtnText}>🗑️</Text>
+                            <Text className="text-[12px]">🗑️</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
                 {/* 7-DAY VISUAL ROW */}
-                <View style={styles.sevenDayRow}>
+                <View className="flex-row gap-[5px] my-[10px]">
                     {ALL_WEEK_DAYS.map((d) => {
                         const isOff = days.some(
                             (dayName: string) => dayName.toLowerCase() === d.key.toLowerCase()
@@ -755,24 +754,15 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                         return (
                             <View
                                 key={d.key}
-                                style={[
-                                    styles.dayDisplayPill,
-                                    isOff ? styles.dayDisplayPillOff : styles.dayDisplayPillWork,
-                                ]}
+                                className={["flex-1 py-[6px] rounded-[6px] items-center justify-center", (isOff ? "bg-[#fef3c7] border border-[#fde68a]" : "bg-[#f1f5f9] border border-[#e2e8f0]")].filter(Boolean).join(' ')}
                             >
                                 <Text
-                                    style={[
-                                        styles.dayDisplayDayText,
-                                        isOff ? styles.dayDisplayDayTextOff : styles.dayDisplayDayTextWork,
-                                    ]}
+                                    className={["text-[11px] font-extrabold", (isOff ? "text-[#92400e]" : "text-[#64748b]")].filter(Boolean).join(' ')}
                                 >
                                     {d.short}
                                 </Text>
                                 <Text
-                                    style={[
-                                        styles.dayDisplayStatusText,
-                                        isOff ? styles.dayDisplayStatusTextOff : styles.dayDisplayStatusTextWork,
-                                    ]}
+                                    className={["text-[9px] font-bold mt-[1px]", (isOff ? "text-[#b45309]" : "text-[#94a3b8]")].filter(Boolean).join(' ')}
                                 >
                                     {isOff ? 'OFF' : 'WORK'}
                                 </Text>
@@ -782,15 +772,15 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                 </View>
 
                 {/* Badges */}
-                <View style={styles.badgeRow}>
+                <View className="flex-row flex-wrap gap-[6px] mt-[4px]">
                     {days.map((d: string, dIdx: number) => (
-                        <View key={dIdx} style={[styles.metaChip, { backgroundColor: '#fef3c7' }]}>
-                            <Text style={[styles.metaChipText, { color: '#92400e' }]}>🗓️ {d}</Text>
+                        <View key={dIdx} className={["px-[8px] py-[3px] rounded-[6px]", "bg-[#fef3c7]"].filter(Boolean).join(' ')}>
+                            <Text className={["text-[11px] font-semibold", "text-[#92400e]"].filter(Boolean).join(' ')}>🗓️ {d}</Text>
                         </View>
                     ))}
                     {wo.effectiveFrom && (
-                        <View style={[styles.metaChip, { backgroundColor: '#f1f5f9' }]}>
-                            <Text style={[styles.metaChipText, { color: '#475569' }]}>Eff: {wo.effectiveFrom}</Text>
+                        <View className={["px-[8px] py-[3px] rounded-[6px]", "bg-[#f1f5f9]"].filter(Boolean).join(' ')}>
+                            <Text className={["text-[11px] font-semibold", "text-[#475569]"].filter(Boolean).join(' ')}>Eff: {wo.effectiveFrom}</Text>
                         </View>
                     )}
                 </View>
@@ -801,36 +791,36 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     const renderEventCard = (item: CalendarEventItem) => {
         const badge = getEventBadge(item.type);
         return (
-            <View key={item.id} style={styles.eventCard}>
-                <View style={styles.cardHeader}>
-                    <View style={styles.iconCircle}>
-                        <Text style={styles.iconEmoji}>{badge.icon}</Text>
+            <View key={item.id} className="rounded-[12px] p-[14px] mb-[10px] border" style={inlineStyles.eventCard}>
+                <View className="flex-row items-center">
+                    <View className="w-[38px] h-[38px] rounded-[19px] bg-[#f4f4f5] items-center justify-center">
+                        <Text className="text-[18px]">{badge.icon}</Text>
                     </View>
-                    <View style={{ flex: 1, marginLeft: 12 }}>
-                        <Text style={styles.eventName}>{item.name}</Text>
-                        <Text style={styles.eventDate}>📅 {item.date}</Text>
+                    <View className="flex-1 ml-[12px]">
+                        <Text className="text-[15px] font-bold text-[#09090b]">{item.name}</Text>
+                        <Text className="text-[12px] text-[#71717a] mt-[2px]">📅 {item.date}</Text>
                     </View>
-                    <View style={[styles.typeBadge, { backgroundColor: badge.bg }]}>
-                        <Text style={[styles.typeBadgeText, { color: badge.text }]}>
+                    <View className={["px-[8px] py-[4px] rounded-[6px]", ''].filter(Boolean).join(' ')} style={[undefined, { backgroundColor: badge.bg }].filter(Boolean)}>
+                        <Text className={["text-[11px] font-bold", ''].filter(Boolean).join(' ')} style={[undefined, { color: badge.text }].filter(Boolean)}>
                             {badge.label}
                         </Text>
                     </View>
                 </View>
 
                 {item.description ? (
-                    <Text style={styles.eventDesc}>{item.description}</Text>
+                    <Text className="text-[13px] text-[#52525b] mt-[8px] pt-[8px] border-t border-t-[#f4f4f5]">{item.description}</Text>
                 ) : null}
 
-                <View style={styles.cardFooter}>
-                    <Text style={styles.mandateNotice}>
+                <View className="flex-row items-center justify-between mt-[10px] pt-[8px] border-t border-t-[#f4f4f5]">
+                    <Text className="text-[11px] text-[#71717a]">
                         {item.isMandatory ? 'Mandatory Off (Closed)' : 'Non-working / Celebration'}
                     </Text>
                     <TouchableOpacity
-                        style={styles.removeBtn}
+                        className="py-[4px] px-[8px] rounded-[6px] bg-[#fef2f2]"
                         onPress={() => handleDeleteEvent(item)}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.removeBtnText}>Remove</Text>
+                        <Text className="text-[11px] font-bold text-[#b91c1c]">Remove</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -838,43 +828,43 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1" style={inlineStyles.safeArea}>
             {/* Header */}
-            <View style={styles.header}>
-                <View style={styles.headerLeft}>
+            <View className="px-[16px] py-[12px] border-b" style={inlineStyles.header}>
+                <View className="flex-row items-center">
                     {navigation && (
-                        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-                            <Text style={styles.backBtnText}>‹ Back</Text>
+                        <TouchableOpacity className="mr-[12px] py-[4px] px-[8px] rounded-[6px] bg-[#f4f4f5]" onPress={() => navigation.goBack()} activeOpacity={0.7}>
+                            <Text className="text-[14px] font-semibold text-[#18181b]">‹ Back</Text>
                         </TouchableOpacity>
                     )}
                     <View>
-                        <Text style={styles.headerTitle}>Offs & Celebrations</Text>
-                        <Text style={styles.headerSub}>Admin Calendar Management</Text>
+                        <Text className="text-[18px] font-bold text-[#09090b]">Offs & Celebrations</Text>
+                        <Text className="text-[12px] text-[#71717a] mt-[1px]">Admin Calendar Management</Text>
                     </View>
                 </View>
             </View>
 
             {/* Quick Action Buttons */}
-            <View style={styles.actionToolbar}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actionScrollContent}>
+            <View className="flex-row py-[10px] border-b" style={inlineStyles.actionToolbar}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="px-[16px] gap-[8px]">
                     <TouchableOpacity
-                        style={[styles.actionBtn, styles.actionBtnPrimary]}
+                        className={["px-[14px] py-[10px] rounded-[8px] items-center justify-center", "bg-[#18181b]"].filter(Boolean).join(' ')}
                         onPress={() => setModalType('off')}
                         activeOpacity={0.8}
                     >
-                        <Text style={styles.actionBtnPrimaryText}>+ Declare Off</Text>
+                        <Text className="text-[#ffffff] text-[13px] font-semibold">+ Declare Off</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.actionBtn, styles.actionBtnWeekly]}
+                        className={["px-[14px] py-[10px] rounded-[8px] items-center justify-center", "bg-[#0284c7]"].filter(Boolean).join(' ')}
                         onPress={openAddWeeklyOff}
                         activeOpacity={0.8}
                     >
-                        <Text style={styles.actionBtnWeeklyText}>+ Weekly Off</Text>
+                        <Text className="text-[#ffffff] text-[13px] font-semibold">+ Weekly Off</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.actionBtn, styles.actionBtnSecondary]}
+                        className={["px-[14px] py-[10px] rounded-[8px] items-center justify-center", "bg-[#f3e8ff] border border-[#d8b4fe]"].filter(Boolean).join(' ')}
                         onPress={() => {
                             setAutoFilledBadge(null);
                             setMemberSearchFocused(false);
@@ -882,16 +872,16 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                         }}
                         activeOpacity={0.8}
                     >
-                        <Text style={styles.actionBtnSecondaryText}>+ Celebration</Text>
+                        <Text className="text-[#6b21a8] text-[13px] font-semibold">+ Celebration</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.actionBtn, styles.actionBtnCopy]}
+                        className={["px-[14px] py-[10px] rounded-[8px] items-center justify-center", "bg-[#f0fdf4] border border-[#bbf7d0]"].filter(Boolean).join(' ')}
                         onPress={handleCopyLastYearOffs}
                         disabled={copyingLastYear}
                         activeOpacity={0.8}
                     >
-                        <Text style={styles.actionBtnCopyText}>
+                        <Text className="text-[#166534] text-[13px] font-semibold">
                             {copyingLastYear ? 'Copying...' : '📋 Copy Last Year'}
                         </Text>
                     </TouchableOpacity>
@@ -899,43 +889,43 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
             </View>
 
             {/* Segmented Filter Tabs */}
-            <View style={styles.tabsRow}>
+            <View className="flex-row bg-[#f4f4f5] mx-[16px] mt-[12px] mb-[6px] rounded-[8px] p-[4px]">
                 <TouchableOpacity
-                    style={[styles.tabBtn, activeTab === 'all' && styles.tabBtnActive]}
+                    className={["flex-1 py-[8px] items-center rounded-[6px]", (activeTab === 'all' ? "bg-[#ffffff]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'all' ? inlineStyles.tabBtnActive : undefined)].filter(Boolean)}
                     onPress={() => setActiveTab('all')}
                     activeOpacity={0.7}
                 >
-                    <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>
+                    <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'all' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
                         All ({counts.total})
                     </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    style={[styles.tabBtn, activeTab === 'offs' && styles.tabBtnActive]}
+                    className={["flex-1 py-[8px] items-center rounded-[6px]", (activeTab === 'offs' ? "bg-[#ffffff]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'offs' ? inlineStyles.tabBtnActive : undefined)].filter(Boolean)}
                     onPress={() => setActiveTab('offs')}
                     activeOpacity={0.7}
                 >
-                    <Text style={[styles.tabText, activeTab === 'offs' && styles.tabTextActive]}>
+                    <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'offs' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
                         Offs ({counts.offs})
                     </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    style={[styles.tabBtn, activeTab === 'weekly' && styles.tabBtnActive]}
+                    className={["flex-1 py-[8px] items-center rounded-[6px]", (activeTab === 'weekly' ? "bg-[#ffffff]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'weekly' ? inlineStyles.tabBtnActive : undefined)].filter(Boolean)}
                     onPress={() => setActiveTab('weekly')}
                     activeOpacity={0.7}
                 >
-                    <Text style={[styles.tabText, activeTab === 'weekly' && styles.tabTextActive]}>
+                    <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'weekly' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
                         Weekly ({counts.weekly})
                     </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    style={[styles.tabBtn, activeTab === 'celebrations' && styles.tabBtnActive]}
+                    className={["flex-1 py-[8px] items-center rounded-[6px]", (activeTab === 'celebrations' ? "bg-[#ffffff]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'celebrations' ? inlineStyles.tabBtnActive : undefined)].filter(Boolean)}
                     onPress={() => setActiveTab('celebrations')}
                     activeOpacity={0.7}
                 >
-                    <Text style={[styles.tabText, activeTab === 'celebrations' && styles.tabTextActive]}>
+                    <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'celebrations' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
                         Celebrations ({counts.celebs})
                     </Text>
                 </TouchableOpacity>
@@ -943,8 +933,8 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
             {/* Content List */}
             <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1"
+                contentContainerClassName="px-[16px] py-[12px] pb-[40px]"
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563eb" />
                 }
@@ -952,31 +942,31 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
             >
                 {/* On-screen Notice if no last year list or copy status */}
                 {copyNoticeMessage && (
-                    <View style={styles.copyNoticeBanner}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                            <Text style={styles.copyNoticeIcon}>⚠️</Text>
-                            <Text style={styles.copyNoticeText}>{copyNoticeMessage}</Text>
+                    <View className="flex-row items-center bg-[#fef3c7] px-[14px] py-[10px] rounded-[8px] border border-[#fde68a] mb-[14px] gap-[8px]">
+                        <View className="flex-row items-center gap-[8px] flex-1">
+                            <Text className="text-[16px]">⚠️</Text>
+                            <Text className="text-[13px] text-[#92400e] font-semibold flex-1">{copyNoticeMessage}</Text>
                         </View>
                         <TouchableOpacity onPress={() => setCopyNoticeMessage(null)}>
-                            <Text style={styles.copyNoticeClose}>✕</Text>
+                            <Text className="text-[14px] text-[#92400e] font-bold px-[4px]">✕</Text>
                         </TouchableOpacity>
                     </View>
                 )}
 
                 {/* Offs Tab Top Banner */}
                 {activeTab === 'offs' && (
-                    <View style={styles.offsHeaderBar}>
-                        <View style={{ flex: 1 }}>
-                            <Text style={styles.offsHeaderTitle}>Annual Company Offs ({counts.offs})</Text>
-                            <Text style={styles.offsHeaderSub}>Declared official holidays & public off-days</Text>
+                    <View className="flex-row items-center bg-[#f8fafc] p-[12px] rounded-[10px] border border-[#e2e8f0] mb-[14px] gap-[8px]">
+                        <View className="flex-1">
+                            <Text className="text-[14px] font-bold text-[#0f172a]">Annual Company Offs ({counts.offs})</Text>
+                            <Text className="text-[11px] text-[#64748b] mt-[2px]">Declared official holidays & public off-days</Text>
                         </View>
                         <TouchableOpacity
-                            style={styles.copyLastYearPill}
+                            className="bg-[#18181b] px-[12px] py-[8px] rounded-[8px]"
                             onPress={handleCopyLastYearOffs}
                             disabled={copyingLastYear}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.copyLastYearPillText}>
+                            <Text className="text-[#ffffff] text-[12px] font-bold">
                                 {copyingLastYear ? 'Copying...' : '📋 Copy Last Year'}
                             </Text>
                         </TouchableOpacity>
@@ -984,13 +974,13 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                 )}
 
                 {loading && !refreshing ? (
-                    <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 40 }} />
+                    <ActivityIndicator size="large" color="#2563eb" className="mt-[40px]" />
                 ) : activeTab === 'weekly' ? (
                     weeklyOffs.length === 0 ? (
-                        <View style={styles.emptyCard}>
-                            <Text style={styles.emptyIcon}>🗓️</Text>
-                            <Text style={styles.emptyTitle}>No Weekly Offs Configured</Text>
-                            <Text style={styles.emptySub}>
+                        <View className="p-[32px] items-center rounded-[12px] border mt-[20px]" style={inlineStyles.emptyCard}>
+                            <Text className="text-[36px] mb-[8px]">🗓️</Text>
+                            <Text className="text-[16px] font-bold text-[#09090b] mb-[4px]">No Weekly Offs Configured</Text>
+                            <Text className="text-[13px] text-[#71717a] text-center">
                                 Tap "+ Weekly Off" above to declare recurring non-working days (e.g. Sat & Sun).
                             </Text>
                         </View>
@@ -999,19 +989,19 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                     )
                 ) : activeTab === 'all' ? (
                     counts.total === 0 ? (
-                        <View style={styles.emptyCard}>
-                            <Text style={styles.emptyIcon}>📅</Text>
-                            <Text style={styles.emptyTitle}>No Entries Found</Text>
-                            <Text style={styles.emptySub}>
+                        <View className="p-[32px] items-center rounded-[12px] border mt-[20px]" style={inlineStyles.emptyCard}>
+                            <Text className="text-[36px] mb-[8px]">📅</Text>
+                            <Text className="text-[16px] font-bold text-[#09090b] mb-[4px]">No Entries Found</Text>
+                            <Text className="text-[13px] text-[#71717a] text-center">
                                 Tap above to declare a company off, weekly recurring off, or celebration.
                             </Text>
                         </View>
                     ) : (
                         <>
                             {weeklyOffs.length > 0 && (
-                                <View style={{ marginBottom: 16 }}>
-                                    <View style={styles.sectionHeaderRow}>
-                                        <Text style={styles.sectionHeading}>WEEKLY RECURRING OFFS ({weeklyOffs.length})</Text>
+                                <View className="mb-[16px]">
+                                    <View className="mb-[8px] mt-[4px]">
+                                        <Text className="text-[12px] font-extrabold text-[#64748b] tracking-[0.5px]">WEEKLY RECURRING OFFS ({weeklyOffs.length})</Text>
                                     </View>
                                     {weeklyOffs.map((wo, idx) => renderWeeklyOffCard(wo, idx))}
                                 </View>
@@ -1019,8 +1009,8 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                             {filteredEvents.length > 0 && (
                                 <View>
                                     {weeklyOffs.length > 0 && (
-                                        <View style={styles.sectionHeaderRow}>
-                                            <Text style={styles.sectionHeading}>CALENDAR OFFS & CELEBRATIONS ({filteredEvents.length})</Text>
+                                        <View className="mb-[8px] mt-[4px]">
+                                            <Text className="text-[12px] font-extrabold text-[#64748b] tracking-[0.5px]">CALENDAR OFFS & CELEBRATIONS ({filteredEvents.length})</Text>
                                         </View>
                                     )}
                                     {filteredEvents.map((item) => renderEventCard(item))}
@@ -1029,24 +1019,24 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                         </>
                     )
                 ) : filteredEvents.length === 0 ? (
-                    <View style={styles.emptyCard}>
-                        <Text style={styles.emptyIcon}>📅</Text>
-                        <Text style={styles.emptyTitle}>
+                    <View className="p-[32px] items-center rounded-[12px] border mt-[20px]" style={inlineStyles.emptyCard}>
+                        <Text className="text-[36px] mb-[8px]">📅</Text>
+                        <Text className="text-[16px] font-bold text-[#09090b] mb-[4px]">
                             {activeTab === 'offs' ? 'No Company Offs Found' : 'No Entries Found'}
                         </Text>
-                        <Text style={styles.emptySub}>
+                        <Text className="text-[13px] text-[#71717a] text-center">
                             {activeTab === 'offs'
                                 ? 'Tap "+ Declare Off" above to declare a holiday, or copy the entire list from last year.'
                                 : 'Tap above to declare a company off or add a birthday celebration.'}
                         </Text>
                         {activeTab === 'offs' && (
                             <TouchableOpacity
-                                style={styles.emptyActionBtn}
+                                className="mt-[14px] bg-[#18181b] px-[16px] py-[10px] rounded-[8px]"
                                 onPress={handleCopyLastYearOffs}
                                 disabled={copyingLastYear}
                                 activeOpacity={0.8}
                             >
-                                <Text style={styles.emptyActionBtnText}>
+                                <Text className="text-[#ffffff] text-[13px] font-bold">
                                     {copyingLastYear ? 'Copying...' : '📋 Copy Last Year List'}
                                 </Text>
                             </TouchableOpacity>
@@ -1066,20 +1056,20 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
             >
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                    style={styles.modalOverlay}
+                    className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]"
                 >
-                    <View style={styles.modalBox}>
+                    <View className="w-[100%] max-w-[440px] rounded-[16px] p-[20px] max-h-[90%]" style={inlineStyles.modalBox}>
                         <ScrollView
                             showsVerticalScrollIndicator={false}
                             keyboardShouldPersistTaps="handled"
-                            contentContainerStyle={{ paddingBottom: 16 }}
+                            contentContainerClassName="pb-[16px]"
                         >
-                            <Text style={styles.modalHeader}>Declare Company Off</Text>
-                            <Text style={styles.modalSub}>Adds a public holiday or company shutdown day</Text>
+                            <Text className="text-[18px] font-bold text-[#09090b]">Declare Company Off</Text>
+                            <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[14px]">Adds a public holiday or company shutdown day</Text>
 
-                            <Text style={styles.inputLabel}>OFF / HOLIDAY TITLE *</Text>
+                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">OFF / HOLIDAY TITLE *</Text>
                             <TextInput
-                                style={styles.modalInput}
+                                className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                                 placeholder="e.g. Diwali Holiday, Founders Day Off"
                                 placeholderTextColor="#9ca3af"
                                 value={offName}
@@ -1094,41 +1084,41 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                             />
 
                             {/* Quick date chips */}
-                            <View style={styles.quickRow}>
-                                <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 0)}>
-                                    <Text style={styles.quickChipText}>Today</Text>
+                            <View className="flex-row gap-[8px] mt-[6px]">
+                                <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('off', 0)}>
+                                    <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
                                 </TouchableOpacity>
-                                <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 1)}>
-                                    <Text style={styles.quickChipText}>Tomorrow</Text>
+                                <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('off', 1)}>
+                                    <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
                                 </TouchableOpacity>
-                                <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('off', 7)}>
-                                    <Text style={styles.quickChipText}>+7 Days</Text>
+                                <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('off', 7)}>
+                                    <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
                                 </TouchableOpacity>
                             </View>
 
-                            <Text style={styles.inputLabel}>OFF TYPE</Text>
-                            <View style={styles.typeSelectorRow}>
+                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">OFF TYPE</Text>
+                            <View className="flex-row gap-[6px] mt-[4px]">
                                 <TouchableOpacity
-                                    style={[styles.typeSelectBtn, offType === 'Holiday' && styles.typeSelectBtnActive]}
+                                    className={["flex-1 py-[8px] rounded-[6px] border border-[#e4e4e7] items-center bg-[#fafafa]", (offType === 'Holiday' ? "border-[#2563eb] bg-[#eff6ff]" : '')].filter(Boolean).join(' ')}
                                     onPress={() => { setOffType('Holiday'); setOffIsMandatory(true); }}
                                 >
-                                    <Text style={[styles.typeSelectText, offType === 'Holiday' && styles.typeSelectTextActive]}>
+                                    <Text className={["text-[12px] font-medium text-[#52525b]", (offType === 'Holiday' ? "text-[#1d4ed8] font-bold" : '')].filter(Boolean).join(' ')}>
                                         Mandatory Holiday
                                     </Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    style={[styles.typeSelectBtn, offType === 'Optional Holiday' && styles.typeSelectBtnActive]}
+                                    className={["flex-1 py-[8px] rounded-[6px] border border-[#e4e4e7] items-center bg-[#fafafa]", (offType === 'Optional Holiday' ? "border-[#2563eb] bg-[#eff6ff]" : '')].filter(Boolean).join(' ')}
                                     onPress={() => { setOffType('Optional Holiday'); setOffIsMandatory(false); }}
                                 >
-                                    <Text style={[styles.typeSelectText, offType === 'Optional Holiday' && styles.typeSelectTextActive]}>
+                                    <Text className={["text-[12px] font-medium text-[#52525b]", (offType === 'Optional Holiday' ? "text-[#1d4ed8] font-bold" : '')].filter(Boolean).join(' ')}>
                                         Optional Off
                                     </Text>
                                 </TouchableOpacity>
                             </View>
 
-                            <View style={styles.toggleRow}>
-                                <Text style={styles.toggleLabel}>Enforce as Mandatory Off</Text>
+                            <View className="flex-row items-center justify-between mt-[12px] py-[4px]">
+                                <Text className="text-[13px] font-semibold text-[#27272a]">Enforce as Mandatory Off</Text>
                                 <Switch
                                     value={offIsMandatory}
                                     onValueChange={setOffIsMandatory}
@@ -1137,9 +1127,9 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                 />
                             </View>
 
-                            <Text style={styles.inputLabel}>DESCRIPTION / NOTE</Text>
+                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">DESCRIPTION / NOTE</Text>
                             <TextInput
-                                style={[styles.modalInput, { height: 60 }]}
+                                className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[60px]"].filter(Boolean).join(' ')}
                                 placeholder="Optional notes for employees"
                                 placeholderTextColor="#9ca3af"
                                 value={offDesc}
@@ -1147,24 +1137,24 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                 multiline
                             />
 
-                            <View style={styles.modalActions}>
+                            <View className="flex-row justify-end gap-[10px] mt-[20px]">
                                 <TouchableOpacity
-                                    style={styles.cancelBtn}
+                                    className="px-[16px] py-[10px] rounded-[8px] bg-[#f4f4f5]"
                                     onPress={() => setModalType(null)}
                                     disabled={submitting}
                                 >
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text className="text-[13px] font-semibold text-[#52525b]">Cancel</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    style={styles.saveBtn}
+                                    className="px-[18px] py-[10px] rounded-[8px] bg-[#2563eb]"
                                     onPress={handleSaveOff}
                                     disabled={submitting}
                                 >
                                     {submitting ? (
                                         <ActivityIndicator color="#ffffff" size="small" />
                                     ) : (
-                                        <Text style={styles.saveBtnText}>Declare Off</Text>
+                                        <Text className="text-[13px] font-bold text-[#ffffff]">Declare Off</Text>
                                     )}
                                 </TouchableOpacity>
                             </View>
@@ -1182,48 +1172,41 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
             >
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                    style={styles.modalOverlay}
+                    className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]"
                 >
-                    <View style={styles.modalBox}>
+                    <View className="w-[100%] max-w-[440px] rounded-[16px] p-[20px] max-h-[90%]" style={inlineStyles.modalBox}>
                         <ScrollView
                             showsVerticalScrollIndicator={false}
                             keyboardShouldPersistTaps="handled"
-                            contentContainerStyle={{ paddingBottom: 16 }}
+                            contentContainerClassName="pb-[16px]"
                         >
-                            <Text style={styles.modalHeader}>Add Celebration or Event</Text>
-                            <Text style={styles.modalSub}>Select category below to open its dedicated schedule form</Text>
+                            <Text className="text-[18px] font-bold text-[#09090b]">Add Celebration or Event</Text>
+                            <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[14px]">Select category below to open its dedicated schedule form</Text>
 
                             {/* 4 ICON BOXES (Birthday, Anniversary, Celebration, Event) */}
-                            <Text style={styles.inputLabel}>SELECT CATEGORY</Text>
-                            <View style={styles.celebBoxesGrid}>
+                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">SELECT CATEGORY</Text>
+                            <View className="flex-row flex-wrap gap-[10px] mb-[16px]">
                                 {CELEB_BOXES.map((box) => {
                                     const isSelected = celebType === box.type;
                                     return (
                                         <TouchableOpacity
                                             key={box.type}
-                                            style={[
-                                                styles.celebBoxCard,
-                                                isSelected && {
-                                                    borderColor: box.activeBorder,
-                                                    backgroundColor: box.activeBg,
-                                                    borderWidth: 2,
-                                                },
-                                            ]}
+                                            className={["w-[48%] bg-[#fafafa] rounded-[12px] border-[1.5px] border-[#e4e4e7] p-[12px]", (isSelected ? "border-2" : '')].filter(Boolean).join(' ')} style={[undefined, (isSelected ? { borderColor: box.activeBorder, backgroundColor: box.activeBg } : undefined)].filter(Boolean)}
                                             onPress={() => setCelebType(box.type)}
                                             activeOpacity={0.7}
                                         >
-                                            <View style={styles.celebBoxTopRow}>
-                                                <Text style={styles.celebBoxIcon}>{box.icon}</Text>
+                                            <View className="flex-row items-center justify-between mb-[6px]">
+                                                <Text className="text-[24px]">{box.icon}</Text>
                                                 {isSelected && (
-                                                    <View style={[styles.celebSelectedBadge, { backgroundColor: box.activeColor }]}>
-                                                        <Text style={styles.celebSelectedBadgeText}>✓</Text>
+                                                    <View className={["w-[18px] h-[18px] rounded-[9px] items-center justify-center", ''].filter(Boolean).join(' ')} style={[undefined, { backgroundColor: box.activeColor }].filter(Boolean)}>
+                                                        <Text className="text-[#ffffff] text-[10px] font-extrabold">✓</Text>
                                                     </View>
                                                 )}
                                             </View>
-                                            <Text style={[styles.celebBoxTitle, isSelected && { color: box.activeColor, fontWeight: '800' }]}>
+                                            <Text className={["text-[14px] font-bold text-[#18181b]", (isSelected ? "font-extrabold" : '')].filter(Boolean).join(' ')} style={[undefined, (isSelected ? { color: box.activeColor } : undefined)].filter(Boolean)}>
                                                 {box.title}
                                             </Text>
-                                            <Text style={styles.celebBoxTag}>{box.tag}</Text>
+                                            <Text className="text-[11px] text-[#71717a] mt-[2px]">{box.tag}</Text>
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -1231,21 +1214,21 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
                             {/* DEDICATED FORM 1: BIRTHDAY */}
                             {celebType === 'Birthday' && (
-                                <View style={styles.dedicatedFormCard}>
-                                    <View style={styles.formSectionHeader}>
-                                        <Text style={styles.formSectionEmoji}>🎂</Text>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.formSectionTitle}>Employee Birthday Form</Text>
-                                            <Text style={styles.formSectionSub}>Record birthday greetings & party plans</Text>
+                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
+                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
+                                        <Text className="text-[22px]">🎂</Text>
+                                        <View className="flex-1">
+                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Employee Birthday Form</Text>
+                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Record birthday greetings & party plans</Text>
                                         </View>
                                     </View>
 
-                                    <Text style={styles.inputLabel}>EMPLOYEE NAME *</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EMPLOYEE NAME *</Text>
                                     {renderMemberSearchField("Search member or enter name...", "Birthday")}
 
-                                    <Text style={styles.inputLabel}>BIRTHDAY OCCASION / TITLE (OPTIONAL)</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">BIRTHDAY OCCASION / TITLE (OPTIONAL)</Text>
                                     <TextInput
-                                        style={styles.modalInput}
+                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                                         placeholder={celebPerson.trim() ? `e.g. ${celebPerson.trim()}'s 28th Birthday` : "e.g. Neha's 28th Birthday"}
                                         placeholderTextColor="#9ca3af"
                                         value={celebTitle}
@@ -1259,21 +1242,21 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                         required={true}
                                     />
 
-                                    <View style={styles.quickRow}>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 0)}>
-                                            <Text style={styles.quickChipText}>Today</Text>
+                                    <View className="flex-row gap-[8px] mt-[6px]">
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 1)}>
-                                            <Text style={styles.quickChipText}>Tomorrow</Text>
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 7)}>
-                                            <Text style={styles.quickChipText}>+7 Days</Text>
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
                                         </TouchableOpacity>
                                     </View>
 
-                                    <Text style={styles.inputLabel}>CELEBRATION DETAILS / VENUE</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION DETAILS / VENUE</Text>
                                     <TextInput
-                                        style={[styles.modalInput, { height: 56 }]}
+                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
                                         placeholder="e.g. Cake cutting at 4:30 PM in 4th floor cafeteria"
                                         placeholderTextColor="#9ca3af"
                                         value={celebDesc}
@@ -1282,17 +1265,17 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                     />
 
                                     {/* DAY OFF OPTION */}
-                                    <View style={styles.offToggleCard}>
-                                        <View style={{ flex: 1, marginRight: 12 }}>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                                <Text style={styles.offToggleTitle}>Set this day as Day Off</Text>
-                                                <View style={[styles.offToggleBadge, celebIsOff ? styles.offBadgeActive : styles.offBadgeInactive]}>
-                                                    <Text style={[styles.offToggleBadgeText, celebIsOff ? styles.offBadgeTextActive : styles.offBadgeTextInactive]}>
+                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
+                                        <View className="flex-1 mr-[12px]">
+                                            <View className="flex-row items-center gap-[6px]">
+                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
+                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
+                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
                                                         {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
                                                     </Text>
                                                 </View>
                                             </View>
-                                            <Text style={styles.offToggleSub}>
+                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
                                                 {celebIsOff
                                                     ? '🏢 Office closed (Non-working day for employees)'
                                                     : '💼 Normal working day (Celebration during office hours)'}
@@ -1310,21 +1293,21 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
                             {/* DEDICATED FORM 2: ANNIVERSARY */}
                             {celebType === 'Anniversary' && (
-                                <View style={styles.dedicatedFormCard}>
-                                    <View style={styles.formSectionHeader}>
-                                        <Text style={styles.formSectionEmoji}>🎉</Text>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.formSectionTitle}>Work Anniversary Form</Text>
-                                            <Text style={styles.formSectionSub}>Acknowledge employee service milestones</Text>
+                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
+                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
+                                        <Text className="text-[22px]">🎉</Text>
+                                        <View className="flex-1">
+                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Work Anniversary Form</Text>
+                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Acknowledge employee service milestones</Text>
                                         </View>
                                     </View>
 
-                                    <Text style={styles.inputLabel}>EMPLOYEE NAME *</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EMPLOYEE NAME *</Text>
                                     {renderMemberSearchField("Search member or enter name...", "Anniversary")}
 
-                                    <Text style={styles.inputLabel}>MILESTONE TITLE (OPTIONAL)</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">MILESTONE TITLE (OPTIONAL)</Text>
                                     <TextInput
-                                        style={styles.modalInput}
+                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                                         placeholder={celebPerson.trim() ? `e.g. ${celebPerson.trim()}'s 3rd Work Anniversary` : "e.g. Rohan's 3rd Work Anniversary"}
                                         placeholderTextColor="#9ca3af"
                                         value={celebTitle}
@@ -1338,21 +1321,21 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                         required={true}
                                     />
 
-                                    <View style={styles.quickRow}>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 0)}>
-                                            <Text style={styles.quickChipText}>Today</Text>
+                                    <View className="flex-row gap-[8px] mt-[6px]">
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 1)}>
-                                            <Text style={styles.quickChipText}>Tomorrow</Text>
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 7)}>
-                                            <Text style={styles.quickChipText}>+7 Days</Text>
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
                                         </TouchableOpacity>
                                     </View>
 
-                                    <Text style={styles.inputLabel}>CELEBRATION DETAILS / MEMENTO PLAN</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION DETAILS / MEMENTO PLAN</Text>
                                     <TextInput
-                                        style={[styles.modalInput, { height: 56 }]}
+                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
                                         placeholder="e.g. Team lunch and loyalty badge presentation"
                                         placeholderTextColor="#9ca3af"
                                         value={celebDesc}
@@ -1361,17 +1344,17 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                     />
 
                                     {/* DAY OFF OPTION */}
-                                    <View style={styles.offToggleCard}>
-                                        <View style={{ flex: 1, marginRight: 12 }}>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                                <Text style={styles.offToggleTitle}>Set this day as Day Off</Text>
-                                                <View style={[styles.offToggleBadge, celebIsOff ? styles.offBadgeActive : styles.offBadgeInactive]}>
-                                                    <Text style={[styles.offToggleBadgeText, celebIsOff ? styles.offBadgeTextActive : styles.offBadgeTextInactive]}>
+                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
+                                        <View className="flex-1 mr-[12px]">
+                                            <View className="flex-row items-center gap-[6px]">
+                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
+                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
+                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
                                                         {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
                                                     </Text>
                                                 </View>
                                             </View>
-                                            <Text style={styles.offToggleSub}>
+                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
                                                 {celebIsOff
                                                     ? '🏢 Office closed (Non-working day for employees)'
                                                     : '💼 Normal working day (Celebration during office hours)'}
@@ -1389,27 +1372,27 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
                             {/* DEDICATED FORM 3: CELEBRATION */}
                             {celebType === 'Celebration' && (
-                                <View style={styles.dedicatedFormCard}>
-                                    <View style={styles.formSectionHeader}>
-                                        <Text style={styles.formSectionEmoji}>✨</Text>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.formSectionTitle}>Office Celebration Form</Text>
-                                            <Text style={styles.formSectionSub}>Festivals, team achievements & parties</Text>
+                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
+                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
+                                        <Text className="text-[22px]">✨</Text>
+                                        <View className="flex-1">
+                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Office Celebration Form</Text>
+                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Festivals, team achievements & parties</Text>
                                         </View>
                                     </View>
 
-                                    <Text style={styles.inputLabel}>CELEBRATION TITLE / OCCASION *</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION TITLE / OCCASION *</Text>
                                     <TextInput
-                                        style={styles.modalInput}
+                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                                         placeholder="e.g. Diwali Fiesta, Product Launch Bash, Holi Gathering"
                                         placeholderTextColor="#9ca3af"
                                         value={celebTitle}
                                         onChangeText={setCelebTitle}
                                     />
 
-                                    <Text style={styles.inputLabel}>ORGANIZING TEAM / HOST (OPTIONAL)</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">ORGANIZING TEAM / HOST (OPTIONAL)</Text>
                                     <TextInput
-                                        style={styles.modalInput}
+                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                                         placeholder="e.g. HR Team, Culture Committee, Engineering Guild"
                                         placeholderTextColor="#9ca3af"
                                         value={celebPerson}
@@ -1423,21 +1406,21 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                         required={true}
                                     />
 
-                                    <View style={styles.quickRow}>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 0)}>
-                                            <Text style={styles.quickChipText}>Today</Text>
+                                    <View className="flex-row gap-[8px] mt-[6px]">
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 1)}>
-                                            <Text style={styles.quickChipText}>Tomorrow</Text>
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 7)}>
-                                            <Text style={styles.quickChipText}>+7 Days</Text>
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
                                         </TouchableOpacity>
                                     </View>
 
-                                    <Text style={styles.inputLabel}>DETAILS & VENUE</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">DETAILS & VENUE</Text>
                                     <TextInput
-                                        style={[styles.modalInput, { height: 56 }]}
+                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
                                         placeholder="e.g. Sweets distribution, games and gifts in Main Cafeteria"
                                         placeholderTextColor="#9ca3af"
                                         value={celebDesc}
@@ -1446,17 +1429,17 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                     />
 
                                     {/* DAY OFF OPTION */}
-                                    <View style={styles.offToggleCard}>
-                                        <View style={{ flex: 1, marginRight: 12 }}>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                                <Text style={styles.offToggleTitle}>Set this day as Day Off</Text>
-                                                <View style={[styles.offToggleBadge, celebIsOff ? styles.offBadgeActive : styles.offBadgeInactive]}>
-                                                    <Text style={[styles.offToggleBadgeText, celebIsOff ? styles.offBadgeTextActive : styles.offBadgeTextInactive]}>
+                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
+                                        <View className="flex-1 mr-[12px]">
+                                            <View className="flex-row items-center gap-[6px]">
+                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
+                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
+                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
                                                         {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
                                                     </Text>
                                                 </View>
                                             </View>
-                                            <Text style={styles.offToggleSub}>
+                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
                                                 {celebIsOff
                                                     ? 'Office closed (Non-working day for employees)'
                                                     : 'Normal working day (Celebration during office hours)'}
@@ -1474,18 +1457,18 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
                             {/* DEDICATED FORM 4: EVENT (NO EMPLOYEE NAME) */}
                             {celebType === 'Event' && (
-                                <View style={styles.dedicatedFormCard}>
-                                    <View style={styles.formSectionHeader}>
-                                        <Text style={styles.formSectionEmoji}>🎈</Text>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.formSectionTitle}>Company Event Form</Text>
-                                            <Text style={styles.formSectionSub}>Town halls, summits, hackathons & all-hands</Text>
+                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
+                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
+                                        <Text className="text-[22px]">🎈</Text>
+                                        <View className="flex-1">
+                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Company Event Form</Text>
+                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Town halls, summits, hackathons & all-hands</Text>
                                         </View>
                                     </View>
 
-                                    <Text style={styles.inputLabel}>EVENT TITLE *</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EVENT TITLE *</Text>
                                     <TextInput
-                                        style={styles.modalInput}
+                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                                         placeholder="e.g. Annual Tech Summit 2026, Q4 All-Hands Townhall"
                                         placeholderTextColor="#9ca3af"
                                         value={celebTitle}
@@ -1499,21 +1482,21 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                         required={true}
                                     />
 
-                                    <View style={styles.quickRow}>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 0)}>
-                                            <Text style={styles.quickChipText}>Today</Text>
+                                    <View className="flex-row gap-[8px] mt-[6px]">
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 1)}>
-                                            <Text style={styles.quickChipText}>Tomorrow</Text>
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={styles.quickChip} onPress={() => setQuickDate('celeb', 7)}>
-                                            <Text style={styles.quickChipText}>+7 Days</Text>
+                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
+                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
                                         </TouchableOpacity>
                                     </View>
 
-                                    <Text style={styles.inputLabel}>VENUE / MEETING LINK / AGENDA</Text>
+                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">VENUE / MEETING LINK / AGENDA</Text>
                                     <TextInput
-                                        style={[styles.modalInput, { height: 56 }]}
+                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
                                         placeholder="e.g. 5th Floor Auditorium or https://meet.google.com/xyz"
                                         placeholderTextColor="#9ca3af"
                                         value={celebDesc}
@@ -1522,17 +1505,17 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                     />
 
                                     {/* DAY OFF OPTION */}
-                                    <View style={styles.offToggleCard}>
-                                        <View style={{ flex: 1, marginRight: 12 }}>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                                <Text style={styles.offToggleTitle}>Set this day as Day Off</Text>
-                                                <View style={[styles.offToggleBadge, celebIsOff ? styles.offBadgeActive : styles.offBadgeInactive]}>
-                                                    <Text style={[styles.offToggleBadgeText, celebIsOff ? styles.offBadgeTextActive : styles.offBadgeTextInactive]}>
+                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
+                                        <View className="flex-1 mr-[12px]">
+                                            <View className="flex-row items-center gap-[6px]">
+                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
+                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
+                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
                                                         {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
                                                     </Text>
                                                 </View>
                                             </View>
-                                            <Text style={styles.offToggleSub}>
+                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
                                                 {celebIsOff
                                                     ? '🏢 Office closed (Non-working day for employees)'
                                                     : '💼 Normal working day (Celebration during office hours)'}
@@ -1549,24 +1532,24 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                             )}
 
                             {/* MODAL ACTIONS */}
-                            <View style={styles.modalActions}>
+                            <View className="flex-row justify-end gap-[10px] mt-[20px]">
                                 <TouchableOpacity
-                                    style={styles.cancelBtn}
+                                    className="px-[16px] py-[10px] rounded-[8px] bg-[#f4f4f5]"
                                     onPress={() => setModalType(null)}
                                     disabled={submitting}
                                 >
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text className="text-[13px] font-semibold text-[#52525b]">Cancel</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    style={[styles.saveBtn, { backgroundColor: '#7c3aed' }]}
+                                    className={["px-[18px] py-[10px] rounded-[8px] bg-[#2563eb]", "bg-[#7c3aed]"].filter(Boolean).join(' ')}
                                     onPress={handleSaveCelebration}
                                     disabled={submitting}
                                 >
                                     {submitting ? (
                                         <ActivityIndicator color="#ffffff" size="small" />
                                     ) : (
-                                        <Text style={styles.saveBtnText}>
+                                        <Text className="text-[13px] font-bold text-[#ffffff]">
                                             Save {celebType} {celebIsOff ? '(Day Off)' : ''}
                                         </Text>
                                     )}
@@ -1585,30 +1568,30 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                 onRequestClose={() => setWeeklyOffModalVisible(false)}
             >
                 <KeyboardAvoidingView
-                    style={{ flex: 1 }}
+                    className="flex-1"
                     behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalBox}>
-                            <View style={styles.modalHeaderRow}>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.modalHeader}>
+                    <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
+                        <View className="w-[100%] max-w-[440px] rounded-[16px] p-[20px] max-h-[90%]" style={inlineStyles.modalBox}>
+                            <View className="flex-row justify-between items-start mb-[12px]">
+                                <View className="flex-1">
+                                    <Text className="text-[18px] font-bold text-[#09090b]">
                                         {selectedWeeklyOff ? 'Edit Weekly Off Pattern' : 'Configure Weekly Off'}
                                     </Text>
-                                    <Text style={styles.modalSub}>
+                                    <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[14px]">
                                         Select any days from Monday to Sunday as non-working weekly offs
                                     </Text>
                                 </View>
-                                <TouchableOpacity onPress={() => setWeeklyOffModalVisible(false)} style={styles.modalCloseBtn}>
-                                    <Text style={styles.modalCloseText}>✕</Text>
+                                <TouchableOpacity onPress={() => setWeeklyOffModalVisible(false)} className="p-[4px]">
+                                    <Text className="text-[18px] text-[#64748b] font-bold">✕</Text>
                                 </TouchableOpacity>
                             </View>
 
-                            <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                            <ScrollView className="max-h-[460px]" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                                 {/* Location / Scope */}
-                                <Text style={styles.inputLabel}>LOCATION / SCOPE *</Text>
+                                <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">LOCATION / SCOPE *</Text>
                                 <TextInput
-                                    style={styles.modalInput}
+                                    className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                                     placeholder="e.g. Company Default (All Locations) or Noida"
                                     placeholderTextColor="#9ca3af"
                                     value={woLocation}
@@ -1616,52 +1599,43 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                 />
 
                                 {/* Quick Presets */}
-                                <Text style={[styles.inputLabel, { marginTop: 12 }]}>QUICK PRESETS</Text>
-                                <View style={styles.presetsRow}>
-                                    <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('5day')}>
-                                        <Text style={styles.presetPillText}>⚡ Sat & Sun (5-Day)</Text>
+                                <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[12px]"].filter(Boolean).join(' ')}>QUICK PRESETS</Text>
+                                <View className="flex-row flex-wrap gap-[6px] mb-[10px]">
+                                    <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('5day')}>
+                                        <Text className="text-[11px] font-semibold text-[#334155]">⚡ Sat & Sun (5-Day)</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('6day')}>
-                                        <Text style={styles.presetPillText}>⚡ Sun Only (6-Day)</Text>
+                                    <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('6day')}>
+                                        <Text className="text-[11px] font-semibold text-[#334155]">⚡ Sun Only (6-Day)</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('gulf')}>
-                                        <Text style={styles.presetPillText}>⚡ Fri & Sat</Text>
+                                    <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('gulf')}>
+                                        <Text className="text-[11px] font-semibold text-[#334155]">⚡ Fri & Sat</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity style={styles.presetPill} onPress={() => applyPreset('clear')}>
-                                        <Text style={styles.presetPillText}>Clear All</Text>
+                                    <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('clear')}>
+                                        <Text className="text-[11px] font-semibold text-[#334155]">Clear All</Text>
                                     </TouchableOpacity>
                                 </View>
 
                                 {/* 7 Days Toggle Buttons (Monday to Sunday) */}
-                                <Text style={[styles.inputLabel, { marginTop: 14 }]}>
+                                <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[14px]"].filter(Boolean).join(' ')}>
                                     SELECT WEEKLY OFF DAYS (MONDAY TO SUNDAY)
                                 </Text>
-                                <View style={styles.daysSelectorRow}>
+                                <View className="flex-row gap-[5px] mb-[10px]">
                                     {ALL_WEEK_DAYS.map((d) => {
                                         const isSelected = woSelectedDays.includes(d.key);
                                         return (
                                             <TouchableOpacity
                                                 key={d.key}
-                                                style={[
-                                                    styles.daySelectBtn,
-                                                    isSelected ? styles.daySelectBtnActive : styles.daySelectBtnInactive,
-                                                ]}
+                                                className={["flex-1 py-[8px] rounded-[8px] items-center justify-center", (isSelected ? "bg-[#0284c7] border border-[#0369a1]" : "bg-[#f8fafc] border border-[#e2e8f0]")].filter(Boolean).join(' ')}
                                                 onPress={() => toggleWeeklyOffDay(d.key)}
                                                 activeOpacity={0.7}
                                             >
                                                 <Text
-                                                    style={[
-                                                        styles.daySelectShort,
-                                                        isSelected ? styles.daySelectShortActive : styles.daySelectShortInactive,
-                                                    ]}
+                                                    className={["text-[12px] font-extrabold", (isSelected ? "text-[#ffffff]" : "text-[#475569]")].filter(Boolean).join(' ')}
                                                 >
                                                     {d.short}
                                                 </Text>
                                                 <Text
-                                                    style={[
-                                                        styles.daySelectSub,
-                                                        isSelected ? styles.daySelectSubActive : styles.daySelectSubInactive,
-                                                    ]}
+                                                    className={["text-[9px] font-bold mt-[2px]", (isSelected ? "text-[#e0f2fe]" : "text-[#94a3b8]")].filter(Boolean).join(' ')}
                                                 >
                                                     {isSelected ? '✓ OFF' : 'WORK'}
                                                 </Text>
@@ -1671,20 +1645,20 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                 </View>
 
                                 {/* Summary Box */}
-                                <View style={styles.summaryInfoBox}>
-                                    <Text style={styles.summaryInfoTitle}>
+                                <View className="bg-[#f0f9ff] border border-[#bae6fd] p-[10px] rounded-[8px] mb-[12px]">
+                                    <Text className="text-[12px] font-bold text-[#0369a1]">
                                         📋 Selected: {woSelectedDays.length === 0 ? 'No Weekly Off' : woSelectedDays.join(', ')}
                                     </Text>
-                                    <Text style={styles.summaryInfoSub}>
+                                    <Text className="text-[11px] text-[#0284c7] mt-[2px]">
                                         {woSelectedDays.length} off day(s) · {7 - woSelectedDays.length} working day(s) per week
                                     </Text>
                                 </View>
 
                                 {/* Alternate Saturdays Switch */}
-                                <View style={styles.switchRow}>
-                                    <View style={{ flex: 1, marginRight: 8 }}>
-                                        <Text style={styles.switchTitle}>Alternate Saturdays Off</Text>
-                                        <Text style={styles.switchSub}>Declare 2nd & 4th Saturdays of every month as off</Text>
+                                <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] p-[12px] rounded-[8px] mb-[12px]">
+                                    <View className="flex-1 mr-[8px]">
+                                        <Text className="text-[13px] font-bold text-[#1e293b]">Alternate Saturdays Off</Text>
+                                        <Text className="text-[11px] text-[#64748b] mt-[2px]">Declare 2nd & 4th Saturdays of every month as off</Text>
                                     </View>
                                     <Switch
                                         value={woAlternateSat}
@@ -1695,9 +1669,9 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                 </View>
 
                                 {/* Pattern Title / Note */}
-                                <Text style={[styles.inputLabel, { marginTop: 12 }]}>SCHEDULE TITLE / PATTERN NOTE</Text>
+                                <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[12px]"].filter(Boolean).join(' ')}>SCHEDULE TITLE / PATTERN NOTE</Text>
                                 <TextInput
-                                    style={styles.modalInput}
+                                    className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
                                     placeholder="e.g. 5-Day Week (Sat & Sun off)"
                                     placeholderTextColor="#9ca3af"
                                     value={woPatternNote}
@@ -1712,23 +1686,23 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                 />
                             </ScrollView>
 
-                            <View style={[styles.modalActions, { marginTop: 14 }]}>
+                            <View className={["flex-row justify-end gap-[10px] mt-[20px]", "mt-[14px]"].filter(Boolean).join(' ')}>
                                 <TouchableOpacity
-                                    style={styles.cancelBtn}
+                                    className="px-[16px] py-[10px] rounded-[8px] bg-[#f4f4f5]"
                                     onPress={() => setWeeklyOffModalVisible(false)}
                                     disabled={savingWeeklyOff}
                                 >
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text className="text-[13px] font-semibold text-[#52525b]">Cancel</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
-                                    style={[styles.saveBtn, { backgroundColor: '#0284c7' }, savingWeeklyOff && { opacity: 0.7 }]}
+                                    className={["px-[18px] py-[10px] rounded-[8px] bg-[#2563eb]", "bg-[#0284c7]", (savingWeeklyOff ? "opacity-[0.7px]" : '')].filter(Boolean).join(' ')}
                                     onPress={handleSaveWeeklyOff}
                                     disabled={savingWeeklyOff}
                                 >
                                     {savingWeeklyOff ? (
                                         <ActivityIndicator size="small" color="#ffffff" />
                                     ) : (
-                                        <Text style={styles.saveBtnText}>Save Weekly Off</Text>
+                                        <Text className="text-[13px] font-bold text-[#ffffff]">Save Weekly Off</Text>
                                     )}
                                 </TouchableOpacity>
                             </View>
@@ -1740,930 +1714,14 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     );
 }
 
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    header: {
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-    },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    backBtn: {
-        marginRight: 12,
-        paddingVertical: 4,
-        paddingHorizontal: 8,
-        borderRadius: 6,
-        backgroundColor: '#f4f4f5',
-    },
-    backBtnText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#18181b',
-    },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    headerSub: {
-        fontSize: 12,
-        color: '#71717a',
-        marginTop: 1,
-    },
-    actionToolbar: {
-        flexDirection: 'row',
-        paddingVertical: 10,
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-    },
-    actionScrollContent: {
-        paddingHorizontal: 16,
-        gap: 8,
-    },
-    actionBtn: {
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    actionBtnPrimary: {
-        backgroundColor: '#18181b',
-    },
-    actionBtnPrimaryText: {
-        color: '#ffffff',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    actionBtnSecondary: {
-        backgroundColor: '#f3e8ff',
-        borderWidth: 1,
-        borderColor: '#d8b4fe',
-    },
-    actionBtnSecondaryText: {
-        color: '#6b21a8',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    actionBtnWeekly: {
-        backgroundColor: '#0284c7',
-    },
-    actionBtnWeeklyText: {
-        color: '#ffffff',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    actionBtnCopy: {
-        backgroundColor: '#f0fdf4',
-        borderWidth: 1,
-        borderColor: '#bbf7d0',
-    },
-    actionBtnCopyText: {
-        color: '#166534',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    copyNoticeBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fef3c7',
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#fde68a',
-        marginBottom: 14,
-        gap: 8,
-    },
-    copyNoticeIcon: {
-        fontSize: 16,
-    },
-    copyNoticeText: {
-        fontSize: 13,
-        color: '#92400e',
-        fontWeight: '600',
-        flex: 1,
-    },
-    copyNoticeClose: {
-        fontSize: 14,
-        color: '#92400e',
-        fontWeight: '700',
-        paddingHorizontal: 4,
-    },
-    offsHeaderBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f8fafc',
-        padding: 12,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 14,
-        gap: 8,
-    },
-    offsHeaderTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    offsHeaderSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    copyLastYearPill: {
-        backgroundColor: '#18181b',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 8,
-    },
-    copyLastYearPillText: {
-        color: '#ffffff',
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    emptyActionBtn: {
-        marginTop: 14,
-        backgroundColor: '#18181b',
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 8,
-    },
-    emptyActionBtnText: {
-        color: '#ffffff',
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    tabsRow: {
-        flexDirection: 'row',
-        backgroundColor: '#f4f4f5',
-        marginHorizontal: 16,
-        marginTop: 12,
-        marginBottom: 6,
-        borderRadius: 8,
-        padding: 4,
-    },
-    tabBtn: {
-        flex: 1,
-        paddingVertical: 8,
-        alignItems: 'center',
-        borderRadius: 6,
-    },
-    tabBtnActive: {
-        backgroundColor: '#ffffff',
-        shadowColor: '#000',
-        shadowOpacity: 0.05,
-        shadowOffset: { width: 0, height: 1 },
-        shadowRadius: 2,
-        elevation: 1,
-    },
-    tabText: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#71717a',
-    },
-    tabTextActive: {
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        paddingBottom: 40,
-    },
-    emptyCard: {
-        padding: 32,
-        alignItems: 'center',
-        backgroundColor: colors.surface,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.border,
-        marginTop: 20,
-    },
-    emptyIcon: {
-        fontSize: 36,
-        marginBottom: 8,
-    },
-    emptyTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#09090b',
-        marginBottom: 4,
-    },
-    emptySub: {
-        fontSize: 13,
-        color: '#71717a',
-        textAlign: 'center',
-    },
-    eventCard: {
-        backgroundColor: colors.surface,
-        borderRadius: 12,
-        padding: 14,
-        marginBottom: 10,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    cardHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    iconCircle: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: '#f4f4f5',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    iconEmoji: {
-        fontSize: 18,
-    },
-    eventName: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    eventDate: {
-        fontSize: 12,
-        color: '#71717a',
-        marginTop: 2,
-    },
-    typeBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    typeBadgeText: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    eventDesc: {
-        fontSize: 13,
-        color: '#52525b',
-        marginTop: 8,
-        paddingTop: 8,
-        borderTopWidth: 1,
-        borderTopColor: '#f4f4f5',
-    },
-    cardFooter: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginTop: 10,
-        paddingTop: 8,
-        borderTopWidth: 1,
-        borderTopColor: '#f4f4f5',
-    },
-    mandateNotice: {
-        fontSize: 11,
-        color: '#71717a',
-    },
-    removeBtn: {
-        paddingVertical: 4,
-        paddingHorizontal: 8,
-        borderRadius: 6,
-        backgroundColor: '#fef2f2',
-    },
-    removeBtnText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#b91c1c',
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 16,
-    },
-    modalBox: {
-        width: '100%',
-        maxWidth: 440,
-        backgroundColor: colors.surface,
-        borderRadius: 16,
-        padding: 20,
-        maxHeight: '90%',
-    },
-    modalHeader: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    modalSub: {
-        fontSize: 12,
-        color: '#71717a',
-        marginTop: 2,
-        marginBottom: 14,
-    },
-    inputLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#52525b',
-        marginBottom: 4,
-        marginTop: 8,
-        textTransform: 'uppercase',
-    },
-    modalInput: {
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        fontSize: 14,
-        color: '#09090b',
-        backgroundColor: '#fafafa',
-    },
-    quickRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginTop: 6,
-    },
-    quickChip: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 14,
-        backgroundColor: '#f4f4f5',
-    },
-    quickChipText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#52525b',
-    },
-    typeSelectorRow: {
-        flexDirection: 'row',
-        gap: 6,
-        marginTop: 4,
-    },
-    typeSelectBtn: {
-        flex: 1,
-        paddingVertical: 8,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        alignItems: 'center',
-        backgroundColor: '#fafafa',
-    },
-    typeSelectBtnActive: {
-        borderColor: '#2563eb',
-        backgroundColor: '#eff6ff',
-    },
-    typeSelectText: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#52525b',
-    },
-    typeSelectTextActive: {
-        color: '#1d4ed8',
-        fontWeight: '700',
-    },
-    typeMiniBtn: {
-        flex: 1,
-        paddingVertical: 6,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        alignItems: 'center',
-        backgroundColor: '#fafafa',
-    },
-    typeMiniText: {
-        fontSize: 11,
-        fontWeight: '500',
-        color: '#52525b',
-    },
-    toggleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginTop: 12,
-        paddingVertical: 4,
-    },
-    toggleLabel: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#27272a',
-    },
-    modalActions: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: 10,
-        marginTop: 20,
-    },
-    cancelBtn: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 8,
-        backgroundColor: '#f4f4f5',
-    },
-    cancelBtnText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#52525b',
-    },
-    saveBtn: {
-        paddingHorizontal: 18,
-        paddingVertical: 10,
-        borderRadius: 8,
-        backgroundColor: '#2563eb',
-    },
-    saveBtnText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-    celebBoxesGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 10,
-        marginBottom: 16,
-    },
-    celebBoxCard: {
-        width: '48%',
-        backgroundColor: '#fafafa',
-        borderRadius: 12,
-        borderWidth: 1.5,
-        borderColor: '#e4e4e7',
-        padding: 12,
-    },
-    celebBoxTopRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 6,
-    },
-    celebBoxIcon: {
-        fontSize: 24,
-    },
-    celebSelectedBadge: {
-        width: 18,
-        height: 18,
-        borderRadius: 9,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    celebSelectedBadgeText: {
-        color: '#ffffff',
-        fontSize: 10,
-        fontWeight: '800',
-    },
-    celebBoxTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#18181b',
-    },
-    celebBoxTag: {
-        fontSize: 11,
-        color: '#71717a',
-        marginTop: 2,
-    },
-    dedicatedFormCard: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 14,
-        marginBottom: 12,
-    },
-    formSectionHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        marginBottom: 12,
-        paddingBottom: 10,
-        borderBottomWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    formSectionEmoji: {
-        fontSize: 22,
-    },
-    formSectionTitle: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    formSectionSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    offToggleCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#ffffff',
-        borderWidth: 1.5,
-        borderColor: '#e2e8f0',
-        borderRadius: 10,
-        padding: 12,
-        marginTop: 14,
-    },
-    offToggleTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#1e293b',
-    },
-    offToggleSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 3,
-        lineHeight: 15,
-    },
-    offToggleBadge: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    offBadgeActive: {
-        backgroundColor: '#fee2e2',
-    },
-    offBadgeInactive: {
-        backgroundColor: '#f1f5f9',
-    },
-    offToggleBadgeText: {
-        fontSize: 9,
-        fontWeight: '800',
-    },
-    offBadgeTextActive: {
-        color: '#dc2626',
-    },
-    offBadgeTextInactive: {
-        color: '#64748b',
-    },
-    weeklyCard: {
-        backgroundColor: colors.surface,
-        borderRadius: 12,
-        padding: 14,
-        marginBottom: 10,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    cardHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 6,
-    },
-    weeklyCardTitle: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    weeklyCardSub: {
-        fontSize: 12,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    recurringBadge: {
-        backgroundColor: '#e0f2fe',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    recurringBadgeText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#0369a1',
-    },
-    editPillBtn: {
-        backgroundColor: '#e0f2fe',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    editPillBtnText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0369a1',
-    },
-    deletePillBtn: {
-        backgroundColor: '#fee2e2',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    deletePillBtnText: {
-        fontSize: 12,
-    },
-    sevenDayRow: {
-        flexDirection: 'row',
-        gap: 5,
-        marginVertical: 10,
-    },
-    dayDisplayPill: {
-        flex: 1,
-        paddingVertical: 6,
-        borderRadius: 6,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    dayDisplayPillOff: {
-        backgroundColor: '#fef3c7',
-        borderWidth: 1,
-        borderColor: '#fde68a',
-    },
-    dayDisplayPillWork: {
-        backgroundColor: '#f1f5f9',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    dayDisplayDayText: {
-        fontSize: 11,
-        fontWeight: '800',
-    },
-    dayDisplayDayTextOff: {
-        color: '#92400e',
-    },
-    dayDisplayDayTextWork: {
-        color: '#64748b',
-    },
-    dayDisplayStatusText: {
-        fontSize: 9,
-        fontWeight: '700',
-        marginTop: 1,
-    },
-    dayDisplayStatusTextOff: {
-        color: '#b45309',
-    },
-    dayDisplayStatusTextWork: {
-        color: '#94a3b8',
-    },
-    badgeRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginTop: 4,
-    },
-    metaChip: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    metaChipText: {
-        fontSize: 11,
-        fontWeight: '600',
-    },
-    sectionHeaderRow: {
-        marginBottom: 8,
-        marginTop: 4,
-    },
-    sectionHeading: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#64748b',
-        letterSpacing: 0.5,
-    },
-    presetsRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginBottom: 10,
-    },
-    presetPill: {
-        backgroundColor: '#f1f5f9',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        paddingHorizontal: 9,
-        paddingVertical: 5,
-        borderRadius: 6,
-    },
-    presetPillText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#334155',
-    },
-    daysSelectorRow: {
-        flexDirection: 'row',
-        gap: 5,
-        marginBottom: 10,
-    },
-    daySelectBtn: {
-        flex: 1,
-        paddingVertical: 8,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    daySelectBtnActive: {
-        backgroundColor: '#0284c7',
-        borderWidth: 1,
-        borderColor: '#0369a1',
-    },
-    daySelectBtnInactive: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    daySelectShort: {
-        fontSize: 12,
-        fontWeight: '800',
-    },
-    daySelectShortActive: {
-        color: '#ffffff',
-    },
-    daySelectShortInactive: {
-        color: '#475569',
-    },
-    daySelectSub: {
-        fontSize: 9,
-        fontWeight: '700',
-        marginTop: 2,
-    },
-    daySelectSubActive: {
-        color: '#e0f2fe',
-    },
-    daySelectSubInactive: {
-        color: '#94a3b8',
-    },
-    summaryInfoBox: {
-        backgroundColor: '#f0f9ff',
-        borderWidth: 1,
-        borderColor: '#bae6fd',
-        padding: 10,
-        borderRadius: 8,
-        marginBottom: 12,
-    },
-    summaryInfoTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0369a1',
-    },
-    summaryInfoSub: {
-        fontSize: 11,
-        color: '#0284c7',
-        marginTop: 2,
-    },
-    switchRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 12,
-        borderRadius: 8,
-        marginBottom: 12,
-    },
-    switchTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#1e293b',
-    },
-    switchSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    modalHeaderRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 12,
-    },
-    modalCloseBtn: {
-        padding: 4,
-    },
-    modalCloseText: {
-        fontSize: 18,
-        color: '#64748b',
-        fontWeight: '700',
-    },
-    searchMemberWrapper: {
-        position: 'relative',
-        zIndex: 50,
-        marginBottom: 8,
-    },
-    inputWithIconBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        borderRadius: 8,
-        backgroundColor: '#fafafa',
-        paddingHorizontal: 10,
-    },
-    inputWithIcon: {
-        flex: 1,
-        paddingVertical: 9,
-        paddingHorizontal: 4,
-        fontSize: 14,
-        color: '#09090b',
-    },
-    clearBtn: {
-        padding: 4,
-    },
-    clearBtnText: {
-        fontSize: 13,
-        color: '#94a3b8',
-        fontWeight: '700',
-    },
-    suggestionsDropdown: {
-        backgroundColor: '#ffffff',
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginTop: 4,
-        maxHeight: 220,
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 6,
-        overflow: 'hidden',
-    },
-    suggestionsHeader: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        backgroundColor: '#f8fafc',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    suggestionsHeaderText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#64748b',
-        textTransform: 'uppercase',
-        letterSpacing: 0.4,
-    },
-    suggestionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f8fafc',
-    },
-    suggestionAvatar: {
-        width: 30,
-        height: 30,
-        borderRadius: 15,
-        backgroundColor: '#fce7f3',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 10,
-    },
-    suggestionAvatarText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#db2777',
-    },
-    suggestionName: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    suggestionSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    suggestionBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 8,
-        backgroundColor: '#f1f5f9',
-    },
-    suggestionBadgeActive: {
-        backgroundColor: '#fdf2f8',
-    },
-    suggestionBadgeText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    suggestionBadgeTextActive: {
-        color: '#db2777',
-        fontWeight: '700',
-    },
-    autoFillSuccessBanner: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fdf2f8',
-        borderWidth: 1,
-        borderColor: '#fbcfe8',
-        borderRadius: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        marginTop: 6,
-        marginBottom: 2,
-    },
-    autoFillSuccessText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#be185d',
-        flex: 1,
-    },
-});
+const inlineStyles: Record<string, any> = {
+    "safeArea": { backgroundColor: colors.background },
+    "header": { backgroundColor: colors.surface, borderColor: colors.border },
+    "actionToolbar": { backgroundColor: colors.surface, borderColor: colors.border },
+    "tabBtnActive": { shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 },
+    "emptyCard": { backgroundColor: colors.surface, borderColor: colors.border },
+    "eventCard": { backgroundColor: colors.surface, borderColor: colors.border },
+    "modalBox": { backgroundColor: colors.surface },
+    "weeklyCard": { backgroundColor: colors.surface, borderColor: colors.border },
+    "suggestionsDropdown": { shadowColor: '#0f172a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 6 }
+};

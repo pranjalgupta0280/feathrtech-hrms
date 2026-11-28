@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -12,7 +11,7 @@ import {
     Switch,
     Modal,
     KeyboardAvoidingView,
-    Platform,
+    Platform
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -763,38 +762,38 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     }, [employees, employeeSearch]);
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1" style={inlineStyles.safeArea}>
             {/* Header */}
-            <View style={styles.header}>
-                <View style={styles.headerLeft}>
+            <View className="flex-row items-center justify-between px-[16px] py-[12px] border-b" style={inlineStyles.header}>
+                <View className="flex-row items-center">
                     <TouchableOpacity
-                        style={styles.backBtn}
+                        className="mr-[12px] py-[5px] px-[9px] rounded-[6px] bg-[#f4f4f5]"
                         onPress={() => navigation.goBack()}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.backBtnText}>‹ Back</Text>
+                        <Text className="text-[14px] font-semibold text-[#18181b]">‹ Back</Text>
                     </TouchableOpacity>
                     <View>
-                        <Text style={styles.headerTitle}>Admin Hub </Text>
-                        <Text style={styles.headerSub}>Governance, Roles & Directory</Text>
+                        <Text className="text-[18px] font-bold text-[#09090b]">Admin Hub </Text>
+                        <Text className="text-[12px] text-[#71717a] mt-[1px]">Governance, Roles & Directory</Text>
                     </View>
                 </View>
             </View>
 
             {/* Segmented Top Navigation Tabs */}
-            <View style={styles.topTabsWrapper}>
+            <View className="bg-[#ffffff] border-b border-[#e4e4e7]">
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.topTabsScroll}
+                    contentContainerClassName="flex-row px-[12px] py-[8px] gap-[6px]"
                 >
                     {canViewDirectory && (
                         <TouchableOpacity
-                            style={[styles.topTabBtn, activeTab === 'directory' && styles.topTabBtnActive]}
+                            className={["py-[7px] px-[12px] items-center rounded-[8px] bg-[#f4f4f5]", (activeTab === 'directory' ? "bg-[#18181b]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'directory' ? inlineStyles.topTabBtnActive : undefined)].filter(Boolean)}
                             onPress={() => setActiveTab('directory')}
                             activeOpacity={0.7}
                         >
-                            <Text style={[styles.topTabText, activeTab === 'directory' && styles.topTabTextActive]}>
+                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'directory' ? "font-bold text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
                                 HR Directory
                             </Text>
                         </TouchableOpacity>
@@ -802,11 +801,11 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                     {canViewRoles && (
                         <TouchableOpacity
-                            style={[styles.topTabBtn, activeTab === 'roles' && styles.topTabBtnActive]}
+                            className={["py-[7px] px-[12px] items-center rounded-[8px] bg-[#f4f4f5]", (activeTab === 'roles' ? "bg-[#18181b]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'roles' ? inlineStyles.topTabBtnActive : undefined)].filter(Boolean)}
                             onPress={() => setActiveTab('roles')}
                             activeOpacity={0.7}
                         >
-                            <Text style={[styles.topTabText, activeTab === 'roles' && styles.topTabTextActive]}>
+                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'roles' ? "font-bold text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
                                 Roles & RBAC
                             </Text>
                         </TouchableOpacity>
@@ -814,11 +813,11 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                     {canViewOperations && (
                         <TouchableOpacity
-                            style={[styles.topTabBtn, activeTab === 'operations' && styles.topTabBtnActive]}
+                            className={["py-[7px] px-[12px] items-center rounded-[8px] bg-[#f4f4f5]", (activeTab === 'operations' ? "bg-[#18181b]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'operations' ? inlineStyles.topTabBtnActive : undefined)].filter(Boolean)}
                             onPress={() => setActiveTab('operations')}
                             activeOpacity={0.7}
                         >
-                            <Text style={[styles.topTabText, activeTab === 'operations' && styles.topTabTextActive]}>
+                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'operations' ? "font-bold text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
                                 Operations
                             </Text>
                         </TouchableOpacity>
@@ -828,15 +827,15 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
             {/* Main Scroll Content */}
             <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1"
+                contentContainerClassName="px-[16px] py-[12px] pb-[40px]"
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2563eb" />
                 }
                 showsVerticalScrollIndicator={false}
             >
                 {loading && !refreshing ? (
-                    <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 40 }} />
+                    <ActivityIndicator size="large" color="#2563eb" className="mt-[40px]" />
                 ) : (
                     <>
 
@@ -847,41 +846,41 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 {/* Shortcut to Create Account */}
                                 {canCreateUser && (
                                     <TouchableOpacity
-                                        style={styles.actionHeroCard}
+                                        className="flex-row items-center justify-between bg-[#eff6ff] rounded-[12px] p-[14px] mb-[16px] border border-[#bfdbfe]"
                                         onPress={() => navigation.navigate('CreateUserAccount')}
                                         activeOpacity={0.8}
                                     >
-                                        <View style={styles.actionHeroLeft}>
-                                            <Text style={styles.actionHeroEmoji}>➕</Text>
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={styles.actionHeroTitle}>Create User Account</Text>
-                                                <Text style={styles.actionHeroSub}>Provision new account with temporary password & approver</Text>
+                                        <View className="flex-row items-center flex-1">
+                                            <Text className="text-[22px] mr-[12px]">➕</Text>
+                                            <View className="flex-1">
+                                                <Text className="text-[14px] font-bold text-[#1e40af]">Create User Account</Text>
+                                                <Text className="text-[12px] text-[#3b82f6] mt-[2px]">Provision new account with temporary password & approver</Text>
                                             </View>
                                         </View>
-                                        <Text style={styles.actionHeroArrow}>›</Text>
+                                        <Text className="text-[20px] font-semibold text-[#2563eb] ml-[8px]">›</Text>
                                     </TouchableOpacity>
                                 )}
 
                                 {canViewOperations && (
                                     <TouchableOpacity
-                                        style={[styles.actionHeroCard, { marginTop: canCreateUser ? -6 : 0, marginBottom: 16 }]}
+                                        className={["flex-row items-center justify-between bg-[#eff6ff] rounded-[12px] p-[14px] mb-[16px] border border-[#bfdbfe]", "mb-[16px]"].filter(Boolean).join(' ')} style={[undefined, { marginTop: canCreateUser ? -6 : 0 }].filter(Boolean)}
                                         onPress={() => setAdjustModalVisible(true)}
                                         activeOpacity={0.8}
                                     >
-                                        <View style={styles.actionHeroLeft}>
-                                            <Text style={styles.actionHeroEmoji}>⚖️</Text>
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={styles.actionHeroTitle}>Adjust Leave Balance</Text>
-                                                <Text style={styles.actionHeroSub}>Credit or debit employee quota individually or in bulk from a CSV file</Text>
+                                        <View className="flex-row items-center flex-1">
+                                            <Text className="text-[22px] mr-[12px]">⚖️</Text>
+                                            <View className="flex-1">
+                                                <Text className="text-[14px] font-bold text-[#1e40af]">Adjust Leave Balance</Text>
+                                                <Text className="text-[12px] text-[#3b82f6] mt-[2px]">Credit or debit employee quota individually or in bulk from a CSV file</Text>
                                             </View>
                                         </View>
-                                        <Text style={styles.actionHeroArrow}>›</Text>
+                                        <Text className="text-[20px] font-semibold text-[#2563eb] ml-[8px]">›</Text>
                                     </TouchableOpacity>
                                 )}
 
-                                <Text style={styles.sectionHeading}>EMPLOYEE HR PROFILES & GOVERNANCE</Text>
+                                <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[12px] mb-[8px]">EMPLOYEE HR PROFILES & GOVERNANCE</Text>
                                 <TextInput
-                                    style={styles.searchInput}
+                                    className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[8px] text-[13px] text-[#09090b] bg-[#ffffff] mb-[10px]"
                                     placeholder="Search by name, email, code, ID or department..."
                                     placeholderTextColor="#9ca3af"
                                     value={employeeSearch}
@@ -891,62 +890,62 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 {filteredEmployees.map(emp => (
                                     <TouchableOpacity
                                         key={emp.id}
-                                        style={styles.card}
+                                        className="rounded-[12px] p-[14px] mb-[10px] border" style={inlineStyles.card}
                                         onPress={() => openEmployeeEdit(emp)}
                                         activeOpacity={0.7}
                                     >
-                                        <View style={styles.cardHeaderRow}>
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={styles.cardTitle}>{emp.fullName}</Text>
-                                                <Text style={styles.empEmailText} selectable={true}>
+                                        <View className="flex-row justify-between items-center">
+                                            <View className="flex-1">
+                                                <Text className="text-[15px] font-bold text-[#09090b]">{emp.fullName}</Text>
+                                                <Text className="text-[12px] text-[#2563eb] font-semibold mt-[2px] mb-[2px]" selectable={true}>
                                                     ✉ {emp.email}
                                                 </Text>
-                                                <Text style={styles.cardSub}>
+                                                <Text className="text-[12px] text-[#71717a] mt-[2px]">
                                                     {emp.designation} ({emp.department})
                                                 </Text>
-                                                <View style={styles.empIdRow}>
-                                                    <View style={styles.empCodeBadge}>
-                                                        <Text style={styles.empCodeLabel}>EMP CODE: </Text>
-                                                        <Text style={styles.empCodeValue}>{emp.employeeCode}</Text>
+                                                <View className="flex-row items-center flex-wrap gap-[6px] mt-[4px] mb-[2px]">
+                                                    <View className="flex-row items-center bg-[#f1f5f9] px-[6px] py-[2px] rounded-[4px] border border-[#e2e8f0]">
+                                                        <Text className="text-[10px] font-bold text-[#475569]">EMP CODE: </Text>
+                                                        <Text className="text-[10px] font-extrabold text-[#0f172a]">{emp.employeeCode}</Text>
                                                     </View>
-                                                    <View style={styles.empEmailPillBadge}>
-                                                        <Text style={styles.empEmailPillLabel}>EMAIL ID: </Text>
-                                                        <Text style={styles.empEmailPillValue} numberOfLines={1} ellipsizeMode="tail" selectable={true}>
+                                                    <View className="flex-row items-center bg-[#eff6ff] px-[6px] py-[2px] rounded-[4px] border border-[#bfdbfe] max-w-[240px]">
+                                                        <Text className="text-[10px] font-bold text-[#1d4ed8]">EMAIL ID: </Text>
+                                                        <Text className="text-[10px] font-bold text-[#1e40af]" style={inlineStyles.empEmailPillValue} numberOfLines={1} ellipsizeMode="tail" selectable={true}>
                                                             {emp.email}
                                                         </Text>
                                                     </View>
                                                 </View>
-                                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                                                <View className="flex-row flex-wrap gap-[4px] mt-[4px]">
                                                     {(Array.isArray(emp.roles) && emp.roles.length > 0 ? emp.roles : [{ name: emp.role || 'Employee' }]).map((r: any) => (
-                                                        <View key={r.id || r.name || r} style={styles.empRoleBadge}>
-                                                            <Text style={styles.empRoleBadgeText}>{r.name || r}</Text>
+                                                        <View key={r.id || r.name || r} className="bg-[#eff6ff] border border-[#bfdbfe] px-[6px] py-[2px] rounded-[4px]">
+                                                            <Text className="text-[10px] font-bold text-[#1d4ed8]">{r.name || r}</Text>
                                                         </View>
                                                     ))}
                                                 </View>
                                             </View>
-                                            <View style={[styles.pillBadge, { backgroundColor: emp.isActive ? '#f0fdf4' : '#fef2f2' }]}>
-                                                <Text style={[styles.pillBadgeText, { color: emp.isActive ? '#166534' : '#991b1b' }]}>
+                                            <View className={["px-[6px] py-[2px] rounded-[4px] bg-[#f4f4f5]", ''].filter(Boolean).join(' ')} style={[undefined, { backgroundColor: emp.isActive ? '#f0fdf4' : '#fef2f2' }].filter(Boolean)}>
+                                                <Text className={["text-[10px] font-bold text-[#52525b]", ''].filter(Boolean).join(' ')} style={[undefined, { color: emp.isActive ? '#166534' : '#991b1b' }].filter(Boolean)}>
                                                     {emp.isActive ? 'ACTIVE' : 'INACTIVE'}
                                                 </Text>
                                             </View>
                                         </View>
 
-                                        <View style={styles.badgeRow}>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}>{emp.location || 'Noida'}</Text></View>
-                                            <View style={styles.metaChip}><Text style={styles.metaChipText}> Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
+                                        <View className="flex-row flex-wrap gap-[6px] mt-[8px]">
+                                            <View className="px-[8px] py-[3px] rounded-[6px] bg-[#f4f4f5]"><Text className="text-[11px] text-[#52525b] font-medium">{emp.location || 'Noida'}</Text></View>
+                                            <View className="px-[8px] py-[3px] rounded-[6px] bg-[#f4f4f5]"><Text className="text-[11px] text-[#52525b] font-medium"> Joined: {emp.joiningDate || '2021-01-01'}</Text></View>
                                             {emp.role === 'Super Admin' ? (
-                                                <View style={[styles.metaChip, { backgroundColor: '#f0fdf4' }]}>
-                                                    <Text style={[styles.metaChipText, { color: '#166534', fontWeight: '700' }]}> Super Admin (Exempt)</Text>
+                                                <View className={["px-[8px] py-[3px] rounded-[6px] bg-[#f4f4f5]", "bg-[#f0fdf4]"].filter(Boolean).join(' ')}>
+                                                    <Text className={["text-[11px] text-[#52525b] font-medium", "text-[#166534] font-bold"].filter(Boolean).join(' ')}> Super Admin (Exempt)</Text>
                                                 </View>
                                             ) : (
-                                                <View style={[styles.metaChip, { backgroundColor: '#eff6ff' }]}>
-                                                    <Text style={[styles.metaChipText, { color: '#1d4ed8' }]}>
+                                                <View className={["px-[8px] py-[3px] rounded-[6px] bg-[#f4f4f5]", "bg-[#eff6ff]"].filter(Boolean).join(' ')}>
+                                                    <Text className={["text-[11px] text-[#52525b] font-medium", "text-[#1d4ed8]"].filter(Boolean).join(' ')}>
                                                         {Array.isArray(emp.reportingManagerIds) && emp.reportingManagerIds.length > 0 ? emp.reportingManagerIds.length : (emp.reportingManagerId ? 1 : 0)} Level RM Flow
                                                     </Text>
                                                 </View>
                                             )}
                                         </View>
-                                        <Text style={styles.editHintText}>
+                                        <Text className="text-[11px] font-semibold text-[#2563eb] mt-[8px]">
                                             {canEditPassword ? 'Tap to edit HR details, roles & reset password ›' : 'Tap to edit HR details & manager ›'}
                                         </Text>
                                     </TouchableOpacity>
@@ -958,28 +957,28 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         {activeTab === 'roles' && canViewRoles && (
                             <View>
                                 {/* Hero Card: Create Role Action */}
-                                <View style={styles.actionHeroCard}>
-                                    <View style={styles.actionHeroLeft}>
-                                        <Text style={styles.actionHeroEmoji}>🛡️</Text>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.actionHeroTitle}>Granular Role-Based Access Control</Text>
-                                            <Text style={styles.actionHeroSub}>
+                                <View className="flex-row items-center justify-between bg-[#eff6ff] rounded-[12px] p-[14px] mb-[16px] border border-[#bfdbfe]">
+                                    <View className="flex-row items-center flex-1">
+                                        <Text className="text-[22px] mr-[12px]">🛡️</Text>
+                                        <View className="flex-1">
+                                            <Text className="text-[14px] font-bold text-[#1e40af]">Granular Role-Based Access Control</Text>
+                                            <Text className="text-[12px] text-[#3b82f6] mt-[2px]">
                                                 Configure permissions across 9 operational modules or create custom roles
                                             </Text>
                                         </View>
                                     </View>
                                     {canCreateRole && (
                                         <TouchableOpacity
-                                            style={[styles.btn, styles.btnPrimary, { paddingHorizontal: 12, flex: undefined }]}
+                                            className={["flex-1 py-[9px] rounded-[8px] items-center justify-center", "bg-[#18181b]", "px-[12px]"].filter(Boolean).join(' ')} style={[undefined, undefined, { flex: undefined }].filter(Boolean)}
                                             onPress={handleOpenCreateRole}
                                             activeOpacity={0.8}
                                         >
-                                            <Text style={styles.btnPrimaryText}>+ New Role</Text>
+                                            <Text className="text-[#ffffff] text-[13px] font-semibold">+ New Role</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
 
-                                <Text style={styles.sectionHeading}>CONFIGURED ROLES ({roles.length})</Text>
+                                <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[12px] mb-[8px]">CONFIGURED ROLES ({roles.length})</Text>
 
                                 {roles.map(r => {
                                     const permCount = r.permissions?.length || 0;
@@ -987,68 +986,58 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     const isSuperAdminRole = r.slug === 'super_admin';
 
                                     return (
-                                        <View key={r.id} style={styles.card}>
-                                            <View style={styles.cardHeaderRow}>
-                                                <View style={{ flex: 1 }}>
-                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                                        <Text style={styles.cardTitle}>{r.name}</Text>
+                                        <View key={r.id} className="rounded-[12px] p-[14px] mb-[10px] border" style={inlineStyles.card}>
+                                            <View className="flex-row justify-between items-center">
+                                                <View className="flex-1">
+                                                    <View className="flex-row items-center gap-[8px]">
+                                                        <Text className="text-[15px] font-bold text-[#09090b]">{r.name}</Text>
                                                         <View
-                                                            style={[
-                                                                styles.pillBadge,
-                                                                {
-                                                                    backgroundColor: r.isSystem ? '#f4f4f5' : '#eff6ff',
-                                                                    borderColor: r.isSystem ? '#e4e4e7' : '#bfdbfe',
-                                                                    borderWidth: 1,
-                                                                },
-                                                            ]}
+                                                            className={["px-[6px] py-[2px] rounded-[4px] bg-[#f4f4f5]", "border"].filter(Boolean).join(' ')} style={[undefined, { backgroundColor: r.isSystem ? '#f4f4f5' : '#eff6ff', borderColor: r.isSystem ? '#e4e4e7' : '#bfdbfe' }].filter(Boolean)}
                                                         >
                                                             <Text
-                                                                style={[
-                                                                    styles.pillBadgeText,
-                                                                    { color: r.isSystem ? '#52525b' : '#1d4ed8' },
-                                                                ]}
+                                                                className={["text-[10px] font-bold text-[#52525b]", ''].filter(Boolean).join(' ')} style={[undefined, { color: r.isSystem ? '#52525b' : '#1d4ed8' }].filter(Boolean)}
                                                             >
                                                                 {r.isSystem ? ' SYSTEM' : ' CUSTOM'}
                                                             </Text>
                                                         </View>
                                                     </View>
-                                                    <Text style={styles.cardSub}>
+                                                    <Text className="text-[12px] text-[#71717a] mt-[2px]">
                                                         {r.description || (r.isSystem ? 'Default system role' : 'Custom organization role')}
                                                     </Text>
                                                 </View>
                                             </View>
 
-                                            <View style={styles.badgeRow}>
-                                                <View style={styles.metaChip}>
-                                                    <Text style={styles.metaChipText}>
+                                            <View className="flex-row flex-wrap gap-[6px] mt-[8px]">
+                                                <View className="px-[8px] py-[3px] rounded-[6px] bg-[#f4f4f5]">
+                                                    <Text className="text-[11px] text-[#52525b] font-medium">
                                                         {isSuperAdminRole ? 'All Permissions (Bypass)' : `${permCount} Permissions`}
                                                     </Text>
                                                 </View>
-                                                <View style={styles.metaChip}>
-                                                    <Text style={styles.metaChipText}>
+                                                <View className="px-[8px] py-[3px] rounded-[6px] bg-[#f4f4f5]">
+                                                    <Text className="text-[11px] text-[#52525b] font-medium">
                                                         {userCount} {userCount === 1 ? 'User' : 'Users'} Assigned
                                                     </Text>
                                                 </View>
                                             </View>
 
-                                            <View style={[styles.buttonRow, { marginTop: 10 }]}>
+                                            <View className={["flex-row gap-[10px] mt-[12px]", "mt-[10px]"].filter(Boolean).join(' ')}>
                                                 {!isSuperAdminRole && canEditRole && (
                                                     <TouchableOpacity
-                                                        style={[styles.btn, styles.btnOutline]}
+                                                        className={["flex-1 py-[9px] rounded-[8px] items-center justify-center", "border border-[#2563eb]"].filter(Boolean).join(' ')}
                                                         onPress={() => handleOpenEditRole(r)}
                                                         activeOpacity={0.7}
                                                     >
-                                                        <Text style={styles.btnOutlineText}>Configure Permissions</Text>
+                                                        <Text className="text-[#2563eb] text-[13px] font-semibold">Configure Permissions</Text>
                                                     </TouchableOpacity>
                                                 )}
 
                                                 {!r.isSystem && canDeleteRole && (
                                                     <TouchableOpacity
-                                                        style={[styles.btn, { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fca5a5' }]}
+                                                        className={["flex-1 py-[9px] rounded-[8px] items-center justify-center", "bg-[#fef2f2] border border-[#fca5a5]"].filter(Boolean).join(' ')}
                                                         onPress={() => handleDeleteRole(r)}
                                                         activeOpacity={0.7}
                                                     >
-                                                        <Text style={{ color: '#b91c1c', fontSize: 13, fontWeight: '600' }}>Delete</Text>
+                                                        <Text className="text-[#b91c1c] text-[13px] font-semibold">Delete</Text>
                                                     </TouchableOpacity>
                                                 )}
                                             </View>
@@ -1061,74 +1050,74 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         {/* TAB 4: OPERATIONS (YEAR-END & IMPORTS & BALANCE ADJUSTMENT) */}
                         {activeTab === 'operations' && (
                             <View>
-                                <Text style={styles.sectionHeading}>LEAVE BALANCE ADJUSTMENTS</Text>
+                                <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[12px] mb-[8px]">LEAVE BALANCE ADJUSTMENTS</Text>
                                 <TouchableOpacity
-                                    style={styles.actionHeroCard}
+                                    className="flex-row items-center justify-between bg-[#eff6ff] rounded-[12px] p-[14px] mb-[16px] border border-[#bfdbfe]"
                                     onPress={() => setAdjustModalVisible(true)}
                                     activeOpacity={0.8}
                                 >
-                                    <View style={styles.actionHeroLeft}>
-                                        <Text style={styles.actionHeroEmoji}>⚖️</Text>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.actionHeroTitle}>Adjust Leave Balance</Text>
-                                            <Text style={styles.actionHeroSub}>
+                                    <View className="flex-row items-center flex-1">
+                                        <Text className="text-[22px] mr-[12px]">⚖️</Text>
+                                        <View className="flex-1">
+                                            <Text className="text-[14px] font-bold text-[#1e40af]">Adjust Leave Balance</Text>
+                                            <Text className="text-[12px] text-[#3b82f6] mt-[2px]">
                                                 Credit or debit employee quota individually or in bulk from a CSV file with mandatory audit reason
                                             </Text>
                                         </View>
                                     </View>
-                                    <Text style={styles.actionHeroArrow}>›</Text>
+                                    <Text className="text-[20px] font-semibold text-[#2563eb] ml-[8px]">›</Text>
                                 </TouchableOpacity>
 
-                                <Text style={styles.sectionHeading}>YEAR-END PROCESSING & CARRY FORWARD</Text>
-                                <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>2026 Year-End Transition Engine</Text>
-                                    <Text style={styles.cardSub}>
+                                <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[12px] mb-[8px]">YEAR-END PROCESSING & CARRY FORWARD</Text>
+                                <View className="rounded-[12px] p-[14px] mb-[10px] border" style={inlineStyles.card}>
+                                    <Text className="text-[15px] font-bold text-[#09090b]">2026 Year-End Transition Engine</Text>
+                                    <Text className="text-[12px] text-[#71717a] mt-[2px]">
                                         Calculates carry-forward caps (e.g. 30d for EL), lapses expired quotas, and opens 2027 balances.
                                     </Text>
 
-                                    <View style={styles.buttonRow}>
+                                    <View className="flex-row gap-[10px] mt-[12px]">
                                         <TouchableOpacity
-                                            style={[styles.btn, styles.btnOutline]}
+                                            className={["flex-1 py-[9px] rounded-[8px] items-center justify-center", "border border-[#2563eb]"].filter(Boolean).join(' ')}
                                             onPress={handlePreviewYearEnd}
                                             disabled={loadingYearEnd}
                                         >
                                             {loadingYearEnd ? (
                                                 <ActivityIndicator size="small" color="#2563eb" />
                                             ) : (
-                                                <Text style={styles.btnOutlineText}>Preview Calculation</Text>
+                                                <Text className="text-[#2563eb] text-[13px] font-semibold">Preview Calculation</Text>
                                             )}
                                         </TouchableOpacity>
 
                                         <TouchableOpacity
-                                            style={[styles.btn, styles.btnPrimary]}
+                                            className={["flex-1 py-[9px] rounded-[8px] items-center justify-center", "bg-[#18181b]"].filter(Boolean).join(' ')}
                                             onPress={handleExecuteYearEnd}
                                         >
-                                            <Text style={styles.btnPrimaryText}>Execute Roll-Over</Text>
+                                            <Text className="text-[#ffffff] text-[13px] font-semibold">Execute Roll-Over</Text>
                                         </TouchableOpacity>
                                     </View>
 
                                     {yearEndPreview && (
-                                        <View style={styles.previewBox}>
-                                            <Text style={styles.previewHeading}>Simulation Result (2026 → 2027):</Text>
-                                            <Text style={styles.previewItem}>• Total Eligible Employees: {yearEndPreview.totalEligibleEmployees}</Text>
-                                            <Text style={styles.previewItem}>• Carried Forward: {yearEndPreview.totalCarryForwardDays} days</Text>
-                                            <Text style={styles.previewItem}>• Lapsed (Lost): {yearEndPreview.totalLapsedDays} days</Text>
+                                        <View className="mt-[12px] p-[10px] bg-[#f8faff] rounded-[8px] border border-[#bfdbfe]">
+                                            <Text className="text-[12px] font-bold text-[#1e40af] mb-[4px]">Simulation Result (2026 → 2027):</Text>
+                                            <Text className="text-[12px] text-[#334155] mb-[2px]">• Total Eligible Employees: {yearEndPreview.totalEligibleEmployees}</Text>
+                                            <Text className="text-[12px] text-[#334155] mb-[2px]">• Carried Forward: {yearEndPreview.totalCarryForwardDays} days</Text>
+                                            <Text className="text-[12px] text-[#334155] mb-[2px]">• Lapsed (Lost): {yearEndPreview.totalLapsedDays} days</Text>
                                         </View>
                                     )}
                                 </View>
 
-                                <Text style={styles.sectionHeading}>DATA IMPORTS (SPREADSHEET TEMPLATES)</Text>
-                                <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>Bulk Import Engine</Text>
-                                    <Text style={styles.cardSub}>
+                                <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[12px] mb-[8px]">DATA IMPORTS (SPREADSHEET TEMPLATES)</Text>
+                                <View className="rounded-[12px] p-[14px] mb-[10px] border" style={inlineStyles.card}>
+                                    <Text className="text-[15px] font-bold text-[#09090b]">Bulk Import Engine</Text>
+                                    <Text className="text-[12px] text-[#71717a] mt-[2px]">
                                         Upload employees, opening balances, holidays, or tasks from spreadsheet templates with error checking.
                                     </Text>
 
                                     <TouchableOpacity
-                                        style={[styles.btn, styles.btnPrimary, { marginTop: 10 }]}
+                                        className={["flex-1 py-[9px] rounded-[8px] items-center justify-center", "bg-[#18181b]", "mt-[10px]"].filter(Boolean).join(' ')}
                                         onPress={() => setImportModalVisible(true)}
                                     >
-                                        <Text style={styles.btnPrimaryText}>+ Launch Import Assistant</Text>
+                                        <Text className="text-[#ffffff] text-[13px] font-semibold">+ Launch Import Assistant</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -1141,31 +1130,31 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
             {/* MODAL: EDIT EMPLOYEE HR PROFILE */}
             <Modal visible={empModalVisible} transparent animationType="fade" onRequestClose={() => setEmpModalVisible(false)}>
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalBox}>
-                        <Text style={styles.modalHeader}>Edit Employee HR Profile</Text>
-                        <Text style={styles.modalSub}>{selectedEmployee?.fullName}</Text>
-                        <View style={styles.modalIdContainer}>
-                            <View style={styles.modalIdPill}>
-                                <Text style={styles.modalIdPillLabel}>EMP CODE: </Text>
-                                <Text style={styles.modalIdPillValue}>{selectedEmployee?.employeeCode}</Text>
+                <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
+                    <View className="w-[100%] max-w-[440px] rounded-[16px] p-[18px] max-h-[90%]" style={inlineStyles.modalBox}>
+                        <Text className="text-[17px] font-bold text-[#09090b]">Edit Employee HR Profile</Text>
+                        <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[12px]">{selectedEmployee?.fullName}</Text>
+                        <View className="flex-row flex-wrap gap-[8px] mt-[4px] mb-[12px]">
+                            <View className="flex-row items-center bg-[#f8fafc] border border-[#cbd5e1] rounded-[6px] px-[8px] py-[4px]">
+                                <Text className="text-[11px] font-bold text-[#64748b]">EMP CODE: </Text>
+                                <Text className="text-[11px] font-bold text-[#0f172a]" style={inlineStyles.modalIdPillValue}>{selectedEmployee?.employeeCode}</Text>
                             </View>
-                            <View style={[styles.modalIdPill, { backgroundColor: '#eff6ff', borderColor: '#bfdbfe' }]}>
-                                <Text style={[styles.modalIdPillLabel, { color: '#1d4ed8' }]}>EMAIL ID: </Text>
-                                <Text style={[styles.modalIdPillValue, { color: '#1d4ed8' }]} selectable={true}>
+                            <View className={["flex-row items-center bg-[#f8fafc] border border-[#cbd5e1] rounded-[6px] px-[8px] py-[4px]", "bg-[#eff6ff] border-[#bfdbfe]"].filter(Boolean).join(' ')}>
+                                <Text className={["text-[11px] font-bold text-[#64748b]", "text-[#1d4ed8]"].filter(Boolean).join(' ')}>EMAIL ID: </Text>
+                                <Text className={["text-[11px] font-bold text-[#0f172a]", "text-[#1d4ed8]"].filter(Boolean).join(' ')} style={[inlineStyles.modalIdPillValue, undefined].filter(Boolean)} selectable={true}>
                                     {empEmail || selectedEmployee?.email}
                                 </Text>
                             </View>
                         </View>
 
-                        <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+                        <ScrollView className="max-h-[420px]" showsVerticalScrollIndicator={false}>
                             {/* MULTIPLE ROLES ASSIGNMENT */}
                             {canAssignRoles && (
                                 <View>
-                                    <View style={styles.roleHeaderRow}>
-                                        <Text style={styles.inputLabel}>ASSIGNED ROLES (MULTI-SELECT)</Text>
-                                        <View style={styles.roleCountPill}>
-                                            <Text style={styles.roleCountPillText}>
+                                    <View className="flex-row items-center justify-between mt-[6px] mb-[6px]">
+                                        <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">ASSIGNED ROLES (MULTI-SELECT)</Text>
+                                        <View className="bg-[#dbeafe] px-[8px] py-[2px] rounded-[12px]">
+                                            <Text className="text-[10px] font-extrabold text-[#1e40af] tracking-[0.5px]">
                                                 {empRoles.length} {empRoles.length === 1 ? 'ROLE' : 'ROLES'}
                                             </Text>
                                         </View>
@@ -1173,49 +1162,49 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                                     {/* DROPDOWN TRIGGER BOX */}
                                     <TouchableOpacity
-                                        style={[styles.dropdownBox, roleDropdownVisible && styles.dropdownBoxOpen]}
+                                        className={["flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#cbd5e1] rounded-[10px] px-[12px] py-[10px] mb-[8px]", (roleDropdownVisible ? "border-[#2563eb] bg-[#f8faff]" : '')].filter(Boolean).join(' ')}
                                         onPress={() => setRoleDropdownVisible(prev => !prev)}
                                         activeOpacity={0.8}
                                     >
-                                        <View style={styles.dropdownTriggerLeft}>
-                                            <View style={styles.selectedPillsContainer}>
+                                        <View className="flex-1">
+                                            <View className="flex-row flex-wrap gap-[6px] mb-[4px]">
                                                 {empRoles.map(r => (
-                                                    <View key={r} style={styles.activeRolePill}>
-                                                        <Text style={styles.activeRolePillText}>{r}</Text>
+                                                    <View key={r} className="flex-row items-center bg-[#eff6ff] border border-[#93c5fd] py-[4px] px-[8px] rounded-[6px]">
+                                                        <Text className="text-[12px] font-bold text-[#1d4ed8] mr-[4px]">{r}</Text>
                                                         {empRoles.length > 1 && (
                                                             <TouchableOpacity
                                                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                                                 onPress={() => setEmpRoles(prev => prev.filter(x => x !== r))}
                                                             >
-                                                                <Text style={styles.activeRolePillRemove}>✕</Text>
+                                                                <Text className="text-[11px] font-extrabold text-[#3b82f6] px-[2px]">✕</Text>
                                                             </TouchableOpacity>
                                                         )}
                                                     </View>
                                                 ))}
                                             </View>
-                                            <Text style={styles.dropdownActionHint}>
+                                            <Text className="text-[11px] text-[#64748b] mt-[2px]">
                                                 {roleDropdownVisible ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select roles'}
                                             </Text>
                                         </View>
-                                        <View style={styles.chevronContainer}>
-                                            <Text style={styles.chevronIcon}>{roleDropdownVisible ? '▲' : '▼'}</Text>
+                                        <View className="ml-[10px] w-[28px] h-[28px] rounded-[14px] bg-[#f1f5f9] items-center justify-center">
+                                            <Text className="text-[12px] text-[#1e293b] font-extrabold">{roleDropdownVisible ? '▲' : '▼'}</Text>
                                         </View>
                                     </TouchableOpacity>
 
                                     {/* EXPANDABLE DROPDOWN MENU */}
                                     {roleDropdownVisible && (
-                                        <View style={styles.dropdownMenuBox}>
-                                            <View style={styles.dropdownMenuHeader}>
-                                                <Text style={styles.dropdownMenuTitle}>Select Assigned Roles</Text>
+                                        <View className="bg-[#ffffff] border border-[#bfdbfe] rounded-[10px] mb-[12px] overflow-hidden">
+                                            <View className="flex-row justify-between items-center px-[14px] py-[8px] bg-[#eff6ff] border-b border-b-[#dbeafe]">
+                                                <Text className="text-[12px] font-bold text-[#1e40af]">Select Assigned Roles</Text>
                                                 <TouchableOpacity
-                                                    style={styles.dropdownDoneBtn}
+                                                    className="bg-[#2563eb] px-[10px] py-[4px] rounded-[6px]"
                                                     onPress={() => setRoleDropdownVisible(false)}
                                                     activeOpacity={0.7}
                                                 >
-                                                    <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
+                                                    <Text className="text-[11px] font-bold text-[#ffffff]">Done ✓</Text>
                                                 </TouchableOpacity>
                                             </View>
-                                            <ScrollView style={styles.dropdownList} nestedScrollEnabled={true}>
+                                            <ScrollView className="max-h-[220px] p-[6px]" nestedScrollEnabled={true}>
                                                 {roles.map(r => {
                                                     const rName = r.name || r;
                                                     const isChecked = empRoles.includes(rName);
@@ -1223,7 +1212,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                     return (
                                                         <TouchableOpacity
                                                             key={r.id || rName}
-                                                            style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
+                                                            className={["flex-row items-center py-[8px] px-[10px] rounded-[6px] mb-[4px]", (isChecked ? "bg-[#f0f7ff]" : '')].filter(Boolean).join(' ')}
                                                             onPress={() => {
                                                                 if (isChecked) {
                                                                     if (empRoles.length === 1) {
@@ -1237,20 +1226,20 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                             }}
                                                             activeOpacity={0.7}
                                                         >
-                                                            <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
-                                                                {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
+                                                            <View className={["w-[20px] h-[20px] rounded-[4px] border-[1.5px] border-[#94a3b8] items-center justify-center bg-[#ffffff]", (isChecked ? "bg-[#2563eb] border-[#2563eb]" : '')].filter(Boolean).join(' ')}>
+                                                                {isChecked && <Text className="text-[#ffffff] text-[12px] font-black">✓</Text>}
                                                             </View>
-                                                            <View style={{ flex: 1, marginLeft: 10 }}>
-                                                                <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
+                                                            <View className="flex-1 ml-[10px]">
+                                                                <Text className={["text-[13px] font-semibold text-[#1e293b]", (isChecked ? "text-[#1d4ed8] font-bold" : '')].filter(Boolean).join(' ')}>
                                                                     {rName}
                                                                 </Text>
-                                                                <Text style={styles.dropdownOptionSub}>
+                                                                <Text className="text-[11px] text-[#64748b] mt-[1px]">
                                                                     {r.isSystem !== false ? 'System Role' : 'Custom Granular Role'}
                                                                 </Text>
                                                             </View>
                                                             {isChecked && (
-                                                                <View style={styles.optionAssignedBadge}>
-                                                                    <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
+                                                                <View className="bg-[#dbeafe] px-[6px] py-[2px] rounded-[4px]">
+                                                                    <Text className="text-[9px] font-extrabold text-[#1e40af]">ASSIGNED</Text>
                                                                 </View>
                                                             )}
                                                         </TouchableOpacity>
@@ -1262,9 +1251,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 </View>
                             )}
 
-                            <Text style={styles.inputLabel}>WORKING EMAIL ID</Text>
+                            <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">WORKING EMAIL ID</Text>
                             <TextInput
-                                style={styles.modalInput}
+                                className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]"
                                 value={empEmail}
                                 onChangeText={setEmpEmail}
                                 placeholder="e.g. emp.01@feathrtech.com"
@@ -1272,14 +1261,14 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 keyboardType="email-address"
                             />
 
-                            <Text style={styles.inputLabel}>DESIGNATION</Text>
-                            <TextInput style={styles.modalInput} value={empDesig} onChangeText={setEmpDesig} />
+                            <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">DESIGNATION</Text>
+                            <TextInput className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]" value={empDesig} onChangeText={setEmpDesig} />
 
-                            <Text style={styles.inputLabel}>DEPARTMENT</Text>
-                            <TextInput style={styles.modalInput} value={empDept} onChangeText={setEmpDept} />
+                            <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">DEPARTMENT</Text>
+                            <TextInput className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]" value={empDept} onChangeText={setEmpDept} />
 
-                            <Text style={styles.inputLabel}>LOCATION / WORK SITE</Text>
-                            <TextInput style={styles.modalInput} value={empLoc} onChangeText={setEmpLoc} />
+                            <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">LOCATION / WORK SITE</Text>
+                            <TextInput className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]" value={empLoc} onChangeText={setEmpLoc} />
 
                             <DatePickerField
                                 label="JOINING DATE"
@@ -1293,30 +1282,30 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 onChange={setEmpDOB}
                             />
 
-                            <View style={styles.toggleRow}>
-                                <Text style={styles.toggleTitle}>Active Employment Status</Text>
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-[13px] font-semibold text-[#09090b]">Active Employment Status</Text>
                                 <Switch value={empActive} onValueChange={setEmpActive} />
                             </View>
 
                             {/* REPORTING MANAGERS APPROVAL HIERARCHY (1 TO 3 RMs) */}
                             {empRoles.some(r => r.toLowerCase().includes('super admin')) || selectedEmployee?.role === 'Super Admin' ? (
-                                <View style={{ backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0', borderRadius: 8, padding: 12, marginVertical: 10 }}>
-                                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#166534' }}>⚡ Super Admin Account</Text>
-                                    <Text style={{ fontSize: 11, color: '#15803d', marginTop: 2 }}>
+                                <View className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-[8px] p-[12px] my-[10px]">
+                                    <Text className="text-[13px] font-bold text-[#166534]">⚡ Super Admin Account</Text>
+                                    <Text className="text-[11px] text-[#15803d] mt-[2px]">
                                         Super Admin is exempt from approval workflows. All leave requests auto-approve immediately.
                                     </Text>
                                 </View>
                             ) : (
-                                <View style={{ backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, padding: 12, marginVertical: 10 }}>
-                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#0f172a', letterSpacing: 0.5 }}>
+                                <View className="bg-[#f8fafc] border border-[#e2e8f0] rounded-[10px] p-[12px] my-[10px]">
+                                    <View className="flex-row justify-between items-center mb-[6px]">
+                                        <Text className="text-[11px] font-extrabold text-[#0f172a] tracking-[0.5px]">
                                             REPORTING MANAGERS WORKFLOW ({empReportingManagerIds.length} OF 3) *
                                         </Text>
-                                        <View style={{ backgroundColor: '#eff6ff', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#1d4ed8' }}>SEQUENTIAL ORDER</Text>
+                                        <View className="bg-[#eff6ff] px-[6px] py-[2px] rounded-[4px]">
+                                            <Text className="text-[10px] font-bold text-[#1d4ed8]">SEQUENTIAL ORDER</Text>
                                         </View>
                                     </View>
-                                    <Text style={{ fontSize: 11, color: '#64748b', marginBottom: 10, lineHeight: 15 }}>
+                                    <Text className="text-[11px] text-[#64748b] mb-[10px] leading-[15px]">
                                         Sequential approval order: Level 1 allows → advances to Level 2 → Level 3 finalizes.
                                     </Text>
 
@@ -1326,36 +1315,36 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         const levelLabel = `LEVEL ${idx + 1} APPROVER${isLevel1 ? ' (PRIMARY)' : idx === empReportingManagerIds.length - 1 ? ' (FINAL)' : ''}`;
 
                                         return (
-                                            <View key={idx} style={{ marginBottom: 8, backgroundColor: '#ffffff', borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0', padding: 10 }}>
-                                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#0284c7' }}>{levelLabel}</Text>
+                                            <View key={idx} className="mb-[8px] bg-[#ffffff] rounded-[8px] border border-[#e2e8f0] p-[10px]">
+                                                <View className="flex-row justify-between items-center mb-[4px]">
+                                                    <Text className="text-[11px] font-bold text-[#0284c7]">{levelLabel}</Text>
                                                     {!isLevel1 && (
                                                         <TouchableOpacity onPress={() => handleRemoveEmpRmLevel(idx)}>
-                                                            <Text style={{ fontSize: 11, color: '#ef4444', fontWeight: '600' }}>✕ Remove Level</Text>
+                                                            <Text className="text-[11px] text-[#ef4444] font-semibold">✕ Remove Level</Text>
                                                         </TouchableOpacity>
                                                     )}
                                                 </View>
                                                 <TouchableOpacity
-                                                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
+                                                    className="flex-row items-center justify-between py-[4px]"
                                                     onPress={() => openEmpRmPicker(idx)}
                                                     activeOpacity={0.7}
                                                 >
-                                                    <View style={{ flex: 1 }}>
+                                                    <View className="flex-1">
                                                         {approver ? (
                                                             <>
-                                                                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>{approver.fullName || approver.name}</Text>
-                                                                <Text style={{ fontSize: 11, color: '#64748b' }}>
+                                                                <Text className="text-[13px] font-bold text-[#0f172a]">{approver.fullName || approver.name}</Text>
+                                                                <Text className="text-[11px] text-[#64748b]">
                                                                     Code: {approver.employeeCode} · {approver.role || approver.designation} ({approver.department})
                                                                 </Text>
-                                                                <Text style={{ fontSize: 11, color: '#2563eb', fontWeight: '500' }}>
+                                                                <Text className="text-[11px] text-[#2563eb] font-medium">
                                                                     Email: {approver.email}
                                                                 </Text>
                                                             </>
                                                         ) : (
-                                                            <Text style={{ fontSize: 12, color: '#94a3b8' }}>Tap to select approver...</Text>
+                                                            <Text className="text-[12px] text-[#94a3b8]">Tap to select approver...</Text>
                                                         )}
                                                     </View>
-                                                    <Text style={{ fontSize: 12, color: '#2563eb', fontWeight: '700' }}>Change ›</Text>
+                                                    <Text className="text-[12px] text-[#2563eb] font-bold">Change ›</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         );
@@ -1363,21 +1352,11 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                                     {empReportingManagerIds.length < 3 && (
                                         <TouchableOpacity
-                                            style={{
-                                                flexDirection: 'row',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                backgroundColor: '#ffffff',
-                                                borderWidth: 1,
-                                                borderColor: '#93c5fd',
-                                                borderRadius: 8,
-                                                paddingVertical: 9,
-                                                marginTop: 2,
-                                            }}
+                                            className="flex-row items-center justify-center bg-[#ffffff] border border-[#93c5fd] rounded-[8px] py-[9px] mt-[2px]"
                                             onPress={handleAddEmpRmLevel}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={{ color: '#2563eb', fontSize: 12, fontWeight: '700' }}>
+                                            <Text className="text-[#2563eb] text-[12px] font-bold">
                                                 + Add Level {empReportingManagerIds.length + 1} Reporting Manager
                                             </Text>
                                         </TouchableOpacity>
@@ -1387,61 +1366,52 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                             {/* INDIVIDUAL DIRECT PERMISSIONS (CUSTOM OVERRIDES) */}
                             {canEditPermissions && (
-                                <View style={{ marginTop: 14 }}>
+                                <View className="mt-[14px]">
                                     <TouchableOpacity
-                                        style={{
-                                            flexDirection: 'row',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            backgroundColor: '#f8fafc',
-                                            padding: 12,
-                                            borderRadius: 8,
-                                            borderWidth: 1,
-                                            borderColor: '#e2e8f0',
-                                        }}
+                                        className="flex-row justify-between items-center bg-[#f8fafc] p-[12px] rounded-[8px] border border-[#e2e8f0]"
                                         onPress={() => setEmpDirectPermsOpen(prev => !prev)}
                                         activeOpacity={0.8}
                                     >
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>
+                                        <View className="flex-1">
+                                            <Text className="text-[13px] font-bold text-[#0f172a]">
                                                 Direct Individual Permissions
                                             </Text>
-                                            <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                                            <Text className="text-[11px] text-[#64748b] mt-[2px]">
                                                 {rolePermissionsMap.size} available in role • {empDirectPerms.length} direct override(s)
                                             </Text>
                                         </View>
-                                        <Text style={{ fontSize: 13, color: '#0284c7', fontWeight: '600' }}>
+                                        <Text className="text-[13px] text-[#0284c7] font-semibold">
                                             {empDirectPermsOpen ? '▲ Collapse' : '▼ Expand'}
                                         </Text>
                                     </TouchableOpacity>
 
                                     {empDirectPermsOpen && (
-                                        <View style={{ marginTop: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 10 }}>
+                                        <View className="mt-[8px] bg-[#ffffff] border border-[#e2e8f0] rounded-[8px] p-[10px]">
                                             {/* Status & Counts Header Banner */}
-                                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8, padding: 8, backgroundColor: '#f8fafc', borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0' }}>
-                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16a34a' }} />
-                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#166534' }}>
+                                            <View className="flex-row flex-wrap gap-[8px] mb-[8px] p-[8px] bg-[#f8fafc] rounded-[6px] border border-[#e2e8f0]">
+                                                <View className="flex-row items-center gap-[5px]">
+                                                    <View className="w-[8px] h-[8px] rounded-[4px] bg-[#16a34a]" />
+                                                    <Text className="text-[11px] font-bold text-[#166534]">
                                                         {rolePermissionsMap.size} in Assigned Role ({empRoles.join(', ') || 'Employee'})
                                                     </Text>
                                                 </View>
-                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 }}>
-                                                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#2563eb' }} />
-                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1d4ed8' }}>
+                                                <View className="flex-row items-center gap-[5px] ml-[6px]">
+                                                    <View className="w-[8px] h-[8px] rounded-[4px] bg-[#2563eb]" />
+                                                    <Text className="text-[11px] font-bold text-[#1d4ed8]">
                                                         {empDirectPerms.length} Direct Custom Override(s)
                                                     </Text>
                                                 </View>
                                             </View>
 
                                             <TextInput
-                                                style={[styles.modalInput, { marginBottom: 8, height: 36, fontSize: 12 }]}
+                                                className={["border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]", "mb-[8px] h-[36px] text-[12px]"].filter(Boolean).join(' ')}
                                                 placeholder="Search permission (e.g. project.create)..."
                                                 placeholderTextColor="#94a3b8"
                                                 value={empDirectPermSearch}
                                                 onChangeText={setEmpDirectPermSearch}
                                             />
 
-                                            <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled={true}>
+                                            <ScrollView className="max-h-[240px]" nestedScrollEnabled={true}>
                                                 {Object.entries(groupedPermissions).map(([mod, perms]) => {
                                                     const filtered = (perms || []).filter((p: any) =>
                                                         !empDirectPermSearch.trim() ||
@@ -1451,8 +1421,8 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                     if (filtered.length === 0) return null;
 
                                                     return (
-                                                        <View key={mod} style={{ marginBottom: 12 }}>
-                                                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: 4 }}>
+                                                        <View key={mod} className="mb-[12px]">
+                                                            <Text className="text-[11px] font-extrabold text-[#475569] uppercase mb-[4px]">
                                                                 {mod}
                                                             </Text>
                                                             {filtered.map((p: any) => {
@@ -1463,11 +1433,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                                 return (
                                                                     <TouchableOpacity
                                                                         key={p.id || p.key}
-                                                                        style={[
-                                                                            styles.dropdownOptionRow,
-                                                                            (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionRowChecked,
-                                                                            { paddingVertical: 7, paddingHorizontal: 8, marginVertical: 2, borderRadius: 6 }
-                                                                        ]}
+                                                                        className={["flex-row items-center py-[8px] px-[10px] rounded-[6px] mb-[4px]", ((isDirectlyChecked || isAlreadyAvailable) ? "bg-[#f0f7ff]" : ''), "py-[7px] px-[8px] my-[2px] rounded-[6px]"].filter(Boolean).join(' ')}
                                                                         onPress={() => {
                                                                             const permIdentifier = p.key;
                                                                             if (isDirectlyChecked) {
@@ -1478,44 +1444,30 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                                         }}
                                                                         activeOpacity={0.7}
                                                                     >
-                                                                        <View style={[
-                                                                            styles.checkboxBox,
-                                                                            isDirectlyChecked
-                                                                                ? styles.checkboxBoxChecked
-                                                                                : (isAlreadyAvailable ? { backgroundColor: '#dcfce7', borderColor: '#16a34a' } : null),
-                                                                            { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' }
-                                                                        ]}>
+                                                                        <View className={["w-[20px] h-[20px] rounded-[4px] border-[1.5px] border-[#94a3b8] items-center justify-center bg-[#ffffff]", (isDirectlyChecked ? "bg-[#2563eb] border-[#2563eb]" : (isAlreadyAvailable ? "bg-[#dcfce7] border-[#16a34a]" : '')), "w-[20px] h-[20px] rounded-[4px] items-center justify-center"].filter(Boolean).join(' ')}>
                                                                             {isDirectlyChecked ? (
-                                                                                <Text style={[styles.checkboxCheckmark, { fontSize: 11 }]}>✓</Text>
+                                                                                <Text className={["text-[#ffffff] text-[12px] font-black", "text-[11px]"].filter(Boolean).join(' ')}>✓</Text>
                                                                             ) : isAlreadyAvailable ? (
-                                                                                <Text style={{ fontSize: 11, color: '#16a34a', fontWeight: 'bold' }}>✓</Text>
+                                                                                <Text className="text-[11px] text-[#16a34a] font-bold">✓</Text>
                                                                             ) : null}
                                                                         </View>
-                                                                        <View style={{ flex: 1, marginLeft: 8 }}>
-                                                                            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                                                                                <Text style={[
-                                                                                    styles.dropdownOptionText,
-                                                                                    (isDirectlyChecked || isAlreadyAvailable) && styles.dropdownOptionTextChecked,
-                                                                                    {
-                                                                                        fontSize: 12,
-                                                                                        fontWeight: '700',
-                                                                                        color: isDirectlyChecked ? '#1d4ed8' : (isAlreadyAvailable ? '#166534' : '#0f172a')
-                                                                                    }
-                                                                                ]}>
+                                                                        <View className="flex-1 ml-[8px]">
+                                                                            <View className="flex-row items-center flex-wrap gap-[6px]">
+                                                                                <Text className={["text-[13px] font-semibold text-[#1e293b]", ((isDirectlyChecked || isAlreadyAvailable) ? "text-[#1d4ed8] font-bold" : ''), "text-[12px] font-bold"].filter(Boolean).join(' ')} style={[undefined, undefined, { color: isDirectlyChecked ? '#1d4ed8' : (isAlreadyAvailable ? '#166534' : '#0f172a') }].filter(Boolean)}>
                                                                                     {p.key}
                                                                                 </Text>
 
                                                                                 {isAlreadyAvailable && (
-                                                                                    <View style={{ backgroundColor: '#dcfce7', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                                                                                        <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#166534' }}>
+                                                                                    <View className="bg-[#dcfce7] px-[5px] py-[1px] rounded-[4px]">
+                                                                                        <Text className="text-[9.5px] font-bold text-[#166534]">
                                                                                             🛡️ In {inheritedRole}
                                                                                         </Text>
                                                                                     </View>
                                                                                 )}
 
                                                                                 {isDirectlyChecked && (
-                                                                                    <View style={{ backgroundColor: '#dbeafe', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                                                                                        <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#1d4ed8' }}>
+                                                                                    <View className="bg-[#dbeafe] px-[5px] py-[1px] rounded-[4px]">
+                                                                                        <Text className="text-[9.5px] font-bold text-[#1d4ed8]">
                                                                                             ⚡ Direct Override
                                                                                         </Text>
                                                                                     </View>
@@ -1523,7 +1475,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                                             </View>
 
                                                                             {p.description && (
-                                                                                <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }} numberOfLines={2}>
+                                                                                <Text className="text-[10px] text-[#64748b] mt-[1px]" numberOfLines={2}>
                                                                                     {p.description}
                                                                                 </Text>
                                                                             )}
@@ -1542,16 +1494,16 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                             {/* RESET EMPLOYEE PASSWORD (Super Admin / user.edit_password) */}
                             {canEditPassword && (
-                                <View style={{ marginTop: 16, padding: 12, backgroundColor: '#f8fafc', borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0' }}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                                        <Text style={[styles.inputLabel, { marginBottom: 0 }]}>RESET EMPLOYEE PASSWORD</Text>
-                                        <View style={{ backgroundColor: '#eff6ff', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                                            <Text style={{ fontSize: 9, fontWeight: '700', color: '#2563eb' }}>SUPER ADMIN ONLY</Text>
+                                <View className="mt-[16px] p-[12px] bg-[#f8fafc] rounded-[8px] border border-[#e2e8f0]">
+                                    <View className="flex-row items-center justify-between mb-[6px]">
+                                        <Text className={["text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase", "mb-[0px]"].filter(Boolean).join(' ')}>RESET EMPLOYEE PASSWORD</Text>
+                                        <View className="bg-[#eff6ff] px-[6px] py-[2px] rounded-[4px]">
+                                            <Text className="text-[9px] font-bold text-[#2563eb]">SUPER ADMIN ONLY</Text>
                                         </View>
                                     </View>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 6, borderWidth: 1, borderColor: '#d1d5db', paddingHorizontal: 10 }}>
+                                    <View className="flex-row items-center bg-[#ffffff] rounded-[6px] border border-[#d1d5db] px-[10px]">
                                         <TextInput
-                                            style={{ flex: 1, height: 40, fontSize: 13, color: '#09090b' }}
+                                            className="flex-1 h-[40px] text-[13px] text-[#09090b]"
                                             placeholder="Enter new password (min 6 chars)"
                                             placeholderTextColor="#9ca3af"
                                             value={empNewPassword}
@@ -1559,25 +1511,25 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             secureTextEntry={!showEmpPassword}
                                             autoCapitalize="none"
                                         />
-                                        <TouchableOpacity onPress={() => setShowEmpPassword(!showEmpPassword)} style={{ padding: 6 }}>
-                                            <Text style={{ fontSize: 12, color: '#2563eb', fontWeight: '600' }}>
+                                        <TouchableOpacity onPress={() => setShowEmpPassword(!showEmpPassword)} className="p-[6px]">
+                                            <Text className="text-[12px] text-[#2563eb] font-semibold">
                                                 {showEmpPassword ? 'Hide' : 'Show'}
                                             </Text>
                                         </TouchableOpacity>
                                     </View>
-                                    <Text style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                                    <Text className="text-[11px] text-[#64748b] mt-[4px]">
                                         Leave blank to keep existing password. Super Admin permission granted.
                                     </Text>
                                 </View>
                             )}
                         </ScrollView>
 
-                        <View style={styles.modalActions}>
-                            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setEmpModalVisible(false)}>
-                                <Text style={styles.modalCancelText}>Cancel</Text>
+                        <View className="flex-row justify-end gap-[10px] mt-[16px]">
+                            <TouchableOpacity className="px-[14px] py-[8px] rounded-[8px] bg-[#f4f4f5]" onPress={() => setEmpModalVisible(false)}>
+                                <Text className="text-[12px] font-semibold text-[#52525b]">Cancel</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.modalSaveBtn} onPress={handleSaveEmployee}>
-                                <Text style={styles.modalSaveText}>Save Changes</Text>
+                            <TouchableOpacity className="px-[16px] py-[8px] rounded-[8px] bg-[#2563eb]" onPress={handleSaveEmployee}>
+                                <Text className="text-[12px] font-bold text-[#ffffff]">Save Changes</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1591,16 +1543,16 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 animationType="fade"
                 onRequestClose={() => setEmpRmModalVisible(false)}
             >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalBox}>
-                        <Text style={styles.modalHeader}>
+                <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
+                    <View className="w-[100%] max-w-[440px] rounded-[16px] p-[18px] max-h-[90%]" style={inlineStyles.modalBox}>
+                        <Text className="text-[17px] font-bold text-[#09090b]">
                             Select Level {empRmPickerLevel !== null ? empRmPickerLevel + 1 : 1} Reporting Manager
                         </Text>
-                        <Text style={styles.modalSub}>
+                        <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[12px]">
                             Choose an authorized manager for {selectedEmployee?.fullName}
                         </Text>
 
-                        <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+                        <ScrollView className="max-h-[320px]" showsVerticalScrollIndicator={false}>
                             {(availableApprovers.length > 0 ? availableApprovers : employees)
                                 .filter(a => a.id !== selectedEmployee?.id)
                                 .map(a => {
@@ -1611,39 +1563,29 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     return (
                                         <TouchableOpacity
                                             key={a.id}
-                                            style={{
-                                                padding: 10,
-                                                borderRadius: 8,
-                                                borderWidth: 1,
-                                                borderColor: isSelectedAtThisLevel ? '#2563eb' : '#e2e8f0',
-                                                backgroundColor: isSelectedAtThisLevel ? '#eff6ff' : '#ffffff',
-                                                marginBottom: 6,
-                                                flexDirection: 'row',
-                                                alignItems: 'center',
-                                                opacity: isSelectedAtOtherLevel ? 0.45 : 1,
-                                            }}
+                                            className="p-[10px] rounded-[8px] border mb-[6px] flex-row items-center" style={{ borderColor: isSelectedAtThisLevel ? '#2563eb' : '#e2e8f0', backgroundColor: isSelectedAtThisLevel ? '#eff6ff' : '#ffffff', opacity: isSelectedAtOtherLevel ? 0.45 : 1 }}
                                             disabled={isSelectedAtOtherLevel}
                                             onPress={() => handleSelectEmpRm(a.id)}
                                             activeOpacity={0.7}
                                         >
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={{ fontSize: 13, fontWeight: '700', color: isSelectedAtThisLevel ? '#1d4ed8' : '#0f172a' }}>
+                                            <View className="flex-1">
+                                                <Text className="text-[13px] font-bold" style={{ color: isSelectedAtThisLevel ? '#1d4ed8' : '#0f172a' }}>
                                                     {a.fullName || a.name}
                                                 </Text>
-                                                <Text style={{ fontSize: 11, color: '#64748b' }}>
+                                                <Text className="text-[11px] text-[#64748b]">
                                                     Code: {a.employeeCode} · {a.role || a.designation} ({a.department})
                                                 </Text>
-                                                <Text style={{ fontSize: 11, color: '#2563eb', fontWeight: '500' }}>
+                                                <Text className="text-[11px] text-[#2563eb] font-medium">
                                                     Email: {a.email}
                                                 </Text>
                                                 {isSelectedAtOtherLevel && (
-                                                    <Text style={{ fontSize: 10, color: '#f59e0b', fontWeight: '700', marginTop: 2 }}>
+                                                    <Text className="text-[10px] text-[#f59e0b] font-bold mt-[2px]">
                                                         Already selected for Level {existingLevelIndex + 1}
                                                     </Text>
                                                 )}
                                             </View>
                                             {isSelectedAtThisLevel && (
-                                                <Text style={{ fontSize: 16, color: '#2563eb', fontWeight: '800' }}>✓</Text>
+                                                <Text className="text-[16px] text-[#2563eb] font-extrabold">✓</Text>
                                             )}
                                         </TouchableOpacity>
                                     );
@@ -1651,10 +1593,10 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         </ScrollView>
 
                         <TouchableOpacity
-                            style={[styles.modalCancelBtn, { marginTop: 12, width: '100%', alignItems: 'center' }]}
+                            className={["px-[14px] py-[8px] rounded-[8px] bg-[#f4f4f5]", "mt-[12px] w-[100%] items-center"].filter(Boolean).join(' ')}
                             onPress={() => setEmpRmModalVisible(false)}
                         >
-                            <Text style={styles.modalCancelText}>Close</Text>
+                            <Text className="text-[12px] font-semibold text-[#52525b]">Close</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -1662,40 +1604,40 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
             {/* MODAL: DATA IMPORT ASSISTANT */}
             <Modal visible={importModalVisible} transparent animationType="fade" onRequestClose={() => setImportModalVisible(false)}>
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalBox}>
-                        <Text style={styles.modalHeader}>Bulk Data Import Assistant</Text>
-                        <Text style={styles.modalSub}>Select category and paste spreadsheet records (JSON array)</Text>
+                <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
+                    <View className="w-[100%] max-w-[440px] rounded-[16px] p-[18px] max-h-[90%]" style={inlineStyles.modalBox}>
+                        <Text className="text-[17px] font-bold text-[#09090b]">Bulk Data Import Assistant</Text>
+                        <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[12px]">Select category and paste spreadsheet records (JSON array)</Text>
 
-                        <View style={styles.badgeRow}>
+                        <View className="flex-row flex-wrap gap-[6px] mt-[8px]">
                             {(['employees', 'balances', 'holidays', 'tasks'] as const).map(t => (
                                 <TouchableOpacity
                                     key={t}
-                                    style={[styles.typeBtn, importType === t && styles.typeBtnActive]}
+                                    className={["px-[8px] py-[4px] rounded-[6px] bg-[#f4f4f5]", (importType === t ? "bg-[#2563eb]" : '')].filter(Boolean).join(' ')}
                                     onPress={() => setImportType(t)}
                                 >
-                                    <Text style={[styles.typeBtnText, importType === t && styles.typeBtnTextActive]}>
+                                    <Text className={["text-[11px] text-[#52525b] font-semibold", (importType === t ? "text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
                                         {t.toUpperCase()}
                                     </Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
 
-                        <Text style={styles.inputLabel}>RECORDS PAYLOAD (JSON ARRAY)</Text>
+                        <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">RECORDS PAYLOAD (JSON ARRAY)</Text>
                         <TextInput
-                            style={[styles.modalInput, { height: 100 }]}
+                            className={["border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]", "h-[100px]"].filter(Boolean).join(' ')}
                             multiline
                             placeholder='[{"fullName": "New Staff", "email": "staff@feathrtech.internal"}]'
                             value={importText}
                             onChangeText={setImportText}
                         />
 
-                        <View style={styles.modalActions}>
-                            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setImportModalVisible(false)}>
-                                <Text style={styles.modalCancelText}>Close</Text>
+                        <View className="flex-row justify-end gap-[10px] mt-[16px]">
+                            <TouchableOpacity className="px-[14px] py-[8px] rounded-[8px] bg-[#f4f4f5]" onPress={() => setImportModalVisible(false)}>
+                                <Text className="text-[12px] font-semibold text-[#52525b]">Close</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.modalSaveBtn} onPress={handleRunImport}>
-                                <Text style={styles.modalSaveText}>Run Import</Text>
+                            <TouchableOpacity className="px-[16px] py-[8px] rounded-[8px] bg-[#2563eb]" onPress={handleRunImport}>
+                                <Text className="text-[12px] font-bold text-[#ffffff]">Run Import</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1709,32 +1651,32 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 animationType="fade"
                 onRequestClose={() => setRoleModalVisible(false)}
             >
-                <View style={styles.modalOverlay}>
-                    <View style={[styles.modalBox, { maxHeight: '90%', paddingBottom: 16 }]}>
-                        <Text style={styles.modalHeader}>
+                <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
+                    <View className={["w-[100%] max-w-[440px] rounded-[16px] p-[18px] max-h-[90%]", "max-h-[90%] pb-[16px]"].filter(Boolean).join(' ')} style={[inlineStyles.modalBox, undefined].filter(Boolean)}>
+                        <Text className="text-[17px] font-bold text-[#09090b]">
                             {isEditingRole ? `Configure Permissions: ${roleFormName}` : 'Create Custom Role'}
                         </Text>
-                        <Text style={styles.modalSub}>
+                        <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[12px]">
                             {isEditingRole
                                 ? 'Toggle permissions or use module buttons to batch select.'
                                 : 'Define a new organization role with granular capabilities.'}
                         </Text>
 
-                        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+                        <ScrollView showsVerticalScrollIndicator={false} className="max-h-[420px]">
                             {!selectedRoleForEdit?.isSystem && (
                                 <>
-                                    <Text style={styles.inputLabel}>ROLE NAME *</Text>
+                                    <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">ROLE NAME *</Text>
                                     <TextInput
-                                        style={styles.modalInput}
+                                        className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]"
                                         placeholder="e.g. QA Lead, Project Coordinator, Payroll Specialist"
                                         placeholderTextColor="#9ca3af"
                                         value={roleFormName}
                                         onChangeText={setRoleFormName}
                                     />
 
-                                    <Text style={styles.inputLabel}>DESCRIPTION</Text>
+                                    <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">DESCRIPTION</Text>
                                     <TextInput
-                                        style={styles.modalInput}
+                                        className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]"
                                         placeholder="e.g. Manages test cycles, defect triage and quality sign-off"
                                         placeholderTextColor="#9ca3af"
                                         value={roleFormDesc}
@@ -1743,8 +1685,8 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 </>
                             )}
 
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 8 }}>
-                                <Text style={[styles.sectionHeading, { marginBottom: 0 }]}>
+                            <View className="flex-row items-center justify-between mt-[10px] mb-[8px]">
+                                <Text className={["text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[12px] mb-[8px]", "mb-[0px]"].filter(Boolean).join(' ')}>
                                     PERMISSIONS MATRIX ({selectedPermIds.length} SELECTED)
                                 </Text>
                             </View>
@@ -1752,41 +1694,41 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             {Object.entries(groupedPermissions).map(([moduleKey, perms]) => {
                                 const allInModuleSelected = perms.every((p: any) => selectedPermIds.includes(p.id));
                                 return (
-                                    <View key={moduleKey} style={styles.permModuleBox}>
-                                        <View style={styles.permModuleHeader}>
-                                            <Text style={styles.permModuleTitle}>
+                                    <View key={moduleKey} className="bg-[#f8fafc] rounded-[10px] border border-[#e2e8f0] p-[10px] mb-[10px]">
+                                        <View className="flex-row justify-between items-center mb-[8px]">
+                                            <Text className="text-[12px] font-bold text-[#1e293b]">
                                                 📁 {moduleKey.toUpperCase()} ({perms.length})
                                             </Text>
                                             <TouchableOpacity
-                                                style={styles.permSelectAllBtn}
+                                                className="py-[3px] px-[8px] bg-[#e2e8f0] rounded-[6px]"
                                                 onPress={() => toggleModuleAll(perms)}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={styles.permSelectAllText}>
+                                                <Text className="text-[11px] font-semibold text-[#334155]">
                                                     {allInModuleSelected ? 'Deselect All' : 'Select All'}
                                                 </Text>
                                             </TouchableOpacity>
                                         </View>
 
-                                        <View style={styles.permGrid}>
+                                        <View className="gap-[6px]">
                                             {perms.map((p: any) => {
                                                 const isChecked = selectedPermIds.includes(p.id);
                                                 return (
                                                     <TouchableOpacity
                                                         key={p.id}
-                                                        style={[styles.permItem, isChecked && styles.permItemChecked]}
+                                                        className={["flex-row items-center bg-[#ffffff] rounded-[6px] border border-[#e2e8f0] p-[8px]", (isChecked ? "border-[#2563eb] bg-[#eff6ff]" : '')].filter(Boolean).join(' ')}
                                                         onPress={() => togglePermission(p.id)}
                                                         activeOpacity={0.7}
                                                     >
-                                                        <Text style={[styles.permCheckMark, isChecked && styles.permCheckMarkChecked]}>
+                                                        <Text className={["text-[16px] mr-[8px] text-[#94a3b8]", (isChecked ? "text-[#2563eb] font-bold" : '')].filter(Boolean).join(' ')}>
                                                             {isChecked ? '☑' : '☐'}
                                                         </Text>
-                                                        <View style={{ flex: 1 }}>
-                                                            <Text style={[styles.permKeyText, isChecked && styles.permKeyTextChecked]}>
+                                                        <View className="flex-1">
+                                                            <Text className={["text-[12px] font-semibold text-[#1e293b]", (isChecked ? "text-[#1d4ed8]" : '')].filter(Boolean).join(' ')}>
                                                                 {p.key}
                                                             </Text>
                                                             {p.description ? (
-                                                                <Text style={styles.permDescText} numberOfLines={1}>
+                                                                <Text className="text-[10px] text-[#64748b] mt-[1px]" numberOfLines={1}>
                                                                     {p.description}
                                                                 </Text>
                                                             ) : null}
@@ -1800,23 +1742,23 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             })}
                         </ScrollView>
 
-                        <View style={[styles.modalActions, { marginTop: 14 }]}>
+                        <View className={["flex-row justify-end gap-[10px] mt-[16px]", "mt-[14px]"].filter(Boolean).join(' ')}>
                             <TouchableOpacity
-                                style={styles.modalCancelBtn}
+                                className="px-[14px] py-[8px] rounded-[8px] bg-[#f4f4f5]"
                                 onPress={() => setRoleModalVisible(false)}
                                 disabled={savingRole}
                             >
-                                <Text style={styles.modalCancelText}>Cancel</Text>
+                                <Text className="text-[12px] font-semibold text-[#52525b]">Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={[styles.modalSaveBtn, savingRole && { opacity: 0.7 }]}
+                                className={["px-[16px] py-[8px] rounded-[8px] bg-[#2563eb]", (savingRole ? "opacity-[0.7px]" : '')].filter(Boolean).join(' ')}
                                 onPress={handleSaveRole}
                                 disabled={savingRole}
                             >
                                 {savingRole ? (
                                     <ActivityIndicator size="small" color="#ffffff" />
                                 ) : (
-                                    <Text style={styles.modalSaveText}>
+                                    <Text className="text-[12px] font-bold text-[#ffffff]">
                                         {isEditingRole ? 'Save Changes' : 'Create Role'}
                                     </Text>
                                 )}
@@ -1827,31 +1769,31 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             </Modal>
             {/* MODAL: BALANCE ADJUSTMENTS (SINGLE OR FILE) */}
             <Modal visible={adjustModalVisible} animationType="slide" transparent onRequestClose={() => setAdjustModalVisible(false)}>
-                <View style={styles.modalOverlay}>
-                    <View style={styles.adjustModalContent}>
+                <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
+                    <View className="rounded-[20px] p-[20px] w-[92%] max-w-[500px] max-h-[85%] border" style={inlineStyles.adjustModalContent}>
                         {/* Header */}
-                        <View style={styles.adjustModalHeader}>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.adjustModalTitle}>Balance Adjustments</Text>
-                                <Text style={styles.adjustModalSub}>
+                        <View className="flex-row justify-between items-start mb-[12px]">
+                            <View className="flex-1">
+                                <Text className="text-[17px] font-extrabold tracking-[-0.2px]" style={inlineStyles.adjustModalTitle}>Balance Adjustments</Text>
+                                <Text className="text-[11.5px] mt-[2px]" style={inlineStyles.adjustModalSub}>
                                     Credit or debit leave for one employee or many (from a file)
                                 </Text>
                             </View>
                             <TouchableOpacity
-                                style={styles.adjustCloseBtn}
+                                className="p-[6px] rounded-[8px]" style={inlineStyles.adjustCloseBtn}
                                 onPress={() => setAdjustModalVisible(false)}
                             >
-                                <Text style={styles.adjustCloseBtnText}>✕</Text>
+                                <Text className="text-[14px] font-bold" style={inlineStyles.adjustCloseBtnText}>✕</Text>
                             </TouchableOpacity>
                         </View>
 
                         {/* Top Mode Switcher */}
-                        <View style={styles.adjustTabRow}>
+                        <View className="flex-row gap-[8px] p-[4px] rounded-[10px] mb-[12px]" style={inlineStyles.adjustTabRow}>
                             <TouchableOpacity
-                                style={[styles.adjustTabBtn, adjustTab === 'single' && styles.adjustTabBtnActive]}
+                                className={["flex-1 py-[8px] items-center rounded-[8px]", ''].filter(Boolean).join(' ')} style={[undefined, (adjustTab === 'single' ? inlineStyles.adjustTabBtnActive : undefined)].filter(Boolean)}
                                 onPress={() => setAdjustTab('single')}
                             >
-                                <Text style={[styles.adjustTabText, adjustTab === 'single' && styles.adjustTabTextActive]}>
+                                <Text className={["text-[12px] font-semibold", (adjustTab === 'single' ? "font-bold" : '')].filter(Boolean).join(' ')} style={[inlineStyles.adjustTabText, (adjustTab === 'single' ? inlineStyles.adjustTabTextActive : undefined)].filter(Boolean)}>
                                     Single Employee
                                 </Text>
                             </TouchableOpacity>
@@ -1866,38 +1808,38 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             </TouchableOpacity> */}
                         </View>
 
-                        <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                        <ScrollView className="max-h-[460px]" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                             {adjustTab === 'single' ? (
-                                <View style={{ paddingTop: 6 }}>
+                                <View className="pt-[6px]">
                                     {/* 1. SELECT EMPLOYEE */}
-                                    <Text style={styles.fieldLabel}>TARGET EMPLOYEE *</Text>
+                                    <Text className="text-[11px] font-extrabold mb-[6px] tracking-[0.4px]" style={inlineStyles.fieldLabel}>TARGET EMPLOYEE *</Text>
                                     {selectedAdjustEmployeeObj ? (
-                                        <View style={styles.selectedEmpCard}>
-                                            <View style={styles.empAvatarCircle}>
-                                                <Text style={styles.empAvatarText}>
+                                        <View className="flex-row items-center border rounded-[10px] p-[10px]" style={inlineStyles.selectedEmpCard}>
+                                            <View className="w-[34px] h-[34px] rounded-[17px] bg-[#0284c7] items-center justify-center">
+                                                <Text className="text-[#ffffff] font-extrabold text-[14px]">
                                                     {(selectedAdjustEmployeeObj.fullName || 'U').charAt(0).toUpperCase()}
                                                 </Text>
                                             </View>
-                                            <View style={{ flex: 1, marginLeft: 10 }}>
-                                                <Text style={styles.selectedEmpName}>{selectedAdjustEmployeeObj.fullName}</Text>
-                                                <Text style={styles.selectedEmpSub}>
+                                            <View className="flex-1 ml-[10px]">
+                                                <Text className="text-[13px] font-bold" style={inlineStyles.selectedEmpName}>{selectedAdjustEmployeeObj.fullName}</Text>
+                                                <Text className="text-[11px]" style={inlineStyles.selectedEmpSub}>
                                                     {selectedAdjustEmployeeObj.email || selectedAdjustEmployeeObj.employeeCode || selectedAdjustEmployeeObj.department}
                                                 </Text>
                                             </View>
                                             <TouchableOpacity
-                                                style={styles.changeEmpBtn}
+                                                className="px-[8px] py-[4px] rounded-[6px] bg-[#e0f2fe]"
                                                 onPress={() => {
                                                     setTargetUserId('');
                                                     setShowAdjustEmployeePicker(true);
                                                 }}
                                             >
-                                                <Text style={styles.changeEmpBtnText}>Change</Text>
+                                                <Text className="text-[#0369a1] text-[11px] font-bold">Change</Text>
                                             </TouchableOpacity>
                                         </View>
                                     ) : (
                                         <View>
                                             <TextInput
-                                                style={styles.modalInput}
+                                                className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]"
                                                 placeholder="Type name, email, or employee code..."
                                                 placeholderTextColor="#a1a1aa"
                                                 value={adjustEmployeeSearch}
@@ -1908,20 +1850,20 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                 onFocus={() => setShowAdjustEmployeePicker(true)}
                                             />
                                             {showAdjustEmployeePicker && (
-                                                <View style={styles.pickerDropdown}>
-                                                    <ScrollView style={{ maxHeight: 150 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                                                <View className="border rounded-[8px] mt-[4px]" style={inlineStyles.pickerDropdown}>
+                                                    <ScrollView className="max-h-[150px]" nestedScrollEnabled keyboardShouldPersistTaps="handled">
                                                         {filteredAdjustEmployees.map((emp) => (
                                                             <TouchableOpacity
                                                                 key={emp.id}
-                                                                style={styles.pickerItem}
+                                                                className="px-[12px] py-[9px] border-b" style={inlineStyles.pickerItem}
                                                                 onPress={() => {
                                                                     setTargetUserId(emp.id);
                                                                     setShowAdjustEmployeePicker(false);
                                                                     setAdjustEmployeeSearch('');
                                                                 }}
                                                             >
-                                                                <Text style={styles.pickerItemName}>{emp.fullName}</Text>
-                                                                <Text style={styles.pickerItemSub}>
+                                                                <Text className="text-[12.5px] font-bold" style={inlineStyles.pickerItemName}>{emp.fullName}</Text>
+                                                                <Text className="text-[11px]" style={inlineStyles.pickerItemSub}>
                                                                     {emp.employeeCode ? `[${emp.employeeCode}] ` : ''}{emp.email || emp.department}
                                                                 </Text>
                                                             </TouchableOpacity>
@@ -1933,37 +1875,37 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     )}
 
                                     {/* 2. SELECT LEAVE TYPE DROPDOWN */}
-                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>LEAVE TYPE *</Text>
+                                    <Text className={["text-[11px] font-extrabold mb-[6px] tracking-[0.4px]", "mt-[12px]"].filter(Boolean).join(' ')} style={[inlineStyles.fieldLabel, undefined].filter(Boolean)}>LEAVE TYPE *</Text>
                                     <TouchableOpacity
-                                        style={styles.dropdownSelectorBtn}
+                                        className="flex-row items-center justify-between border rounded-[10px] px-[12px] py-[11px] mb-[4px]" style={inlineStyles.dropdownSelectorBtn}
                                         onPress={() => setShowLeaveTypeDropdown(!showLeaveTypeDropdown)}
                                         activeOpacity={0.8}
                                     >
-                                        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                        <View className="flex-1 flex-row items-center gap-[8px]">
                                             {selectedAdjustLeaveTypeObj ? (
                                                 <>
-                                                    <View style={styles.dropdownBadge}>
-                                                        <Text style={styles.dropdownBadgeText}>{selectedAdjustLeaveTypeObj.code}</Text>
+                                                    <View className="bg-[#e0f2fe] rounded-[6px] px-[6px] py-[2px]">
+                                                        <Text className="text-[11px] font-extrabold text-[#0369a1]">{selectedAdjustLeaveTypeObj.code}</Text>
                                                     </View>
-                                                    <Text style={styles.dropdownSelectedText} numberOfLines={1}>
+                                                    <Text className="text-[13px] font-semibold text-[#09090b] flex-1" numberOfLines={1}>
                                                         {selectedAdjustLeaveTypeObj.name}
                                                     </Text>
                                                 </>
                                             ) : (
-                                                <Text style={styles.dropdownPlaceholderText}>
+                                                <Text className="text-[13px] text-[#a1a1aa] flex-1">
                                                     Select leave type available in company...
                                                 </Text>
                                             )}
                                         </View>
-                                        <Text style={styles.dropdownChevronText}>{showLeaveTypeDropdown ? '▲' : '▼'}</Text>
+                                        <Text className="text-[11px] text-[#64748b] ml-[6px]">{showLeaveTypeDropdown ? '▲' : '▼'}</Text>
                                     </TouchableOpacity>
 
                                     {showLeaveTypeDropdown && (
-                                        <View style={styles.dropdownMenu}>
-                                            <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                                        <View className="bg-[#ffffff] border border-[#cbd5e1] rounded-[10px] mt-[2px] mb-[8px] overflow-hidden">
+                                            <ScrollView className="max-h-[180px]" nestedScrollEnabled keyboardShouldPersistTaps="handled">
                                                 {leaveTypesList.length === 0 ? (
-                                                    <View style={styles.dropdownMenuItem}>
-                                                        <Text style={{ fontSize: 12, color: '#94a3b8' }}>No leave types configured for this company</Text>
+                                                    <View className="flex-row items-center justify-between px-[12px] py-[10px] border-b border-b-[#f1f5f9]">
+                                                        <Text className="text-[12px] text-[#94a3b8]">No leave types configured for this company</Text>
                                                     </View>
                                                 ) : (
                                                     leaveTypesList.map((lt) => {
@@ -1971,23 +1913,23 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                         return (
                                                             <TouchableOpacity
                                                                 key={lt.id}
-                                                                style={[styles.dropdownMenuItem, isSelected && styles.dropdownMenuItemActive]}
+                                                                className={["flex-row items-center justify-between px-[12px] py-[10px] border-b border-b-[#f1f5f9]", (isSelected ? "bg-[#f8fafc]" : '')].filter(Boolean).join(' ')}
                                                                 onPress={() => {
                                                                     setTargetLeaveTypeId(lt.id);
                                                                     setShowLeaveTypeDropdown(false);
                                                                 }}
                                                             >
-                                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                                                                    <View style={[styles.dropdownBadge, isSelected && { backgroundColor: '#09090b' }]}>
-                                                                        <Text style={[styles.dropdownBadgeText, isSelected && { color: '#ffffff' }]}>
+                                                                <View className="flex-row items-center gap-[8px] flex-1">
+                                                                    <View className={["bg-[#e0f2fe] rounded-[6px] px-[6px] py-[2px]", (isSelected ? "bg-[#09090b]" : '')].filter(Boolean).join(' ')}>
+                                                                        <Text className={["text-[11px] font-extrabold text-[#0369a1]", (isSelected ? "text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
                                                                             {lt.code}
                                                                         </Text>
                                                                     </View>
-                                                                    <Text style={[styles.dropdownMenuItemText, isSelected && { fontWeight: '700', color: '#09090b' }]}>
+                                                                    <Text className={["text-[13px] text-[#334155] font-medium flex-1", (isSelected ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
                                                                         {lt.name}
                                                                     </Text>
                                                                 </View>
-                                                                {isSelected && <Text style={{ color: '#09090b', fontWeight: '800' }}>✓</Text>}
+                                                                {isSelected && <Text className="text-[#09090b] font-extrabold">✓</Text>}
                                                             </TouchableOpacity>
                                                         );
                                                     })
@@ -1997,48 +1939,48 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     )}
 
                                     {/* 3. ACTION (CREDIT VS DEBIT) */}
-                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>ADJUSTMENT ACTION *</Text>
-                                    <View style={styles.actionToggleRow}>
+                                    <Text className={["text-[11px] font-extrabold mb-[6px] tracking-[0.4px]", "mt-[12px]"].filter(Boolean).join(' ')} style={[inlineStyles.fieldLabel, undefined].filter(Boolean)}>ADJUSTMENT ACTION *</Text>
+                                    <View className="flex-row gap-[10px] mb-[8px]">
                                         <TouchableOpacity
-                                            style={[styles.actionToggleBtn, adjustAction === 'CREDIT' && styles.actionCreditActive]}
+                                            className={["flex-1 py-[12px] px-[8px] rounded-[10px] items-center justify-center border-[1.5px]", (adjustAction === 'CREDIT' ? "bg-[#f0fdf4] border-[#16a34a]" : '')].filter(Boolean).join(' ')} style={[inlineStyles.actionToggleBtn, undefined].filter(Boolean)}
                                             onPress={() => setAdjustAction('CREDIT')}
                                             activeOpacity={0.8}
                                         >
-                                            <Text style={[styles.actionToggleText, adjustAction === 'CREDIT' && styles.actionCreditTextActive]} numberOfLines={1}>
+                                            <Text className={["text-[12px] font-semibold", (adjustAction === 'CREDIT' ? "text-[#16a34a] font-bold" : '')].filter(Boolean).join(' ')} style={[inlineStyles.actionToggleText, undefined].filter(Boolean)} numberOfLines={1}>
                                                 ➕ Credit (Add)
                                             </Text>
                                         </TouchableOpacity>
 
                                         <TouchableOpacity
-                                            style={[styles.actionToggleBtn, adjustAction === 'DEBIT' && styles.actionDebitActive]}
+                                            className={["flex-1 py-[12px] px-[8px] rounded-[10px] items-center justify-center border-[1.5px]", (adjustAction === 'DEBIT' ? "bg-[#fff1f2] border-[#e11d48]" : '')].filter(Boolean).join(' ')} style={[inlineStyles.actionToggleBtn, undefined].filter(Boolean)}
                                             onPress={() => setAdjustAction('DEBIT')}
                                             activeOpacity={0.8}
                                         >
-                                            <Text style={[styles.actionToggleText, adjustAction === 'DEBIT' && styles.actionDebitTextActive]} numberOfLines={1}>
+                                            <Text className={["text-[12px] font-semibold", (adjustAction === 'DEBIT' ? "text-[#e11d48] font-bold" : '')].filter(Boolean).join(' ')} style={[inlineStyles.actionToggleText, undefined].filter(Boolean)} numberOfLines={1}>
                                                 ➖ Debit (Deduct)
                                             </Text>
                                         </TouchableOpacity>
                                     </View>
 
                                     {/* 4. NUMBER OF DAYS */}
-                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>NUMBER OF DAYS (COMPLETE DAYS ONLY) *</Text>
-                                    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                                    <Text className={["text-[11px] font-extrabold mb-[6px] tracking-[0.4px]", "mt-[12px]"].filter(Boolean).join(' ')} style={[inlineStyles.fieldLabel, undefined].filter(Boolean)}>NUMBER OF DAYS (COMPLETE DAYS ONLY) *</Text>
+                                    <View className="flex-row gap-[10px] items-center">
                                         <TextInput
-                                            style={[styles.modalInput, { flex: 1, marginBottom: 0 }]}
+                                            className={["border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]", "flex-1 mb-[0px]"].filter(Boolean).join(' ')}
                                             placeholder="e.g. 1, 2, 5"
                                             placeholderTextColor="#a1a1aa"
                                             keyboardType="number-pad"
                                             value={adjustmentDays}
                                             onChangeText={(txt) => setAdjustmentDays(txt.replace(/[^0-9]/g, ''))}
                                         />
-                                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                                        <View className="flex-row gap-[6px]">
                                             {['1', '2', '3', '5'].map((d) => (
                                                 <TouchableOpacity
                                                     key={d}
-                                                    style={styles.quickDayPill}
+                                                    className="px-[10px] py-[9px] rounded-[8px] bg-[#f4f4f5] border border-[#e4e4e7] items-center justify-center min-w-[38px]"
                                                     onPress={() => setAdjustmentDays(d)}
                                                 >
-                                                    <Text style={styles.quickDayPillText}>+{d}</Text>
+                                                    <Text className="text-[12px] font-bold text-[#09090b]">+{d}</Text>
                                                 </TouchableOpacity>
                                             ))}
                                         </View>
@@ -2046,21 +1988,21 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                                     {/* 5. LIVE BALANCE CALCULATION PREVIEW */}
                                     {targetUserId && targetLeaveTypeId && (
-                                        <View style={styles.calcPreviewCard}>
-                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                                                <Text style={styles.calcLabel}>Current Balance:</Text>
-                                                <Text style={styles.calcVal}>{currentAllocatedBalance} days</Text>
+                                        <View className="bg-[#f8fafc] p-[12px] rounded-[10px] border border-[#e2e8f0] mt-[10px] mb-[6px]">
+                                            <View className="flex-row justify-between mb-[4px]">
+                                                <Text className="text-[12px] text-[#64748b]">Current Balance:</Text>
+                                                <Text className="text-[12px] font-bold text-[#0f172a]">{currentAllocatedBalance} days</Text>
                                             </View>
-                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                                                <Text style={styles.calcLabel}>Adjustment:</Text>
-                                                <Text style={[styles.calcVal, { color: adjustAction === 'CREDIT' ? '#16a34a' : '#e11d48' }]}>
+                                            <View className="flex-row justify-between mb-[4px]">
+                                                <Text className="text-[12px] text-[#64748b]">Adjustment:</Text>
+                                                <Text className={["text-[12px] font-bold text-[#0f172a]", ''].filter(Boolean).join(' ')} style={[undefined, { color: adjustAction === 'CREDIT' ? '#16a34a' : '#e11d48' }].filter(Boolean)}>
                                                     {adjustAction === 'CREDIT' ? '+' : '-'}{parseInt(adjustmentDays, 10) || 0} days
                                                 </Text>
                                             </View>
-                                            <View style={styles.calcDivider} />
-                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                                                <Text style={[styles.calcLabel, { fontWeight: '700', color: '#09090b' }]}>New Total Quota:</Text>
-                                                <Text style={[styles.calcVal, { fontWeight: '800', color: '#09090b' }]}>
+                                            <View className="h-[1px] bg-[#e2e8f0] my-[6px]" />
+                                            <View className="flex-row justify-between">
+                                                <Text className={["text-[12px] text-[#64748b]", "font-bold text-[#09090b]"].filter(Boolean).join(' ')}>New Total Quota:</Text>
+                                                <Text className={["text-[12px] font-bold text-[#0f172a]", "font-extrabold text-[#09090b]"].filter(Boolean).join(' ')}>
                                                     {projectedAllocatedBalance} days
                                                 </Text>
                                             </View>
@@ -2068,29 +2010,29 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     )}
 
                                     {/* 6. REASON / AUDIT TRAIL */}
-                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>REASON FOR ADJUSTMENT *</Text>
+                                    <Text className={["text-[11px] font-extrabold mb-[6px] tracking-[0.4px]", "mt-[12px]"].filter(Boolean).join(' ')} style={[inlineStyles.fieldLabel, undefined].filter(Boolean)}>REASON FOR ADJUSTMENT *</Text>
                                     <TextInput
-                                        style={styles.modalInput}
+                                        className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]"
                                         placeholder="e.g. Compensatory off for weekend deployment, correction..."
                                         placeholderTextColor="#a1a1aa"
                                         value={adjustReason}
                                         onChangeText={setAdjustReason}
                                     />
-                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 12 }}>
+                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-[6px] mb-[12px]">
                                         {['Compensatory Off Grant', 'Policy Adjustment', 'Lapse Correction', 'Disciplinary Debit'].map((tag) => (
                                             <TouchableOpacity
                                                 key={tag}
-                                                style={styles.reasonTag}
+                                                className="px-[10px] py-[5px] rounded-[6px] bg-[#f1f5f9]"
                                                 onPress={() => setAdjustReason(tag)}
                                             >
-                                                <Text style={styles.reasonTagText}>{tag}</Text>
+                                                <Text className="text-[11px] text-[#475569] font-semibold">{tag}</Text>
                                             </TouchableOpacity>
                                         ))}
                                     </ScrollView>
 
                                     {/* SUBMIT BUTTON */}
                                     <TouchableOpacity
-                                        style={[styles.saveAdjustBtn, adjusting && { opacity: 0.7 }]}
+                                        className={["bg-[#09090b] py-[14px] px-[16px] rounded-[10px] items-center justify-center mt-[10px] mb-[12px]", (adjusting ? "opacity-[0.7px]" : '')].filter(Boolean).join(' ')}
                                         onPress={handleAdjustBalance}
                                         disabled={adjusting}
                                         activeOpacity={0.8}
@@ -2098,7 +2040,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         {adjusting ? (
                                             <ActivityIndicator size="small" color="#ffffff" />
                                         ) : (
-                                            <Text style={styles.saveAdjustBtnText}>
+                                            <Text className="text-[#ffffff] text-[14px] font-bold">
                                                 {adjustAction === 'CREDIT' ? '➕ Apply Credit Adjustment' : '➖ Apply Debit Adjustment'}
                                             </Text>
                                         )}
@@ -2107,58 +2049,58 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             )
                                 :
                                 (
-                                    <View style={{ paddingTop: 6 }}>
+                                    <View className="pt-[6px]">
                                         {/* FILE PICKER ACTIONS */}
-                                        <View style={styles.fileActionRow}>
+                                        <View className="flex-row gap-[8px] mb-[10px]">
                                             <TouchableOpacity
-                                                style={styles.pickFileBtn}
+                                                className="flex-1 bg-[#0284c7] py-[9px] rounded-[8px] items-center"
                                                 onPress={handlePickCsvFile}
                                                 activeOpacity={0.8}
                                             >
-                                                <Text style={styles.pickFileBtnText}>📂 Pick CSV File</Text>
+                                                <Text className="text-[#ffffff] text-[12px] font-bold">📂 Pick CSV File</Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
-                                                style={styles.sampleTemplateBtn}
+                                                className="flex-1 bg-[#f4f4f5] border border-[#d4d4d8] py-[9px] rounded-[8px] items-center"
                                                 onPress={handleLoadSampleTemplate}
                                                 activeOpacity={0.8}
                                             >
-                                                <Text style={styles.sampleTemplateBtnText}>📋 Load Sample CSV</Text>
+                                                <Text className="text-[#27272a] text-[12px] font-bold">📋 Load Sample CSV</Text>
                                             </TouchableOpacity>
 
                                             {bulkCsvText.length > 0 && (
                                                 <TouchableOpacity
-                                                    style={styles.clearBulkBtn}
+                                                    className="px-[10px] py-[9px] rounded-[8px] bg-[#fee2e2] items-center"
                                                     onPress={() => {
                                                         setBulkCsvText('');
                                                         setBulkFile(null);
                                                         setBulkResult(null);
                                                     }}
                                                 >
-                                                    <Text style={styles.clearBulkBtnText}>✕ Clear</Text>
+                                                    <Text className="text-[#b91c1c] text-[12px] font-bold">✕ Clear</Text>
                                                 </TouchableOpacity>
                                             )}
                                         </View>
 
                                         {bulkFile && (
-                                            <View style={styles.fileSelectedCard}>
-                                                <Text style={styles.fileSelectedIcon}>📄</Text>
-                                                <View style={{ flex: 1, marginLeft: 8 }}>
-                                                    <Text style={styles.fileSelectedName} numberOfLines={1}>{bulkFile.name}</Text>
-                                                    <Text style={styles.fileSelectedSize}>{bulkFile.size ? `${Math.round(bulkFile.size / 1024)} KB` : 'CSV File'}</Text>
+                                            <View className="flex-row items-center bg-[#f0fdf4] border border-[#bbf7d0] p-[10px] rounded-[8px] mb-[10px]">
+                                                <Text className="text-[18px]">📄</Text>
+                                                <View className="flex-1 ml-[8px]">
+                                                    <Text className="text-[12px] font-bold text-[#166534]" numberOfLines={1}>{bulkFile.name}</Text>
+                                                    <Text className="text-[10px] text-[#15803d]">{bulkFile.size ? `${Math.round(bulkFile.size / 1024)} KB` : 'CSV File'}</Text>
                                                 </View>
                                                 <TouchableOpacity onPress={() => setBulkFile(null)}>
-                                                    <Text style={{ color: '#ef4444', fontWeight: '700' }}>Remove</Text>
+                                                    <Text className="text-[#ef4444] font-bold">Remove</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         )}
 
                                         {/* CSV CONTENT TEXT AREA */}
-                                        <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
+                                        <Text className={["text-[11px] font-extrabold mb-[6px] tracking-[0.4px]", "mt-[12px]"].filter(Boolean).join(' ')} style={[inlineStyles.fieldLabel, undefined].filter(Boolean)}>
                                             CSV ROWS (employee, leave_type, action, days, reason)
                                         </Text>
                                         <TextInput
-                                            style={styles.csvTextArea}
+                                            className="border rounded-[10px] p-[10px] text-[12px] min-h-[85px] mb-[8px]" style={inlineStyles.csvTextArea}
                                             placeholder={`employee,leave_type,action,days,reason\nemp.01@feathrtech.com,CL,CREDIT,2.0,Weekend deployment\nemp.02@feathrtech.com,SL,DEBIT,1.0,Policy correction`}
                                             placeholderTextColor="#a1a1aa"
                                             multiline
@@ -2169,20 +2111,20 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                                         {/* LIVE PREVIEW OF PARSED ROWS */}
                                         {parsedCsvPreview.length > 0 && (
-                                            <View style={styles.previewContainer}>
-                                                <Text style={styles.csvPreviewHeading}>
+                                            <View className="bg-[#fafafa] border border-[#e4e4e7] rounded-[10px] p-[10px] mb-[10px]">
+                                                <Text className="text-[11px] font-bold text-[#71717a] mb-[6px]">
                                                     📋 Parsed Rows Preview ({parsedCsvPreview.length} items):
                                                 </Text>
                                                 {parsedCsvPreview.map((item) => (
-                                                    <View key={item.id} style={styles.previewRowCard}>
-                                                        <View style={{ flex: 1 }}>
-                                                            <Text style={styles.previewEmpText}>{item.employee}</Text>
-                                                            <Text style={styles.previewReasonText} numberOfLines={1}>
+                                                    <View key={item.id} className="flex-row items-center py-[4px] border-b border-[#f4f4f5]">
+                                                        <View className="flex-1">
+                                                            <Text className="text-[11px] font-bold text-[#18181b]">{item.employee}</Text>
+                                                            <Text className="text-[10px] text-[#71717a]" numberOfLines={1}>
                                                                 {item.reason}
                                                             </Text>
                                                         </View>
-                                                        <View style={[styles.previewActionBadge, item.action === 'DEBIT' ? styles.previewDebitBadge : styles.previewCreditBadge]}>
-                                                            <Text style={[styles.previewActionText, item.action === 'DEBIT' ? styles.previewDebitText : styles.previewCreditText]}>
+                                                        <View className={["px-[6px] py-[2px] rounded-[4px]", (item.action === 'DEBIT' ? "bg-[#fee2e2]" : "bg-[#dcfce7]")].filter(Boolean).join(' ')}>
+                                                            <Text className={["text-[10px] font-extrabold", (item.action === 'DEBIT' ? "text-[#b91c1c]" : "text-[#15803d]")].filter(Boolean).join(' ')}>
                                                                 {item.action === 'DEBIT' ? '-' : '+'}{item.days}d {item.leaveType}
                                                             </Text>
                                                         </View>
@@ -2192,9 +2134,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         )}
 
                                         {/* DEFAULT REASON FALLBACK */}
-                                        <Text style={[styles.fieldLabel, { marginTop: 12 }]}>FALLBACK REASON (OPTIONAL)</Text>
+                                        <Text className={["text-[11px] font-extrabold mb-[6px] tracking-[0.4px]", "mt-[12px]"].filter(Boolean).join(' ')} style={[inlineStyles.fieldLabel, undefined].filter(Boolean)}>FALLBACK REASON (OPTIONAL)</Text>
                                         <TextInput
-                                            style={styles.modalInput}
+                                            className="border border-[#e4e4e7] rounded-[8px] px-[10px] py-[7px] text-[13px] text-[#09090b] bg-[#fafafa]"
                                             placeholder="e.g. Q4 Company-wide leave balance reconciliation"
                                             placeholderTextColor="#a1a1aa"
                                             value={bulkDefaultReason}
@@ -2203,22 +2145,22 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                                         {/* EXECUTION RESULTS */}
                                         {bulkResult && (
-                                            <View style={styles.resultsCard}>
-                                                <Text style={styles.resultsTitle}>{bulkResult.message}</Text>
-                                                <View style={styles.resultsCountersRow}>
-                                                    <View style={styles.successPill}>
-                                                        <Text style={styles.successPillText}>✅ {bulkResult.successCount} Succeeded</Text>
+                                            <View className="bg-[#f8fafc] border border-[#cbd5e1] rounded-[10px] p-[12px] mb-[12px]">
+                                                <Text className="text-[12px] font-bold text-[#1e293b] mb-[6px]">{bulkResult.message}</Text>
+                                                <View className="flex-row gap-[8px]">
+                                                    <View className="bg-[#dcfce7] px-[8px] py-[3px] rounded-[6px]">
+                                                        <Text className="text-[#166534] text-[11px] font-bold">✅ {bulkResult.successCount} Succeeded</Text>
                                                     </View>
                                                     {bulkResult.errorCount > 0 && (
-                                                        <View style={styles.errorPill}>
-                                                            <Text style={styles.errorPillText}>❌ {bulkResult.errorCount} Failed</Text>
+                                                        <View className="bg-[#fee2e2] px-[8px] py-[3px] rounded-[6px]">
+                                                            <Text className="text-[#b91c1c] text-[11px] font-bold">❌ {bulkResult.errorCount} Failed</Text>
                                                         </View>
                                                     )}
                                                 </View>
                                                 {Array.isArray(bulkResult.errors) && bulkResult.errors.length > 0 && (
-                                                    <View style={{ marginTop: 8 }}>
+                                                    <View className="mt-[8px]">
                                                         {bulkResult.errors.map((e: any, idx: number) => (
-                                                            <Text key={idx} style={styles.errorItemText}>
+                                                            <Text key={idx} className="text-[11px] text-[#dc2626] mt-[2px]">
                                                                 • Row {e.row}: {e.employee} - {e.error}
                                                             </Text>
                                                         ))}
@@ -2229,7 +2171,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
                                         {/* EXECUTE BULK ADJUSTMENT BUTTON */}
                                         <TouchableOpacity
-                                            style={[styles.saveAdjustBtn, bulkProcessing && { opacity: 0.7 }]}
+                                            className={["bg-[#09090b] py-[14px] px-[16px] rounded-[10px] items-center justify-center mt-[10px] mb-[12px]", (bulkProcessing ? "opacity-[0.7px]" : '')].filter(Boolean).join(' ')}
                                             onPress={handleBulkAdjust}
                                             disabled={bulkProcessing}
                                             activeOpacity={0.8}
@@ -2237,7 +2179,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             {bulkProcessing ? (
                                                 <ActivityIndicator size="small" color="#ffffff" />
                                             ) : (
-                                                <Text style={styles.saveAdjustBtnText}>🚀 Execute Bulk Balance Adjustments</Text>
+                                                <Text className="text-[#ffffff] text-[14px] font-bold">🚀 Execute Bulk Balance Adjustments</Text>
                                             )}
                                         </TouchableOpacity>
                                     </View>
@@ -2251,1376 +2193,36 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     );
 }
 
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-    },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    backBtn: {
-        marginRight: 12,
-        paddingVertical: 5,
-        paddingHorizontal: 9,
-        borderRadius: 6,
-        backgroundColor: '#f4f4f5',
-    },
-    backBtnText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#18181b',
-    },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    headerSub: {
-        fontSize: 12,
-        color: '#71717a',
-        marginTop: 1,
-    },
-    topTabsWrapper: {
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderColor: '#e4e4e7',
-    },
-    topTabsScroll: {
-        flexDirection: 'row',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        gap: 6,
-    },
-    topTabBtn: {
-        paddingVertical: 7,
-        paddingHorizontal: 12,
-        alignItems: 'center',
-        borderRadius: 8,
-        backgroundColor: '#f4f4f5',
-    },
-    topTabBtnActive: {
-        backgroundColor: '#18181b',
-        shadowColor: '#000',
-        shadowOpacity: 0.08,
-        shadowOffset: { width: 0, height: 1 },
-        shadowRadius: 2,
-        elevation: 1,
-    },
-    topTabText: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#71717a',
-    },
-    topTabTextActive: {
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        paddingBottom: 40,
-    },
-    actionHeroCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#eff6ff',
-        borderRadius: 12,
-        padding: 14,
-        marginBottom: 16,
-        borderWidth: 1,
-        borderColor: '#bfdbfe',
-    },
-    actionHeroLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flex: 1,
-    },
-    actionHeroEmoji: {
-        fontSize: 22,
-        marginRight: 12,
-    },
-    actionHeroTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#1e40af',
-    },
-    actionHeroSub: {
-        fontSize: 12,
-        color: '#3b82f6',
-        marginTop: 2,
-    },
-    actionHeroArrow: {
-        fontSize: 20,
-        fontWeight: '600',
-        color: '#2563eb',
-        marginLeft: 8,
-    },
-    sectionHeading: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#71717a',
-        letterSpacing: 0.8,
-        marginTop: 12,
-        marginBottom: 8,
-    },
-    card: {
-        backgroundColor: colors.surface,
-        borderRadius: 12,
-        padding: 14,
-        marginBottom: 10,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    cardHeaderRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    cardTitle: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    cardSub: {
-        fontSize: 12,
-        color: '#71717a',
-        marginTop: 2,
-    },
-    pillBadge: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        backgroundColor: '#f4f4f5',
-    },
-    pillBadgeText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#52525b',
-    },
-    badgeRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginTop: 8,
-    },
-    metaChip: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-        backgroundColor: '#f4f4f5',
-    },
-    metaChipText: {
-        fontSize: 11,
-        color: '#52525b',
-        fontWeight: '500',
-    },
-    entitlementsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginTop: 10,
-        paddingTop: 8,
-        borderTopWidth: 1,
-        borderTopColor: '#f4f4f5',
-    },
-    entitlementBox: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        backgroundColor: '#fafafa',
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        alignItems: 'center',
-    },
-    entitleKey: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#71717a',
-    },
-    entitleVal: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    timelineList: {
-        marginTop: 10,
-    },
-    timelineRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    stepCircle: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        backgroundColor: '#2563eb',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 10,
-    },
-    stepNum: {
-        color: '#ffffff',
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    stepRole: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#09090b',
-    },
-    stepDesc: {
-        fontSize: 11,
-        color: '#71717a',
-    },
-    searchInput: {
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        fontSize: 13,
-        color: '#09090b',
-        backgroundColor: '#ffffff',
-        marginBottom: 10,
-    },
-    editHintText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#2563eb',
-        marginTop: 8,
-    },
-    buttonRow: {
-        flexDirection: 'row',
-        gap: 10,
-        marginTop: 12,
-    },
-    btn: {
-        flex: 1,
-        paddingVertical: 9,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    btnPrimary: {
-        backgroundColor: '#18181b',
-    },
-    btnPrimaryText: {
-        color: '#ffffff',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    btnOutline: {
-        borderWidth: 1,
-        borderColor: '#2563eb',
-    },
-    btnOutlineText: {
-        color: '#2563eb',
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    previewBox: {
-        marginTop: 12,
-        padding: 10,
-        backgroundColor: '#f8faff',
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#bfdbfe',
-    },
-    previewHeading: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#1e40af',
-        marginBottom: 4,
-    },
-    previewItem: {
-        fontSize: 12,
-        color: '#334155',
-        marginBottom: 2,
-    },
-    toggleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    toggleTitle: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#09090b',
-    },
-    toggleSub: {
-        fontSize: 11,
-        color: '#71717a',
-        marginTop: 1,
-    },
-    templatePreview: {
-        marginTop: 8,
-        padding: 8,
-        backgroundColor: '#fafafa',
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: '#f4f4f5',
-    },
-    tplTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    tplBody: {
-        fontSize: 11,
-        color: '#71717a',
-        marginTop: 2,
-    },
-    logTimeText: {
-        fontSize: 11,
-        color: '#a1a1aa',
-    },
-    logActor: {
-        fontSize: 12,
-        color: '#52525b',
-        fontWeight: '600',
-        marginTop: 2,
-    },
-    logDetails: {
-        fontSize: 12,
-        color: '#71717a',
-        marginTop: 2,
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 16,
-    },
-    modalBox: {
-        width: '100%',
-        maxWidth: 440,
-        backgroundColor: colors.surface,
-        borderRadius: 16,
-        padding: 18,
-        maxHeight: '90%',
-    },
-    modalHeader: {
-        fontSize: 17,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    modalSub: {
-        fontSize: 12,
-        color: '#71717a',
-        marginTop: 2,
-        marginBottom: 12,
-    },
-    inputLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#52525b',
-        marginBottom: 3,
-        marginTop: 6,
-        textTransform: 'uppercase',
-    },
-    modalInput: {
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        borderRadius: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 7,
-        fontSize: 13,
-        color: '#09090b',
-        backgroundColor: '#fafafa',
-    },
-    modalActions: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: 10,
-        marginTop: 16,
-    },
-    modalCancelBtn: {
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 8,
-        backgroundColor: '#f4f4f5',
-    },
-    modalCancelText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#52525b',
-    },
-    modalSaveBtn: {
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 8,
-        backgroundColor: '#2563eb',
-    },
-    modalSaveText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-    typeBtn: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-        backgroundColor: '#f4f4f5',
-    },
-    typeBtnActive: {
-        backgroundColor: '#2563eb',
-    },
-    typeBtnText: {
-        fontSize: 11,
-        color: '#52525b',
-        fontWeight: '600',
-    },
-    typeBtnTextActive: {
-        color: '#ffffff',
-    },
-    permModuleBox: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 10,
-        marginBottom: 10,
-    },
-    permModuleHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    permModuleTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#1e293b',
-    },
-    permSelectAllBtn: {
-        paddingVertical: 3,
-        paddingHorizontal: 8,
-        backgroundColor: '#e2e8f0',
-        borderRadius: 6,
-    },
-    permSelectAllText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#334155',
-    },
-    permGrid: {
-        gap: 6,
-    },
-    permItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#ffffff',
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 8,
-    },
-    permItemChecked: {
-        borderColor: '#2563eb',
-        backgroundColor: '#eff6ff',
-    },
-    permCheckMark: {
-        fontSize: 16,
-        marginRight: 8,
-        color: '#94a3b8',
-    },
-    permCheckMarkChecked: {
-        color: '#2563eb',
-        fontWeight: '700',
-    },
-    permKeyText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#1e293b',
-    },
-    permKeyTextChecked: {
-        color: '#1d4ed8',
-    },
-    permDescText: {
-        fontSize: 10,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    empRoleBadge: {
-        backgroundColor: '#eff6ff',
-        borderWidth: 1,
-        borderColor: '#bfdbfe',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    empRoleBadgeText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#1d4ed8',
-    },
-    roleMultiSelectBox: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginBottom: 10,
-    },
-    roleSelectChip: {
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        backgroundColor: '#f8fafc',
-    },
-    roleSelectChipActive: {
-        backgroundColor: '#eff6ff',
-        borderColor: '#2563eb',
-    },
-    roleSelectChipText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    roleSelectChipTextActive: {
-        color: '#1d4ed8',
-        fontWeight: '700',
-    },
-    roleHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginTop: 6,
-        marginBottom: 6,
-    },
-    roleCountPill: {
-        backgroundColor: '#dbeafe',
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 12,
-    },
-    roleCountPillText: {
-        fontSize: 10,
-        fontWeight: '800',
-        color: '#1e40af',
-        letterSpacing: 0.5,
-    },
-    dropdownBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#ffffff',
-        borderWidth: 1.5,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        marginBottom: 8,
-    },
-    dropdownBoxOpen: {
-        borderColor: '#2563eb',
-        backgroundColor: '#f8faff',
-    },
-    dropdownTriggerLeft: {
-        flex: 1,
-    },
-    selectedPillsContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginBottom: 4,
-    },
-    activeRolePill: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#eff6ff',
-        borderWidth: 1,
-        borderColor: '#93c5fd',
-        paddingVertical: 4,
-        paddingHorizontal: 8,
-        borderRadius: 6,
-    },
-    activeRolePillText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#1d4ed8',
-        marginRight: 4,
-    },
-    activeRolePillRemove: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#3b82f6',
-        paddingHorizontal: 2,
-    },
-    dropdownActionHint: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    chevronContainer: {
-        marginLeft: 10,
-        width: 28,
-        height: 28,
-        borderRadius: 14,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    chevronIcon: {
-        fontSize: 12,
-        color: '#1e293b',
-        fontWeight: '800',
-    },
-    dropdownMenuBox: {
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#bfdbfe',
-        borderRadius: 10,
-        marginBottom: 12,
-        overflow: 'hidden',
-    },
-    dropdownMenuHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        backgroundColor: '#eff6ff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#dbeafe',
-    },
-    dropdownMenuTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#1e40af',
-    },
-    dropdownDoneBtn: {
-        backgroundColor: '#2563eb',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    dropdownDoneBtnText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-    dropdownList: {
-        maxHeight: 220,
-        padding: 6,
-    },
-    dropdownOptionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 8,
-        paddingHorizontal: 10,
-        borderRadius: 6,
-        marginBottom: 4,
-    },
-    dropdownOptionRowChecked: {
-        backgroundColor: '#f0f7ff',
-    },
-    checkboxBox: {
-        width: 20,
-        height: 20,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: '#94a3b8',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#ffffff',
-    },
-    checkboxBoxChecked: {
-        backgroundColor: '#2563eb',
-        borderColor: '#2563eb',
-    },
-    checkboxCheckmark: {
-        color: '#ffffff',
-        fontSize: 12,
-        fontWeight: '900',
-    },
-    dropdownOptionText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#1e293b',
-    },
-    dropdownOptionTextChecked: {
-        color: '#1d4ed8',
-        fontWeight: '700',
-    },
-    dropdownOptionSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    optionAssignedBadge: {
-        backgroundColor: '#dbeafe',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    optionAssignedBadgeText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#1e40af',
-    },
-    sectionHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginTop: 18,
-        marginBottom: 8,
-    },
-    sectionSubText: {
-        fontSize: 12,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    switchRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 12,
-        borderRadius: 8,
-        marginBottom: 12,
-    },
-    switchTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#1e293b',
-    },
-    switchSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    modalHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-    modalCloseBtn: {
-        padding: 4,
-    },
-    modalCloseText: {
-        fontSize: 18,
-        color: '#64748b',
-        fontWeight: 'bold',
-    },
-    empIdRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginTop: 4,
-        marginBottom: 2,
-    },
-    empCodeBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    empCodeLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#475569',
-    },
-    empCodeValue: {
-        fontSize: 10,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    empEmailPillBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#eff6ff',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        borderWidth: 1,
-        borderColor: '#bfdbfe',
-        maxWidth: 240,
-    },
-    empEmailPillLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#1d4ed8',
-    },
-    empEmailPillValue: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#1e40af',
-        fontFamily: 'monospace',
-    },
-    modalIdContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-        marginTop: 4,
-        marginBottom: 12,
-    },
-    modalIdPill: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 6,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-    },
-    modalIdPillLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    modalIdPillValue: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0f172a',
-        fontFamily: 'monospace',
-    },
-    empEmailText: {
-        fontSize: 12,
-        color: '#2563eb',
-        fontWeight: '600',
-        marginTop: 2,
-        marginBottom: 2,
-    },
-    modalEmailText: {
-        fontSize: 12,
-        color: '#2563eb',
-        fontWeight: '600',
-        marginTop: 2,
-        marginBottom: 6,
-    },
-    // Balance Adjustments Modal Styles
-    adjustModalContent: {
-        backgroundColor: colors.surface,
-        borderRadius: 20,
-        padding: 20,
-        width: '92%',
-        maxWidth: 500,
-        maxHeight: '85%',
-        borderWidth: 1,
-        borderColor: colors.border,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 12,
-        elevation: 8,
-    },
-    adjustModalHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 12,
-    },
-    adjustModalTitle: {
-        fontSize: 17,
-        fontWeight: '800',
-        color: colors.textPrimary,
-        letterSpacing: -0.2,
-    },
-    adjustModalSub: {
-        fontSize: 11.5,
-        color: colors.textMuted,
-        marginTop: 2,
-    },
-    adjustCloseBtn: {
-        padding: 6,
-        borderRadius: 8,
-        backgroundColor: colors.surfaceSubtle,
-    },
-    adjustCloseBtnText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: colors.textSecondary,
-    },
-    adjustTabRow: {
-        flexDirection: 'row',
-        gap: 8,
-        backgroundColor: colors.surfaceSubtle,
-        padding: 4,
-        borderRadius: 10,
-        marginBottom: 12,
-    },
-    adjustTabBtn: {
-        flex: 1,
-        paddingVertical: 8,
-        alignItems: 'center',
-        borderRadius: 8,
-    },
-    adjustTabBtnActive: {
-        backgroundColor: colors.surface,
-        shadowColor: '#000',
-        shadowOpacity: 0.05,
-        shadowOffset: { width: 0, height: 1 },
-        shadowRadius: 2,
-        elevation: 1,
-    },
-    adjustTabText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: colors.textMuted,
-    },
-    adjustTabTextActive: {
-        color: colors.textPrimary,
-        fontWeight: '700',
-    },
-    fieldLabel: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: colors.textSecondary,
-        marginBottom: 6,
-        letterSpacing: 0.4,
-    },
-    selectedEmpCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        padding: 10,
-    },
-    empAvatarCircle: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
-        backgroundColor: '#0284c7',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    empAvatarText: {
-        color: '#ffffff',
-        fontWeight: '800',
-        fontSize: 14,
-    },
-    selectedEmpName: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    selectedEmpSub: {
-        fontSize: 11,
-        color: colors.textMuted,
-    },
-    changeEmpBtn: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-        backgroundColor: '#e0f2fe',
-    },
-    changeEmpBtnText: {
-        color: '#0369a1',
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    pickerDropdown: {
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 8,
-        marginTop: 4,
-        elevation: 3,
-    },
-    pickerItem: {
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        borderBottomWidth: 1,
-        borderColor: colors.borderSubtle,
-    },
-    pickerItemName: {
-        fontSize: 12.5,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    pickerItemSub: {
-        fontSize: 11,
-        color: colors.textMuted,
-    },
-    leaveTypeChip: {
-        paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surfaceSubtle,
-    },
-    leaveTypeChipActive: {
-        backgroundColor: '#0f172a',
-        borderColor: '#0f172a',
-    },
-    leaveTypeChipText: {
-        fontSize: 11.5,
-        fontWeight: '700',
-        color: colors.textSecondary,
-    },
-    leaveTypeChipTextActive: {
-        color: '#ffffff',
-    },
-    dropdownSelectorBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 11,
-        marginBottom: 4,
-    },
-    dropdownBadge: {
-        backgroundColor: '#e0f2fe',
-        borderRadius: 6,
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-    },
-    dropdownBadgeText: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#0369a1',
-    },
-    dropdownSelectedText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#09090b',
-        flex: 1,
-    },
-    dropdownPlaceholderText: {
-        fontSize: 13,
-        color: '#a1a1aa',
-        flex: 1,
-    },
-    dropdownChevronText: {
-        fontSize: 11,
-        color: '#64748b',
-        marginLeft: 6,
-    },
-    dropdownMenu: {
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        marginTop: 2,
-        marginBottom: 8,
-        overflow: 'hidden',
-    },
-    dropdownMenuItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    dropdownMenuItemActive: {
-        backgroundColor: '#f8fafc',
-    },
-    dropdownMenuItemText: {
-        fontSize: 13,
-        color: '#334155',
-        fontWeight: '500',
-        flex: 1,
-    },
-    actionToggleRow: {
-        flexDirection: 'row',
-        gap: 10,
-        marginBottom: 8,
-    },
-    actionToggleBtn: {
-        flex: 1,
-        paddingVertical: 12,
-        paddingHorizontal: 8,
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1.5,
-        borderColor: colors.border,
-        backgroundColor: colors.surfaceSubtle,
-    },
-    actionCreditActive: {
-        backgroundColor: '#f0fdf4',
-        borderColor: '#16a34a',
-    },
-    actionDebitActive: {
-        backgroundColor: '#fff1f2',
-        borderColor: '#e11d48',
-    },
-    actionToggleText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: colors.textSecondary,
-    },
-    actionCreditTextActive: {
-        color: '#16a34a',
-        fontWeight: '700',
-    },
-    actionDebitTextActive: {
-        color: '#e11d48',
-        fontWeight: '700',
-    },
-    quickDayPill: {
-        paddingHorizontal: 10,
-        paddingVertical: 9,
-        borderRadius: 8,
-        backgroundColor: '#f4f4f5',
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minWidth: 38,
-    },
-    quickDayPillText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    calcPreviewCard: {
-        backgroundColor: '#f8fafc',
-        padding: 12,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginTop: 10,
-        marginBottom: 6,
-    },
-    calcLabel: {
-        fontSize: 12,
-        color: '#64748b',
-    },
-    calcVal: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    calcDivider: {
-        height: 1,
-        backgroundColor: '#e2e8f0',
-        marginVertical: 6,
-    },
-    reasonTag: {
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 6,
-        backgroundColor: '#f1f5f9',
-    },
-    reasonTagText: {
-        fontSize: 11,
-        color: '#475569',
-        fontWeight: '600',
-    },
-    saveAdjustBtn: {
-        backgroundColor: '#09090b',
-        paddingVertical: 14,
-        paddingHorizontal: 16,
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 10,
-        marginBottom: 12,
-    },
-    saveAdjustBtnText: {
-        color: '#ffffff',
-        fontSize: 14,
-        fontWeight: '700',
-    },
-    fileActionRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 10,
-    },
-    pickFileBtn: {
-        flex: 1,
-        backgroundColor: '#0284c7',
-        paddingVertical: 9,
-        borderRadius: 8,
-        alignItems: 'center',
-    },
-    pickFileBtnText: {
-        color: '#ffffff',
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    sampleTemplateBtn: {
-        flex: 1,
-        backgroundColor: '#f4f4f5',
-        borderWidth: 1,
-        borderColor: '#d4d4d8',
-        paddingVertical: 9,
-        borderRadius: 8,
-        alignItems: 'center',
-    },
-    sampleTemplateBtnText: {
-        color: '#27272a',
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    clearBulkBtn: {
-        paddingHorizontal: 10,
-        paddingVertical: 9,
-        borderRadius: 8,
-        backgroundColor: '#fee2e2',
-        alignItems: 'center',
-    },
-    clearBulkBtnText: {
-        color: '#b91c1c',
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    fileSelectedCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f0fdf4',
-        borderWidth: 1,
-        borderColor: '#bbf7d0',
-        padding: 10,
-        borderRadius: 8,
-        marginBottom: 10,
-    },
-    fileSelectedIcon: {
-        fontSize: 18,
-    },
-    fileSelectedName: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#166534',
-    },
-    fileSelectedSize: {
-        fontSize: 10,
-        color: '#15803d',
-    },
-    csvTextArea: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        padding: 10,
-        fontSize: 12,
-        color: colors.textPrimary,
-        minHeight: 85,
-        textAlignVertical: 'top',
-        marginBottom: 8,
-    },
-    previewContainer: {
-        backgroundColor: '#fafafa',
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        borderRadius: 10,
-        padding: 10,
-        marginBottom: 10,
-    },
-    csvPreviewHeading: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#71717a',
-        marginBottom: 6,
-    },
-    previewRowCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 4,
-        borderBottomWidth: 1,
-        borderColor: '#f4f4f5',
-    },
-    previewEmpText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#18181b',
-    },
-    previewReasonText: {
-        fontSize: 10,
-        color: '#71717a',
-    },
-    previewActionBadge: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    previewCreditBadge: {
-        backgroundColor: '#dcfce7',
-    },
-    previewDebitBadge: {
-        backgroundColor: '#fee2e2',
-    },
-    previewActionText: {
-        fontSize: 10,
-        fontWeight: '800',
-    },
-    previewCreditText: {
-        color: '#15803d',
-    },
-    previewDebitText: {
-        color: '#b91c1c',
-    },
-    resultsCard: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        padding: 12,
-        marginBottom: 12,
-    },
-    resultsTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#1e293b',
-        marginBottom: 6,
-    },
-    resultsCountersRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    successPill: {
-        backgroundColor: '#dcfce7',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    successPillText: {
-        color: '#166534',
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    errorPill: {
-        backgroundColor: '#fee2e2',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    errorPillText: {
-        color: '#b91c1c',
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    errorItemText: {
-        fontSize: 11,
-        color: '#dc2626',
-        marginTop: 2,
-    },
-});
+const inlineStyles: Record<string, any> = {
+    "safeArea": { backgroundColor: colors.background },
+    "header": { backgroundColor: colors.surface, borderColor: colors.border },
+    "topTabBtnActive": { shadowColor: '#000', shadowOpacity: 0.08, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 },
+    "card": { backgroundColor: colors.surface, borderColor: colors.border },
+    "modalBox": { backgroundColor: colors.surface },
+    "empEmailPillValue": { fontFamily: 'monospace' },
+    "modalIdPillValue": { fontFamily: 'monospace' },
+    "adjustModalContent": { backgroundColor: colors.surface, borderColor: colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 8 },
+    "adjustModalTitle": { color: colors.textPrimary },
+    "adjustModalSub": { color: colors.textMuted },
+    "adjustCloseBtn": { backgroundColor: colors.surfaceSubtle },
+    "adjustCloseBtnText": { color: colors.textSecondary },
+    "adjustTabRow": { backgroundColor: colors.surfaceSubtle },
+    "adjustTabBtnActive": { backgroundColor: colors.surface, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 },
+    "adjustTabText": { color: colors.textMuted },
+    "adjustTabTextActive": { color: colors.textPrimary },
+    "fieldLabel": { color: colors.textSecondary },
+    "selectedEmpCard": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "selectedEmpName": { color: colors.textPrimary },
+    "selectedEmpSub": { color: colors.textMuted },
+    "pickerDropdown": { backgroundColor: colors.surface, borderColor: colors.border, elevation: 3 },
+    "pickerItem": { borderColor: colors.borderSubtle },
+    "pickerItemName": { color: colors.textPrimary },
+    "pickerItemSub": { color: colors.textMuted },
+    "leaveTypeChip": { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+    "leaveTypeChipText": { color: colors.textSecondary },
+    "dropdownSelectorBtn": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "actionToggleBtn": { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
+    "actionToggleText": { color: colors.textSecondary },
+    "csvTextArea": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.textPrimary, textAlignVertical: 'top' }
+};
 

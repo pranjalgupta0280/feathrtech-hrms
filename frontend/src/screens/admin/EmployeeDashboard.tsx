@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -9,7 +8,7 @@ import {
     Alert,
     RefreshControl,
     TextInput,
-    Switch,
+    Switch
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -155,22 +154,22 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
     const selectedType = leaveTypes.find((t) => t.id === selectedTypeId) || leaveTypes[0];
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1" style={inlineStyles.safeArea}>
             {/* CLEAN UNCLUTTERED HEADER */}
-            <View style={styles.header}>
+            <View className="flex-row justify-between items-center px-[20px] py-[16px] border-b" style={inlineStyles.header}>
                 <View>
-                    <Text style={styles.roleTag}>EMPLOYEE PORTAL</Text>
-                    <Text style={styles.userName}>{user?.fullName || 'Employee'}</Text>
-                    <Text style={styles.deptText}>{user?.department} • {user?.designation}</Text>
+                    <Text className="text-[11px] font-bold tracking-[0.8px]" style={inlineStyles.roleTag}>EMPLOYEE PORTAL</Text>
+                    <Text className="text-[18px] font-extrabold mt-[2px]" style={inlineStyles.userName}>{user?.fullName || 'Employee'}</Text>
+                    <Text className="text-[12px] mt-[1px]" style={inlineStyles.deptText}>{user?.department} • {user?.designation}</Text>
                 </View>
-                <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
-                    <Text style={styles.logoutText}>Sign Out</Text>
+                <TouchableOpacity className="px-[12px] py-[8px] rounded-[8px] border" style={inlineStyles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
+                    <Text className="text-[12px] font-semibold" style={inlineStyles.logoutText}>Sign Out</Text>
                 </TouchableOpacity>
             </View>
 
             <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.content}
+                className="flex-1" style={inlineStyles.container}
+                contentContainerClassName="p-[20px] pb-[40px]"
                 refreshControl={
                     <RefreshControl
                         refreshing={refreshing}
@@ -181,111 +180,107 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                 showsVerticalScrollIndicator={false}
             >
                 {/* 1. DISTINCT WORKSPACE NAVIGATION HUB */}
-                <View style={styles.navSection}>
-                    <Text style={styles.sectionSubtitle}>WORKSPACE APPS</Text>
-                    <View style={styles.navRow}>
+                <View className="mb-[24px]">
+                    <Text className="text-[11px] font-bold tracking-[0.8px] mb-[10px]" style={inlineStyles.sectionSubtitle}>WORKSPACE APPS</Text>
+                    <View className="flex-row gap-[12px]">
                         <TouchableOpacity
-                            style={styles.navCard}
+                            className="flex-1 rounded-[14px] p-[14px] border items-center" style={inlineStyles.navCard}
                             onPress={() => navigation.navigate('KanbanBoard')}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.navIcon}>📋</Text>
-                            <Text style={styles.navTitle}>Kanban</Text>
-                            <Text style={styles.navSub}>Tasks & Board</Text>
+                            <Text className="text-[22px] mb-[6px]">📋</Text>
+                            <Text className="text-[13px] font-bold" style={inlineStyles.navTitle}>Kanban</Text>
+                            <Text className="text-[10px] mt-[2px]" style={inlineStyles.navSub}>Tasks & Board</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={styles.navCard}
+                            className="flex-1 rounded-[14px] p-[14px] border items-center" style={inlineStyles.navCard}
                             onPress={() => navigation.navigate('TeamLeaveCalendar')}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.navIcon}>👥</Text>
-                            <Text style={styles.navTitle}>Team Leaves</Text>
-                            <Text style={styles.navSub}>Who's Away</Text>
+                            <Text className="text-[22px] mb-[6px]">👥</Text>
+                            <Text className="text-[13px] font-bold" style={inlineStyles.navTitle}>Team Leaves</Text>
+                            <Text className="text-[10px] mt-[2px]" style={inlineStyles.navSub}>Who's Away</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={styles.navCard}
+                            className="flex-1 rounded-[14px] p-[14px] border items-center" style={inlineStyles.navCard}
                             onPress={() => navigation.navigate('CompanyCalendar')}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.navIcon}>🏛️</Text>
-                            <Text style={styles.navTitle}>Offs</Text>
-                            <Text style={styles.navSub}>Company Calendar</Text>
+                            <Text className="text-[22px] mb-[6px]">🏛️</Text>
+                            <Text className="text-[13px] font-bold" style={inlineStyles.navTitle}>Offs</Text>
+                            <Text className="text-[10px] mt-[2px]" style={inlineStyles.navSub}>Company Calendar</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
                 {/* 2. BALANCES OVERVIEW */}
-                <Text style={styles.sectionTitle}>Leave Balances</Text>
-                <View style={styles.balanceGrid}>
+                <Text className="text-[16px] font-extrabold mb-[12px] tracking-[-0.2px]" style={inlineStyles.sectionTitle}>Leave Balances</Text>
+                <View className="flex-row gap-[10px] mb-[24px]">
                     {balances.map((b) => (
-                        <View key={b.id || b.leaveTypeCode} style={styles.balanceCard}>
-                            <Text style={styles.balCode}>{b.leaveTypeCode}</Text>
-                            <Text style={styles.balAvail}>{b.available ?? 0}</Text>
-                            <Text style={styles.balSub}>Available Days</Text>
-                            <View style={styles.balRow}>
-                                <Text style={styles.balDetail}>Allocated: {b.allocated}</Text>
-                                <Text style={styles.balDetail}>Used: {b.consumed}</Text>
-                                <Text style={[styles.balDetail, { color: '#b45309' }]}>Pending: {b.pending}</Text>
+                        <View key={b.id || b.leaveTypeCode} className="flex-1 rounded-[14px] p-[14px] border" style={inlineStyles.balanceCard}>
+                            <Text className="text-[12px] font-bold" style={inlineStyles.balCode}>{b.leaveTypeCode}</Text>
+                            <Text className="text-[24px] font-extrabold my-[4px]" style={inlineStyles.balAvail}>{b.available ?? 0}</Text>
+                            <Text className="text-[11px] mb-[8px]" style={inlineStyles.balSub}>Available Days</Text>
+                            <View className="gap-[3px] border-t pt-[8px]" style={inlineStyles.balRow}>
+                                <Text className="text-[10px]" style={inlineStyles.balDetail}>Allocated: {b.allocated}</Text>
+                                <Text className="text-[10px]" style={inlineStyles.balDetail}>Used: {b.consumed}</Text>
+                                <Text className={["text-[10px]", "text-[#b45309]"].filter(Boolean).join(' ')} style={[inlineStyles.balDetail, undefined].filter(Boolean)}>Pending: {b.pending}</Text>
                             </View>
                         </View>
                     ))}
                 </View>
 
                 {/* 3. APPLY LEAVE FORM */}
-                <View style={styles.formCard}>
-                    <Text style={styles.sectionTitle}>Apply for Leave</Text>
+                <View className="rounded-[16px] p-[18px] border" style={inlineStyles.formCard}>
+                    <Text className="text-[16px] font-extrabold mb-[12px] tracking-[-0.2px]" style={inlineStyles.sectionTitle}>Apply for Leave</Text>
 
                     {/* Type selector Dropdown */}
-                    <Text style={styles.fieldLabel}>LEAVE TYPE *</Text>
-                    <View style={styles.dropdownContainer}>
+                    <Text className="text-[11px] font-bold mb-[6px] mt-[10px] tracking-[0.5px]" style={inlineStyles.fieldLabel}>LEAVE TYPE *</Text>
+                    <View className="mb-[12px]">
                         <TouchableOpacity
-                            style={[styles.dropdownTrigger, isLeaveTypeDropdownOpen && styles.dropdownTriggerActive]}
+                            className={["flex-row items-center justify-between border rounded-[10px] px-[12px] py-[10px]", (isLeaveTypeDropdownOpen ? "rounded-bl-[0px] rounded-br-[0px]" : '')].filter(Boolean).join(' ')} style={[inlineStyles.dropdownTrigger, (isLeaveTypeDropdownOpen ? inlineStyles.dropdownTriggerActive : undefined)].filter(Boolean)}
                             onPress={() => setIsLeaveTypeDropdownOpen(!isLeaveTypeDropdownOpen)}
                             activeOpacity={0.8}
                         >
-                            <View style={styles.dropdownLeft}>
-                                <Text style={styles.dropdownSelectedText}>
+                            <View className="flex-1 mr-[8px]">
+                                <Text className="text-[13px] font-bold" style={inlineStyles.dropdownSelectedText}>
                                     {selectedType ? `${selectedType.name} (${selectedType.code})` : 'Select Leave Type...'}
                                 </Text>
                                 {selectedType && (
-                                    <Text style={styles.dropdownSubtext}>
+                                    <Text className="text-[10.5px] mt-[2px]" style={inlineStyles.dropdownSubtext}>
                                         {selectedType.isPaid !== false ? 'Paid Leave' : 'Unpaid'} · Quota: {selectedType.daysPerYear || selectedType.annualQuota || 12} days/yr
                                     </Text>
                                 )}
                             </View>
-                            <Text style={styles.dropdownChevron}>{isLeaveTypeDropdownOpen ? '▲' : '▼'}</Text>
+                            <Text className="text-[12px] font-bold" style={inlineStyles.dropdownChevron}>{isLeaveTypeDropdownOpen ? '▲' : '▼'}</Text>
                         </TouchableOpacity>
 
                         {isLeaveTypeDropdownOpen && (
-                            <View style={styles.dropdownMenu}>
+                            <View className="border border-t-0 rounded-bl-[10px] rounded-br-[10px] max-h-[200px] overflow-hidden" style={inlineStyles.dropdownMenu}>
                                 {leaveTypes.map((lt, idx) => {
                                     const isSelected = selectedTypeId === lt.id;
                                     return (
                                         <TouchableOpacity
                                             key={lt.id || idx}
-                                            style={[
-                                                styles.dropdownItem,
-                                                isSelected && styles.dropdownItemActive,
-                                                idx > 0 && styles.dropdownItemBorder,
-                                            ]}
+                                            className={["flex-row items-center justify-between px-[12px] py-[10px]", '', (idx > 0 ? "border-t-[0.5px]" : '')].filter(Boolean).join(' ')} style={[undefined, (isSelected ? inlineStyles.dropdownItemActive : undefined), (idx > 0 ? inlineStyles.dropdownItemBorder : undefined)].filter(Boolean)}
                                             onPress={() => {
                                                 setSelectedTypeId(lt.id);
                                                 setIsLeaveTypeDropdownOpen(false);
                                             }}
                                             activeOpacity={0.7}
                                         >
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={[styles.dropdownItemTitle, isSelected && styles.dropdownItemTitleActive]}>
+                                            <View className="flex-1">
+                                                <Text className={["text-[12.5px] font-semibold", (isSelected ? "font-extrabold" : '')].filter(Boolean).join(' ')} style={[inlineStyles.dropdownItemTitle, undefined].filter(Boolean)}>
                                                     {lt.name} ({lt.code})
                                                 </Text>
-                                                <Text style={styles.dropdownItemDescription}>
+                                                <Text className="text-[10.5px] mt-[2px]" style={inlineStyles.dropdownItemDescription}>
                                                     {lt.isPaid !== false ? 'Paid' : 'Unpaid'} · {lt.description || `Annual quota: ${lt.daysPerYear || lt.annualQuota || 12} days`}
                                                 </Text>
                                             </View>
                                             {isSelected && (
-                                                <Text style={styles.dropdownItemCheck}>✓</Text>
+                                                <Text className="text-[14px] font-extrabold ml-[8px]" style={inlineStyles.dropdownItemCheck}>✓</Text>
                                             )}
                                         </TouchableOpacity>
                                     );
@@ -294,8 +289,8 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                         )}
                     </View>
 
-                    <View style={styles.row}>
-                        <View style={styles.flex1}>
+                    <View className="flex-row gap-[10px]">
+                        <View className="flex-1">
                             <DatePickerField
                                 label="FROM DATE"
                                 value={startDate}
@@ -303,7 +298,7 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                                 required={true}
                             />
                         </View>
-                        <View style={styles.flex1}>
+                        <View className="flex-1">
                             <DatePickerField
                                 label="TO DATE"
                                 value={endDate}
@@ -312,10 +307,10 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                                 required={true}
                             />
                         </View>
-                        <View style={{ width: 75 }}>
-                            <Text style={styles.fieldLabel}>DAYS</Text>
+                        <View className="w-[75px]">
+                            <Text className="text-[11px] font-bold mb-[6px] mt-[10px] tracking-[0.5px]" style={inlineStyles.fieldLabel}>DAYS</Text>
                             <TextInput
-                                style={styles.input}
+                                className="border rounded-[10px] px-[12px] py-[10px] text-[13px]" style={inlineStyles.input}
                                 value={totalDays}
                                 onChangeText={setTotalDays}
                                 keyboardType="numeric"
@@ -325,9 +320,9 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                         </View>
                     </View>
 
-                    <Text style={styles.fieldLabel}>REASON / REMARKS</Text>
+                    <Text className="text-[11px] font-bold mb-[6px] mt-[10px] tracking-[0.5px]" style={inlineStyles.fieldLabel}>REASON / REMARKS</Text>
                     <TextInput
-                        style={[styles.input, { height: 60 }]}
+                        className={["border rounded-[10px] px-[12px] py-[10px] text-[13px]", "h-[60px]"].filter(Boolean).join(' ')} style={[inlineStyles.input, undefined].filter(Boolean)}
                         value={reason}
                         onChangeText={setReason}
                         placeholder="Reason for taking leave..."
@@ -335,8 +330,8 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                         multiline
                     />
 
-                    <View style={styles.switchRow}>
-                        <Text style={styles.switchLabel}>Mark as Unpaid Leave</Text>
+                    <View className="flex-row justify-between items-center my-[14px]">
+                        <Text className="text-[13px] font-medium" style={inlineStyles.switchLabel}>Mark as Unpaid Leave</Text>
                         <Switch
                             value={isUnpaid}
                             onValueChange={setIsUnpaid}
@@ -347,24 +342,24 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
 
                     {/* File Attachment */}
                     {attachment ? (
-                        <View style={styles.attachmentInfo}>
-                            <Text style={{ fontSize: 12, color: colors.textPrimary, fontWeight: '600' }}>
+                        <View className="border rounded-[10px] p-[12px] mb-[12px]" style={inlineStyles.attachmentInfo}>
+                            <Text className="text-[12px] font-semibold" style={{ color: colors.textPrimary }}>
                                 📎 {attachment.name}
                             </Text>
                             <TouchableOpacity onPress={() => setAttachment(null)}>
-                                <Text style={{ color: '#b91c1c', fontSize: 11, fontWeight: '700', marginTop: 4 }}>
+                                <Text className="text-[#b91c1c] text-[11px] font-bold mt-[4px]">
                                     Remove Attachment
                                 </Text>
                             </TouchableOpacity>
                         </View>
                     ) : (
-                        <TouchableOpacity style={styles.attachBtn} onPress={handlePickDocument} activeOpacity={0.7}>
-                            <Text style={styles.attachBtnText}>📎 Attach Document / Medical Certificate</Text>
+                        <TouchableOpacity className="border rounded-[10px] p-[12px] items-center mt-[4px]" style={inlineStyles.attachBtn} onPress={handlePickDocument} activeOpacity={0.7}>
+                            <Text className="font-semibold text-[12px]" style={inlineStyles.attachBtnText}>📎 Attach Document / Medical Certificate</Text>
                         </TouchableOpacity>
                     )}
 
                     <TouchableOpacity
-                        style={styles.submitBtn}
+                        className="py-[14px] rounded-[12px] items-center mt-[14px]" style={inlineStyles.submitBtn}
                         onPress={handleApply}
                         disabled={loading}
                         activeOpacity={0.8}
@@ -372,62 +367,62 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                         {loading ? (
                             <ActivityIndicator color="#ffffff" />
                         ) : (
-                            <Text style={styles.btnText}>Submit Leave Application</Text>
+                            <Text className="font-bold text-[14px]" style={inlineStyles.btnText}>Submit Leave Application</Text>
                         )}
                     </TouchableOpacity>
                 </View>
 
                 {/* 4. MY LEAVE REQUESTS */}
-                <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Recent Leave Requests</Text>
+                <Text className={["text-[16px] font-extrabold mb-[12px] tracking-[-0.2px]", "mt-[24px]"].filter(Boolean).join(' ')} style={[inlineStyles.sectionTitle, undefined].filter(Boolean)}>Recent Leave Requests</Text>
                 {requests.length === 0 ? (
-                    <View style={styles.emptyCard}>
-                        <Text style={styles.emptyText}>No submitted leave requests yet.</Text>
+                    <View className="p-[24px] rounded-[12px] border items-center" style={inlineStyles.emptyCard}>
+                        <Text className="text-[13px]" style={inlineStyles.emptyText}>No submitted leave requests yet.</Text>
                     </View>
                 ) : (
                     requests.map((r) => (
                         <TouchableOpacity
                             key={r.id}
-                            style={styles.reqCard}
+                            className="rounded-[14px] p-[16px] mb-[12px] border" style={inlineStyles.reqCard}
                             activeOpacity={0.7}
                             onPress={() => navigation.navigate('LeaveDetail', { leave: r, user })}
                         >
-                            <View style={styles.reqHeader}>
+                            <View className="flex-row justify-between items-start">
                                 <View>
-                                    <Text style={styles.reqType}>
+                                    <Text className="text-[15px] font-bold" style={inlineStyles.reqType}>
                                         {r.leaveType?.name || r.leaveTypeName || 'Leave'}
                                     </Text>
-                                    <Text style={styles.reqDates}>
+                                    <Text className="text-[12px] mt-[3px]" style={inlineStyles.reqDates}>
                                         {r.startDate} to {r.endDate} • {r.totalDays} day(s)
                                     </Text>
                                 </View>
-                                <View style={[styles.statusBadge, getBadgeStyle(r.status)]}>
-                                    <Text style={[styles.statusText, getBadgeTextStyle(r.status)]}>
+                                <View className={["px-[8px] py-[4px] rounded-[8px]", ''].filter(Boolean).join(' ')} style={[undefined, getBadgeStyle(r.status)].filter(Boolean)}>
+                                    <Text className={["text-[11px] font-bold", ''].filter(Boolean).join(' ')} style={[undefined, getBadgeTextStyle(r.status)].filter(Boolean)}>
                                         {r.status}
                                     </Text>
                                 </View>
                             </View>
-                            {r.reason ? <Text style={styles.reqReason}>"{r.reason}"</Text> : null}
+                            {r.reason ? <Text className="text-[13px] italic my-[8px]" style={inlineStyles.reqReason}>"{r.reason}"</Text> : null}
 
-                            <View style={styles.cardBottomRow}>
-                                <Text style={styles.viewTimelineText}>View details & timeline →</Text>
+                            <View className="flex-row justify-between items-center mt-[10px] border-t pt-[10px]" style={inlineStyles.cardBottomRow}>
+                                <Text className="text-[12px] font-semibold" style={inlineStyles.viewTimelineText}>View details & timeline →</Text>
 
-                                <View style={styles.actionRow}>
+                                <View className="flex-row gap-[8px]">
                                     {r.status === 'Pending' && (
                                         <TouchableOpacity
-                                            style={styles.cancelBtn}
+                                            className="bg-[#fef2f2] border border-[#fca5a5] px-[12px] py-[6px] rounded-[8px]"
                                             onPress={(e) => { e.stopPropagation?.(); handleCancel(r.id); }}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={styles.cancelBtnText}>Cancel</Text>
+                                            <Text className="text-[#991b1b] text-[11px] font-bold">Cancel</Text>
                                         </TouchableOpacity>
                                     )}
                                     {r.status === 'Returned' && (
                                         <TouchableOpacity
-                                            style={styles.resubmitBtn}
+                                            className="px-[12px] py-[6px] rounded-[8px]" style={inlineStyles.resubmitBtn}
                                             onPress={(e) => { e.stopPropagation?.(); handleResubmit(r.id); }}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={styles.resubmitBtnText}>Edit</Text>
+                                            <Text className="text-[#ffffff] text-[11px] font-bold">Edit</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
@@ -471,419 +466,56 @@ const getBadgeTextStyle = (status: string) => {
     }
 };
 
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingVertical: 16,
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-    },
-    roleTag: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: colors.textSecondary,
-        letterSpacing: 0.8,
-    },
-    userName: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: colors.textPrimary,
-        marginTop: 2,
-    },
-    deptText: {
-        fontSize: 12,
-        color: colors.textMuted,
-        marginTop: 1,
-    },
-    logoutBtn: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    logoutText: {
-        color: colors.textPrimary,
-        fontSize: 12,
-        fontWeight: '600',
-    },
-    container: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    content: {
-        padding: 20,
-        paddingBottom: 40,
-    },
-    navSection: {
-        marginBottom: 24,
-    },
-    sectionSubtitle: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: colors.textMuted,
-        letterSpacing: 0.8,
-        marginBottom: 10,
-    },
-    navRow: {
-        flexDirection: 'row',
-        gap: 12,
-    },
-    navCard: {
-        flex: 1,
-        backgroundColor: colors.surfaceSubtle,
-        borderRadius: 14,
-        padding: 14,
-        borderWidth: 1,
-        borderColor: colors.border,
-        alignItems: 'center',
-    },
-    navIcon: {
-        fontSize: 22,
-        marginBottom: 6,
-    },
-    navTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    navSub: {
-        fontSize: 10,
-        color: colors.textMuted,
-        marginTop: 2,
-    },
-    sectionTitle: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: colors.textPrimary,
-        marginBottom: 12,
-        letterSpacing: -0.2,
-    },
-    balanceGrid: {
-        flexDirection: 'row',
-        gap: 10,
-        marginBottom: 24,
-    },
-    balanceCard: {
-        flex: 1,
-        backgroundColor: colors.surface,
-        borderRadius: 14,
-        padding: 14,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    balCode: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: colors.textSecondary,
-    },
-    balAvail: {
-        fontSize: 24,
-        fontWeight: '800',
-        color: colors.textPrimary,
-        marginVertical: 4,
-    },
-    balSub: {
-        fontSize: 11,
-        color: colors.textMuted,
-        marginBottom: 8,
-    },
-    balRow: {
-        gap: 3,
-        borderTopWidth: 1,
-        borderColor: colors.borderSubtle,
-        paddingTop: 8,
-    },
-    balDetail: {
-        fontSize: 10,
-        color: colors.textSecondary,
-    },
-    formCard: {
-        backgroundColor: colors.surface,
-        borderRadius: 16,
-        padding: 18,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    fieldLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: colors.textSecondary,
-        marginBottom: 6,
-        marginTop: 10,
-        letterSpacing: 0.5,
-    },
-    chipRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-        marginBottom: 6,
-    },
-    chip: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 10,
-        paddingVertical: 7,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    chipActive: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    chipText: {
-        fontSize: 12,
-        color: colors.textSecondary,
-        fontWeight: '500',
-    },
-    chipTextActive: {
-        color: '#ffffff',
-        fontWeight: '700',
-    },
-    row: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    flex1: {
-        flex: 1,
-    },
-    input: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        color: colors.textPrimary,
-        fontSize: 13,
-    },
-    switchRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginVertical: 14,
-    },
-    switchLabel: {
-        fontSize: 13,
-        color: colors.textSecondary,
-        fontWeight: '500',
-    },
-    submitBtn: {
-        backgroundColor: colors.primary,
-        paddingVertical: 14,
-        borderRadius: 12,
-        alignItems: 'center',
-        marginTop: 14,
-    },
-    btnText: {
-        color: colors.primaryText,
-        fontWeight: '700',
-        fontSize: 14,
-    },
-    attachmentInfo: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        padding: 12,
-        marginBottom: 12,
-    },
-    attachBtn: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        padding: 12,
-        alignItems: 'center',
-        marginTop: 4,
-    },
-    attachBtnText: {
-        color: colors.textPrimary,
-        fontWeight: '600',
-        fontSize: 12,
-    },
-    emptyCard: {
-        backgroundColor: colors.surfaceSubtle,
-        padding: 24,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.border,
-        alignItems: 'center',
-    },
-    emptyText: {
-        color: colors.textMuted,
-        fontSize: 13,
-    },
-    reqCard: {
-        backgroundColor: colors.surface,
-        borderRadius: 14,
-        padding: 16,
-        marginBottom: 12,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    reqHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-    },
-    reqType: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    reqDates: {
-        fontSize: 12,
-        color: colors.textMuted,
-        marginTop: 3,
-    },
-    statusBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 8,
-    },
-    statusText: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    reqReason: {
-        fontSize: 13,
-        color: colors.textSecondary,
-        fontStyle: 'italic',
-        marginVertical: 8,
-    },
-    cardBottomRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginTop: 10,
-        borderTopWidth: 1,
-        borderColor: colors.borderSubtle,
-        paddingTop: 10,
-    },
-    viewTimelineText: {
-        fontSize: 12,
-        color: colors.textSecondary,
-        fontWeight: '600',
-    },
-    actionRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    cancelBtn: {
-        backgroundColor: '#fef2f2',
-        borderWidth: 1,
-        borderColor: '#fca5a5',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-    },
-    cancelBtnText: {
-        color: '#991b1b',
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    resubmitBtn: {
-        backgroundColor: colors.primary,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-    },
-    resubmitBtnText: {
-        color: '#ffffff',
-        fontSize: 11,
-        fontWeight: '700',
-    },
-
-    // Dropdown styles
-    dropdownContainer: {
-        marginBottom: 12,
-    },
-    dropdownTrigger: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-    },
-    dropdownTriggerActive: {
-        borderColor: colors.textPrimary,
-        borderBottomLeftRadius: 0,
-        borderBottomRightRadius: 0,
-    },
-    dropdownLeft: {
-        flex: 1,
-        marginRight: 8,
-    },
-    dropdownSelectedText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    dropdownSubtext: {
-        fontSize: 10.5,
-        color: colors.textMuted,
-        marginTop: 2,
-    },
-    dropdownChevron: {
-        fontSize: 12,
-        color: colors.textSecondary,
-        fontWeight: '700',
-    },
-    dropdownMenu: {
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderTopWidth: 0,
-        borderColor: colors.border,
-        borderBottomLeftRadius: 10,
-        borderBottomRightRadius: 10,
-        maxHeight: 200,
-        overflow: 'hidden',
-    },
-    dropdownItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-    },
-    dropdownItemBorder: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: colors.borderSubtle,
-    },
-    dropdownItemActive: {
-        backgroundColor: colors.surfaceSubtle,
-    },
-    dropdownItemTitle: {
-        fontSize: 12.5,
-        fontWeight: '600',
-        color: colors.textPrimary,
-    },
-    dropdownItemTitleActive: {
-        fontWeight: '800',
-    },
-    dropdownItemDescription: {
-        fontSize: 10.5,
-        color: colors.textMuted,
-        marginTop: 2,
-    },
-    dropdownItemCheck: {
-        fontSize: 14,
-        fontWeight: '800',
-        color: colors.textPrimary,
-        marginLeft: 8,
-    },
-});
+const inlineStyles: Record<string, any> = {
+    "safeArea": { backgroundColor: colors.background },
+    "header": { backgroundColor: colors.surface, borderColor: colors.border },
+    "roleTag": { color: colors.textSecondary },
+    "userName": { color: colors.textPrimary },
+    "deptText": { color: colors.textMuted },
+    "logoutBtn": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "logoutText": { color: colors.textPrimary },
+    "container": { backgroundColor: colors.background },
+    "sectionSubtitle": { color: colors.textMuted },
+    "navCard": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "navTitle": { color: colors.textPrimary },
+    "navSub": { color: colors.textMuted },
+    "sectionTitle": { color: colors.textPrimary },
+    "balanceCard": { backgroundColor: colors.surface, borderColor: colors.border },
+    "balCode": { color: colors.textSecondary },
+    "balAvail": { color: colors.textPrimary },
+    "balSub": { color: colors.textMuted },
+    "balRow": { borderColor: colors.borderSubtle },
+    "balDetail": { color: colors.textSecondary },
+    "formCard": { backgroundColor: colors.surface, borderColor: colors.border },
+    "fieldLabel": { color: colors.textSecondary },
+    "chip": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "chipActive": { backgroundColor: colors.primary, borderColor: colors.primary },
+    "chipText": { color: colors.textSecondary },
+    "input": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.textPrimary },
+    "switchLabel": { color: colors.textSecondary },
+    "submitBtn": { backgroundColor: colors.primary },
+    "btnText": { color: colors.primaryText },
+    "attachmentInfo": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "attachBtn": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "attachBtnText": { color: colors.textPrimary },
+    "emptyCard": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "emptyText": { color: colors.textMuted },
+    "reqCard": { backgroundColor: colors.surface, borderColor: colors.border },
+    "reqType": { color: colors.textPrimary },
+    "reqDates": { color: colors.textMuted },
+    "reqReason": { color: colors.textSecondary },
+    "cardBottomRow": { borderColor: colors.borderSubtle },
+    "viewTimelineText": { color: colors.textSecondary },
+    "resubmitBtn": { backgroundColor: colors.primary },
+    "dropdownTrigger": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
+    "dropdownTriggerActive": { borderColor: colors.textPrimary },
+    "dropdownSelectedText": { color: colors.textPrimary },
+    "dropdownSubtext": { color: colors.textMuted },
+    "dropdownChevron": { color: colors.textSecondary },
+    "dropdownMenu": { backgroundColor: colors.surface, borderColor: colors.border },
+    "dropdownItemBorder": { borderTopColor: colors.borderSubtle },
+    "dropdownItemActive": { backgroundColor: colors.surfaceSubtle },
+    "dropdownItemTitle": { color: colors.textPrimary },
+    "dropdownItemDescription": { color: colors.textMuted },
+    "dropdownItemCheck": { color: colors.textPrimary }
+};
