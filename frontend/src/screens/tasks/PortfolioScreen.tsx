@@ -181,10 +181,10 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
     }, [projects, selectedHealthFilter, searchQuery]);
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1 bg-slate-50">
             <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1"
+                contentContainerClassName="px-4 pt-3 pb-6"
                 refreshControl={
                     <RefreshControl
                         refreshing={refreshing}
@@ -198,11 +198,11 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 showsVerticalScrollIndicator={false}
             >
                 {/* 1. TOP HEADER: Back + Title + New Project Button */}
-                <View style={styles.headerRow}>
-                    <View style={styles.headerLeft}>
+                <View className="flex-row items-center justify-between mb-2.5">
+                    <View className="flex-row items-center gap-3">
                         {navigation?.canGoBack() && (
                             <TouchableOpacity
-                                style={styles.backButton}
+                                className="w-9 h-9 rounded-lg bg-slate-100 items-center justify-center"
                                 onPress={() => navigation.goBack()}
                                 activeOpacity={0.7}
                             >
@@ -212,30 +212,30 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                             </TouchableOpacity>
                         )}
                         <View>
-                            <Text style={styles.headerTitle}>Portfolio & Projects</Text>
-                            <Text style={styles.headerSubtitle}>Ongoing Initiatives, Progress & Health</Text>
+                            <Text className="text-xl font-extrabold text-zinc-950 tracking-tight">Portfolio & Projects</Text>
+                            <Text className="text-[11px] text-slate-500 font-medium mt-0.5">Ongoing Initiatives, Progress & Health</Text>
                         </View>
                     </View>
 
                     {canCreateProject && (
                         <TouchableOpacity
-                            style={styles.newProjectBtn}
+                            className="flex-row items-center gap-1.5 bg-zinc-950 py-1.5 px-3 rounded-full"
                             onPress={() => setIsCreateModalVisible(true)}
                             activeOpacity={0.8}
                         >
                             <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
                                 <Path d="M12 5v14M5 12h14" />
                             </Svg>
-                            <Text style={styles.newProjectBtnText}>New Project</Text>
+                            <Text className="text-xs font-bold text-white">New Project</Text>
                         </TouchableOpacity>
                     )}
                 </View>
 
                 {/* 2. REAL-TIME SEARCH BAR */}
-                <View style={styles.searchBarContainer}>
-                    <Text style={styles.searchIcon}>🔍</Text>
+                <View className="flex-row items-center bg-white border border-slate-200 rounded-xl px-3 py-2 mb-3 shadow-sm">
+                    <Text className="text-sm mr-2">🔍</Text>
                     <TextInput
-                        style={styles.searchInput}
+                        className="flex-1 text-xs text-zinc-950 p-0"
                         placeholder="Search ongoing projects by name, code, PM..."
                         placeholderTextColor="#94a3b8"
                         value={searchQuery}
@@ -247,124 +247,112 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                             onPress={() => setSearchQuery('')}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                            <Text style={styles.clearSearchBtn}>✕</Text>
+                            <Text className="text-sm text-slate-400 px-1 font-bold">✕</Text>
                         </TouchableOpacity>
                     )}
                 </View>
 
                 {/* 3. FILTER PILLS ROW: [All departments ▼] [Active / All status] [PM / Health Reset] */}
                 {/* <ScrollView>
-                    <View style={styles.filterPillsRow}>
+                    <View className="flex-row gap-2 mb-3.5">
                         <TouchableOpacity
-                            style={[styles.filterPillDark]}
+                            className="flex-row items-center gap-1 bg-slate-900 py-1.5 px-3.5 rounded-full"
                             onPress={() => setIsDeptModalVisible(true)}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.filterPillDarkText}>
+                            <Text className="text-xs font-semibold text-white">
                                 {departmentFilter === 'all' ? 'All departments' : departmentFilter}
                             </Text>
-                            <Text style={styles.arrowIconWhite}>▼</Text>
+                            <Text className="text-[9px] text-white">▼</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.filterPillLight, statusFilter === 'active' && styles.filterPillSelected]}
+                            className={`flex-row items-center gap-1 py-1.5 px-3 rounded-full border ${statusFilter === 'active' ? 'border-blue-600 bg-blue-50' : 'bg-white border-slate-200'}`}
                             onPress={() => setStatusFilter(statusFilter === 'active' ? 'all' : 'active')}
                             activeOpacity={0.8}
                         >
-                            <Text style={[styles.filterPillLightText, statusFilter === 'active' && styles.filterPillSelectedText]}>
+                            <Text className={`text-xs ${statusFilter === 'active' ? 'text-blue-700 font-bold' : 'font-semibold text-slate-600'}`}>
                                 {statusFilter === 'active' ? '● Ongoing (Active)' : 'All Statuses'}
                             </Text>
                         </TouchableOpacity>
 
                         {selectedHealthFilter && (
                             <TouchableOpacity
-                                style={[styles.filterPillLight, styles.filterPillReset]}
+                                className="flex-row items-center gap-1 py-1.5 px-3 rounded-full border border-red-300 bg-red-50"
                                 onPress={() => setSelectedHealthFilter(null)}
                                 activeOpacity={0.8}
                             >
-                                <Text style={styles.filterPillResetText}>✕ Clear {selectedHealthFilter}</Text>
+                                <Text className="text-xs font-bold text-red-600">✕ Clear {selectedHealthFilter}</Text>
                             </TouchableOpacity>
                         )}
                     </View>
                 </ScrollView> */}
 
                 {/* 4. HEALTH KPI SUMMARY CARDS */}
-                <View style={styles.healthCardsRow}>
+                <View className="flex-row gap-2 mb-3.5">
                     <TouchableOpacity
-                        style={[
-                            styles.healthCard,
-                            styles.healthCardGreen,
-                            selectedHealthFilter === 'Green' && styles.healthCardActive,
-                        ]}
+                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-slate-200 border-t-4 border-t-green-600 shadow-sm ${selectedHealthFilter === 'Green' ? 'bg-slate-50 border-zinc-950 border-[1.5px]' : 'bg-white'}`}
                         onPress={() => handleHealthCardPress('Green')}
                         activeOpacity={0.7}
                     >
-                        <View style={styles.healthLabelRow}>
-                            <View style={[styles.healthDotSmall, { backgroundColor: '#16a34a' }]} />
-                            <Text style={styles.healthLabel}>Green</Text>
+                        <View className="flex-row items-center gap-1 mb-0.5">
+                            <View className="w-1.5 h-1.5 rounded-full bg-green-600" />
+                            <Text className="text-[11px] font-semibold text-slate-500">Green</Text>
                         </View>
-                        <Text style={styles.healthNumber}>{counts.green}</Text>
-                        <Text style={styles.healthSubLabel}>On Track</Text>
+                        <Text className="text-xl font-extrabold text-zinc-950">{counts.green}</Text>
+                        <Text className="text-[10px] text-slate-400 font-medium mt-0.5">On Track</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[
-                            styles.healthCard,
-                            styles.healthCardAmber,
-                            selectedHealthFilter === 'Amber' && styles.healthCardActive,
-                        ]}
+                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-slate-200 border-t-4 border-t-amber-500 shadow-sm ${selectedHealthFilter === 'Amber' ? 'bg-slate-50 border-zinc-950 border-[1.5px]' : 'bg-white'}`}
                         onPress={() => handleHealthCardPress('Amber')}
                         activeOpacity={0.7}
                     >
-                        <View style={styles.healthLabelRow}>
-                            <View style={[styles.healthDotSmall, { backgroundColor: '#d97706' }]} />
-                            <Text style={styles.healthLabel}>Amber</Text>
+                        <View className="flex-row items-center gap-1 mb-0.5">
+                            <View className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                            <Text className="text-[11px] font-semibold text-slate-500">Amber</Text>
                         </View>
-                        <Text style={styles.healthNumber}>{counts.amber}</Text>
-                        <Text style={styles.healthSubLabel}>At Risk</Text>
+                        <Text className="text-xl font-extrabold text-zinc-950">{counts.amber}</Text>
+                        <Text className="text-[10px] text-slate-400 font-medium mt-0.5">At Risk</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[
-                            styles.healthCard,
-                            styles.healthCardRed,
-                            selectedHealthFilter === 'Red' && styles.healthCardActive,
-                        ]}
+                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-slate-200 border-t-4 border-t-red-600 shadow-sm ${selectedHealthFilter === 'Red' ? 'bg-slate-50 border-zinc-950 border-[1.5px]' : 'bg-white'}`}
                         onPress={() => handleHealthCardPress('Red')}
                         activeOpacity={0.7}
                     >
-                        <View style={styles.healthLabelRow}>
-                            <View style={[styles.healthDotSmall, { backgroundColor: '#dc2626' }]} />
-                            <Text style={styles.healthLabel}>Red</Text>
+                        <View className="flex-row items-center gap-1 mb-0.5">
+                            <View className="w-1.5 h-1.5 rounded-full bg-red-600" />
+                            <Text className="text-[11px] font-semibold text-slate-500">Red</Text>
                         </View>
-                        <Text style={styles.healthNumber}>{counts.red}</Text>
-                        <Text style={styles.healthSubLabel}>Critical</Text>
+                        <Text className="text-xl font-extrabold text-zinc-950">{counts.red}</Text>
+                        <Text className="text-[10px] text-slate-400 font-medium mt-0.5">Critical</Text>
                     </TouchableOpacity>
                 </View>
 
                 {/* 5. ONGOING PROJECTS LIST (HERO SECTION) */}
-                <View style={styles.sectionCard}>
-                    <View style={styles.sectionHeaderRow}>
+                <View className="bg-white rounded-2xl border border-slate-200 p-3.5 mb-3.5 shadow-sm">
+                    <View className="flex-row items-center justify-between mb-3.5">
                         <View style={{ flex: 1, marginRight: 8, flexShrink: 1 }}>
-                            <Text style={styles.sectionHeading} numberOfLines={1}>
+                            <Text className="text-[15px] font-extrabold text-zinc-950" numberOfLines={1}>
                                 Ongoing Projects ({filteredProjects.length})
                             </Text>
-                            <Text style={styles.sectionSubHeading} numberOfLines={2}>
+                            <Text className="text-[11px] text-slate-500 font-medium mt-0.5" numberOfLines={2}>
                                 Tap any project to open detailed status & progress report
                             </Text>
                         </View>
-                        <View style={styles.liveBadge}>
-                            <View style={styles.liveDot} />
-                            <Text style={styles.liveBadgeText}>LIVE</Text>
+                        <View className="flex-row items-center gap-1 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-[10px]">
+                            <View className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            <Text className="text-[10px] font-extrabold text-emerald-700 tracking-wider">LIVE</Text>
                         </View>
                     </View>
 
-                    <View style={styles.projectsList}>
+                    <View className="gap-3">
                         {filteredProjects.length === 0 ? (
-                            <View style={styles.emptyCard}>
-                                <Text style={styles.emptyEmoji}>📋</Text>
-                                <Text style={styles.emptyTitle}>No Ongoing Projects Found</Text>
-                                <Text style={styles.emptySub}>
+                            <View className="bg-white rounded-xl p-6 items-center border border-slate-200 mt-2">
+                                <Text className="text-[32px] mb-2">📋</Text>
+                                <Text className="text-[15px] font-bold text-slate-900 mb-1.5">No Ongoing Projects Found</Text>
+                                <Text className="text-xs text-slate-500 text-center leading-[18px]">
                                     No projects matched the selected filters. Pull down to refresh or clear filters.
                                 </Text>
                             </View>
@@ -379,7 +367,7 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                 return (
                                     <TouchableOpacity
                                         key={proj.id || pIdx}
-                                        style={styles.projectCardItem}
+                                        className="bg-white rounded-[14px] border border-slate-200 p-3 shadow-sm"
                                         onPress={() => {
                                             if (navigation) {
                                                 navigation.navigate('ProjectDetail', {
@@ -393,55 +381,55 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                         activeOpacity={0.7}
                                     >
                                         {/* Row 1: Code + Type + Health badge + Status badge */}
-                                        <View style={styles.cardTopRow}>
-                                            <View style={styles.codeAndTypeBox}>
-                                                <View style={styles.codePill}>
-                                                    <Text style={styles.codePillText}>{proj.code}</Text>
+                                        <View className="flex-row items-center justify-between mb-2 flex-wrap gap-1.5">
+                                            <View className="flex-row items-center gap-1.5">
+                                                <View className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                                                    <Text className="text-[11px] font-extrabold text-slate-800 tracking-wider">{proj.code}</Text>
                                                 </View>
                                                 {proj.clientName ? (
-                                                    <View style={styles.typePill}>
-                                                        <Text style={styles.typePillText} numberOfLines={1}>
+                                                    <View className="bg-zinc-50 border border-zinc-200 px-2 py-0.5 rounded-md max-w-[140px]">
+                                                        <Text className="text-[10px] font-semibold text-zinc-600" numberOfLines={1}>
                                                             {proj.clientName}
                                                         </Text>
                                                     </View>
                                                 ) : (
-                                                    <View style={styles.typePill}>
-                                                        <Text style={styles.typePillText}>{proj.type || 'Internal'}</Text>
+                                                    <View className="bg-zinc-50 border border-zinc-200 px-2 py-0.5 rounded-md max-w-[140px]">
+                                                        <Text className="text-[10px] font-semibold text-zinc-600">{proj.type || 'Internal'}</Text>
                                                     </View>
                                                 )}
                                             </View>
 
-                                            <View style={styles.statusAndHealthBox}>
-                                                <View style={[styles.healthBadge, { backgroundColor: healthBadgeBg }]}>
-                                                    <View style={[styles.healthDotMicro, { backgroundColor: barColor }]} />
-                                                    <Text style={[styles.healthBadgeText, { color: healthBadgeText }]}>
+                                            <View className="flex-row items-center gap-1.5">
+                                                <View className="flex-row items-center gap-1 px-2 py-0.5 rounded-md" style={{ backgroundColor: healthBadgeBg }}>
+                                                    <View className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: barColor }} />
+                                                    <Text className="text-[10px] font-extrabold tracking-wider" style={{ color: healthBadgeText }}>
                                                         {proj.health.toUpperCase()}
                                                     </Text>
                                                 </View>
-                                                <View style={styles.statusPill}>
-                                                    <Text style={styles.statusPillText}>{proj.status}</Text>
+                                                <View className="bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                                                    <Text className="text-[10px] font-bold text-blue-700">{proj.status}</Text>
                                                 </View>
                                             </View>
                                         </View>
 
                                         {/* Row 2: Project Title */}
-                                        <Text style={styles.projectCardTitle}>{proj.name}</Text>
+                                        <Text className="text-[15px] font-extrabold text-slate-900 mb-1">{proj.name}</Text>
 
                                         {/* Row 3: Department & PM metadata */}
-                                        <View style={styles.metaRow}>
-                                            <Text style={styles.metaText}>
+                                        <View className="flex-col items-start mb-2.5 gap-1">
+                                            <Text className="text-xs font-medium text-slate-500 w-full shrink">
                                                 {proj.department}   ·    PM: {proj.pmName}
                                             </Text>
                                             {proj.targetEndDate && (
-                                                <Text style={styles.metaDueDate}>Due: {proj.targetEndDate}</Text>
+                                                <Text className="text-[11px] font-semibold text-slate-600 shrink">Due: {proj.targetEndDate}</Text>
                                             )}
                                         </View>
 
                                         {/* Row 4: Progress Report Box */}
-                                        <View style={styles.progressReportBox}>
-                                            <View style={styles.progressHeaderRow}>
-                                                <Text style={styles.progressReportLabel}>PROGRESS REPORT</Text>
-                                                <Text style={styles.progressStatText}>
+                                        <View className="bg-slate-50 rounded-[10px] p-2.5 mb-2.5">
+                                            <View className="flex-row items-center justify-between mb-1.5">
+                                                <Text className="text-[10px] font-extrabold text-slate-600 tracking-wider">PROGRESS REPORT</Text>
+                                                <Text className="text-[11px]">
                                                     <Text style={{ fontWeight: '800', color: barColor }}>
                                                         {proj.actualProgress}%
                                                     </Text>
@@ -450,42 +438,38 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                             </View>
 
                                             {/* Progress Bar Track */}
-                                            <View style={styles.progressBarTrack}>
+                                            <View className="h-1.5 rounded-full bg-slate-200 overflow-hidden relative mb-2">
                                                 <View
-                                                    style={[
-                                                        styles.progressPlannedBar,
-                                                        { width: `${Math.min(100, Math.max(0, proj.plannedProgress))}%` },
-                                                    ]}
+                                                    className="absolute left-0 top-0 bottom-0 bg-slate-300 rounded-full"
+                                                    style={{ width: `${Math.min(100, Math.max(0, proj.plannedProgress))}%` }}
                                                 />
                                                 <View
-                                                    style={[
-                                                        styles.progressActualBar,
-                                                        {
-                                                            width: `${Math.min(100, Math.max(0, proj.actualProgress))}%`,
-                                                            backgroundColor: barColor,
-                                                        },
-                                                    ]}
+                                                    className="h-full rounded-full"
+                                                    style={{
+                                                        width: `${Math.min(100, Math.max(0, proj.actualProgress))}%`,
+                                                        backgroundColor: barColor,
+                                                    }}
                                                 />
                                             </View>
 
                                             {/* Pills below progress bar */}
-                                            <View style={styles.statsPillRow}>
+                                            <View className="flex-row flex-wrap gap-1.5">
                                                 {proj.totalTasks !== undefined && proj.totalTasks > 0 && (
-                                                    <View style={styles.statChip}>
-                                                        <Text style={styles.statChipText}>
+                                                    <View className="bg-white border border-slate-200 px-1.5 py-0.5 rounded-md">
+                                                        <Text className="text-[10px] font-semibold text-slate-700">
                                                             ✓ {proj.completedTasks || 0}/{proj.totalTasks} tasks
                                                         </Text>
                                                     </View>
                                                 )}
                                                 {proj.totalLoggedHours !== undefined && proj.totalLoggedHours > 0 && (
-                                                    <View style={styles.statChip}>
-                                                        <Text style={styles.statChipText}>
+                                                    <View className="bg-white border border-slate-200 px-1.5 py-0.5 rounded-md">
+                                                        <Text className="text-[10px] font-semibold text-slate-700">
                                                             ⏱ {proj.totalLoggedHours}h logged
                                                         </Text>
                                                     </View>
                                                 )}
-                                                <View style={[styles.statChip, { backgroundColor: '#f1f5f9' }]}>
-                                                    <Text style={styles.statChipText} numberOfLines={1}>
+                                                <View className="border border-slate-200 px-1.5 py-0.5 rounded-md bg-slate-100">
+                                                    <Text className="text-[10px] font-semibold text-slate-700" numberOfLines={1}>
                                                         {proj.targetEndDate ? ` Target: ${proj.targetEndDate}` : 'Ongoing'}
                                                     </Text>
                                                 </View>
@@ -493,11 +477,11 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                                         </View>
 
                                         {/* Row 5: Action Link Footer */}
-                                        <View style={styles.cardActionFooter}>
-                                            <Text style={styles.cardActionFooterText}>
+                                        <View className="flex-row items-center justify-between pt-2 border-t border-slate-100">
+                                            <Text className="text-xs font-bold text-blue-600">
                                                 View details, status & progress report
                                             </Text>
-                                            <Text style={styles.cardActionChevron}>›</Text>
+                                            <Text className="text-base font-extrabold text-blue-600">›</Text>
                                         </View>
                                     </TouchableOpacity>
                                 );
@@ -525,29 +509,23 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 onRequestClose={() => setIsDeptModalVisible(false)}
             >
                 <TouchableOpacity
-                    style={styles.modalBackdrop}
+                    className="flex-1 bg-black/40 justify-center items-center p-6"
                     activeOpacity={1}
                     onPress={() => setIsDeptModalVisible(false)}
                 >
-                    <View style={styles.deptModalCard}>
-                        <Text style={styles.modalHeading}>Filter by Department</Text>
+                    <View className="w-full bg-white rounded-2xl p-4 shadow-lg">
+                        <Text className="text-[15px] font-extrabold text-zinc-950 mb-3">Filter by Department</Text>
                         {['all', 'Engineering', 'Delivery', 'Operations', 'Finance'].map((d) => (
                             <TouchableOpacity
                                 key={d}
-                                style={[
-                                    styles.deptOptionRow,
-                                    departmentFilter === d && styles.deptOptionActive,
-                                ]}
+                                className={`py-2.5 px-3 rounded-lg ${departmentFilter === d ? 'bg-slate-100' : ''}`}
                                 onPress={() => {
                                     setDepartmentFilter(d);
                                     setIsDeptModalVisible(false);
                                 }}
                             >
                                 <Text
-                                    style={[
-                                        styles.deptOptionText,
-                                        departmentFilter === d && styles.deptOptionTextActive,
-                                    ]}
+                                    className={`text-[13px] ${departmentFilter === d ? 'text-sky-600 font-bold' : 'font-semibold text-slate-700'}`}
                                 >
                                     {d === 'all' ? 'All departments' : d}
                                 </Text>
@@ -559,571 +537,3 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
         </SafeAreaView>
     );
 }
-
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 24,
-    },
-
-    // 1. Header
-    headerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 10,
-    },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    backButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 8,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerTitle: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#09090b',
-        letterSpacing: -0.5,
-    },
-    headerSubtitle: {
-        fontSize: 11,
-        color: '#64748b',
-        fontWeight: '500',
-        marginTop: 1,
-    },
-    newProjectBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: '#09090b',
-        paddingVertical: 7,
-        paddingHorizontal: 12,
-        borderRadius: 20,
-    },
-    newProjectBtnText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-
-    // Search Bar
-    searchBarContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#ffffff',
-        borderWidth: 1.5,
-        borderColor: '#e2e8f0',
-        borderRadius: 12,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        marginBottom: 12,
-    },
-    searchIcon: {
-        fontSize: 14,
-        marginRight: 8,
-    },
-    searchInput: {
-        flex: 1,
-        fontSize: 13,
-        color: '#09090b',
-        padding: 0,
-    },
-    clearSearchBtn: {
-        fontSize: 14,
-        color: '#94a3b8',
-        paddingHorizontal: 4,
-        fontWeight: '700',
-    },
-
-    // 2. Filter Pills
-    filterPillsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 14,
-    },
-    filterPillDark: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        backgroundColor: '#0f172a',
-        paddingVertical: 7,
-        paddingHorizontal: 14,
-        borderRadius: 20,
-    },
-    filterPillDarkText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#ffffff',
-    },
-    arrowIconWhite: {
-        fontSize: 9,
-        color: '#ffffff',
-    },
-    filterPillLight: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        paddingVertical: 7,
-        paddingHorizontal: 12,
-        borderRadius: 20,
-    },
-    filterPillLightText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    filterPillSelected: {
-        borderColor: '#2563eb',
-        backgroundColor: '#eff6ff',
-    },
-    filterPillSelectedText: {
-        color: '#1d4ed8',
-        fontWeight: '700',
-    },
-    filterPillReset: {
-        borderColor: '#fca5a5',
-        backgroundColor: '#fef2f2',
-    },
-    filterPillResetText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#dc2626',
-    },
-
-    // 3. Health Summary Cards
-    healthCardsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 14,
-    },
-    healthCard: {
-        flex: 1,
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        paddingVertical: 10,
-        paddingHorizontal: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderTopWidth: 4,
-    },
-    healthCardGreen: {
-        borderTopColor: '#16a34a',
-    },
-    healthCardAmber: {
-        borderTopColor: '#d97706',
-    },
-    healthCardRed: {
-        borderTopColor: '#dc2626',
-    },
-    healthCardActive: {
-        backgroundColor: '#f8fafc',
-        borderColor: '#09090b',
-        borderWidth: 1.5,
-    },
-    healthLabelRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        marginBottom: 2,
-    },
-    healthDotSmall: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-    },
-    healthLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    healthNumber: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    healthSubLabel: {
-        fontSize: 10,
-        color: '#94a3b8',
-        fontWeight: '500',
-        marginTop: 1,
-    },
-
-    // 4. Section Card (Ongoing Projects & Milestones)
-    sectionCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 14,
-        marginBottom: 14,
-    },
-    sectionHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 14,
-    },
-    sectionHeading: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    sectionSubHeading: {
-        fontSize: 11,
-        color: '#64748b',
-        fontWeight: '500',
-        marginTop: 2,
-    },
-    liveBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        backgroundColor: '#ecfdf5',
-        borderWidth: 1,
-        borderColor: '#a7f3d0',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 10,
-        flexShrink: 0,
-    },
-    liveDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: '#10b981',
-    },
-    liveBadgeText: {
-        fontSize: 10,
-        fontWeight: '800',
-        color: '#047857',
-        letterSpacing: 0.5,
-    },
-
-    // Projects list & cards
-    projectsList: {
-        gap: 12,
-    },
-    emptyCard: {
-        alignItems: 'center',
-        paddingVertical: 30,
-        paddingHorizontal: 16,
-    },
-    emptyEmoji: {
-        fontSize: 32,
-        marginBottom: 8,
-    },
-    emptyTitle: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#0f172a',
-        marginBottom: 4,
-    },
-    emptySub: {
-        fontSize: 12,
-        color: '#64748b',
-        textAlign: 'center',
-    },
-
-    projectCardItem: {
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 14,
-        padding: 14,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 3,
-        elevation: 1,
-    },
-    cardTopRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-    },
-    codeAndTypeBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        flex: 1,
-        marginRight: 6,
-    },
-    codePill: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    codePillText: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#1e293b',
-        letterSpacing: 0.5,
-    },
-    typePill: {
-        backgroundColor: '#fafafa',
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 6,
-        maxWidth: 140,
-    },
-    typePillText: {
-        fontSize: 10,
-        fontWeight: '600',
-        color: '#52525b',
-    },
-    statusAndHealthBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    healthBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    healthDotMicro: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-    },
-    healthBadgeText: {
-        fontSize: 10,
-        fontWeight: '800',
-        letterSpacing: 0.5,
-    },
-    statusPill: {
-        backgroundColor: '#eff6ff',
-        borderWidth: 1,
-        borderColor: '#bfdbfe',
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 6,
-    },
-    statusPillText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#1d4ed8',
-    },
-    projectCardTitle: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#0f172a',
-        marginBottom: 4,
-    },
-    metaRow: {
-        flexDirection: 'column',
-        alignItems: 'flex-start',
-        marginBottom: 10,
-        gap: 4,
-    },
-    metaText: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#64748b',
-        width: '100%',
-        flexShrink: 1,
-    },
-    metaDueDate: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#475569',
-        flexShrink: 1,
-    },
-
-    // Progress Report inside card
-    progressReportBox: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        padding: 10,
-        marginBottom: 10,
-    },
-    progressHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 6,
-    },
-    progressReportLabel: {
-        fontSize: 10,
-        fontWeight: '800',
-        color: '#475569',
-        letterSpacing: 0.5,
-    },
-    progressStatText: {
-        fontSize: 11,
-    },
-    progressBarTrack: {
-        height: 7,
-        borderRadius: 4,
-        backgroundColor: '#e2e8f0',
-        overflow: 'hidden',
-        position: 'relative',
-        marginBottom: 8,
-    },
-    progressPlannedBar: {
-        position: 'absolute',
-        left: 0,
-        top: 0,
-        bottom: 0,
-        backgroundColor: '#cbd5e1',
-        borderRadius: 4,
-    },
-    progressActualBar: {
-        height: '100%',
-        borderRadius: 4,
-    },
-    statsPillRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-    },
-    statChip: {
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 6,
-    },
-    statChipText: {
-        fontSize: 10,
-        fontWeight: '600',
-        color: '#334155',
-    },
-
-    cardActionFooter: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingTop: 8,
-        borderTopWidth: 1,
-        borderTopColor: '#f1f5f9',
-    },
-    cardActionFooterText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#2563eb',
-    },
-    cardActionChevron: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#2563eb',
-    },
-
-    // Milestones list
-    milestonesList: {
-        gap: 10,
-    },
-    emptyMilestoneText: {
-        fontSize: 12,
-        color: '#94a3b8',
-        paddingVertical: 8,
-        textAlign: 'center',
-    },
-    milestoneRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    milestoneRowBorder: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#f1f5f9',
-        paddingTop: 10,
-    },
-    milestoneTextCol: {
-        flex: 1,
-        marginRight: 8,
-    },
-    milestoneLabel: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#1e293b',
-    },
-    milestoneProjectSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    milestoneBadge: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    milestoneBadgeMissed: {
-        backgroundColor: '#fef2f2',
-    },
-    milestoneDate: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#475569',
-    },
-    milestoneDateMissed: {
-        color: '#dc2626',
-        fontWeight: '800',
-    },
-
-    // Modal
-    modalBackdrop: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 24,
-    },
-    deptModalCard: {
-        width: '100%',
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-    },
-    modalHeading: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#09090b',
-        marginBottom: 12,
-    },
-    deptOptionRow: {
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-    },
-    deptOptionActive: {
-        backgroundColor: '#f1f5f9',
-    },
-    deptOptionText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#334155',
-    },
-    deptOptionTextActive: {
-        color: '#0284c7',
-        fontWeight: '700',
-    },
-});
-

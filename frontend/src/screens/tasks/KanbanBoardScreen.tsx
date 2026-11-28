@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -512,13 +511,13 @@ const selectedProject = useMemo(() => {
 const currentCards = columnsData[selectedColumn] || [];
 
 return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView className="flex-1 bg-[#FFFFFF]">
         {/* 1. Header Bar */}
-        <View style={styles.header}>
-            <View style={styles.headerLeft}>
+        <View className="flex-row items-center justify-between px-[16px] py-[12px] bg-[#FFFFFF] border-[#E4E4E7] border-b">
+            <View className="flex-row items-center gap-[10px]">
                 {(navigation || onTabSelect) && (
                     <TouchableOpacity
-                        style={styles.backBtn}
+                        className="px-[8px] py-[4px]"
                         onPress={() => {
                             if (onTabSelect) {
                                 onTabSelect('Home');
@@ -528,36 +527,36 @@ return (
                         }}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.backBtnText}>‹ Back</Text>
+                        <Text className="text-[16px] font-bold text-[#09090B]">‹ Back</Text>
                     </TouchableOpacity>
                 )}
                 <View>
-                    <Text style={styles.headerTitle}>Kanban Board</Text>
-                    <Text style={styles.headerSub}>Task Engine & Delivery</Text>
+                    <Text className="text-[18px] font-extrabold text-[#09090B]">Kanban Board</Text>
+                    <Text className="text-[12px] text-[#71717A]">Task Engine & Delivery</Text>
                 </View>
             </View>
 
             {/* + New Task Button - For managers, project creators, and authorized users */}
             {currentUser && (isManagerOrAdmin || hasPermission(currentUser, 'task.create') || currentUser.role !== 'Employee') && (
                 <TouchableOpacity
-                    style={styles.newTaskBtn}
+                    className="px-[14px] py-[8px] bg-[#09090B] rounded-[8px]"
                     onPress={handleOpenCreateModal}
                     activeOpacity={0.8}
                 >
-                    <Text style={styles.newTaskBtnText}>+ New Task</Text>
+                    <Text className="text-[12px] font-bold text-[#FFFFFF]">+ New Task</Text>
                 </TouchableOpacity>
             )}
         </View>
 
         {/* 2. Project Filter Chips */}
-        {/* <View style={styles.projectFilterBar}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.projectFilterContent}>
+        {/* <View className="py-[8px] bg-[#FFFFFF] border-[#F4F4F5] border-b">
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="px-[16px] gap-[8px]">
                     <TouchableOpacity
-                        style={[styles.projChip, selectedProjectId === null && styles.projChipActive]}
+                        className={`px-[12px] py-[6px] bg-[#F9FAFB] rounded-[20px] border border-[#E4E4E7] ${selectedProjectId === null ? 'bg-[#09090B] border-[#09090B]' : ''}`}
                         onPress={() => handleFilterProject(null)}
                         activeOpacity={0.7}
                     >
-                        <Text style={[styles.projChipText, selectedProjectId === null && styles.projChipTextActive]}>
+                        <Text className={`text-[12px] font-semibold text-[#52525B] ${selectedProjectId === null ? 'font-bold text-[#FFFFFF]' : ''}`}>
                             All Projects ({counts.total ?? 0})
                         </Text>
                     </TouchableOpacity>
@@ -567,11 +566,11 @@ return (
                         return (
                             <TouchableOpacity
                                 key={p.id}
-                                style={[styles.projChip, isSelected && styles.projChipActive]}
+                                className={`px-[12px] py-[6px] bg-[#F9FAFB] rounded-[20px] border border-[#E4E4E7] ${isSelected ? 'bg-[#09090B] border-[#09090B]' : ''}`}
                                 onPress={() => handleFilterProject(p.id)}
                                 activeOpacity={0.7}
                             >
-                                <Text style={[styles.projChipText, isSelected && styles.projChipTextActive]}>
+                                <Text className={`text-[12px] font-semibold text-[#52525B] ${isSelected ? 'font-bold text-[#FFFFFF]' : ''}`}>
                                     {p.code} ({p.name})
                                 </Text>
                             </TouchableOpacity>
@@ -581,8 +580,8 @@ return (
             </View> */}
 
         {/* 3. Column Navigation Tabs */}
-        <View style={styles.columnsTabBar}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.columnsTabContent}>
+        <View className="py-[8px] bg-[#FFFFFF] border-[#E4E4E7] border-b">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="px-[16px] gap-[8px]">
                 {COLUMNS.map((col) => {
                     const count = columnsData[col]?.length || 0;
                     const isSelected = selectedColumn === col;
@@ -590,15 +589,15 @@ return (
                     return (
                         <TouchableOpacity
                             key={col}
-                            style={[styles.colTab, isSelected && styles.colTabActive]}
+                            className={`flex-row items-center px-[14px] py-[8px] gap-[6px] bg-[#F9FAFB] rounded-[8px] border border-[#E4E4E7] ${isSelected ? 'bg-[#09090B] border-[#09090B]' : ''}`}
                             onPress={() => setSelectedColumn(col)}
                             activeOpacity={0.7}
                         >
-                            <Text style={[styles.colTabText, isSelected && styles.colTabTextActive]}>
+                            <Text className={`text-[13px] font-semibold text-[#52525B] ${isSelected ? 'font-bold text-[#FFFFFF]' : ''}`}>
                                 {col}
                             </Text>
-                            <View style={[styles.countBadge, isSelected && styles.countBadgeActive]}>
-                                <Text style={[styles.countBadgeText, isSelected && styles.countBadgeTextActive]}>
+                            <View className={`px-[6px] py-[2px] bg-[#E4E4E7] rounded-[10px] ${isSelected ? 'bg-[#27272a]' : ''}`}>
+                                <Text className={`text-[11px] font-bold text-[#09090B] ${isSelected ? 'text-[#ffffff]' : ''}`}>
                                     {count}
                                 </Text>
                             </View>
@@ -610,8 +609,8 @@ return (
 
         {/* 4. Kanban Cards List */}
         <ScrollView
-            style={styles.container}
-            contentContainerStyle={styles.scrollContent}
+            className="flex-1"
+            contentContainerClassName="p-[16px] gap-[12px]"
             refreshControl={
                 <RefreshControl
                     refreshing={refreshing}
@@ -628,10 +627,10 @@ return (
             {loading && !refreshing ? (
                 <ActivityIndicator size="large" color="#09090b" style={{ marginVertical: 30 }} />
             ) : currentCards.length === 0 ? (
-                <View style={styles.emptyCard}>
-                    {/* <Text style={styles.emptyEmoji}>📋</Text> */}
-                    <Text style={styles.emptyTitle}>No tasks in '{selectedColumn}'</Text>
-                    <Text style={styles.emptySub}>Tap '+ New Task' above or move deliverables here.</Text>
+                <View className="items-center justify-center py-[50px] bg-[#FFFFFF] rounded-[12px] border border-[#E4E4E7]">
+                    {/* <Text className="mb-[8px] text-[36px]">📋</Text> */}
+                    <Text className="text-[15px] font-bold text-[#09090B]">No tasks in '{selectedColumn}'</Text>
+                    <Text className="mt-[4px] text-[12px] text-[#71717A]">Tap '+ New Task' above or move deliverables here.</Text>
                 </View>
             ) : (
                 currentCards.map((task) => {
@@ -650,11 +649,7 @@ return (
                     return (
                         <TouchableOpacity
                             key={task.id}
-                            style={[
-                                styles.taskCard,
-                                task.status === 'Blocked' && { borderColor: '#fca5a5' },
-                                isTaskOverdue && styles.taskCardOverdue,
-                            ]}
+                            className={`p-[14px] mb-[10px] rounded-[10px] border ${isTaskOverdue ? 'border-[#fca5a5] bg-[#fff5f5]' : task.status === 'Blocked' ? 'border-[#fca5a5] bg-white' : 'border-[#e4e4e7] bg-white'}`}
                             activeOpacity={0.8}
                             onPress={() => {
                                 if (navigation) {
@@ -663,37 +658,37 @@ return (
                             }}
                         >
                             {/* Top Badges: Task Code + Priority + Project */}
-                            <View style={styles.cardTopRow}>
+                            <View className="flex-row items-center justify-between">
                                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                                    <Text style={styles.taskCodeText}>{task.taskCode}</Text>
-                                    <View style={[styles.prioBadge, { backgroundColor: prio.bg }]}>
-                                        <Text style={[styles.prioText, { color: prio.text }]}>{task.priority}</Text>
+                                    <Text className="text-[11px] font-extrabold text-[#71717A] tracking-[0.5px]">{task.taskCode}</Text>
+                                    <View className="px-[8px] py-[2px] rounded-[4px]" style={{ backgroundColor: prio.bg }}>
+                                        <Text className="text-[11px] font-bold" style={{ color: prio.text }}>{task.priority}</Text>
                                     </View>
                                     {isTaskOverdue && (
-                                        <View style={styles.overduePill}>
-                                            <Text style={styles.overduePillText}>OVERDUE</Text>
+                                        <View className="px-[6px] py-[2px] bg-[#fee2e2] rounded-[4px]">
+                                            <Text className="text-[9px] font-extrabold text-[#dc2626] tracking-[0.5px]">OVERDUE</Text>
                                         </View>
                                     )}
                                 </View>
                                 {task.project && (
-                                    <View style={styles.projectTag}>
-                                        <Text style={styles.projectTagText}>{task.project.code}</Text>
+                                    <View className="px-[6px] py-[2px] bg-[#F9FAFB] rounded-[4px] border border-[#E4E4E7]">
+                                        <Text className="text-[10px] font-bold text-[#52525B]">{task.project.code}</Text>
                                     </View>
                                 )}
                             </View>
 
                             {/* Title & Snippet */}
-                            <Text style={styles.taskTitle}>{task.title}</Text>
+                            <Text className="text-[14px] font-bold text-[#09090B]">{task.title}</Text>
                             {task.description ? (
-                                <Text style={styles.taskDesc} numberOfLines={2}>
+                                <Text className="text-[12px] text-[#52525B] leading-[16px]" numberOfLines={2}>
                                     {task.description}
                                 </Text>
                             ) : null}
 
                             {/* Blocked Warning Banner */}
                             {task.status === 'Blocked' && task.blockedReason && (
-                                <View style={styles.blockedAlertBox}>
-                                    <Text style={styles.blockedAlertText}>
+                                <View className="p-[8px] bg-[#fef2f2] rounded-[6px] border border-[#fca5a5]">
+                                    <Text className="text-[11px] font-semibold text-[#991b1b]">
                                         ⚠️ Blocked: {task.blockedReason}
                                     </Text>
                                 </View>
@@ -701,47 +696,42 @@ return (
 
                             {/* Subtasks Progress Indicator */}
                             {totalSt > 0 && (
-                                <View style={styles.subtaskProgressContainer}>
-                                    <View style={styles.subtaskProgressHeader}>
-                                        <Text style={styles.subtaskProgressLabel}>Subtasks</Text>
-                                        <Text style={styles.subtaskProgressPercent}>
+                                <View className="gap-[4px]">
+                                    <View className="flex-row justify-between">
+                                        <Text className="text-[11px] font-semibold text-[#71717A]">Subtasks</Text>
+                                        <Text className="text-[11px] font-bold text-[#52525B]">
                                             {completedSt}/{totalSt} ({Math.round(progressPercent)}%)
                                         </Text>
                                     </View>
-                                    <View style={styles.progressBarTrack}>
-                                        <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
+                                    <View className="h-[5px] bg-[#F4F4F5] rounded-[3px] overflow-hidden">
+                                        <View className="h-full bg-[#18181B] rounded-[3px]" style={{ width: `${progressPercent}%` }} />
                                     </View>
                                 </View>
                             )}
 
                             {/* Card Footer: Multiple Assignees, Watchers & Due Date */}
-                            <View style={styles.cardFooterRow}>
-                                <View style={styles.assigneesRow}>
+                            <View className="flex-row items-center justify-between pt-[4px] border-[#F4F4F5] border-t">
+                                <View className="flex-1 flex-row items-center">
                                     {taskAssignees.slice(0, 3).map((a, i) => (
                                         <View
                                             key={a.id || i}
-                                            style={[
-                                                styles.avatarCircle,
-                                                { marginLeft: i > 0 ? -8 : 0, zIndex: 10 - i },
-                                            ]}
+                                            className="w-[24px] h-[24px] rounded-[12px] bg-[#18181B] items-center justify-center border-[1.5px] border-[#ffffff]"
+                                            style={{ marginLeft: i > 0 ? -8 : 0, zIndex: 10 - i }}
                                         >
-                                            <Text style={styles.avatarText}>
+                                            <Text className="text-[9px] font-bold text-[#ffffff]">
                                                 {a.fullName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()}
                                             </Text>
                                         </View>
                                     ))}
                                     {taskAssignees.length > 3 && (
                                         <View
-                                            style={[
-                                                styles.avatarCircle,
-                                                styles.avatarMoreCircle,
-                                                { marginLeft: -8, zIndex: 5 },
-                                            ]}
+                                            className="w-[24px] h-[24px] rounded-[12px] bg-[#F4F4F5] items-center justify-center border-[1.5px] border-[#E4E4E7]"
+                                            style={{ marginLeft: -8, zIndex: 5 }}
                                         >
-                                            <Text style={styles.avatarMoreText}>+{taskAssignees.length - 3}</Text>
+                                            <Text className="text-[9px] font-extrabold text-[#09090B]">+{taskAssignees.length - 3}</Text>
                                         </View>
                                     )}
-                                    <Text style={styles.assigneeSummaryText} numberOfLines={1}>
+                                    <Text className="flex-1 ml-[6px] text-[11px] font-semibold text-[#09090B]" numberOfLines={1}>
                                         {taskAssignees.length === 1
                                             ? taskAssignees[0].fullName
                                             : `${taskAssignees.length} assignees`}
@@ -750,13 +740,13 @@ return (
 
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                     {taskWatchers.length > 0 && (
-                                        <View style={styles.watchersBadge}>
-                                            <Text style={styles.watchersBadgeText}>👁️ {taskWatchers.length}</Text>
+                                        <View className="px-[6px] py-[2px] bg-[#F9FAFB] rounded-[12px] border border-[#E4E4E7]">
+                                            <Text className="text-[11px] font-semibold text-[#52525B]">👁️ {taskWatchers.length}</Text>
                                         </View>
                                     )}
                                     {task.dueDate && (
-                                        <View style={[styles.dueDateBadge, isTaskOverdue && styles.dueDateBadgeOverdue]}>
-                                            <Text style={[styles.dueDateText, isTaskOverdue && styles.dueDateTextOverdue]}>
+                                        <View className={`flex-row items-center px-[6px] py-[2px] rounded-[6px] ${isTaskOverdue ? 'bg-[#fee2e2]' : ''}`}>
+                                            <Text className={`text-[11px] font-semibold text-[#71717A] ${isTaskOverdue ? 'font-extrabold text-[#dc2626]' : ''}`}>
                                                 {isTaskOverdue ? '⚠️ ' : '📅 '}{task.dueDate}
                                             </Text>
                                         </View>
@@ -766,44 +756,44 @@ return (
 
                             {/* Quick Action State Advancement Buttons - Gated by assignee / creator / PM / task.edit_all */}
                             {canEditTask(currentUser, task) && (
-                                <View style={styles.actionRow}>
+                                <View className="flex-row justify-end mt-[4px] gap-[6px]">
                                     {task.status === 'To Do' && (
                                         <TouchableOpacity
-                                            style={[styles.quickBtn, styles.quickBtnStart]}
+                                            className="px-[10px] py-[4px] rounded-[6px] items-center justify-center bg-[#09090b]"
                                             onPress={() => handleTransitionStatus(task.id, 'In Progress')}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={styles.quickBtnText}>Start →</Text>
+                                            <Text className="text-[11px] font-bold text-[#ffffff]">Start →</Text>
                                         </TouchableOpacity>
                                     )}
 
                                     {task.status === 'In Progress' && (
                                         <View style={{ flexDirection: 'row', gap: 6 }}>
                                             <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnBlock]}
+                                                className="px-[10px] py-[4px] rounded-[6px] items-center justify-center bg-[#fee2e2] border border-[#fca5a5]"
                                                 onPress={() => {
                                                     setBlockingTaskId(task.id);
                                                     setBlockModalVisible(true);
                                                 }}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={[styles.quickBtnText, { color: '#991b1b' }]}>Block</Text>
+                                                <Text className="text-[11px] font-bold text-[#ffffff]" style={{ color: '#991b1b' }}>Block</Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnReview]}
+                                                className="px-[10px] py-[4px] rounded-[6px] items-center justify-center bg-[#e0f2fe] border border-[#bae6fd]"
                                                 onPress={() => handleTransitionStatus(task.id, 'In Review')}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={[styles.quickBtnText, styles.quickBtnReviewText]}>Review →</Text>
+                                                <Text className="text-[11px] font-bold text-[#0369a1]">Review →</Text>
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnDone]}
+                                                className="px-[10px] py-[4px] rounded-[6px] items-center justify-center bg-[#15803d]"
                                                 onPress={() => handleTransitionStatus(task.id, 'Done')}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={styles.quickBtnText}>✔ Done</Text>
+                                                <Text className="text-[11px] font-bold text-[#ffffff]">✔ Done</Text>
                                             </TouchableOpacity>
                                         </View>
                                     )}
@@ -811,29 +801,29 @@ return (
                                     {task.status === 'In Review' && (
                                         <View style={{ flexDirection: 'row', gap: 6 }}>
                                             <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnReturn]}
+                                                className="px-[10px] py-[4px] rounded-[6px] items-center justify-center bg-[#f4f4f5] border border-[#e4e4e7]"
                                                 onPress={() => handleTransitionStatus(task.id, 'In Progress')}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={[styles.quickBtnText, { color: colors.textPrimary }]}>↩ Return</Text>
+                                                <Text className="text-[11px] font-bold text-[#ffffff]" style={{ color: colors.textPrimary }}>↩ Return</Text>
                                             </TouchableOpacity>
                                             <TouchableOpacity
-                                                style={[styles.quickBtn, styles.quickBtnDone]}
+                                                className="px-[10px] py-[4px] rounded-[6px] items-center justify-center bg-[#15803d]"
                                                 onPress={() => handleTransitionStatus(task.id, 'Done')}
                                                 activeOpacity={0.7}
                                             >
-                                                <Text style={styles.quickBtnText}>Approve ✔</Text>
+                                                <Text className="text-[11px] font-bold text-[#ffffff]">Approve ✔</Text>
                                             </TouchableOpacity>
                                         </View>
                                     )}
 
                                     {task.status === 'Blocked' && (
                                         <TouchableOpacity
-                                            style={[styles.quickBtn, styles.quickBtnStart]}
+                                            className="px-[10px] py-[4px] rounded-[6px] items-center justify-center bg-[#09090b]"
                                             onPress={() => handleTransitionStatus(task.id, 'In Progress')}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={styles.quickBtnText}>Unblock 🔓</Text>
+                                            <Text className="text-[11px] font-bold text-[#ffffff]">Unblock 🔓</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
@@ -853,16 +843,16 @@ return (
         >
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                style={styles.modalOverlay}
+                className="flex-1 items-center justify-center p-[16px] bg-[rgba(0,0,0,0.5)]"
             >
-                <View style={styles.createModalBox}>
-                    <View style={styles.modalHeaderRow}>
-                        <Text style={styles.modalHeaderTitle}>Create New Task</Text>
+                <View className="flex-col p-[20px] w-full max-h-[90%] max-w-[480px] bg-[#FFFFFF] rounded-[18px] border border-[#E4E4E7]">
+                    <View className="flex-row items-start justify-between">
+                        <Text className="text-[18px] font-extrabold text-[#09090B]">Create New Task</Text>
                         <TouchableOpacity onPress={() => setCreateModalVisible(false)}>
-                            <Text style={styles.closeIcon}>✕</Text>
+                            <Text className="p-[4px] text-[18px] font-bold text-[#71717A]">✕</Text>
                         </TouchableOpacity>
                     </View>
-                    <Text style={styles.modalHeaderSub}>Assign team members and track delivery</Text>
+                    <Text className="mt-[2px] mb-[12px] text-[12px] text-[#71717A]">Assign team members and track delivery</Text>
 
                     <ScrollView
                         style={{ flexShrink: 1 }}
@@ -871,9 +861,9 @@ return (
                         keyboardShouldPersistTaps="handled"
                     >
                         {/* 1. Title */}
-                        <Text style={styles.fieldLabel}>TASK TITLE *</Text>
+                        <Text className="mt-[10px] mb-[6px] text-[11px] font-bold text-[#52525B] tracking-[0.5px]">TASK TITLE *</Text>
                         <TextInput
-                            style={styles.input}
+                            className="px-[12px] py-[9px] bg-[#F9FAFB] rounded-[10px] border border-[#E4E4E7] text-[13px] text-[#09090B]"
                             placeholder="e.g. Implement OAuth SSO authentication"
                             placeholderTextColor="#a1a1aa"
                             value={title}
@@ -881,9 +871,9 @@ return (
                         />
 
                         {/* 2. Description */}
-                        <Text style={styles.fieldLabel}>DESCRIPTION (OPTIONAL)</Text>
+                        <Text className="mt-[10px] mb-[6px] text-[11px] font-bold text-[#52525B] tracking-[0.5px]">DESCRIPTION (OPTIONAL)</Text>
                         <TextInput
-                            style={[styles.input, { height: 50 }]}
+                            className="px-[12px] py-[9px] bg-[#F9FAFB] rounded-[10px] border border-[#E4E4E7] text-[13px] text-[#09090B]" style={{ height: 50 }}
                             placeholder="Task scope and deliverables..."
                             placeholderTextColor="#a1a1aa"
                             value={description}
@@ -892,13 +882,10 @@ return (
                         />
 
                         {/* 3. Project Dropdown (Standalone or Project Code) */}
-                        <Text style={styles.fieldLabel}>PROJECT</Text>
-                        <View style={styles.dropdownContainer}>
+                        <Text className="mt-[10px] mb-[6px] text-[11px] font-bold text-[#52525B] tracking-[0.5px]">PROJECT</Text>
+                        <View className="mb-[12px]">
                             <TouchableOpacity
-                                style={[
-                                    styles.dropdownToggleBtn,
-                                    projectDropdownOpen && styles.dropdownTriggerActive,
-                                ]}
+                                className={`flex-row items-center justify-between p-[12px] bg-[#f9fafb] rounded-[10px] border ${projectDropdownOpen ? 'border-[#09090b]' : 'border-[#e4e4e7]'}`}
                                 onPress={() => {
                                     if (!projectDropdownOpen) {
                                         fetchProjects();
@@ -908,27 +895,27 @@ return (
                                 activeOpacity={0.8}
                             >
                                 <View style={{ flex: 1, marginRight: 8 }}>
-                                    <Text style={styles.dropdownToggleText}>
+                                    <Text className="text-[12px] font-semibold text-[#09090B]">
                                         {selectedProject
                                             ? `[${selectedProject.code}] ${selectedProject.name}`
                                             : ' Standalone (No Project)'}
                                     </Text>
-                                    <Text style={styles.dropdownSubtext}>
+                                    <Text className="mt-[2px] text-[10.5px] text-[#71717A]">
                                         {selectedProject
                                             ? 'Project-scoped task • Assignees filtered to project team'
                                             : 'Independent task • Available across organization'}
                                     </Text>
                                 </View>
-                                {/* <Text style={styles.dropdownArrow}>
+                                {/* <Text className="text-[11px] font-bold text-[#52525B]">
                                                     {projectDropdownOpen ? '▲ Close' : '▼ Select'}
                                                 </Text> */}
                             </TouchableOpacity>
 
                             {projectDropdownOpen && (
-                                <View style={styles.dropdownListContainer}>
+                                <View className="p-[6px] mt-[6px] bg-[#FFFFFF] rounded-[10px] border border-[#E4E4E7]">
                                     {projects.length > 4 && (
                                         <TextInput
-                                            style={styles.dropdownSearchInput}
+                                            className="px-[10px] py-[6px] mb-[6px] bg-[#F9FAFB] rounded-[8px] border border-[#E4E4E7] text-[12px] text-[#09090B]"
                                             placeholder="Search project code or name..."
                                             placeholderTextColor="#a1a1aa"
                                             value={projectSearchQuery}
@@ -942,10 +929,7 @@ return (
                                     >
                                         {/* Option 1: Standalone */}
                                         <TouchableOpacity
-                                            style={[
-                                                styles.dropdownItemRow,
-                                                taskProjectId === '' && styles.dropdownItemSelected,
-                                            ]}
+                                            className={`flex-row items-center justify-between p-[10px] rounded-[8px] ${taskProjectId === '' ? 'bg-[#f4f4f5]' : ''}`}
                                             onPress={() => {
                                                 setTaskProjectId('');
                                                 setSelectedAssignees([]);
@@ -954,16 +938,16 @@ return (
                                             }}
                                             activeOpacity={0.7}
                                         >
-                                            <View style={styles.dropdownItemLeft}>
-                                                <View style={styles.standaloneBadge}>
-                                                    <Text style={styles.standaloneBadgeText}>STANDALONE</Text>
+                                            <View className="flex-1 flex-row items-center gap-[8px]">
+                                                <View className="px-[6px] py-[2px] mr-[8px] bg-[#f4f4f5] rounded-[4px] border border-[#e4e4e7]">
+                                                    <Text className="text-[9.5px] font-extrabold text-[#52525b]">STANDALONE</Text>
                                                 </View>
                                                 <View style={{ flex: 1 }}>
-                                                    <Text style={styles.memberName}>Standalone</Text>
-                                                    <Text style={styles.memberSub}>No project association</Text>
+                                                    <Text className="text-[12px] font-bold text-[#09090B]">Standalone</Text>
+                                                    <Text className="mt-[1px] text-[10px] text-[#71717A]">No project association</Text>
                                                 </View>
                                             </View>
-                                            {/* <Text style={styles.checkIconText}>
+                                            {/* <Text className="text-[14px]">
                                                     {taskProjectId === '' ? '☑️' : '⬜'}
                                                 </Text> */}
                                         </TouchableOpacity>
@@ -974,10 +958,7 @@ return (
                                             return (
                                                 <TouchableOpacity
                                                     key={p.id}
-                                                    style={[
-                                                        styles.dropdownItemRow,
-                                                        isSelected && styles.dropdownItemSelected,
-                                                    ]}
+                                                    className={`flex-row items-center justify-between p-[10px] rounded-[8px] ${isSelected ? 'bg-[#f4f4f5]' : ''}`}
                                                     onPress={() => {
                                                         setTaskProjectId(p.id);
                                                         setSelectedAssignees([]);
@@ -986,16 +967,16 @@ return (
                                                     }}
                                                     activeOpacity={0.7}
                                                 >
-                                                    <View style={styles.dropdownItemLeft}>
-                                                        <View style={styles.projectCodeBadge}>
-                                                            <Text style={styles.projectCodeBadgeText}>{p.code}</Text>
+                                                    <View className="flex-1 flex-row items-center gap-[8px]">
+                                                        <View className="px-[7px] py-[2.5px] mr-[8px] bg-[#09090b] rounded-[5px]">
+                                                            <Text className="text-[10px] font-extrabold text-[#ffffff]">{p.code}</Text>
                                                         </View>
                                                         <View style={{ flex: 1 }}>
-                                                            <Text style={styles.memberName} numberOfLines={1}>{p.name}</Text>
-                                                            <Text style={styles.memberSub}>Code: {p.code}</Text>
+                                                            <Text className="text-[12px] font-bold text-[#09090B]" numberOfLines={1}>{p.name}</Text>
+                                                            <Text className="mt-[1px] text-[10px] text-[#71717A]">Code: {p.code}</Text>
                                                         </View>
                                                     </View>
-                                                    {/* <Text style={styles.checkIconText}>
+                                                    {/* <Text className="text-[14px]">
                                                             {isSelected ? '☑️' : '⬜'}
                                                         </Text> */}
                                                 </TouchableOpacity>
@@ -1007,30 +988,30 @@ return (
                         </View>
 
                         {/* 4. Priority */}
-                        <Text style={styles.fieldLabel}>PRIORITY</Text>
-                        <View style={styles.chipRow}>
+                        <Text className="mt-[10px] mb-[6px] text-[11px] font-bold text-[#52525B] tracking-[0.5px]">PRIORITY</Text>
+                        <View className="flex-row flex-wrap mb-[4px] gap-[6px]">
                             {['Low', 'Medium', 'High', 'Critical'].map((p) => (
                                 <TouchableOpacity
                                     key={p}
-                                    style={[styles.chip, priority === p && styles.chipActive]}
+                                    className={`px-[10px] py-[7px] bg-[#F9FAFB] rounded-[8px] border border-[#E4E4E7] ${priority === p ? 'bg-[#09090B] border-[#09090B]' : ''}`}
                                     onPress={() => setPriority(p)}
                                 >
-                                    <Text style={[styles.chipText, priority === p && styles.chipTextActive]}>{p}</Text>
+                                    <Text className={`text-[11px] font-semibold text-[#52525B] ${priority === p ? 'font-bold text-[#ffffff]' : ''}`}>{p}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
 
                         {/* 5. DUE DATE SELECTION */}
-                        <View style={styles.stepHighlightBox}>
-                            <View style={styles.stepTitleRow}>
-                                <Text style={styles.stepBadge}>STEP 1</Text>
-                                <Text style={styles.stepTitle}>SELECT TARGET DUE DATE *</Text>
+                        <View className="p-[12px] mt-[10px] bg-[#F9FAFB] rounded-[12px] border border-[#E4E4E7]">
+                            <View className="flex-row items-center mb-[4px] gap-[6px]">
+                                <Text className="px-[6px] py-[2px] bg-[#09090B] rounded-[4px] text-[10px] font-extrabold text-[#ffffff]">STEP 1</Text>
+                                <Text className="text-[12px] font-extrabold text-[#09090B] tracking-[0.5px]">SELECT TARGET DUE DATE *</Text>
                             </View>
-                            <Text style={styles.stepExplainer}>
+                            <Text className="mb-[8px] text-[11px] text-[#71717A]">
                                 Assignee availability is evaluated against this due date to ensure assignees are free.
                             </Text>
 
-                            <View style={styles.quickDateRow}>
+                            <View className="flex-row mb-[8px] gap-[6px]">
                                 {[
                                     { label: 'Today', days: 0 },
                                     { label: 'Tomorrow', days: 1 },
@@ -1042,10 +1023,10 @@ return (
                                     return (
                                         <TouchableOpacity
                                             key={btn.label}
-                                            style={[styles.quickDateBtn, isSelected && styles.quickDateBtnActive]}
+                                            className={`px-[8px] py-[4px] bg-[#FFFFFF] rounded-[6px] border border-[#E4E4E7] ${isSelected ? 'bg-[#09090B] border-[#09090B]' : ''}`}
                                             onPress={() => setDueDate(calculated)}
                                         >
-                                            <Text style={[styles.quickDateText, isSelected && styles.quickDateTextActive]}>
+                                            <Text className={`text-[11px] font-semibold text-[#52525B] ${isSelected ? 'font-bold text-[#ffffff]' : ''}`}>
                                                 {btn.label}
                                             </Text>
                                         </TouchableOpacity>
@@ -1062,55 +1043,55 @@ return (
                             />
 
                             {dueDate.length === 10 && dueDate < getFormattedDate(0) && (
-                                <Text style={styles.pastDateWarning}>
+                                <Text className="mt-[4px] text-[11px] font-bold text-[#dc2626]">
                                     Due date cannot be in the past ({dueDate}). Please choose today or a future date.
                                 </Text>
                             )}
 
                             {loadingAvailability && (
-                                <View style={styles.loadingRow}>
+                                <View className="flex-row items-center mt-[6px] gap-[6px]">
                                     <ActivityIndicator size="small" color="#09090b" />
-                                    <Text style={styles.loadingText}>Checking team availability for {dueDate}...</Text>
+                                    <Text className="text-[11px] text-[#71717A]">Checking team availability for {dueDate}...</Text>
                                 </View>
                             )}
                         </View>
 
                         {/* 6. ASSIGNEES DROPDOWN (UP TO 10) */}
-                        <View style={[styles.stepHighlightBox, { marginTop: 12 }]}>
-                            <View style={styles.stepTitleRow}>
-                                <Text style={styles.stepBadge}>STEP 2</Text>
-                                <Text style={styles.stepTitle}>
+                        <View className="p-[12px] mt-[10px] bg-[#F9FAFB] rounded-[12px] border border-[#E4E4E7]" style={{ marginTop: 12 }}>
+                            <View className="flex-row items-center mb-[4px] gap-[6px]">
+                                <Text className="px-[6px] py-[2px] bg-[#09090B] rounded-[4px] text-[10px] font-extrabold text-[#ffffff]">STEP 2</Text>
+                                <Text className="text-[12px] font-extrabold text-[#09090B] tracking-[0.5px]">
                                     ASSIGNEES ({selectedAssignees.length}/10 SELECTED) *
                                 </Text>
                             </View>
 
                             {!dueDate ? (
-                                <View style={styles.lockedNotice}>
-                                    <Text style={styles.lockedNoticeText}>
+                                <View className="p-[8px] mt-[4px] bg-[#fef2f2] rounded-[8px] border border-[#fca5a5]">
+                                    <Text className="text-[11px] font-semibold text-[#991b1b]">
                                         Please select a Due Date above first to check assignee availability.
                                     </Text>
                                 </View>
                             ) : (
                                 <>
                                     <TouchableOpacity
-                                        style={styles.dropdownToggleBtn}
+                                        className="flex-row items-center justify-between px-[12px] py-[10px] mt-[4px] bg-[#FFFFFF] rounded-[10px] border border-[#E4E4E7]"
                                         onPress={() => setAssigneeDropdownOpen(!assigneeDropdownOpen)}
                                         activeOpacity={0.8}
                                     >
-                                        <Text style={styles.dropdownToggleText}>
+                                        <Text className="text-[12px] font-semibold text-[#09090B]">
                                             {selectedAssignees.length > 0
                                                 ? `${selectedAssignees.length} Assignee(s) Selected (Max 10)`
                                                 : 'Choose Assignees (Must be Free on Due Date)'}
                                         </Text>
-                                        <Text style={styles.dropdownArrow}>
+                                        <Text className="text-[11px] font-bold text-[#52525B]">
                                             {assigneeDropdownOpen ? '▲ Close' : '▼ Select'}
                                         </Text>
                                     </TouchableOpacity>
 
                                     {assigneeDropdownOpen && (
-                                        <View style={styles.dropdownListContainer}>
+                                        <View className="p-[6px] mt-[6px] bg-[#FFFFFF] rounded-[10px] border border-[#E4E4E7]">
                                             <TextInput
-                                                style={styles.dropdownSearchInput}
+                                                className="px-[10px] py-[6px] mb-[6px] bg-[#F9FAFB] rounded-[8px] border border-[#E4E4E7] text-[12px] text-[#09090B]"
                                                 placeholder="Search team member..."
                                                 placeholderTextColor="#a1a1aa"
                                                 value={assigneeSearchQuery}
@@ -1130,24 +1111,17 @@ return (
                                                         return (
                                                             <TouchableOpacity
                                                                 key={u.id}
-                                                                style={[
-                                                                    styles.dropdownItemRow,
-                                                                    !isFree && styles.dropdownItemDisabled,
-                                                                    isSelected && styles.dropdownItemSelected,
-                                                                ]}
+                                                                className={`flex-row items-center justify-between p-[10px] rounded-[8px] ${!isFree ? 'opacity-40' : ''} ${isSelected ? 'bg-[#f4f4f5]' : ''}`}
                                                                 onPress={() => handleToggleAssignee(u)}
                                                                 activeOpacity={0.7}
                                                             >
-                                                                <View style={styles.dropdownItemLeft}>
+                                                                <View className="flex-1 flex-row items-center gap-[8px]">
                                                                     <View
-                                                                        style={[
-                                                                            styles.statusDot,
-                                                                            isFree ? styles.statusDotGreen : styles.statusDotRed,
-                                                                        ]}
+                                                                        className={`w-[8px] h-[8px] rounded-[4px] mr-[8px] ${isFree ? 'bg-[#16a34a]' : 'bg-[#dc2626]'}`}
                                                                     />
                                                                     <View>
-                                                                        <Text style={styles.memberName}>{u.fullName}</Text>
-                                                                        <Text style={styles.memberSub}>
+                                                                        <Text className="text-[12px] font-bold text-[#09090B]">{u.fullName}</Text>
+                                                                        <Text className="mt-[1px] text-[10px] text-[#71717A]">
                                                                             {u.designation || u.department || 'Team Member'}
                                                                             {isFree
                                                                                 ? ' • 🟢 Free'
@@ -1155,7 +1129,7 @@ return (
                                                                         </Text>
                                                                     </View>
                                                                 </View>
-                                                                {/* <Text style={styles.checkIconText}>
+                                                                {/* <Text className="text-[14px]">
                                                                         {isSelected ? '☑️' : (isFree ? '⬜' : '🚫')}
                                                                     </Text> */}
                                                             </TouchableOpacity>
@@ -1167,12 +1141,12 @@ return (
                                     )}
 
                                     {selectedAssignees.length > 0 && (
-                                        <View style={styles.selectedTagsContainer}>
+                                        <View className="flex-row flex-wrap mt-[8px] gap-[6px]">
                                             {selectedAssignees.map((a) => (
-                                                <View key={a.id} style={styles.selectedTag}>
-                                                    <Text style={styles.selectedTagText}>👤 {a.fullName}</Text>
+                                                <View key={a.id} className="flex-row items-center px-[10px] py-[4px] gap-[6px] bg-[#FFFFFF] rounded-[16px] border border-[#E4E4E7]">
+                                                    <Text className="text-[11px] font-semibold text-[#09090B]">👤 {a.fullName}</Text>
                                                     <TouchableOpacity onPress={() => handleToggleAssignee(a)}>
-                                                        <Text style={styles.selectedTagRemove}>✕</Text>
+                                                        <Text className="ml-[2px] text-[11px] font-extrabold text-[#b91c1c]">✕</Text>
                                                     </TouchableOpacity>
                                                 </View>
                                             ))}
@@ -1183,33 +1157,33 @@ return (
                         </View>
 
                         {/* 7. WATCHERS DROPDOWN (UP TO 10) */}
-                        <View style={[styles.stepHighlightBox, { marginTop: 12 }]}>
-                            <View style={styles.stepTitleRow}>
-                                <Text style={[styles.stepBadge, { backgroundColor: '#3f3f46' }]}>WATCHERS</Text>
-                                <Text style={styles.stepTitle}>
+                        <View className="p-[12px] mt-[10px] bg-[#F9FAFB] rounded-[12px] border border-[#E4E4E7]" style={{ marginTop: 12 }}>
+                            <View className="flex-row items-center mb-[4px] gap-[6px]">
+                                <Text className="px-[6px] py-[2px] bg-[#09090B] rounded-[4px] text-[10px] font-extrabold text-[#ffffff]" style={{ backgroundColor: '#3f3f46' }}>WATCHERS</Text>
+                                <Text className="text-[12px] font-extrabold text-[#09090B] tracking-[0.5px]">
                                     WATCHERS ({selectedWatchers.length}/10 SELECTED)
                                 </Text>
                             </View>
 
                             <TouchableOpacity
-                                style={styles.dropdownToggleBtn}
+                                className="flex-row items-center justify-between px-[12px] py-[10px] mt-[4px] bg-[#FFFFFF] rounded-[10px] border border-[#E4E4E7]"
                                 onPress={() => setWatcherDropdownOpen(!watcherDropdownOpen)}
                                 activeOpacity={0.8}
                             >
-                                <Text style={styles.dropdownToggleText}>
+                                <Text className="text-[12px] font-semibold text-[#09090B]">
                                     👁️ {selectedWatchers.length > 0
                                         ? `${selectedWatchers.length} Watcher(s) Selected (Max 10)`
                                         : 'Add Watchers (Optional, Max 10)'}
                                 </Text>
-                                {/* <Text style={styles.dropdownArrow}>
+                                {/* <Text className="text-[11px] font-bold text-[#52525B]">
                                         {watcherDropdownOpen ? '▲ Close' : '▼ Select'}
                                     </Text> */}
                             </TouchableOpacity>
 
                             {watcherDropdownOpen && (
-                                <View style={styles.dropdownListContainer}>
+                                <View className="p-[6px] mt-[6px] bg-[#FFFFFF] rounded-[10px] border border-[#E4E4E7]">
                                     <TextInput
-                                        style={styles.dropdownSearchInput}
+                                        className="px-[10px] py-[6px] mb-[6px] bg-[#F9FAFB] rounded-[8px] border border-[#E4E4E7] text-[12px] text-[#09090B]"
                                         placeholder="Search watchers..."
                                         placeholderTextColor="#a1a1aa"
                                         value={watcherSearchQuery}
@@ -1221,23 +1195,20 @@ return (
                                             return (
                                                 <TouchableOpacity
                                                     key={u.id}
-                                                    style={[
-                                                        styles.dropdownItemRow,
-                                                        isSelected && styles.dropdownItemSelected,
-                                                    ]}
+                                                    className={`flex-row items-center justify-between p-[10px] rounded-[8px] ${isSelected ? 'bg-[#f4f4f5]' : ''}`}
                                                     onPress={() => handleToggleWatcher(u)}
                                                     activeOpacity={0.7}
                                                 >
-                                                    <View style={styles.dropdownItemLeft}>
+                                                    <View className="flex-1 flex-row items-center gap-[8px]">
                                                         <Text style={{ fontSize: 13 }}>👁️</Text>
                                                         <View>
-                                                            <Text style={styles.memberName}>{u.fullName}</Text>
-                                                            <Text style={styles.memberSub}>
+                                                            <Text className="text-[12px] font-bold text-[#09090B]">{u.fullName}</Text>
+                                                            <Text className="mt-[1px] text-[10px] text-[#71717A]">
                                                                 {u.designation || u.department || 'Team Member'}
                                                             </Text>
                                                         </View>
                                                     </View>
-                                                    <Text style={styles.checkIconText}>
+                                                    <Text className="text-[14px]">
                                                         {isSelected ? '☑️' : '⬜'}
                                                     </Text>
                                                 </TouchableOpacity>
@@ -1248,12 +1219,12 @@ return (
                             )}
 
                             {selectedWatchers.length > 0 && (
-                                <View style={styles.selectedTagsContainer}>
+                                <View className="flex-row flex-wrap mt-[8px] gap-[6px]">
                                     {selectedWatchers.map((w) => (
-                                        <View key={w.id} style={styles.selectedTag}>
-                                            <Text style={styles.selectedTagText}>👁️ {w.fullName}</Text>
+                                        <View key={w.id} className="flex-row items-center px-[10px] py-[4px] gap-[6px] bg-[#FFFFFF] rounded-[16px] border border-[#E4E4E7]">
+                                            <Text className="text-[11px] font-semibold text-[#09090B]">👁️ {w.fullName}</Text>
                                             <TouchableOpacity onPress={() => handleToggleWatcher(w)}>
-                                                <Text style={styles.selectedTagRemove}>✕</Text>
+                                                <Text className="ml-[2px] text-[11px] font-extrabold text-[#b91c1c]">✕</Text>
                                             </TouchableOpacity>
                                         </View>
                                     ))}
@@ -1262,9 +1233,9 @@ return (
                         </View>
 
                         {/* 8. Est. Hours */}
-                        <Text style={styles.fieldLabel}>ESTIMATED HOURS</Text>
+                        <Text className="mt-[10px] mb-[6px] text-[11px] font-bold text-[#52525B] tracking-[0.5px]">ESTIMATED HOURS</Text>
                         <TextInput
-                            style={styles.input}
+                            className="px-[12px] py-[9px] bg-[#F9FAFB] rounded-[10px] border border-[#E4E4E7] text-[13px] text-[#09090B]"
                             value={estimatedHours}
                             onChangeText={setEstimatedHours}
                             keyboardType="numeric"
@@ -1273,25 +1244,25 @@ return (
                         />
 
                         {/* 9. Inline Subtasks Checklist */}
-                        <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
+                        <Text className="mt-[10px] mb-[6px] text-[11px] font-bold text-[#52525B] tracking-[0.5px]" style={{ marginTop: 12 }}>
                             CHECKLIST ITEMS ({newSubtasks.length})
                         </Text>
-                        <View style={styles.row}>
+                        <View className="flex-row gap-[8px]">
                             <TextInput
-                                style={[styles.input, styles.flex1]}
+                                className="flex-1 bg-[#F9FAFB] border border-[#E4E4E7] rounded-[10px] px-[12px] py-[9px] text-[13px] text-[#09090B]"
                                 placeholder="Add subtask item..."
                                 placeholderTextColor="#a1a1aa"
                                 value={subtaskInput}
                                 onChangeText={setSubtaskInput}
                             />
-                            <TouchableOpacity style={styles.addSubtaskBtn} onPress={handleAddSubtaskDraft} activeOpacity={0.8}>
-                                <Text style={styles.addSubtaskBtnText}>+ Add</Text>
+                            <TouchableOpacity className="items-center justify-center px-[14px] bg-[#09090B] rounded-[10px]" onPress={handleAddSubtaskDraft} activeOpacity={0.8}>
+                                <Text className="text-[12px] font-bold text-[#FFFFFF]">+ Add</Text>
                             </TouchableOpacity>
                         </View>
 
                         {newSubtasks.map((st, idx) => (
-                            <View key={idx} style={styles.subtaskDraftItem}>
-                                <Text style={styles.subtaskDraftText}>☑️ {st.title}</Text>
+                            <View key={idx} className="flex-row items-center justify-between p-[10px] mt-[6px] bg-[#F9FAFB] rounded-[8px] border border-[#E4E4E7]">
+                                <Text className="flex-1 text-[12px] text-[#09090B]">☑️ {st.title}</Text>
                                 <TouchableOpacity onPress={() => handleRemoveSubtaskDraft(idx)}>
                                     <Text style={{ color: '#b91c1c', fontWeight: 'bold' }}>✕</Text>
                                 </TouchableOpacity>
@@ -1300,24 +1271,24 @@ return (
                     </ScrollView>
 
                     {/* Modal Action Buttons */}
-                    <View style={styles.modalActionRow}>
+                    <View className="flex-row justify-end mt-[18px] gap-[10px]">
                         <TouchableOpacity
-                            style={styles.modalCancelBtn}
+                            className="px-[14px] py-[10px] bg-[#F9FAFB] rounded-[10px] border border-[#E4E4E7]"
                             onPress={() => setCreateModalVisible(false)}
                             disabled={creatingTask}
                         >
-                            <Text style={styles.modalCancelText}>Cancel</Text>
+                            <Text className="text-[13px] font-semibold text-[#09090B]">Cancel</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={styles.modalSubmitBtn}
+                            className="items-center px-[18px] py-[10px] min-w-[100px] bg-[#09090B] rounded-[10px]"
                             onPress={handleCreateTask}
                             disabled={creatingTask}
                         >
                             {creatingTask ? (
                                 <ActivityIndicator color="#ffffff" size="small" />
                             ) : (
-                                <Text style={styles.modalSubmitText}>Create Task</Text>
+                                <Text className="text-[13px] font-bold text-[#FFFFFF]">Create Task</Text>
                             )}
                         </TouchableOpacity>
                     </View>
@@ -1334,32 +1305,32 @@ return (
         >
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                style={styles.modalOverlay}
+                className="flex-1 items-center justify-center p-[16px] bg-[rgba(0,0,0,0.5)]"
             >
-                <View style={styles.modalBoxSmall}>
-                    <Text style={styles.modalHeaderTitle}>Mark Task as Blocked</Text>
-                    <Text style={styles.modalHeaderSub}>Specify the dependency or reason blocking this deliverable</Text>
+                <View className="p-[20px] w-full max-w-[380px] bg-[#FFFFFF] rounded-[16px] border border-[#E4E4E7]">
+                    <Text className="text-[18px] font-extrabold text-[#09090B]">Mark Task as Blocked</Text>
+                    <Text className="mt-[2px] mb-[12px] text-[12px] text-[#71717A]">Specify the dependency or reason blocking this deliverable</Text>
                     <TextInput
-                        style={[styles.input, { height: 60 }]}
+                        className="px-[12px] py-[9px] bg-[#F9FAFB] rounded-[10px] border border-[#E4E4E7] text-[13px] text-[#09090B]" style={{ height: 60 }}
                         placeholder="e.g. Waiting on third-party API keys..."
                         placeholderTextColor="#a1a1aa"
                         value={blockReasonInput}
                         onChangeText={setBlockReasonInput}
                         multiline
                     />
-                    <View style={styles.modalActionRow}>
+                    <View className="flex-row justify-end mt-[18px] gap-[10px]">
                         <TouchableOpacity
-                            style={styles.modalCancelBtn}
+                            className="px-[14px] py-[10px] bg-[#F9FAFB] rounded-[10px] border border-[#E4E4E7]"
                             onPress={() => {
                                 setBlockModalVisible(false);
                                 setBlockingTaskId(null);
                                 setBlockReasonInput('');
                             }}
                         >
-                            <Text style={styles.modalCancelText}>Cancel</Text>
+                            <Text className="text-[13px] font-semibold text-[#09090B]">Cancel</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                            style={[styles.modalSubmitBtn, { backgroundColor: '#dc2626' }]}
+                            className="items-center px-[18px] py-[10px] min-w-[100px] bg-[#09090B] rounded-[10px]" style={{ backgroundColor: '#dc2626' }}
                             onPress={() => {
                                 if (blockingTaskId) {
                                     handleTransitionStatus(blockingTaskId, 'Blocked', blockReasonInput);
@@ -1369,7 +1340,7 @@ return (
                                 }
                             }}
                         >
-                            <Text style={styles.modalSubmitText}>Block Task</Text>
+                            <Text className="text-[13px] font-bold text-[#FFFFFF]">Block Task</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -1378,793 +1349,3 @@ return (
     </SafeAreaView >
 );
 }
-
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-    },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-    },
-    backBtn: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-    },
-    backBtnText: {
-        color: colors.textPrimary,
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: colors.textPrimary,
-    },
-    headerSub: {
-        fontSize: 12,
-        color: colors.textMuted,
-    },
-    newTaskBtn: {
-        backgroundColor: colors.primary,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 8,
-    },
-    newTaskBtnText: {
-        color: colors.primaryText,
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    projectFilterBar: {
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderColor: colors.borderSubtle,
-        paddingVertical: 8,
-    },
-    projectFilterContent: {
-        paddingHorizontal: 16,
-        gap: 8,
-    },
-    projChip: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 20,
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    projChipActive: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    projChipText: {
-        fontSize: 12,
-        color: colors.textSecondary,
-        fontWeight: '600',
-    },
-    projChipTextActive: {
-        color: colors.primaryText,
-        fontWeight: '700',
-    },
-    columnsTabBar: {
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-        paddingVertical: 8,
-    },
-    columnsTabContent: {
-        paddingHorizontal: 16,
-        gap: 8,
-    },
-    colTab: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 8,
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    colTabActive: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    colTabText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: colors.textSecondary,
-    },
-    colTabTextActive: {
-        color: colors.primaryText,
-        fontWeight: '700',
-    },
-    countBadge: {
-        backgroundColor: colors.border,
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 10,
-    },
-    countBadgeActive: {
-        backgroundColor: '#27272a',
-    },
-    countBadgeText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    countBadgeTextActive: {
-        color: '#ffffff',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        padding: 16,
-        gap: 12,
-    },
-    emptyCard: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 50,
-        backgroundColor: colors.surface,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderStyle: 'dashed',
-    },
-    emptyEmoji: {
-        fontSize: 36,
-        marginBottom: 8,
-    },
-    emptyTitle: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    emptySub: {
-        fontSize: 12,
-        color: colors.textMuted,
-        marginTop: 4,
-    },
-    taskCard: {
-        backgroundColor: colors.surface,
-        borderRadius: 12,
-        padding: 14,
-        borderWidth: 1,
-        borderColor: colors.border,
-        gap: 10,
-    },
-    cardTopRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    taskCodeText: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: colors.textMuted,
-        letterSpacing: 0.5,
-    },
-    prioBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    prioText: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    projectTag: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    projectTagText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: colors.textSecondary,
-    },
-    taskTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    taskDesc: {
-        fontSize: 12,
-        color: colors.textSecondary,
-        lineHeight: 16,
-    },
-    blockedAlertBox: {
-        backgroundColor: '#fef2f2',
-        borderRadius: 6,
-        padding: 8,
-        borderWidth: 1,
-        borderColor: '#fca5a5',
-    },
-    blockedAlertText: {
-        color: '#991b1b',
-        fontSize: 11,
-        fontWeight: '600',
-    },
-    subtaskProgressContainer: {
-        gap: 4,
-    },
-    subtaskProgressHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-    },
-    subtaskProgressLabel: {
-        fontSize: 11,
-        color: colors.textMuted,
-        fontWeight: '600',
-    },
-    subtaskProgressPercent: {
-        fontSize: 11,
-        color: colors.textSecondary,
-        fontWeight: '700',
-    },
-    progressBarTrack: {
-        height: 5,
-        backgroundColor: colors.borderSubtle,
-        borderRadius: 3,
-        overflow: 'hidden',
-    },
-    progressBarFill: {
-        height: '100%',
-        backgroundColor: colors.primary,
-        borderRadius: 3,
-    },
-    cardFooterRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingTop: 4,
-        borderTopWidth: 1,
-        borderColor: colors.borderSubtle,
-    },
-    assigneesRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flex: 1,
-    },
-    avatarCircle: {
-        width: 24,
-        height: 24,
-        borderRadius: 12,
-        backgroundColor: '#18181b',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1.5,
-        borderColor: '#ffffff',
-    },
-    avatarMoreCircle: {
-        backgroundColor: colors.surfaceSubtle,
-        borderColor: colors.border,
-    },
-    avatarText: {
-        color: '#ffffff',
-        fontSize: 9,
-        fontWeight: '700',
-    },
-    avatarMoreText: {
-        color: colors.textPrimary,
-        fontSize: 9,
-        fontWeight: '800',
-    },
-    assigneeSummaryText: {
-        color: colors.textPrimary,
-        fontSize: 11,
-        fontWeight: '600',
-        marginLeft: 6,
-        flex: 1,
-    },
-    watchersBadge: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 12,
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-    },
-    watchersBadgeText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: colors.textSecondary,
-    },
-    dueDateBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 6,
-    },
-    dueDateBadgeOverdue: {
-        backgroundColor: '#fee2e2',
-    },
-    dueDateText: {
-        color: colors.textMuted,
-        fontSize: 11,
-        fontWeight: '600',
-    },
-    dueDateTextOverdue: {
-        color: '#dc2626',
-        fontWeight: '800',
-    },
-    taskCardOverdue: {
-        borderColor: '#fca5a5',
-        borderLeftWidth: 4,
-        borderLeftColor: '#ef4444',
-    },
-    overduePill: {
-        backgroundColor: '#fee2e2',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    overduePillText: {
-        color: '#dc2626',
-        fontSize: 9,
-        fontWeight: '800',
-        letterSpacing: 0.5,
-    },
-    pastDateWarning: {
-        fontSize: 11,
-        color: '#dc2626',
-        fontWeight: '700',
-        marginTop: 4,
-    },
-    actionRow: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: 6,
-        marginTop: 4,
-    },
-    quickBtn: {
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 6,
-    },
-    quickBtnStart: {
-        backgroundColor: colors.primary,
-    },
-    quickBtnReview: {
-        backgroundColor: '#eff6ff',
-        borderWidth: 1.5,
-        borderColor: '#93c5fd',
-    },
-    quickBtnReviewText: {
-        color: '#1d4ed8',
-        fontWeight: '800',
-    },
-    quickBtnDone: {
-        backgroundColor: colors.primary,
-    },
-    quickBtnBlock: {
-        backgroundColor: '#fef2f2',
-        borderWidth: 1,
-        borderColor: '#fca5a5',
-    },
-    quickBtnReturn: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    quickBtnText: {
-        color: '#ffffff',
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 16,
-    },
-    createModalBox: {
-        width: '100%',
-        maxWidth: 480,
-        maxHeight: '90%',
-        backgroundColor: colors.surface,
-        borderRadius: 18,
-        padding: 20,
-        borderWidth: 1,
-        borderColor: colors.border,
-        flexDirection: 'column',
-    },
-    modalBoxSmall: {
-        width: '100%',
-        maxWidth: 380,
-        backgroundColor: colors.surface,
-        borderRadius: 16,
-        padding: 20,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    modalHeaderRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-    },
-    modalHeaderTitle: {
-        color: colors.textPrimary,
-        fontSize: 18,
-        fontWeight: '800',
-    },
-    modalHeaderSub: {
-        color: colors.textMuted,
-        fontSize: 12,
-        marginBottom: 12,
-        marginTop: 2,
-    },
-    closeIcon: {
-        color: colors.textMuted,
-        fontSize: 18,
-        fontWeight: 'bold',
-        padding: 4,
-    },
-    fieldLabel: {
-        color: colors.textSecondary,
-        fontSize: 11,
-        fontWeight: '700',
-        marginBottom: 6,
-        marginTop: 10,
-        letterSpacing: 0.5,
-    },
-    input: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        color: colors.textPrimary,
-        fontSize: 13,
-    },
-    chipRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginBottom: 4,
-    },
-    chip: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 10,
-        paddingVertical: 7,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    chipActive: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    chipText: {
-        color: colors.textSecondary,
-        fontSize: 11,
-        fontWeight: '600',
-    },
-    chipTextActive: {
-        color: '#ffffff',
-        fontWeight: '700',
-    },
-    stepHighlightBox: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 12,
-        padding: 12,
-        marginTop: 10,
-    },
-    stepTitleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        marginBottom: 4,
-    },
-    stepBadge: {
-        backgroundColor: colors.primary,
-        color: '#ffffff',
-        fontSize: 10,
-        fontWeight: '800',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    stepTitle: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: colors.textPrimary,
-        letterSpacing: 0.5,
-    },
-    stepExplainer: {
-        fontSize: 11,
-        color: colors.textMuted,
-        marginBottom: 8,
-    },
-    quickDateRow: {
-        flexDirection: 'row',
-        gap: 6,
-        marginBottom: 8,
-    },
-    quickDateBtn: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-    },
-    quickDateBtnActive: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    quickDateText: {
-        fontSize: 11,
-        color: colors.textSecondary,
-        fontWeight: '600',
-    },
-    quickDateTextActive: {
-        color: '#ffffff',
-        fontWeight: '700',
-    },
-    loadingRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        marginTop: 6,
-    },
-    loadingText: {
-        fontSize: 11,
-        color: colors.textMuted,
-    },
-    lockedNotice: {
-        backgroundColor: '#fef2f2',
-        borderWidth: 1,
-        borderColor: '#fca5a5',
-        borderRadius: 8,
-        padding: 8,
-        marginTop: 4,
-    },
-    lockedNoticeText: {
-        fontSize: 11,
-        color: '#991b1b',
-        fontWeight: '600',
-    },
-    dropdownContainer: {
-        marginBottom: 12,
-    },
-    dropdownToggleBtn: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        marginTop: 4,
-    },
-    dropdownTriggerActive: {
-        borderColor: colors.textPrimary,
-    },
-    dropdownSubtext: {
-        fontSize: 10.5,
-        color: colors.textMuted,
-        marginTop: 2,
-    },
-    standaloneBadge: {
-        backgroundColor: '#f4f4f5',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        marginRight: 8,
-        borderWidth: 1,
-        borderColor: '#e4e4e7',
-    },
-    standaloneBadgeText: {
-        color: '#52525b',
-        fontSize: 9.5,
-        fontWeight: '800',
-    },
-    projectCodeBadge: {
-        backgroundColor: '#09090b',
-        paddingHorizontal: 7,
-        paddingVertical: 2.5,
-        borderRadius: 5,
-        marginRight: 8,
-    },
-    projectCodeBadgeText: {
-        color: '#ffffff',
-        fontSize: 10,
-        fontWeight: '800',
-    },
-    dropdownToggleText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: colors.textPrimary,
-    },
-    dropdownArrow: {
-        fontSize: 11,
-        color: colors.textSecondary,
-        fontWeight: '700',
-    },
-    dropdownListContainer: {
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        marginTop: 6,
-        padding: 6,
-    },
-    dropdownSearchInput: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        fontSize: 12,
-        color: colors.textPrimary,
-        marginBottom: 6,
-    },
-    dropdownItemRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 7,
-        paddingHorizontal: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f4f4f5',
-    },
-    dropdownItemSelected: {
-        backgroundColor: '#f4f4f5',
-    },
-    dropdownItemDisabled: {
-        opacity: 0.5,
-    },
-    dropdownItemLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        flex: 1,
-    },
-    statusDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-    },
-    statusDotGreen: {
-        backgroundColor: '#16a34a',
-    },
-    statusDotRed: {
-        backgroundColor: '#dc2626',
-    },
-    memberName: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: colors.textPrimary,
-    },
-    memberSub: {
-        fontSize: 10,
-        color: colors.textMuted,
-        marginTop: 1,
-    },
-    checkIconText: {
-        fontSize: 14,
-    },
-    selectedTagsContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginTop: 8,
-    },
-    selectedTag: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 16,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        gap: 6,
-    },
-    selectedTagText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: colors.textPrimary,
-    },
-    selectedTagRemove: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#b91c1c',
-        marginLeft: 2,
-    },
-    row: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    flex1: {
-        flex: 1,
-    },
-    addSubtaskBtn: {
-        backgroundColor: colors.primary,
-        paddingHorizontal: 14,
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    addSubtaskBtnText: {
-        color: colors.primaryText,
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    subtaskDraftItem: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        backgroundColor: colors.surfaceSubtle,
-        padding: 10,
-        borderRadius: 8,
-        marginTop: 6,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    subtaskDraftText: {
-        color: colors.textPrimary,
-        fontSize: 12,
-        flex: 1,
-    },
-    modalActionRow: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: 10,
-        marginTop: 18,
-    },
-    modalCancelBtn: {
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 10,
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    modalCancelText: {
-        color: colors.textPrimary,
-        fontSize: 13,
-        fontWeight: '600',
-    },
-    modalSubmitBtn: {
-        paddingHorizontal: 18,
-        paddingVertical: 10,
-        borderRadius: 10,
-        backgroundColor: colors.primary,
-        minWidth: 100,
-        alignItems: 'center',
-    },
-    modalSubmitText: {
-        color: colors.primaryText,
-        fontSize: 13,
-        fontWeight: '700',
-    },
-});

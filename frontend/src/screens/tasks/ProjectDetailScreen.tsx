@@ -1,7 +1,6 @@
 // frontend/src/screens/ProjectDetailScreen.tsx
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -234,10 +233,9 @@ export default function ProjectDetailScreen({
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1 bg-[#f8fafc]">
             <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1" contentContainerClassName="px-[16px] pt-[12px] pb-[24px]"
                 refreshControl={
                     <RefreshControl
                         refreshing={refreshing}
@@ -251,10 +249,10 @@ export default function ProjectDetailScreen({
                 showsVerticalScrollIndicator={false}
             >
                 {/* 1. TOP HEADER: Back + Title + Subtitle + Menu */}
-                <View style={styles.headerRow}>
-                    <View style={styles.headerLeft}>
+                <View className="flex-row items-center justify-between mb-[12px]">
+                    <View className="flex-1 flex-row items-center gap-[12px]">
                         <TouchableOpacity
-                            style={styles.backButton}
+                            className="items-center justify-center w-[36px] h-[36px] bg-[#f1f5f9] rounded-[8px]"
                             onPress={() => navigation?.goBack()}
                             activeOpacity={0.7}
                         >
@@ -263,15 +261,15 @@ export default function ProjectDetailScreen({
                             </Svg>
                         </TouchableOpacity>
                         <View>
-                            <Text style={styles.projectTitle}>{project.name}</Text>
-                            <Text style={styles.projectSub}>
+                            <Text className="text-[20px] font-extrabold text-[#09090b] tracking-[-0.5px]">{project.name}</Text>
+                            <Text className="mt-[1px] text-[11.5px] font-medium text-[#64748b]">
                                 {project.code} · PM {project.pmName}
                             </Text>
                         </View>
                     </View>
 
                     <TouchableOpacity
-                        style={styles.menuButton}
+                        className="items-center justify-center w-[36px] h-[36px] bg-[#f1f5f9] rounded-[18px]"
                         onPress={() => setIsMenuVisible(true)}
                         activeOpacity={0.8}
                     >
@@ -284,16 +282,16 @@ export default function ProjectDetailScreen({
                 </View>
 
                 {/* 2. 4 TABS ROW: [Overview] [Tasks] [Team] [Updates] */}
-                <View style={styles.tabsRow}>
+                <View className="flex-row mb-[14px] gap-[6px]">
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                         {(['Overview', 'Tasks', 'Team', 'Updates'] as const).map((tab) => (
                             <TouchableOpacity
                                 key={tab}
-                                style={[styles.tabPill, activeTab === tab && styles.tabPillActive]}
+                                className={`px-[12px] py-[6px] bg-[#ffffff] rounded-[20px] border border-[#e2e8f0] ${activeTab === tab ? 'bg-[#0f172a] border-[#0f172a]' : ''}`}
                                 onPress={() => setActiveTab(tab)}
                                 activeOpacity={0.8}
                             >
-                                <Text style={[styles.tabPillText, activeTab === tab && styles.tabPillTextActive]}>
+                                <Text className={`text-[11.5px] font-semibold text-[#475569] ${activeTab === tab ? 'text-[#ffffff]' : ''}`}>
                                     {tab}
                                 </Text>
                             </TouchableOpacity>
@@ -303,49 +301,40 @@ export default function ProjectDetailScreen({
 
                 {/* TAB 1: OVERVIEW & PROGRESS REPORT */}
                 {activeTab === 'Overview' && (
-                    <View style={styles.tabContentCard}>
+                    <View className="p-[16px] bg-[#ffffff] rounded-[14px] border border-[#e2e8f0]">
                         {/* 1. HEALTH & STATUS BANNER */}
-                        <View style={styles.statusBanner}>
-                            <View style={styles.statusBannerTop}>
-                                <View style={styles.statusPillsCluster}>
-                                    <View style={[styles.detailStatusBadge]}>
-                                        <Text style={styles.detailStatusText}>{project.status || 'Active'}</Text>
+                        <View className="p-[12px] mb-[16px] bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0]">
+                            <View className="flex-row items-center justify-between flex-wrap mb-[10px] gap-[8px]">
+                                <View className="flex-row items-center flex-wrap gap-[6px]">
+                                    <View className="bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-md">
+                                        <Text className="text-[11px] font-bold text-[#0369a1]">{project.status || 'Active'}</Text>
                                     </View>
-                                    <View style={[
-                                        styles.detailHealthBadge,
-                                        (project.health || '').toLowerCase() === 'green' && { backgroundColor: '#dcfce7', borderColor: '#86efac' },
-                                        (project.health || '').toLowerCase() === 'amber' && { backgroundColor: '#fef3c7', borderColor: '#fde68a' },
-                                        (project.health || '').toLowerCase() === 'red' && { backgroundColor: '#fee2e2', borderColor: '#fca5a5' },
-                                    ]}>
-                                        <View style={[
-                                            styles.healthDotMicro,
-                                            (project.health || '').toLowerCase() === 'green' && { backgroundColor: '#16a34a' },
-                                            (project.health || '').toLowerCase() === 'amber' && { backgroundColor: '#d97706' },
-                                            (project.health || '').toLowerCase() === 'red' && { backgroundColor: '#dc2626' },
-                                        ]} />
-                                        <Text style={[
-                                            styles.detailHealthText,
-                                            (project.health || '').toLowerCase() === 'green' && { color: '#166534' },
-                                            (project.health || '').toLowerCase() === 'amber' && { color: '#92400e' },
-                                            (project.health || '').toLowerCase() === 'red' && { color: '#991b1b' },
-                                        ]}>
+                                    <View
+                                        className={`flex-row items-center gap-1 px-2.5 py-0.5 rounded-md border ${(project.health || '').toLowerCase() === 'green' ? 'bg-green-100 border-green-300' : (project.health || '').toLowerCase() === 'amber' ? 'bg-amber-100 border-amber-300' : 'bg-red-100 border-red-300'}`}
+                                    >
+                                        <View
+                                            className={`w-1.5 h-1.5 rounded-full ${(project.health || '').toLowerCase() === 'green' ? 'bg-green-600' : (project.health || '').toLowerCase() === 'amber' ? 'bg-amber-600' : 'bg-red-600'}`}
+                                        />
+                                        <Text
+                                            className={`text-[10px] font-extrabold tracking-wider ${(project.health || '').toLowerCase() === 'green' ? 'text-green-800' : (project.health || '').toLowerCase() === 'amber' ? 'text-amber-800' : 'text-red-800'}`}
+                                        >
                                             HEALTH: {(project.health || 'Green').toUpperCase()}
                                         </Text>
                                     </View>
-                                    <View style={styles.detailPriorityBadge}>
-                                        <Text style={styles.detailPriorityText}>{project.priority || 'Medium'} Priority</Text>
+                                    <View className="px-[8px] py-[3px] bg-[#f1f5f9] rounded-[6px]">
+                                        <Text className="text-[10.5px] font-bold text-[#475569]">{project.priority || 'Medium'} Priority</Text>
                                     </View>
                                 </View>
 
-                                <Text style={styles.detailTypeLabel}>
+                                <Text className="text-[11px] font-semibold text-[#64748b]">
                                     {project.type === 'Client' && project.clientName ? `Client: ${project.clientName}` : `${project.type || 'Internal'} Project`}
                                 </Text>
                             </View>
 
                             {/* Health assessment / blocker reason */}
-                            <View style={styles.healthReasonBox}>
-                                <Text style={styles.healthReasonTitle}>Health Assessment:</Text>
-                                <Text style={styles.healthReasonText}>
+                            <View className="p-[8px] bg-[#ffffff] rounded-[8px] border border-[#f1f5f9]">
+                                <Text className="mb-[2px] text-[10.5px] font-bold text-[#475569]">Health Assessment:</Text>
+                                <Text className="text-[11.5px] text-[#334155] leading-[16px]">
                                     {project.healthOverrideReason || progressReport?.healthReason || (
                                         (project.health || '').toLowerCase() === 'red'
                                             ? 'Project has critical milestone delays requiring escalation.'
@@ -358,11 +347,11 @@ export default function ProjectDetailScreen({
                         </View>
 
                         {/* 2. EXECUTIVE PROGRESS REPORT CARD */}
-                        <View style={styles.progressReportSection}>
-                            <View style={styles.progressSectionHeader}>
-                                <Text style={styles.tabSectionHeading}>EXECUTIVE PROGRESS REPORT</Text>
-                                <View style={styles.scheduleVarianceBadge}>
-                                    <Text style={styles.scheduleVarianceText}>
+                        <View className="p-[12px] mb-[16px] bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0]">
+                            <View className="flex-row items-center justify-between mb-[10px]">
+                                <Text className="text-[16px] font-bold text-[#64748b] shrink-1">EXECUTIVE PROGRESS REPORT</Text>
+                                <View className="px-[8px] py-[3px] bg-[#dbeafe] rounded-[6px]">
+                                    <Text className="text-[11px] font-bold text-[#1d4ed8]">
                                         {progressReport?.scheduleVariance || (
                                             project.actualProgress >= project.plannedProgress
                                                 ? '✓ On Schedule'
@@ -373,155 +362,151 @@ export default function ProjectDetailScreen({
                             </View>
 
                             {/* Progress Comparison Bar */}
-                            <View style={styles.progressRowBig}>
-                                <View style={styles.progressTrackBig}>
+                            <View className="mb-[14px]">
+                                <View className="mb-[6px] h-[10px] bg-[#e2e8f0] rounded-[5px] relative overflow-hidden">
                                     <View
-                                        style={[
-                                            styles.progressPlannedFillBig,
-                                            { width: `${Math.min(100, Math.max(0, project.plannedProgress || 0))}%` },
-                                        ]}
+                                        className="absolute top-0 bottom-0 left-0 bg-[#93c5fd] rounded-[5px]"
+                                        style={{ width: `${Math.min(100, Math.max(0, project.plannedProgress || 0))}%` }}
                                     />
                                     <View
-                                        style={[
-                                            styles.progressActualFillBig,
-                                            {
-                                                width: `${Math.min(100, Math.max(0, project.actualProgress || 0))}%`,
-                                                backgroundColor:
-                                                    (project.health || '').toLowerCase() === 'red'
-                                                        ? '#dc2626'
-                                                        : (project.health || '').toLowerCase() === 'amber'
-                                                            ? '#d97706'
-                                                            : '#16a34a',
-                                            },
-                                        ]}
+                                        className="absolute top-0 bottom-0 left-0 rounded-[5px]"
+                                        style={{
+                                            width: `${Math.min(100, Math.max(0, project.actualProgress || 0))}%`,
+                                            backgroundColor:
+                                                (project.health || '').toLowerCase() === 'red'
+                                                    ? '#dc2626'
+                                                    : (project.health || '').toLowerCase() === 'amber'
+                                                        ? '#d97706'
+                                                        : '#16a34a',
+                                        }}
                                     />
                                 </View>
-                                <Text style={styles.progressNumbersBig}>
+                                <Text className="text-[12px] text-[#09090b] text-right">
                                     <Text style={{ fontWeight: '800' }}>{project.actualProgress || 0}%</Text>
                                     <Text style={{ color: '#64748b' }}> / {project.plannedProgress || 0}% plan</Text>
                                 </Text>
                             </View>
 
                             {/* 4 KPIs Grid */}
-                            <View style={styles.kpiGrid}>
-                                <View style={styles.kpiItem}>
-                                    <Text style={styles.kpiLabel}>TASKS DONE</Text>
-                                    <Text style={styles.kpiValue}>
+                            <View className="flex-row flex-wrap mb-[10px] gap-[8px]">
+                                <View className="p-[8px] bg-[#ffffff] rounded-[8px] border border-[#e2e8f0]">
+                                    <Text className="text-[9.5px] font-bold text-[#64748b]">TASKS DONE</Text>
+                                    <Text className="mt-[2px] text-[14px] font-extrabold text-[#09090b]">
                                         {progressReport?.completedTasks ?? tasks.filter(t => t.status === 'Done').length} / {progressReport?.totalTasks ?? tasks.length}
                                     </Text>
-                                    <Text style={styles.kpiSub}>
+                                    <Text className="mt-[2px] text-[10px] text-[#94a3b8]">
                                         {progressReport?.inProgressTasks ?? tasks.filter(t => t.status === 'In Progress').length} in progress
                                     </Text>
                                 </View>
 
-                                <View style={styles.kpiItem}>
-                                    <Text style={styles.kpiLabel}>EFFORT BURN</Text>
-                                    <Text style={styles.kpiValue}>
+                                <View className="p-[8px] bg-[#ffffff] rounded-[8px] border border-[#e2e8f0]">
+                                    <Text className="text-[9.5px] font-bold text-[#64748b]">EFFORT BURN</Text>
+                                    <Text className="mt-[2px] text-[14px] font-extrabold text-[#09090b]">
                                         {progressReport?.effortBurnedHours ?? project.totalLoggedHours ?? 0}h / {project.budgetHours || 650}h
                                     </Text>
-                                    <Text style={styles.kpiSub}>
+                                    <Text className="mt-[2px] text-[10px] text-[#94a3b8]">
                                         {progressReport?.effortBurnPercentage ?? 0}% burned
                                     </Text>
                                 </View>
 
-                                <View style={styles.kpiItem}>
-                                    <Text style={styles.kpiLabel}>START DATE</Text>
-                                    <Text style={styles.kpiValue}>{project.startDate || 'Not set'}</Text>
-                                    <Text style={styles.kpiSub}>Baseline start</Text>
+                                <View className="p-[8px] bg-[#ffffff] rounded-[8px] border border-[#e2e8f0]">
+                                    <Text className="text-[9.5px] font-bold text-[#64748b]">START DATE</Text>
+                                    <Text className="mt-[2px] text-[14px] font-extrabold text-[#09090b]">{project.startDate || 'Not set'}</Text>
+                                    <Text className="mt-[2px] text-[10px] text-[#94a3b8]">Baseline start</Text>
                                 </View>
 
-                                <View style={styles.kpiItem}>
-                                    <Text style={styles.kpiLabel}>TARGET DATE</Text>
-                                    <Text style={styles.kpiValue}>{project.targetEndDate || 'Not set'}</Text>
-                                    <Text style={styles.kpiSub}>Target completion</Text>
+                                <View className="p-[8px] bg-[#ffffff] rounded-[8px] border border-[#e2e8f0]">
+                                    <Text className="text-[9.5px] font-bold text-[#64748b]">TARGET DATE</Text>
+                                    <Text className="mt-[2px] text-[14px] font-extrabold text-[#09090b]">{project.targetEndDate || 'Not set'}</Text>
+                                    <Text className="mt-[2px] text-[10px] text-[#94a3b8]">Target completion</Text>
                                 </View>
                             </View>
 
                             {/* Progress Narrative
                             {progressReport?.summary && (
-                                <View style={styles.narrativeBox}>
-                                    <Text style={styles.narrativeText}>{progressReport.summary}</Text>
+                                <View className="p-[10px] mt-[4px] bg-[#ffffff] rounded-[8px] border border-[#e2e8f0]">
+                                    <Text className="text-[12px] text-[#334155] leading-[16px]">{progressReport.summary}</Text>
                                 </View>
                             )} */}
                         </View>
 
                         {/* 3. PROJECT DETAILS & SPECIFICATIONS */}
-                        <Text style={[styles.tabSectionHeading, { marginTop: 16 }]}>PROJECT DETAILS</Text>
-                        <Text style={styles.tabDescText}>{project.description || 'Enterprise project initiative.'}</Text>
+                        <Text className="text-[16px] font-bold text-[#64748b] shrink-1" style={{ marginTop: 16 }}>PROJECT DETAILS</Text>
+                        <Text className="mb-[16px] text-[13px] text-[#334155] leading-[18px]">{project.description || 'Enterprise project initiative.'}</Text>
 
-                        <View style={styles.infoGrid}>
-                            <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>DEPARTMENT</Text>
-                                <Text style={styles.infoVal}>{project.department || 'Engineering'}</Text>
+                        <View className="flex-row flex-wrap mb-[20px] gap-[12px]">
+                            <View className="p-[10px] bg-[#f8fafc] rounded-[10px]">
+                                <Text className="text-[10px] font-bold text-[#64748b]">DEPARTMENT</Text>
+                                <Text className="mt-[2px] text-[13px] font-extrabold text-[#09090b]">{project.department || 'Engineering'}</Text>
                             </View>
-                            <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>PROJECT MANAGER</Text>
-                                <Text style={styles.infoVal}>{project.pmName || 'Neha Sharma'}</Text>
+                            <View className="p-[10px] bg-[#f8fafc] rounded-[10px]">
+                                <Text className="text-[10px] font-bold text-[#64748b]">PROJECT MANAGER</Text>
+                                <Text className="mt-[2px] text-[13px] font-extrabold text-[#09090b]">{project.pmName || 'Neha Sharma'}</Text>
                             </View>
-                            <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>BUDGET HOURS</Text>
-                                <Text style={styles.infoVal}>{project.budgetHours || 650} h</Text>
+                            <View className="p-[10px] bg-[#f8fafc] rounded-[10px]">
+                                <Text className="text-[10px] font-bold text-[#64748b]">BUDGET HOURS</Text>
+                                <Text className="mt-[2px] text-[13px] font-extrabold text-[#09090b]">{project.budgetHours || 650} h</Text>
                             </View>
-                            <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>LOGGED HOURS</Text>
-                                <Text style={styles.infoVal}>{project.totalLoggedHours || progressReport?.effortBurnedHours || 0} h</Text>
+                            <View className="p-[10px] bg-[#f8fafc] rounded-[10px]">
+                                <Text className="text-[10px] font-bold text-[#64748b]">LOGGED HOURS</Text>
+                                <Text className="mt-[2px] text-[13px] font-extrabold text-[#09090b]">{project.totalLoggedHours || progressReport?.effortBurnedHours || 0} h</Text>
                             </View>
-                            <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>START DATE</Text>
-                                <Text style={styles.infoVal}>{project.startDate || '2026-09-01'}</Text>
+                            <View className="p-[10px] bg-[#f8fafc] rounded-[10px]">
+                                <Text className="text-[10px] font-bold text-[#64748b]">START DATE</Text>
+                                <Text className="mt-[2px] text-[13px] font-extrabold text-[#09090b]">{project.startDate || '2026-09-01'}</Text>
                             </View>
-                            <View style={styles.infoCol}>
-                                <Text style={styles.infoLabel}>TARGET END DATE</Text>
-                                <Text style={styles.infoVal}>{project.targetEndDate || '2026-12-15'}</Text>
+                            <View className="p-[10px] bg-[#f8fafc] rounded-[10px]">
+                                <Text className="text-[10px] font-bold text-[#64748b]">TARGET END DATE</Text>
+                                <Text className="mt-[2px] text-[13px] font-extrabold text-[#09090b]">{project.targetEndDate || '2026-12-15'}</Text>
                             </View>
                         </View>
 
                         {/* 4. LATEST STATUS UPDATE */}
-                        {/* <View style={styles.latestUpdateCard}>
-                            <View style={styles.latestUpdateHeader}>
-                                <Text style={styles.tabSectionHeading}>LATEST STATUS UPDATE</Text>
+                        {/* <View className="p-[12px] mb-[16px] bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0]">
+                            <View className="flex-row items-center mb-[8px] gap-[10px]">
+                                <Text className="text-[16px] font-bold text-[#64748b] shrink-1">LATEST STATUS UPDATE</Text>
                                 <TouchableOpacity
-                                    style={styles.postUpdateBtn}
+                                    className="px-[10px] py-[5px] bg-[#0f172a] rounded-[8px]"
                                     onPress={() => setIsStatusUpdateModalVisible(true)}
                                     activeOpacity={0.8}
                                 >
-                                    <Text style={styles.postUpdateBtnText}>+ Post Update</Text>
+                                    <Text className="text-[11px] font-bold text-[#ffffff]">+ Post Update</Text>
                                 </TouchableOpacity>
                             </View>
 
                             {statusUpdates.length > 0 ? (
-                                <View style={styles.updateCardInner}>
-                                    <Text style={styles.updateDateText}>
+                                <View className="p-[10px] bg-[#ffffff] rounded-[8px] border border-[#f1f5f9]">
+                                    <Text className="mb-[6px] text-[11px] font-bold text-[#0284c7]">
                                         📅 Week ending {statusUpdates[0].weekDate} · Posted by {statusUpdates[0].authorName}
                                     </Text>
-                                    <Text style={styles.updateSummaryText}>{statusUpdates[0].summary}</Text>
+                                    <Text className="mb-[8px] text-[12.5px] text-[#334155] leading-[18px]">{statusUpdates[0].summary}</Text>
                                     {statusUpdates[0].achievements && (
                                         <>
-                                            <Text style={styles.updateSubLabel}>Key Achievements:</Text>
-                                            <Text style={styles.updateSubText}>• {statusUpdates[0].achievements}</Text>
+                                            <Text className="mt-[4px] text-[11px] font-bold text-[#475569]">Key Achievements:</Text>
+                                            <Text className="text-[11.5px] text-[#64748b] leading-[16px]">• {statusUpdates[0].achievements}</Text>
                                         </>
                                     )}
                                     {statusUpdates[0].nextSteps && (
                                         <>
-                                            <Text style={styles.updateSubLabel}>Next Steps:</Text>
-                                            <Text style={styles.updateSubText}>• {statusUpdates[0].nextSteps}</Text>
+                                            <Text className="mt-[4px] text-[11px] font-bold text-[#475569]">Next Steps:</Text>
+                                            <Text className="text-[11.5px] text-[#64748b] leading-[16px]">• {statusUpdates[0].nextSteps}</Text>
                                         </>
                                     )}
                                     {statusUpdates[0].risks && (
                                         <>
-                                            <Text style={styles.updateSubLabel}>Risks & Impediments:</Text>
-                                            <Text style={styles.updateSubText}>• {statusUpdates[0].risks}</Text>
+                                            <Text className="mt-[4px] text-[11px] font-bold text-[#475569]">Risks & Impediments:</Text>
+                                            <Text className="text-[11.5px] text-[#64748b] leading-[16px]">• {statusUpdates[0].risks}</Text>
                                         </>
                                     )}
                                 </View>
                             ) : (
-                                <Text style={styles.noUpdatesText}>No weekly status updates posted yet.</Text>
+                                <Text className="py-[10px] text-[12px] text-[#94a3b8] text-center">No weekly status updates posted yet.</Text>
                             )}
                         </View> */}
 
                         {/* 5. GANTT TIMELINE TRIGGER */}
                         <TouchableOpacity
-                            style={styles.ganttNavigateBtn}
+                            className="p-[14px] mt-[14px] mb-[6px] bg-[#eff6ff] rounded-[12px] border-[1.5px] border-[#bfdbfe]"
                             onPress={() => {
                                 navigation?.navigate('GanttChart', {
                                     projectId: project.id,
@@ -534,29 +519,29 @@ export default function ProjectDetailScreen({
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                                 {/* <Text style={{ fontSize: 20 }}>📊</Text> */}
                                 <View style={{ flex: 1 }}>
-                                    <Text style={styles.ganttNavigateBtnTitle}>Open Gantt Timeline & Bottlenecks</Text>
-                                    <Text style={styles.ganttNavigateBtnSub}>See task completion %, due dates & critical delays</Text>
+                                    <Text className="text-[14px] font-extrabold text-[#1d4ed8]">Open Gantt Timeline & Bottlenecks</Text>
+                                    <Text className="mt-[2px] text-[11px] text-[#3b82f6]">See task completion %, due dates & critical delays</Text>
                                 </View>
-                                <Text style={styles.ganttNavigateBtnArrow}>→</Text>
+                                <Text className="text-[18px] font-extrabold text-[#1d4ed8]">→</Text>
                             </View>
                         </TouchableOpacity>
 
                         {/* 6. ACTION BUTTONS */}
-                        <View style={styles.actionButtonsRow}>
+                        <View className="flex-row gap-[10px]">
                             <TouchableOpacity
-                                style={styles.actionBtnOutline}
+                                className="flex-1 items-center py-[11px] rounded-[10px] border border-[#cbd5e1]"
                                 onPress={handleSaveBaseline}
                                 activeOpacity={0.8}
                             >
-                                <Text style={styles.actionBtnOutlineText}>Save Plan Baseline</Text>
+                                <Text className="text-[12.5px] font-bold text-[#334155]">Save Plan Baseline</Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
-                                style={styles.actionBtnDark}
+                                className="flex-1 items-center py-[11px] bg-[#09090b] rounded-[10px]"
                                 onPress={() => setIsEditModalVisible(true)}
                                 activeOpacity={0.8}
                             >
-                                <Text style={styles.actionBtnDarkText}>Edit Details</Text>
+                                <Text className="text-[12.5px] font-bold text-[#ffffff]">Edit Details</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -564,11 +549,11 @@ export default function ProjectDetailScreen({
 
                 {/* TAB 2: TASKS */}
                 {activeTab === 'Tasks' && (
-                    <View style={styles.tabContentCard}>
-                        <View style={styles.sectionHeaderRowInline}>
-                            <Text style={styles.tabSectionHeading}>PROJECT TASKS ({tasks.length})</Text>
+                    <View className="p-[16px] bg-[#ffffff] rounded-[14px] border border-[#e2e8f0]">
+                        <View className="flex-row items-center justify-between mb-[8px]">
+                            <Text className="text-[16px] font-bold text-[#64748b] shrink-1">PROJECT TASKS ({tasks.length})</Text>
                             <TouchableOpacity
-                                style={styles.ganttHeaderPill}
+                                className="px-[10px] py-[4px] bg-[#eff6ff] rounded-[8px] border border-[#bfdbfe]"
                                 onPress={() => {
                                     navigation?.navigate('GanttChart', {
                                         projectId: project.id,
@@ -578,16 +563,16 @@ export default function ProjectDetailScreen({
                                 }}
                                 activeOpacity={0.7}
                             >
-                                <Text style={styles.ganttHeaderPillText}>📊 Gantt View</Text>
+                                <Text className="text-[11px] font-bold text-[#1d4ed8]">📊 Gantt View</Text>
                             </TouchableOpacity>
                         </View>
                         {tasks.length === 0 ? (
-                            <Text style={styles.emptyCardText}>No tasks found for this project.</Text>
+                            <Text className="py-[12px] text-[12px] text-[#94a3b8] text-center">No tasks found for this project.</Text>
                         ) : (
                             tasks.map((t, idx) => (
                                 <TouchableOpacity
                                     key={t.id || idx}
-                                    style={[styles.taskItemRow, idx > 0 && styles.taskItemRowBorder]}
+                                    className={`flex-row items-center py-[8px] ${idx > 0 ? 'pt-[10px] border-t border-t-[#f1f5f9]' : ''}`}
                                     onPress={() => {
                                         if (navigation) {
                                             navigation.navigate('TaskDetail', { task: t });
@@ -596,22 +581,20 @@ export default function ProjectDetailScreen({
                                     activeOpacity={0.7}
                                 >
                                     <View style={{ flex: 1 }}>
-                                        <Text style={styles.taskItemTitle}>[{t.taskCode}] {t.title}</Text>
-                                        <Text style={styles.taskItemSub}>
+                                        <Text className="text-[13px] font-bold text-[#0f172a]">[{t.taskCode}] {t.title}</Text>
+                                        <Text className="mt-[2px] text-[11px] text-[#64748b]">
                                             Due {t.dueDate}  ·  Assignee: {t.assigneeName}  ·  {t.varianceDays}
                                             {t.totalSubtasks !== undefined && t.totalSubtasks > 0
                                                 ? `  ·  ${t.completedSubtasks || 0}/${t.totalSubtasks} subtasks (${t.percent}%)`
                                                 : ''}
                                         </Text>
                                     </View>
-                                    <View style={[
-                                        styles.taskItemTag,
-                                        { backgroundColor: t.status === 'Done' ? '#dcfce7' : t.status === 'In Progress' ? '#dbeafe' : '#f1f5f9' },
-                                    ]}>
-                                        <Text style={[
-                                            styles.taskItemTagText,
-                                            { color: t.status === 'Done' ? '#15803d' : t.status === 'In Progress' ? '#1d4ed8' : '#475569' },
-                                        ]}>
+                                    <View
+                                        className={`px-2 py-0.5 rounded-md ${t.status === 'Done' ? 'bg-green-100' : t.status === 'In Progress' ? 'bg-blue-100' : 'bg-slate-100'}`}
+                                    >
+                                        <Text
+                                            className={`text-[10.5px] font-bold ${t.status === 'Done' ? 'text-green-700' : t.status === 'In Progress' ? 'text-blue-700' : 'text-slate-600'}`}
+                                        >
                                             {t.status}
                                         </Text>
                                     </View>
@@ -623,25 +606,25 @@ export default function ProjectDetailScreen({
 
                 {/* TAB 4: TEAM */}
                 {activeTab === 'Team' && (
-                    <View style={styles.tabContentCard}>
-                        <Text style={styles.tabSectionHeading}>PROJECT TEAM & ALLOCATION</Text>
+                    <View className="p-[16px] bg-[#ffffff] rounded-[14px] border border-[#e2e8f0]">
+                        <Text className="text-[16px] font-bold text-[#64748b] shrink-1">PROJECT TEAM & ALLOCATION</Text>
                         {members.length === 0 ? (
-                            <Text style={styles.emptyCardText}>No team members assigned.</Text>
+                            <Text className="py-[12px] text-[12px] text-[#94a3b8] text-center">No team members assigned.</Text>
                         ) : (
                             members.map((m, idx) => (
-                                <View key={m.id || idx} style={[styles.teamMemberRow, idx > 0 && styles.teamMemberRowBorder]}>
+                                <View key={m.id || idx} className={`flex-row items-center py-[8px] ${idx > 0 ? 'pt-[10px] border-t border-t-[#f1f5f9]' : ''}`}>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={styles.teamMemberName}>{m.name}</Text>
-                                        <Text style={styles.teamMemberRole}>{m.role} · Allocation: {m.alloc}</Text>
+                                        <Text className="text-[13px] font-bold text-[#0f172a]">{m.name}</Text>
+                                        <Text className="mt-[1px] text-[11px] text-[#64748b]">{m.role} · Allocation: {m.alloc}</Text>
                                     </View>
                                     {m.leaveDate &&
                                         new Date(m.leaveDate.slice(0, 10) + 'T00:00:00') >=
                                         new Date(new Date().setHours(0, 0, 0, 0)) ? (
-                                        <View style={styles.memberLeaveTag}>
-                                            <Text style={styles.memberLeaveTagText}>Leave {m.leaves}</Text>
+                                        <View className="px-[7px] py-[2px] bg-[#fef3c7] rounded-[6px]">
+                                            <Text className="text-[10.5px] font-bold text-[#b45309]">Leave {m.leaves}</Text>
                                         </View>
                                     ) : (
-                                        <Text style={styles.memberAvailableText}>Available</Text>
+                                        <Text className="text-[11px] font-semibold text-[#16a34a]">Available</Text>
                                     )}
                                 </View>
                             ))
@@ -651,43 +634,43 @@ export default function ProjectDetailScreen({
 
                 {/* TAB 5: UPDATES */}
                 {activeTab === 'Updates' && (
-                    <View style={styles.tabContentCard}>
-                        <View style={styles.latestUpdateHeader}>
-                            <Text style={styles.tabSectionHeading}>WEEKLY STATUS UPDATES ({statusUpdates.length})</Text>
+                    <View className="p-[16px] bg-[#ffffff] rounded-[14px] border border-[#e2e8f0]">
+                        <View className="flex-row items-center mb-[8px] gap-[10px]">
+                            <Text className="text-[16px] font-bold text-[#64748b] shrink-1">WEEKLY STATUS UPDATES ({statusUpdates.length})</Text>
                             <TouchableOpacity
-                                style={styles.postUpdateBtn}
+                                className="px-[10px] py-[5px] bg-[#0f172a] rounded-[8px]"
                                 onPress={() => setIsStatusUpdateModalVisible(true)}
                                 activeOpacity={0.8}
                             >
-                                <Text style={styles.postUpdateBtnText}>+ Post Update</Text>
+                                <Text className="text-[11px] font-bold text-[#ffffff]">+ Post Update</Text>
                             </TouchableOpacity>
                         </View>
 
                         {statusUpdates.length === 0 ? (
-                            <Text style={styles.emptyCardText}>No status updates posted yet.</Text>
+                            <Text className="py-[12px] text-[12px] text-[#94a3b8] text-center">No status updates posted yet.</Text>
                         ) : (
                             statusUpdates.map((u, idx) => (
-                                <View key={u.id || idx} style={styles.updateCard}>
-                                    <Text style={styles.updateDateText}>
+                                <View key={u.id || idx} className="p-[12px] bg-[#f8fafc] rounded-[10px] border border-[#e2e8f0]">
+                                    <Text className="mb-[6px] text-[11px] font-bold text-[#0284c7]">
                                         Week ending {u.weekDate} · Posted by {u.authorName}
                                     </Text>
-                                    <Text style={styles.updateSummaryText}>{u.summary}</Text>
+                                    <Text className="mb-[8px] text-[12.5px] text-[#334155] leading-[18px]">{u.summary}</Text>
                                     {u.achievements && (
                                         <>
-                                            <Text style={styles.updateSubLabel}>Key Achievements:</Text>
-                                            <Text style={styles.updateSubText}>• {u.achievements}</Text>
+                                            <Text className="mt-[4px] text-[11px] font-bold text-[#475569]">Key Achievements:</Text>
+                                            <Text className="text-[11.5px] text-[#64748b] leading-[16px]">• {u.achievements}</Text>
                                         </>
                                     )}
                                     {u.nextSteps && (
                                         <>
-                                            <Text style={styles.updateSubLabel}>Next Steps:</Text>
-                                            <Text style={styles.updateSubText}>• {u.nextSteps}</Text>
+                                            <Text className="mt-[4px] text-[11px] font-bold text-[#475569]">Next Steps:</Text>
+                                            <Text className="text-[11.5px] text-[#64748b] leading-[16px]">• {u.nextSteps}</Text>
                                         </>
                                     )}
                                     {u.risks && (
                                         <>
-                                            <Text style={styles.updateSubLabel}>Risks / Impediments:</Text>
-                                            <Text style={styles.updateSubText}>• {u.risks}</Text>
+                                            <Text className="mt-[4px] text-[11px] font-bold text-[#475569]">Risks / Impediments:</Text>
+                                            <Text className="text-[11.5px] text-[#64748b] leading-[16px]">• {u.risks}</Text>
                                         </>
                                     )}
                                 </View>
@@ -707,41 +690,41 @@ export default function ProjectDetailScreen({
                 onRequestClose={() => setSelectedBarTask(null)}
             >
                 <TouchableOpacity
-                    style={styles.modalOverlay}
+                    className="flex-1 items-center justify-center p-[24px] bg-[rgba(0,0,0,0.4)]"
                     activeOpacity={1}
                     onPress={() => setSelectedBarTask(null)}
                 >
-                    <View style={styles.barDetailCard}>
-                        <Text style={styles.barDetailTitle}>
+                    <View className="p-[18px] w-full bg-[#ffffff] rounded-[16px]">
+                        <Text className="text-[15px] font-extrabold text-[#09090b]">
                             [{selectedBarTask?.taskCode}] {selectedBarTask?.title}
                         </Text>
-                        <View style={styles.barDetailDivider} />
-                        <Text style={styles.barDetailLine}>
-                            <Text style={styles.barDetailKey}>Dates: </Text>
+                        <View className="my-[10px] h-[1px] bg-[#f1f5f9]" />
+                        <Text className="my-[3px] text-[12.5px] text-[#334155]">
+                            <Text className="font-bold text-[#64748b]">Dates: </Text>
                             {selectedBarTask?.startDate} to {selectedBarTask?.dueDate}
                         </Text>
-                        <Text style={styles.barDetailLine}>
-                            <Text style={styles.barDetailKey}>Baseline: </Text>
+                        <Text className="my-[3px] text-[12.5px] text-[#334155]">
+                            <Text className="font-bold text-[#64748b]">Baseline: </Text>
                             {selectedBarTask?.baselineDates}
                         </Text>
-                        <Text style={styles.barDetailLine}>
-                            <Text style={styles.barDetailKey}>Variance: </Text>
+                        <Text className="my-[3px] text-[12.5px] text-[#334155]">
+                            <Text className="font-bold text-[#64748b]">Variance: </Text>
                             {selectedBarTask?.varianceDays}
                         </Text>
-                        <Text style={styles.barDetailLine}>
-                            <Text style={styles.barDetailKey}>Assignee: </Text>
+                        <Text className="my-[3px] text-[12.5px] text-[#334155]">
+                            <Text className="font-bold text-[#64748b]">Assignee: </Text>
                             {selectedBarTask?.assigneeName} ({selectedBarTask?.assigneeInitials})
                         </Text>
-                        <Text style={styles.barDetailLine}>
-                            <Text style={styles.barDetailKey}>Progress: </Text>
+                        <Text className="my-[3px] text-[12.5px] text-[#334155]">
+                            <Text className="font-bold text-[#64748b]">Progress: </Text>
                             {selectedBarTask?.percent}% ({selectedBarTask?.status})
                         </Text>
 
                         <TouchableOpacity
-                            style={styles.barDetailCloseBtn}
+                            className="items-center py-[10px] mt-[14px] bg-[#09090b] rounded-[8px]"
                             onPress={() => setSelectedBarTask(null)}
                         >
-                            <Text style={styles.barDetailCloseBtnText}>Close</Text>
+                            <Text className="text-[13px] font-bold text-[#ffffff]">Close</Text>
                         </TouchableOpacity>
                     </View>
                 </TouchableOpacity>
@@ -755,38 +738,38 @@ export default function ProjectDetailScreen({
                 onRequestClose={() => setIsMenuVisible(false)}
             >
                 <TouchableOpacity
-                    style={styles.modalOverlay}
+                    className="flex-1 items-center justify-center p-[24px] bg-[rgba(0,0,0,0.4)]"
                     activeOpacity={1}
                     onPress={() => setIsMenuVisible(false)}
                 >
-                    <View style={styles.menuCard}>
+                    <View className="py-[6px] bg-[#ffffff] rounded-[14px]">
                         {canEditProject && (
                             <>
                                 <TouchableOpacity
-                                    style={styles.menuItem}
+                                    className="px-[16px] py-[12px]"
                                     onPress={() => {
                                         setIsMenuVisible(false);
                                         setIsEditModalVisible(true);
                                     }}
                                 >
-                                    <Text style={styles.menuItemText}>✏️ Edit Project Details</Text>
+                                    <Text className="text-[13.5px] font-semibold text-[#0f172a]">✏️ Edit Project Details</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    style={styles.menuItem}
+                                    className="px-[16px] py-[12px]"
                                     onPress={handleSaveBaseline}
                                 >
-                                    <Text style={styles.menuItemText}>📐 Save Plan Baseline</Text>
+                                    <Text className="text-[13.5px] font-semibold text-[#0f172a]">📐 Save Plan Baseline</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    style={[styles.menuItem, { borderTopWidth: 1, borderTopColor: '#f1f5f9' }]}
+                                    className="px-[16px] py-[12px]" style={{ borderTopWidth: 1, borderTopColor: '#f1f5f9' }}
                                     onPress={() => {
                                         setIsMenuVisible(false);
                                         setIsCloseModalVisible(true);
                                     }}
                                 >
-                                    <Text style={[styles.menuItemText, { color: '#dc2626' }]}>🔒 Close Project</Text>
+                                    <Text className="text-[13.5px] font-semibold text-[#0f172a]" style={{ color: '#dc2626' }}>🔒 Close Project</Text>
                                 </TouchableOpacity>
                             </>
                         )}
@@ -794,11 +777,11 @@ export default function ProjectDetailScreen({
                         {/* Creator-only Delete Project Option */}
                         {isProjectCreator && (
                             <TouchableOpacity
-                                style={[styles.menuItem, { borderTopWidth: 1, borderTopColor: '#fee2e2', backgroundColor: '#fff5f5' }]}
+                                className="px-[16px] py-[12px]" style={{ borderTopWidth: 1, borderTopColor: '#fee2e2', backgroundColor: '#fff5f5' }}
                                 onPress={handleDeleteProject}
                                 disabled={deletingProject}
                             >
-                                <Text style={[styles.menuItemText, { color: '#dc2626', fontWeight: '700' }]}>
+                                <Text className="text-[13.5px] font-semibold text-[#0f172a]" style={{ color: '#dc2626', fontWeight: '700' }}>
                                     {deletingProject ? '⏳ Deleting Project...' : '🗑️ Delete Project (Creator Only)'}
                                 </Text>
                             </TouchableOpacity>
@@ -827,35 +810,35 @@ export default function ProjectDetailScreen({
                 onRequestClose={() => setIsCloseModalVisible(false)}
             >
                 <TouchableOpacity
-                    style={styles.modalOverlay}
+                    className="flex-1 items-center justify-center p-[24px] bg-[rgba(0,0,0,0.4)]"
                     activeOpacity={1}
                     onPress={() => setIsCloseModalVisible(false)}
                 >
-                    <View style={styles.closeProjectCard}>
-                        <Text style={styles.closeProjectTitle}>Close Project</Text>
-                        <Text style={styles.closeProjectSub}>
+                    <View className="p-[18px] w-full bg-[#ffffff] rounded-[16px]">
+                        <Text className="text-[16px] font-extrabold text-[#dc2626]">Close Project</Text>
+                        <Text className="my-[8px] text-[12px] text-[#64748b] leading-[16px]">
                             Once closed, this project becomes read-only. All open tasks must be completed or cancelled.
                         </Text>
                         <TextInput
-                            style={styles.closingNotesInput}
+                            className="p-[10px] min-h-[60px] bg-[#f8fafc] rounded-[8px] border border-[#e2e8f0] text-[12.5px]"
                             placeholder="Closing note / retrospective..."
                             placeholderTextColor="#94a3b8"
                             multiline
                             value={closingNotes}
                             onChangeText={setClosingNotes}
                         />
-                        <View style={styles.closeModalButtons}>
+                        <View className="flex-row mt-[14px] gap-[10px]">
                             <TouchableOpacity
-                                style={styles.cancelBtn}
+                                className="flex-1 items-center py-[10px] bg-[#f1f5f9] rounded-[8px]"
                                 onPress={() => setIsCloseModalVisible(false)}
                             >
-                                <Text style={styles.cancelBtnText}>Cancel</Text>
+                                <Text className="text-[13px] font-semibold text-[#475569]">Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.confirmCloseBtn}
+                                className="flex-1 items-center py-[10px] bg-[#dc2626] rounded-[8px]"
                                 onPress={handleCloseProject}
                             >
-                                <Text style={styles.confirmCloseBtnText}>Close Project</Text>
+                                <Text className="text-[13px] font-bold text-[#ffffff]">Close Project</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -869,17 +852,17 @@ export default function ProjectDetailScreen({
                 animationType="fade"
                 onRequestClose={() => setIsStatusUpdateModalVisible(false)}
             >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.statusUpdateModalCard}>
-                        <Text style={styles.modalHeading}>Post Weekly Status Update</Text>
-                        <Text style={styles.modalSubHeading}>
+                <View className="flex-1 items-center justify-center p-[24px] bg-[rgba(0,0,0,0.4)]">
+                    <View className="p-[18px] w-full max-w-[480px] bg-[#ffffff] rounded-[16px]">
+                        <Text className="text-[16px] font-extrabold text-[#0f172a]">Post Weekly Status Update</Text>
+                        <Text className="mt-[2px] mb-[12px] text-[12px] text-[#64748b]">
                             Log progress, accomplishments, and blockers for {project.name}
                         </Text>
 
                         <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
-                            <Text style={styles.formInputLabel}>EXECUTIVE SUMMARY *</Text>
+                            <Text className="mt-[8px] mb-[4px] text-[10.5px] font-bold text-[#475569]">EXECUTIVE SUMMARY *</Text>
                             <TextInput
-                                style={styles.formTextInputArea}
+                                className="p-[10px] min-h-[65px] bg-[#f8fafc] rounded-[8px] border border-[#cbd5e1] text-[12.5px] text-[#0f172a]"
                                 placeholder="e.g. Core sprint goals reached. Frontend forms integrated."
                                 placeholderTextColor="#94a3b8"
                                 multiline
@@ -888,36 +871,36 @@ export default function ProjectDetailScreen({
                                 onChangeText={setUpdateSummary}
                             />
 
-                            <Text style={styles.formInputLabel}>KEY ACHIEVEMENTS</Text>
+                            <Text className="mt-[8px] mb-[4px] text-[10.5px] font-bold text-[#475569]">KEY ACHIEVEMENTS</Text>
                             <TextInput
-                                style={styles.formTextInput}
+                                className="px-[10px] py-[8px] bg-[#f8fafc] rounded-[8px] border border-[#cbd5e1] text-[12.5px] text-[#0f172a]"
                                 placeholder="e.g. Finished API endpoints and client reviews"
                                 placeholderTextColor="#94a3b8"
                                 value={updateAchievements}
                                 onChangeText={setUpdateAchievements}
                             />
 
-                            <Text style={styles.formInputLabel}>NEXT STEPS</Text>
+                            <Text className="mt-[8px] mb-[4px] text-[10.5px] font-bold text-[#475569]">NEXT STEPS</Text>
                             <TextInput
-                                style={styles.formTextInput}
+                                className="px-[10px] py-[8px] bg-[#f8fafc] rounded-[8px] border border-[#cbd5e1] text-[12.5px] text-[#0f172a]"
                                 placeholder="e.g. Deploy to staging, conduct UAT sessions"
                                 placeholderTextColor="#94a3b8"
                                 value={updateNextSteps}
                                 onChangeText={setUpdateNextSteps}
                             />
 
-                            <Text style={styles.formInputLabel}>KNOWN RISKS / IMPEDIMENTS</Text>
+                            <Text className="mt-[8px] mb-[4px] text-[10.5px] font-bold text-[#475569]">KNOWN RISKS / IMPEDIMENTS</Text>
                             <TextInput
-                                style={styles.formTextInput}
+                                className="px-[10px] py-[8px] bg-[#f8fafc] rounded-[8px] border border-[#cbd5e1] text-[12.5px] text-[#0f172a]"
                                 placeholder="e.g. Awaiting third party webhook credentials"
                                 placeholderTextColor="#94a3b8"
                                 value={updateRisks}
                                 onChangeText={setUpdateRisks}
                             />
 
-                            <Text style={styles.formInputLabel}>ACTUAL COMPLETION PERCENT (%)</Text>
+                            <Text className="mt-[8px] mb-[4px] text-[10.5px] font-bold text-[#475569]">ACTUAL COMPLETION PERCENT (%)</Text>
                             <TextInput
-                                style={styles.formTextInput}
+                                className="px-[10px] py-[8px] bg-[#f8fafc] rounded-[8px] border border-[#cbd5e1] text-[12.5px] text-[#0f172a]"
                                 placeholder="e.g. 50"
                                 placeholderTextColor="#94a3b8"
                                 keyboardType="numeric"
@@ -926,19 +909,19 @@ export default function ProjectDetailScreen({
                             />
                         </ScrollView>
 
-                        <View style={styles.modalButtonRow}>
+                        <View className="flex-row mt-[14px] gap-[10px]">
                             <TouchableOpacity
-                                style={styles.modalCancelBtn}
+                                className="flex-1 items-center py-[10px] bg-[#f1f5f9] rounded-[8px]"
                                 onPress={() => setIsStatusUpdateModalVisible(false)}
                             >
-                                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                                <Text className="text-[13px] font-semibold text-[#475569]">Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.modalSubmitBtn}
+                                className="flex-1 items-center py-[10px] bg-[#0f172a] rounded-[8px]"
                                 onPress={handlePostStatusUpdate}
                                 disabled={submittingStatus}
                             >
-                                <Text style={styles.modalSubmitBtnText}>
+                                <Text className="text-[13px] font-bold text-[#ffffff]">
                                     {submittingStatus ? 'Posting...' : 'Post Update ✓'}
                                 </Text>
                             </TouchableOpacity>
@@ -949,1544 +932,3 @@ export default function ProjectDetailScreen({
         </SafeAreaView>
     );
 }
-
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 24,
-    },
-
-    // 1. Header
-    headerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        flex: 1,
-    },
-    backButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 8,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    projectTitle: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#09090b',
-        letterSpacing: -0.5,
-    },
-    projectSub: {
-        fontSize: 11.5,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 1,
-    },
-    menuButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-
-    // 2. 5 Tabs
-    tabsRow: {
-        flexDirection: 'row',
-        gap: 6,
-        marginBottom: 14,
-    },
-    tabPill: {
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        borderRadius: 20,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    tabPillActive: {
-        backgroundColor: '#0f172a',
-        borderColor: '#0f172a',
-    },
-    tabPillText: {
-        fontSize: 11.5,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    tabPillTextActive: {
-        color: '#ffffff',
-    },
-
-    // 3 Summary Cards
-    metricsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 12,
-    },
-    metricCard: {
-        flex: 1,
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        paddingVertical: 12,
-        paddingHorizontal: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    metricLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-        marginBottom: 4,
-    },
-    metricValue: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-
-    ganttNavigateBtn: {
-        backgroundColor: '#eff6ff',
-        borderRadius: 12,
-        borderWidth: 1.5,
-        borderColor: '#bfdbfe',
-        padding: 14,
-        marginTop: 14,
-        marginBottom: 6,
-    },
-    ganttNavigateBtnTitle: {
-        fontSize: 14,
-        fontWeight: '800',
-        color: '#1d4ed8',
-    },
-    ganttNavigateBtnSub: {
-        fontSize: 11,
-        color: '#3b82f6',
-        marginTop: 2,
-    },
-    ganttNavigateBtnArrow: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#1d4ed8',
-    },
-    ganttHeaderPill: {
-        backgroundColor: '#eff6ff',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#bfdbfe',
-    },
-    ganttHeaderPillText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#1d4ed8',
-    },
-    // Controls Row (Zoom toggles + Baseline)
-    controlsRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-    zoomToggleBox: {
-        flexDirection: 'row',
-        backgroundColor: '#f1f5f9',
-        borderRadius: 10,
-        padding: 3,
-    },
-    zoomOption: {
-        paddingVertical: 5,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-    },
-    zoomOptionActive: {
-        backgroundColor: '#ffffff',
-        elevation: 2,
-    },
-    zoomOptionText: {
-        fontSize: 11.5,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    zoomOptionTextActive: {
-        color: '#09090b',
-        fontWeight: '700',
-    },
-    baselineDateText: {
-        fontSize: 11.5,
-        fontWeight: '500',
-        color: '#64748b',
-    },
-
-    // GANTT CONTAINER
-    ganttContainer: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        paddingVertical: 10,
-        marginBottom: 8,
-        overflow: 'hidden',
-    },
-    ganttDatesHeader: {
-        flexDirection: 'row',
-        paddingBottom: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    ganttTaskLabelCol: {
-        width: 120,
-        paddingHorizontal: 10,
-    },
-    ganttChartAreaHeader: {
-        flex: 1,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingRight: 16,
-    },
-    ganttDateLabel: {
-        fontSize: 10.5,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-
-    ganttBodyArea: {
-        position: 'relative',
-        paddingVertical: 6,
-    },
-    gridLine1: {
-        position: 'absolute',
-        left: 120,
-        top: 0,
-        bottom: 0,
-        width: 1,
-        backgroundColor: '#f1f5f9',
-    },
-    gridLine2: {
-        position: 'absolute',
-        left: 190,
-        top: 0,
-        bottom: 0,
-        width: 1,
-        backgroundColor: '#f1f5f9',
-    },
-    gridLine3: {
-        position: 'absolute',
-        left: 260,
-        top: 0,
-        bottom: 0,
-        width: 1,
-        backgroundColor: '#f1f5f9',
-    },
-    gridLine4: {
-        position: 'absolute',
-        left: 330,
-        top: 0,
-        bottom: 0,
-        width: 1,
-        backgroundColor: '#f1f5f9',
-    },
-    todayRedLine: {
-        position: 'absolute',
-        left: 175,
-        top: 0,
-        bottom: 0,
-        width: 1.5,
-        backgroundColor: '#dc2626',
-        zIndex: 10,
-    },
-
-    // Rows in Gantt
-    ganttRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 7,
-    },
-    ganttMilestoneTitle: {
-        fontSize: 11.5,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    ganttTaskTitle: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#334155',
-    },
-    ganttTaskSub: {
-        fontSize: 10,
-        color: '#94a3b8',
-        marginTop: 1,
-    },
-    ganttBarCol: {
-        flex: 1,
-        height: 22,
-        justifyContent: 'center',
-        paddingRight: 16,
-        position: 'relative',
-    },
-
-    // Milestone 2 bar & diamond
-    milestoneBarTrack: {
-        height: 8,
-        width: 140,
-        backgroundColor: '#fef3c7',
-        borderRadius: 4,
-        position: 'relative',
-    },
-    milestoneBarFill: {
-        height: '100%',
-        backgroundColor: '#b45309',
-        borderRadius: 4,
-    },
-    milestoneDiamondAmber: {
-        position: 'absolute',
-        right: -6,
-        top: -3,
-        width: 14,
-        height: 14,
-        backgroundColor: '#d97706',
-        transform: [{ rotate: '45deg' }],
-    },
-
-    // Task 1: API Integration (Red bar behind plan)
-    baselineBarUnderlay1: {
-        position: 'absolute',
-        top: 14,
-        left: 0,
-        width: 90,
-        height: 3,
-        backgroundColor: '#cbd5e1',
-        borderRadius: 1.5,
-    },
-    taskBarRedContainer: {
-        height: 14,
-        width: 100,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: '#b91c1c',
-        overflow: 'hidden',
-        backgroundColor: '#ffffff',
-    },
-    taskBarRedFill: {
-        height: '100%',
-        backgroundColor: '#b91c1c',
-    },
-
-    // Task 2: Portal UI (Blue bar in progress)
-    baselineBarUnderlay2: {
-        position: 'absolute',
-        top: 14,
-        left: 30,
-        width: 95,
-        height: 3,
-        backgroundColor: '#cbd5e1',
-        borderRadius: 1.5,
-    },
-    taskBarBlueContainer: {
-        height: 14,
-        left: 30,
-        width: 100,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: '#2563eb',
-        overflow: 'hidden',
-        backgroundColor: '#ffffff',
-    },
-    taskBarBlueFill: {
-        height: '100%',
-        backgroundColor: '#2563eb',
-    },
-
-    // Milestone 3 bar
-    milestoneBarTrackM3: {
-        height: 8,
-        left: 120,
-        width: 110,
-        backgroundColor: '#e2e8f0',
-        borderRadius: 4,
-        position: 'relative',
-    },
-    milestoneDiamondGrey: {
-        position: 'absolute',
-        right: -6,
-        top: -3,
-        width: 14,
-        height: 14,
-        backgroundColor: '#64748b',
-        transform: [{ rotate: '45deg' }],
-    },
-
-    // Hollow tasks
-    taskBarHollow1: {
-        height: 14,
-        left: 120,
-        width: 80,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: '#64748b',
-    },
-    taskBarHollow2: {
-        height: 14,
-        left: 150,
-        width: 80,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: '#64748b',
-    },
-
-    // Team leave row
-    teamLeaveRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fffbeb',
-        paddingVertical: 6,
-        marginTop: 6,
-    },
-    teamLeaveHeading: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#b45309',
-    },
-    teamLeaveBadgesBox: {
-        flexDirection: 'row',
-        left: 60,
-    },
-    leaveMemberChip: {
-        backgroundColor: '#fef3c7',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        borderWidth: 1,
-        borderColor: '#fde68a',
-    },
-    leaveMemberText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#92400e',
-    },
-
-    ganttCaption: {
-        fontSize: 11,
-        color: '#64748b',
-        lineHeight: 15,
-        marginHorizontal: 4,
-        marginBottom: 14,
-    },
-
-    // Milestones section
-    milestonesSectionCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 14,
-    },
-    milestonesHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-    milestonesHeading: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    allLink: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#2563eb',
-    },
-    milestonesList: {
-        gap: 8,
-    },
-    msRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 4,
-    },
-    msRowBorder: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#f1f5f9',
-        paddingTop: 10,
-    },
-    msDiamond: {
-        width: 10,
-        height: 10,
-        transform: [{ rotate: '45deg' }],
-        marginRight: 12,
-    },
-    msTextCol: {
-        flex: 1,
-    },
-    msNameText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    msDateText: {
-        fontSize: 11,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 1,
-    },
-    msStatusBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 8,
-    },
-    msStatusText: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-
-    // Other tabs
-    tabContentCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 16,
-    },
-    tabSectionHeading: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#64748b',
-        flexShrink: 1,
-    },
-    tabDescText: {
-        fontSize: 13,
-        lineHeight: 18,
-        color: '#334155',
-        marginBottom: 16,
-    },
-    infoGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 12,
-        marginBottom: 20,
-    },
-    infoCol: {
-        width: '46%',
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        padding: 10,
-    },
-    infoLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    infoVal: {
-        fontSize: 13,
-        fontWeight: '800',
-        color: '#09090b',
-        marginTop: 2,
-    },
-    actionButtonsRow: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    actionBtnOutline: {
-        flex: 1,
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        paddingVertical: 11,
-        alignItems: 'center',
-    },
-    actionBtnOutlineText: {
-        fontSize: 12.5,
-        fontWeight: '700',
-        color: '#334155',
-    },
-    actionBtnDark: {
-        flex: 1,
-        backgroundColor: '#09090b',
-        borderRadius: 10,
-        paddingVertical: 11,
-        alignItems: 'center',
-    },
-    actionBtnDarkText: {
-        fontSize: 12.5,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-
-    // Tasks tab
-    taskItemRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 8,
-    },
-    taskItemRowBorder: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#f1f5f9',
-        paddingTop: 10,
-    },
-    taskItemTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    taskItemSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    taskItemTag: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    taskItemTagText: {
-        fontSize: 10.5,
-        fontWeight: '700',
-        color: '#1e293b',
-    },
-
-    // Team tab
-    teamMemberRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 8,
-    },
-    teamMemberRowBorder: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#f1f5f9',
-        paddingTop: 10,
-    },
-    teamMemberName: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    teamMemberRole: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    memberLeaveTag: {
-        backgroundColor: '#fef3c7',
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 6,
-    },
-    memberLeaveTagText: {
-        fontSize: 10.5,
-        fontWeight: '700',
-        color: '#b45309',
-    },
-    memberAvailableText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#16a34a',
-    },
-
-    // Updates tab
-    updateCard: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        padding: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    updateDateText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0284c7',
-        marginBottom: 6,
-    },
-    updateSummaryText: {
-        fontSize: 12.5,
-        color: '#334155',
-        lineHeight: 18,
-        marginBottom: 8,
-    },
-    updateSubLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#475569',
-        marginTop: 4,
-    },
-    updateSubText: {
-        fontSize: 11.5,
-        color: '#64748b',
-        lineHeight: 16,
-    },
-
-    // Tooltip Modal
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 24,
-    },
-    barDetailCard: {
-        width: '100%',
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 18,
-    },
-    barDetailTitle: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    barDetailDivider: {
-        height: 1,
-        backgroundColor: '#f1f5f9',
-        marginVertical: 10,
-    },
-    barDetailLine: {
-        fontSize: 12.5,
-        color: '#334155',
-        marginVertical: 3,
-    },
-    barDetailKey: {
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    barDetailCloseBtn: {
-        backgroundColor: '#09090b',
-        borderRadius: 8,
-        paddingVertical: 10,
-        alignItems: 'center',
-        marginTop: 14,
-    },
-    barDetailCloseBtnText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-
-    // Menu Card
-    menuCard: {
-        width: '80%',
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        paddingVertical: 6,
-    },
-    menuItem: {
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-    },
-    menuItemText: {
-        fontSize: 13.5,
-        fontWeight: '600',
-        color: '#0f172a',
-    },
-
-    // Close Project
-    closeProjectCard: {
-        width: '100%',
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 18,
-    },
-    closeProjectTitle: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#dc2626',
-    },
-    closeProjectSub: {
-        fontSize: 12,
-        color: '#64748b',
-        lineHeight: 16,
-        marginVertical: 8,
-    },
-    closingNotesInput: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 8,
-        padding: 10,
-        fontSize: 12.5,
-        minHeight: 60,
-        textAlignVertical: 'top',
-    },
-    closeModalButtons: {
-        flexDirection: 'row',
-        gap: 10,
-        marginTop: 14,
-    },
-    cancelBtn: {
-        flex: 1,
-        backgroundColor: '#f1f5f9',
-        borderRadius: 8,
-        paddingVertical: 10,
-        alignItems: 'center',
-    },
-    cancelBtnText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    confirmCloseBtn: {
-        flex: 1,
-        backgroundColor: '#dc2626',
-        borderRadius: 8,
-        paddingVertical: 10,
-        alignItems: 'center',
-    },
-    confirmCloseBtnText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-
-    // Status banner & health
-    statusBanner: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 12,
-        padding: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 16,
-    },
-    statusBannerTop: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 8,
-        marginBottom: 10,
-    },
-    statusPillsCluster: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 6,
-    },
-    detailStatusBadge: {
-        backgroundColor: '#e0f2fe',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    detailStatusText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0369a1',
-    },
-    detailHealthBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        backgroundColor: '#dcfce7',
-        borderWidth: 1,
-        borderColor: '#86efac',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    healthDotMicro: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: '#16a34a',
-    },
-    detailHealthText: {
-        fontSize: 10.5,
-        fontWeight: '800',
-        color: '#166534',
-    },
-    detailPriorityBadge: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    detailPriorityText: {
-        fontSize: 10.5,
-        fontWeight: '700',
-        color: '#475569',
-    },
-    detailTypeLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    healthReasonBox: {
-        backgroundColor: '#ffffff',
-        borderRadius: 8,
-        padding: 8,
-        borderWidth: 1,
-        borderColor: '#f1f5f9',
-    },
-    healthReasonTitle: {
-        fontSize: 10.5,
-        fontWeight: '700',
-        color: '#475569',
-        marginBottom: 2,
-    },
-    healthReasonText: {
-        fontSize: 11.5,
-        color: '#334155',
-        lineHeight: 16,
-    },
-
-    // Progress Report
-    progressReportSection: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 12,
-        padding: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 16,
-    },
-    progressSectionHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 10,
-    },
-    scheduleVarianceBadge: {
-        backgroundColor: '#dbeafe',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    scheduleVarianceText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#1d4ed8',
-    },
-    progressRowBig: {
-        marginBottom: 14,
-    },
-    progressTrackBig: {
-        height: 10,
-        backgroundColor: '#e2e8f0',
-        borderRadius: 5,
-        position: 'relative',
-        overflow: 'hidden',
-        marginBottom: 6,
-    },
-    progressPlannedFillBig: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: 0,
-        backgroundColor: '#93c5fd',
-        borderRadius: 5,
-    },
-    progressActualFillBig: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: 0,
-        backgroundColor: '#16a34a',
-        borderRadius: 5,
-    },
-    progressNumbersBig: {
-        fontSize: 12,
-        color: '#09090b',
-        textAlign: 'right',
-    },
-    kpiGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-        marginBottom: 10,
-    },
-    kpiItem: {
-        width: '48%',
-        backgroundColor: '#ffffff',
-        borderRadius: 8,
-        padding: 8,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    kpiLabel: {
-        fontSize: 9.5,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    kpiValue: {
-        fontSize: 14,
-        fontWeight: '800',
-        color: '#09090b',
-        marginTop: 2,
-    },
-    kpiSub: {
-        fontSize: 10,
-        color: '#94a3b8',
-        marginTop: 2,
-    },
-    narrativeBox: {
-        backgroundColor: '#ffffff',
-        borderRadius: 8,
-        padding: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginTop: 4,
-    },
-    narrativeText: {
-        fontSize: 12,
-        color: '#334155',
-        lineHeight: 16,
-    },
-
-    // Latest status update card
-    latestUpdateCard: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 12,
-        padding: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 16,
-    },
-    latestUpdateHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        marginBottom: 8,
-    },
-    postUpdateBtn: {
-        backgroundColor: '#0f172a',
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 8,
-    },
-    postUpdateBtnText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-    updateCardInner: {
-        backgroundColor: '#ffffff',
-        borderRadius: 8,
-        padding: 10,
-        borderWidth: 1,
-        borderColor: '#f1f5f9',
-    },
-    noUpdatesText: {
-        fontSize: 12,
-        color: '#94a3b8',
-        fontStyle: 'italic',
-        textAlign: 'center',
-        paddingVertical: 10,
-    },
-
-    // Dynamic timeline section
-    timelineSectionCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 14,
-        marginBottom: 14,
-    },
-    timelineCardHeading: {
-        fontSize: 13,
-        fontWeight: '800',
-        color: '#0f172a',
-        letterSpacing: 0.5,
-    },
-    timelineCardSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-        marginBottom: 12,
-    },
-    emptyTasksBox: {
-        paddingVertical: 20,
-        alignItems: 'center',
-    },
-    emptyTasksText: {
-        fontSize: 12,
-        color: '#94a3b8',
-    },
-    dynamicTasksList: {
-        gap: 8,
-    },
-    timelineTaskCard: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        padding: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    timelineTaskCardBorder: {
-        marginTop: 2,
-    },
-    timelineTaskHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 6,
-    },
-    timelineTaskLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        flex: 1,
-        marginRight: 8,
-    },
-    timelineStatusDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-    },
-    timelineTaskCode: {
-        fontSize: 11.5,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    timelineTaskTitle: {
-        fontSize: 12.5,
-        fontWeight: '700',
-        color: '#0f172a',
-        flex: 1,
-    },
-    timelineStatusPill: {
-        paddingHorizontal: 7,
-        paddingVertical: 2,
-        borderRadius: 6,
-    },
-    timelineStatusPillText: {
-        fontSize: 10.5,
-        fontWeight: '700',
-    },
-    taskProgressRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        marginBottom: 6,
-    },
-    taskProgressBarTrack: {
-        flex: 1,
-        height: 6,
-        backgroundColor: '#e2e8f0',
-        borderRadius: 3,
-        overflow: 'hidden',
-    },
-    taskProgressBarFill: {
-        height: '100%',
-        borderRadius: 3,
-    },
-    taskPercentLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#475569',
-        width: 32,
-        textAlign: 'right',
-    },
-    timelineTaskMetaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 6,
-    },
-    timelineTaskDates: {
-        fontSize: 10.5,
-        color: '#64748b',
-    },
-    timelineTaskAssignee: {
-        fontSize: 10.5,
-        color: '#64748b',
-    },
-    timelineVarianceText: {
-        fontSize: 10.5,
-        fontWeight: '600',
-        color: '#16a34a',
-    },
-    emptyMilestonesText: {
-        fontSize: 12,
-        color: '#94a3b8',
-        paddingVertical: 8,
-    },
-    msDeliverablesText: {
-        fontSize: 10.5,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    sectionHeaderRowInline: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-    },
-    emptyCardText: {
-        fontSize: 12,
-        color: '#94a3b8',
-        paddingVertical: 12,
-        textAlign: 'center',
-    },
-
-    // Modal: Status Update
-    statusUpdateModalCard: {
-        width: '100%',
-        maxWidth: 480,
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 18,
-    },
-    modalHeading: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    modalSubHeading: {
-        fontSize: 12,
-        color: '#64748b',
-        marginTop: 2,
-        marginBottom: 12,
-    },
-    formInputLabel: {
-        fontSize: 10.5,
-        fontWeight: '700',
-        color: '#475569',
-        marginTop: 8,
-        marginBottom: 4,
-    },
-    formTextInputArea: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 8,
-        padding: 10,
-        fontSize: 12.5,
-        color: '#0f172a',
-        minHeight: 65,
-        textAlignVertical: 'top',
-    },
-    formTextInput: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 8,
-        fontSize: 12.5,
-        color: '#0f172a',
-    },
-    modalButtonRow: {
-        flexDirection: 'row',
-        gap: 10,
-        marginTop: 14,
-    },
-    modalCancelBtn: {
-        flex: 1,
-        backgroundColor: '#f1f5f9',
-        borderRadius: 8,
-        paddingVertical: 10,
-        alignItems: 'center',
-    },
-    modalCancelBtnText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    modalSubmitBtn: {
-        flex: 1,
-        backgroundColor: '#0f172a',
-        borderRadius: 8,
-        paddingVertical: 10,
-        alignItems: 'center',
-    },
-    modalSubmitBtnText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-
-    // Month Timeline Styles (% Completion vs Month Timeline)
-    monthTimelineHeaderCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        padding: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 12,
-    },
-    monthHeaderTopRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        gap: 8,
-        marginBottom: 12,
-    },
-    monthHeaderTitle: {
-        fontSize: 13.5,
-        fontWeight: '800',
-        color: '#0f172a',
-        letterSpacing: 0.5,
-    },
-    monthHeaderSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    overallVariancePill: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-        borderWidth: 1,
-    },
-    overallVariancePillText: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    monthOverallBarContainer: {
-        marginBottom: 12,
-    },
-    monthOverallTrack: {
-        height: 10,
-        backgroundColor: '#e2e8f0',
-        borderRadius: 5,
-        position: 'relative',
-        overflow: 'hidden',
-        marginBottom: 6,
-    },
-    monthPlannedTargetFill: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: 0,
-        backgroundColor: '#93c5fd',
-        borderRadius: 5,
-    },
-    monthActualProgressFill: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: 0,
-        backgroundColor: '#16a34a',
-        borderRadius: 5,
-    },
-    monthBarLegendRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    monthBarLegendItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    legendDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-    },
-    legendLabel: {
-        fontSize: 11,
-        color: '#64748b',
-    },
-    monthQuickStatsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        borderTopWidth: 1,
-        borderTopColor: '#f1f5f9',
-        paddingTop: 10,
-    },
-    monthQuickStatBox: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-        borderRadius: 8,
-        padding: 8,
-    },
-    quickStatLabel: {
-        fontSize: 9.5,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    quickStatValue: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#09090b',
-        marginTop: 2,
-    },
-    monthRibbonScroll: {
-        marginBottom: 12,
-    },
-    monthRibbonContent: {
-        flexDirection: 'row',
-        gap: 6,
-        paddingVertical: 2,
-    },
-    monthRibbonChip: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 20,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    monthRibbonChipActive: {
-        backgroundColor: '#0f172a',
-        borderColor: '#0f172a',
-    },
-    monthRibbonChipCurrent: {
-        borderColor: '#38bdf8',
-        backgroundColor: '#f0f9ff',
-    },
-    monthRibbonChipText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    monthRibbonChipTextActive: {
-        color: '#ffffff',
-        fontWeight: '700',
-    },
-    monthCardsList: {
-        gap: 10,
-    },
-    monthCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        padding: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    monthCardTop: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 10,
-    },
-    monthCardHeaderLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        flex: 1,
-    },
-    monthStatusDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-    },
-    monthCardTitle: {
-        fontSize: 13.5,
-        fontWeight: '800',
-        color: '#0f172a',
-    },
-    monthCardBadgesRight: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    monthStatusBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    monthStatusBadgeText: {
-        fontSize: 10.5,
-        fontWeight: '700',
-    },
-    monthVariancePill: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 7,
-        paddingVertical: 3,
-        borderRadius: 6,
-    },
-    monthVarianceText: {
-        fontSize: 10.5,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    monthCardProgressSection: {
-        marginBottom: 8,
-    },
-    monthCardBarTrack: {
-        height: 8,
-        backgroundColor: '#e2e8f0',
-        borderRadius: 4,
-        position: 'relative',
-        overflow: 'hidden',
-        marginBottom: 6,
-    },
-    monthCardPlannedFill: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: 0,
-        backgroundColor: '#93c5fd',
-        borderRadius: 4,
-    },
-    monthCardActualFill: {
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        left: 0,
-        borderRadius: 4,
-    },
-    monthCardNumberRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    monthActualPercentText: {
-        fontSize: 11,
-        color: '#64748b',
-    },
-    monthPlannedPercentText: {
-        fontSize: 11,
-        color: '#64748b',
-    },
-    monthMilestonesBox: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 8,
-        padding: 8,
-        marginTop: 6,
-        borderWidth: 1,
-        borderColor: '#f1f5f9',
-    },
-    monthSectionSubTitle: {
-        fontSize: 9.5,
-        fontWeight: '700',
-        color: '#64748b',
-        letterSpacing: 0.5,
-        marginBottom: 4,
-    },
-    monthMilestoneItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        marginTop: 3,
-    },
-    monthMsDiamond: {
-        width: 6,
-        height: 6,
-        backgroundColor: '#d97706',
-        transform: [{ rotate: '45deg' }],
-    },
-    monthMsText: {
-        fontSize: 11,
-        color: '#334155',
-        fontWeight: '600',
-    },
-    monthTasksSummaryRow: {
-        marginTop: 6,
-        paddingTop: 6,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#f1f5f9',
-    },
-    monthTasksCountText: {
-        fontSize: 10.5,
-        color: '#64748b',
-    },
-});
-
