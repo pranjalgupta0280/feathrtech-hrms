@@ -1,0 +1,68 @@
+========================================================================================
+   DEV PLATFORM CONSOLE: MULTI-TENANT SUPER ADMIN MANAGEMENT FLOWCHART
+========================================================================================
+
++--------------------------------------------------------------------------------------+
+| 1. PLATFORM ADMIN ACCESS & COMPANY DIRECTORY                                         |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+     [ Platform Developer / Owner Signs in via dev@gmail.com / dev@mail.com ]
+                                  |
+                                  v
+      GET /api/v1/platform/companies
+      -> For each company, queries User table with roles
+      -> Identifies ALL users where role = 'Super Admin' or has 'Super Admin' role
+      -> Populates: superAdmins: [ { id, fullName, email, employeeCode, designation } ]
+                                  |
+                                  v
++--------------------------------------------------------------------------------------+
+| 2. DEV SCREEN COMPANY CARD: CURRENT SUPER ADMINS VIEW                                |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+       [ Displays full list of CURRENT SUPER ADMINS for each company ]
+       [ Shows each Super Admin's Name, Employee Code, Work Email, Designation ]
+                                  |
+         +------------------------+------------------------+
+         |                                                 |
+         v                                                 v
+  [ ACTION A: CHANGE PASSWORD ]                     [ ACTION B: DELETE SUPER ADMIN ]
+         |                                                 |
+         v                                                 v
++---------------------------------+               +---------------------------------+
+| 3. CHANGE PASSWORD WORKFLOW     |               | 4. DELETE SUPER ADMIN WORKFLOW  |
++---------------------------------+               +---------------------------------+
+         |                                                 |
+         v                                                 v
+  [ Click "🔑 Password" button ]                   [ Click "🗑️ Delete" button ]
+         |                                                 |
+         v                                                 v
+  [ Opens Password Modal ]                         [ Confirmation Alert: Prompt to   ]
+  - Pre-fills email/name                           [ permanently remove account     ]
+  - Enter new password (min 6 char)                        |
+         |                                                 v
+         v                                          User confirms "Delete"
+  User clicks "Save Password"                              |
+         |                                                 v
+         v                                          DELETE /api/v1/platform/super-admins/:id
+  PATCH /api/v1/platform/super-admins/:id/password         |
+  Body: { newPassword: "..." }                             v
+         |                                         Backend:
+         v                                         1. Verifies user is a Super Admin
+  Backend:                                         2. Deletes user_roles & permissions
+  1. Locates user by ID                            3. Unassigns reporting manager references
+  2. Updates user.passwordHash                     4. Cascades/removes User record
+  3. Saves user in database                                |
+         |                                                 v
+         v                                         Response: 200 OK
+  Response: 200 OK                                 Frontend reloads companies directory
+  Frontend reloads and shows updated status                |
+         |                                                 v
+         +------------------------+------------------------+
+                                  |
+                                  v
+========================================================================================
+ RESULT: Platform Admin has full visibility & lifecycle management over all company 
+ Super Admins with instant 1-tap login, password reset, and permanent deletion.
+========================================================================================

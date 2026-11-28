@@ -93,14 +93,10 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
         }
     };
 
-    const quickFillAndLogin = (personaEmail: string, personaPassword?: string) => {
+    const quickFillAndLogin = (personaEmail: string, personaPassword = 'password123') => {
         setEmail(personaEmail);
-        if (personaPassword) {
-            setPassword(personaPassword);
-            handleLogin(personaEmail, personaPassword);
-        } else {
-            handleLogin(personaEmail);
-        }
+        setPassword(personaPassword);
+        handleLogin(personaEmail, personaPassword);
     };
 
     return (
@@ -120,7 +116,7 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
                     <Text style={styles.fieldLabel}>CORPORATE EMAIL</Text>
                     <TextInput
                         style={styles.input}
-                        placeholder="e.g. employee.01@feathrtech.internal"
+                        placeholder="e.g. emp.01@feathrtech.com"
                         placeholderTextColor="#a1a1aa"
                         value={email}
                         onChangeText={setEmail}
@@ -149,16 +145,16 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
                     <View style={styles.personaGrid}>
                         <TouchableOpacity
                             style={styles.personaChip}
-                            onPress={() => quickFillAndLogin('employee.01@feathrtech.internal')}
+                            onPress={() => quickFillAndLogin('emp.01@feathrtech.com', 'password123')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.personaTitle}>Aarav Sharma</Text>
+                            <Text style={styles.personaTitle}>Aarav Mehta</Text>
                             <Text style={styles.personaRole}>Employee • Senior Engineer</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
                             style={styles.personaChip}
-                            onPress={() => quickFillAndLogin('manager.01@feathrtech.internal')}
+                            onPress={() => quickFillAndLogin('manager.01@feathrtech.com', 'password123')}
                             activeOpacity={0.7}
                         >
                             <Text style={styles.personaTitle}>Priya Kapoor</Text>
@@ -167,7 +163,7 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
 
                         <TouchableOpacity
                             style={styles.personaChip}
-                            onPress={() => quickFillAndLogin('hr.admin.01@feathrtech.internal')}
+                            onPress={() => quickFillAndLogin('hr.admin.01@feathrtech.com', 'password123')}
                             activeOpacity={0.7}
                         >
                             <Text style={styles.personaTitle}>Vikram Malhotra</Text>
@@ -176,10 +172,10 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
 
                         <TouchableOpacity
                             style={styles.personaChip}
-                            onPress={() => quickFillAndLogin('super.admin@feathrtech.internal')}
+                            onPress={() => quickFillAndLogin('super.admin@feathrtech.com', 'password123')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.personaTitle}>Ananya Iyer</Text>
+                            <Text style={styles.personaTitle}>Vikram Rathore</Text>
                             <Text style={styles.personaRole}>Super Admin • Executive</Text>
                         </TouchableOpacity>
                     </View>

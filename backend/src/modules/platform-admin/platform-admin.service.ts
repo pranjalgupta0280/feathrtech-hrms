@@ -167,10 +167,14 @@ export class PlatformAdminService implements OnModuleInit {
         for (const company of companies) {
             const users = await this.userRepo.find({
                 where: { companyId: company.id },
+                relations: { roles: true },
                 order: { createdAt: 'ASC' },
             });
 
-            const superAdmins = users.filter((u) => u.role === UserRole.SUPER_ADMIN);
+            const superAdmins = users.filter((u) =>
+                u.role === UserRole.SUPER_ADMIN ||
+                u.roles?.some((r) => r.name === 'Super Admin' || r.slug === 'super-admin' || r.slug === 'super_admin')
+            );
             const initialAdmin = superAdmins[0] || null;
 
             result.push({
@@ -184,9 +188,19 @@ export class PlatformAdminService implements OnModuleInit {
                         email: initialAdmin.email,
                         employeeCode: initialAdmin.employeeCode,
                         designation: initialAdmin.designation,
+                        role: initialAdmin.role,
                         createdAt: initialAdmin.createdAt,
                     }
                     : null,
+                superAdmins: superAdmins.map((sa) => ({
+                    id: sa.id,
+                    fullName: sa.fullName,
+                    email: sa.email,
+                    employeeCode: sa.employeeCode,
+                    designation: sa.designation,
+                    role: sa.role,
+                    createdAt: sa.createdAt,
+                })),
             });
         }
 
@@ -339,7 +353,67 @@ export class PlatformAdminService implements OnModuleInit {
 
         return this.userRepo.find({
             where: { companyId: id },
+            relations: { roles: true },
             order: { role: 'ASC', fullName: 'ASC' },
         });
+    }
+
+    async updateSuperAdminPassword(id: string, newPassword: string) {
+        if (!newPassword || newPassword.trim().length < 6) {
+            throw new BadRequestException('New password must be at least 6 characters long');
+        }
+
+        const user = await this.userRepo.findOne({
+            where: { id },
+            relations: { roles: true },
+        });
+        if (!user) {
+            throw new NotFoundException('Super Admin not found');
+        }
+
+        user.passwordHash = newPassword.trim();
+        await this.userRepo.save(user);
+
+        return {
+            message: `Password for ${user.fullName} (${user.email}) updated successfully.`,
+            user: {
+                id: user.id,
+                fullName: user.fullName,
+                email: user.email,
+            },
+        };
+    }
+
+    async deleteSuperAdmin(id: string) {
+        const user = await this.userRepo.findOne({
+            where: { id },
+            relations: { roles: true },
+        });
+        if (!user) {
+            throw new NotFoundException('Super Admin not found');
+        }
+
+        const isSuperAdmin =
+            user.role === UserRole.SUPER_ADMIN ||
+            user.roles?.some((r) => r.name === 'Super Admin' || r.slug === 'super-admin' || r.slug === 'super_admin');
+
+        if (!isSuperAdmin) {
+            throw new BadRequestException('User is not a Super Admin');
+        }
+
+        // Clean up join tables explicitly to avoid constraint errors
+        await this.userRepo.manager.query(`DELETE FROM user_roles WHERE user_id = $1`, [id]).catch(() => { });
+        await this.userRepo.manager.query(`DELETE FROM user_permissions WHERE user_id = $1`, [id]).catch(() => { });
+
+        // Nullify any reportingManagerId referencing this user
+        await this.userRepo.update({ reportingManagerId: id }, { reportingManagerId: null }).catch(() => { });
+
+        // Delete user
+        await this.userRepo.remove(user);
+
+        return {
+            message: `Super Admin ${user.fullName} (${user.email}) deleted successfully.`,
+            deletedId: id,
+        };
     }
 }

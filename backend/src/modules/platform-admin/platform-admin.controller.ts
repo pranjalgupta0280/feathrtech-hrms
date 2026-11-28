@@ -3,6 +3,7 @@ import {
     Get,
     Post,
     Patch,
+    Delete,
     Body,
     Param,
     Query,
@@ -65,5 +66,20 @@ export class PlatformAdminController {
     @ApiOperation({ summary: 'View members belonging to a client company' })
     async getCompanyUsers(@Param('id') id: string) {
         return this.platformAdminService.getCompanyUsers(id);
+    }
+
+    @Patch('super-admins/:id/password')
+    @ApiOperation({ summary: 'Change password for a company Super Admin' })
+    async updateSuperAdminPassword(
+        @Param('id') id: string,
+        @Body() dto: { newPassword: string },
+    ) {
+        return this.platformAdminService.updateSuperAdminPassword(id, dto.newPassword);
+    }
+
+    @Delete('super-admins/:id')
+    @ApiOperation({ summary: 'Delete a company Super Admin' })
+    async deleteSuperAdmin(@Param('id') id: string) {
+        return this.platformAdminService.deleteSuperAdmin(id);
     }
 }

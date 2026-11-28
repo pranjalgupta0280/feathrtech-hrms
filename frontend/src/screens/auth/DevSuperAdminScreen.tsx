@@ -21,6 +21,16 @@ import { colors } from '../../constants/theme';
 export const DEV_CREDENTIALS_STORAGE_KEY = 'dev_super_admin_credentials';
 export const DEV_AUTOFILL_KEY = 'dev_autofill_email';
 
+export interface SuperAdminItem {
+    id: string;
+    fullName: string;
+    email: string;
+    employeeCode: string;
+    designation?: string;
+    role?: string;
+    createdAt?: string;
+}
+
 interface CompanyItem {
     id: string;
     name: string;
@@ -32,14 +42,8 @@ interface CompanyItem {
     totalMembers: number;
     superAdminCount: number;
     createdAt: string;
-    initialSuperAdmin?: {
-        id: string;
-        fullName: string;
-        email: string;
-        employeeCode: string;
-        designation?: string;
-        createdAt?: string;
-    } | null;
+    initialSuperAdmin?: SuperAdminItem | null;
+    superAdmins?: SuperAdminItem[];
 }
 
 interface PlatformMetrics {
@@ -82,6 +86,12 @@ export default function DevSuperAdminScreen({ navigation }: { navigation: any })
     const [companyUsers, setCompanyUsers] = useState<any[]>([]);
     const [loadingUsers, setLoadingUsers] = useState(false);
     const [modalVisible, setModalVisible] = useState(false);
+
+    // Password Change Modal
+    const [pwdModalVisible, setPwdModalVisible] = useState(false);
+    const [targetSuperAdmin, setTargetSuperAdmin] = useState<SuperAdminItem | null>(null);
+    const [newPassword, setNewPassword] = useState('password123');
+    const [savingPassword, setSavingPassword] = useState(false);
 
     // Load data from Platform Admin APIs
     const loadPlatformData = useCallback(async () => {
@@ -249,15 +259,77 @@ export default function DevSuperAdminScreen({ navigation }: { navigation: any })
         }
     };
 
+    // Change Super Admin Password
+    const handleOpenChangePassword = (admin: SuperAdminItem) => {
+        setTargetSuperAdmin(admin);
+        setNewPassword('password123');
+        setPwdModalVisible(true);
+    };
+
+    const handleSavePassword = async () => {
+        if (!targetSuperAdmin) return;
+        if (!newPassword.trim() || newPassword.trim().length < 6) {
+            Alert.alert('Validation Error', 'Password must be at least 6 characters long.');
+            return;
+        }
+        try {
+            setSavingPassword(true);
+            const res = await apiClient.patch(`/platform/super-admins/${targetSuperAdmin.id}/password`, {
+                newPassword: newPassword.trim(),
+            });
+            Alert.alert('Password Updated', res.data?.message || 'Password changed successfully.');
+            setPwdModalVisible(false);
+            setTargetSuperAdmin(null);
+            loadPlatformData();
+        } catch (err: any) {
+            Alert.alert('Error', err.response?.data?.message || 'Failed to update password');
+        } finally {
+            setSavingPassword(false);
+        }
+    };
+
+    // Delete Super Admin
+    const handleDeleteSuperAdmin = (admin: SuperAdminItem, company: CompanyItem) => {
+        Alert.alert(
+            'Delete Super Admin',
+            `Are you sure you want to permanently delete Super Admin '${admin.fullName}' (${admin.email}) from ${company.name}?\n\nThis will remove their account and all system access.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            setLoading(true);
+                            const res = await apiClient.delete(`/platform/super-admins/${admin.id}`);
+                            Alert.alert('Deleted', res.data?.message || 'Super Admin deleted.');
+                            loadPlatformData();
+                            if (modalVisible && selectedCompany) {
+                                handleViewMembers(selectedCompany);
+                            }
+                        } catch (err: any) {
+                            Alert.alert('Delete Failed', err.response?.data?.message || 'Failed to delete Super Admin');
+                        } finally {
+                            setLoading(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     // Filtered Companies
     const filteredCompanies = useMemo(() => {
         return companies.filter((c) => {
-            const matchSearch =
-                !searchQuery.trim() ||
-                c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                (c.email && c.email.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                (c.initialSuperAdmin && c.initialSuperAdmin.email.toLowerCase().includes(searchQuery.toLowerCase()));
-            return matchSearch;
+            const query = searchQuery.trim().toLowerCase();
+            if (!query) return true;
+            const matchName = c.name.toLowerCase().includes(query);
+            const matchEmail = c.email && c.email.toLowerCase().includes(query);
+            const matchInitial = c.initialSuperAdmin && c.initialSuperAdmin.email.toLowerCase().includes(query);
+            const matchAnyAdmin = c.superAdmins?.some(
+                (sa) => sa.fullName.toLowerCase().includes(query) || sa.email.toLowerCase().includes(query)
+            );
+            return matchName || matchEmail || matchInitial || matchAnyAdmin;
         });
 }, [companies, searchQuery]);
 
@@ -454,217 +526,259 @@ return (
                                             </View>
                                         </View>
 
-                                        {/* Initial Super Admin Box */}
-                                        {admin && (
-                                            <View style={styles.adminBox}>
-                                                <View style={styles.adminBoxHeader}>
-                                                    <Text style={styles.adminBoxTag}>FOUNDING SUPER ADMIN</Text>
-                                                    <Text style={styles.adminCode}>{admin.employeeCode}</Text>
-                                                </View>
-                                                <Text style={styles.adminName}>{admin.fullName}</Text>
-                                                <Text style={styles.adminEmail}>Login ID: {admin.email}</Text>
-                                                {admin.designation && <Text style={styles.adminRole}>{admin.designation}</Text>}
+                                                {/* Current Super Admins of Company */}
+                                                {(() => {
+                                                    const adminList: SuperAdminItem[] = (company.superAdmins && company.superAdmins.length > 0)
+                                                        ? company.superAdmins
+                                                        : (admin ? [admin] : []);
 
-                                                <View style={styles.adminActionRow}>
+                                                        return (
+                                                        <View style={styles.superAdminsSection}>
+                                                            <View style={styles.superAdminsSectionHeader}>
+                                                                <Text style={styles.superAdminsSectionTitle}>
+                                                                    👑 CURRENT SUPER ADMINS ({adminList.length})
+                                                                </Text>
+                                                            </View>
+
+                                                            {adminList.length === 0 ? (
+                                                                <View style={styles.noAdminBox}>
+                                                                    <Text style={styles.noAdminText}>⚠️ No active Super Admin found for this company.</Text>
+                                                                </View>
+                                                            ) : (
+                                                                adminList.map((sa, sIdx) => (
+                                                                    <View key={sa.id || sIdx} style={styles.adminBox}>
+                                                                        <View style={styles.adminBoxHeader}>
+                                                                            <Text style={styles.adminBoxTag}>
+                                                                                {sIdx === 0 ? 'FOUNDING SUPER ADMIN' : 'SUPER ADMIN'}
+                                                                            </Text>
+                                                                            <Text style={styles.adminCode}>{sa.employeeCode || `SA-0${sIdx + 1}`}</Text>
+                                                                        </View>
+                                                                        <Text style={styles.adminName}>{sa.fullName}</Text>
+                                                                        <Text style={styles.adminEmail}>Login ID: {sa.email}</Text>
+                                                                        {sa.designation ? <Text style={styles.adminRole}>{sa.designation}</Text> : null}
+
+                                                                        <View style={styles.adminActionRow}>
+                                                                            <TouchableOpacity
+                                                                                style={styles.adminLoginBtn}
+                                                                                onPress={() => handleLoginAsAdmin(sa.email)}
+                                                                                activeOpacity={0.8}
+                                                                            >
+                                                                                <Text style={styles.adminLoginBtnText}>⚡ Login</Text>
+                                                                            </TouchableOpacity>
+
+                                                                            <TouchableOpacity
+                                                                                style={styles.adminPwdBtn}
+                                                                                onPress={() => handleOpenChangePassword(sa)}
+                                                                                activeOpacity={0.8}
+                                                                            >
+                                                                                <Text style={styles.adminPwdBtnText}>🔑 Password</Text>
+                                                                            </TouchableOpacity>
+
+                                                                            <TouchableOpacity
+                                                                                style={styles.adminDeleteBtn}
+                                                                                onPress={() => handleDeleteSuperAdmin(sa, company)}
+                                                                                activeOpacity={0.8}
+                                                                            >
+                                                                                <Text style={styles.adminDeleteBtnText}>🗑️ Delete</Text>
+                                                                            </TouchableOpacity>
+
+                                                                            <TouchableOpacity
+                                                                                style={styles.adminPreFillBtn}
+                                                                                onPress={() => {
+                                                                                    AsyncStorage.setItem(DEV_AUTOFILL_KEY, sa.email);
+                                                                                    navigation.navigate('Login', { prefillEmail: sa.email, prefillPassword: 'password123' });
+                                                                                }}
+                                                                                activeOpacity={0.8}
+                                                                            >
+                                                                                <Text style={styles.adminPreFillBtnText}>Pre-fill</Text>
+                                                                            </TouchableOpacity>
+                                                                        </View>
+                                                                    </View>
+                                                                ))
+                                                            )}
+                                                        </View>
+                                                );
+                                        })()}
+
+                                                {/* Company Lifecycle Actions */}
+                                                <View style={styles.compLifecycleRow}>
                                                     <TouchableOpacity
-                                                        style={styles.adminLoginBtn}
-                                                        onPress={() => handleLoginAsAdmin(admin.email)}
-                                                        activeOpacity={0.8}
+                                                        style={styles.viewMembersBtn}
+                                                        onPress={() => handleViewMembers(company)}
+                                                        activeOpacity={0.7}
                                                     >
-                                                        <Text style={styles.adminLoginBtnText}>⚡ 1-Tap Login</Text>
+                                                        <Text style={styles.viewMembersBtnText}>👥 View Members ({company.totalMembers})</Text>
                                                     </TouchableOpacity>
-                                                    <TouchableOpacity
-                                                        style={styles.adminPreFillBtn}
-                                                        onPress={() => {
-                                                            AsyncStorage.setItem(DEV_AUTOFILL_KEY, admin.email);
-                                                            navigation.navigate('Login', { prefillEmail: admin.email, prefillPassword: 'password123' });
-                                                        }}
-                                                        activeOpacity={0.8}
-                                                    >
-                                                        <Text style={styles.adminPreFillBtnText}>Pre-fill ID</Text>
-                                                    </TouchableOpacity>
+
+                                                    {isSuspended ? (
+                                                        <TouchableOpacity
+                                                            style={styles.activateBtn}
+                                                            onPress={() => handleActivate(company)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <Text style={styles.activateBtnText}>Reactivate</Text>
+                                                        </TouchableOpacity>
+                                                    ) : (
+                                                        <TouchableOpacity
+                                                            style={styles.suspendBtn}
+                                                            onPress={() => handleSuspend(company)}
+                                                            activeOpacity={0.7}
+                                                        >
+                                                            <Text style={styles.suspendBtnText}>Suspend</Text>
+                                                        </TouchableOpacity>
+                                                    )}
                                                 </View>
                                             </View>
-                                        )}
-
-                                        {/* Company Lifecycle Actions */}
-                                        <View style={styles.compLifecycleRow}>
-                                            <TouchableOpacity
-                                                style={styles.viewMembersBtn}
-                                                onPress={() => handleViewMembers(company)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text style={styles.viewMembersBtnText}>👥 View Members ({company.totalMembers})</Text>
-                                            </TouchableOpacity>
-
-                                            {isSuspended ? (
-                                                <TouchableOpacity
-                                                    style={styles.activateBtn}
-                                                    onPress={() => handleActivate(company)}
-                                                    activeOpacity={0.7}
-                                                >
-                                                    <Text style={styles.activateBtnText}>Reactivate</Text>
-                                                </TouchableOpacity>
-                                            ) : (
-                                                <TouchableOpacity
-                                                    style={styles.suspendBtn}
-                                                    onPress={() => handleSuspend(company)}
-                                                    activeOpacity={0.7}
-                                                >
-                                                    <Text style={styles.suspendBtnText}>Suspend</Text>
-                                                </TouchableOpacity>
-                                            )}
-                                        </View>
-                                    </View>
-                                );
+                                        );
                             })
                         )}
-                    </View>
-                )}
+                                    </View>
+                                )
+                            }
 
-                {/* TAB 2: CREATE COMPANY FLOW */}
-                {activeTab === 'create' && (
-                    <View style={styles.formCard}>
-                        <View style={styles.formBadgeRow}>
-                            <View style={styles.formDevBadge}>
-                                <Text style={styles.formDevBadgeText}>PLATFORM ADMIN</Text>
-                            </View>
-                            <View style={styles.formTenantBadge}>
-                                <Text style={styles.formTenantBadgeText}>NEW TENANT</Text>
-                            </View>
+                {/* TAB 2: CREATE COMPANY FLOW */ }
+                { activeTab === 'create' && (
+                                    <View style={styles.formCard}>
+                                        <View style={styles.formBadgeRow}>
+                                            <View style={styles.formDevBadge}>
+                                                <Text style={styles.formDevBadgeText}>PLATFORM ADMIN</Text>
+                                            </View>
+                                            <View style={styles.formTenantBadge}>
+                                                <Text style={styles.formTenantBadgeText}>NEW TENANT</Text>
+                                            </View>
+                                        </View>
+
+                                        <Text style={styles.formTitle}>Onboard Client Company</Text>
+                                        <Text style={styles.formSub}>
+                                            This transaction creates the company record and its single initial Super Admin (CEO/Founder). The Super Admin will then configure the rest of their company.
+                                        </Text>
+
+                                        {/* Section 1: Company Details */}
+                                        <Text style={styles.fieldSection}>1. COMPANY DETAILS</Text>
+
+                                        <Text style={styles.inputLabel}>COMPANY NAME *</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="e.g. Acme Corporation"
+                                            placeholderTextColor="#a1a1aa"
+                                            value={compName}
+                                            onChangeText={setCompName}
+                                        />
+
+                                        <Text style={styles.inputLabel}>COMPANY EMAIL</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="e.g. contact@acme.com"
+                                            placeholderTextColor="#a1a1aa"
+                                            value={compEmail}
+                                            onChangeText={setCompEmail}
+                                            autoCapitalize="none"
+                                            keyboardType="email-address"
+                                        />
+
+                                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.inputLabel}>INDUSTRY</Text>
+                                                <TextInput
+                                                    style={styles.input}
+                                                    placeholder="e.g. Technology"
+                                                    placeholderTextColor="#a1a1aa"
+                                                    value={industry}
+                                                    onChangeText={setIndustry}
+                                                />
+                                            </View>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.inputLabel}>SIZE</Text>
+                                                <TextInput
+                                                    style={styles.input}
+                                                    placeholder="e.g. 10-50"
+                                                    placeholderTextColor="#a1a1aa"
+                                                    value={companySize}
+                                                    onChangeText={setCompanySize}
+                                                />
+                                            </View>
+                                        </View>
+
+                                        {/* Section 2: Initial Super Admin */}
+                                        <Text style={[styles.fieldSection, { marginTop: 18 }]}>2. INITIAL SUPER ADMIN (FOUNDER / CEO)</Text>
+
+                                        <Text style={styles.inputLabel}>FULL NAME *</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="e.g. Jane Doe (CEO)"
+                                            placeholderTextColor="#a1a1aa"
+                                            value={superAdminName}
+                                            onChangeText={setSuperAdminName}
+                                        />
+
+                                        <Text style={styles.inputLabel}>WORK EMAIL / LOGIN ID *</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="e.g. ceo@acme.com"
+                                            placeholderTextColor="#a1a1aa"
+                                            value={superAdminEmail}
+                                            onChangeText={setSuperAdminEmail}
+                                            autoCapitalize="none"
+                                            keyboardType="email-address"
+                                        />
+
+                                        <Text style={styles.inputLabel}>INITIAL PASSWORD *</Text>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="e.g. password123"
+                                            placeholderTextColor="#a1a1aa"
+                                            value={superAdminPassword}
+                                            onChangeText={setSuperAdminPassword}
+                                            autoCapitalize="none"
+                                        />
+
+                                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.inputLabel}>EMPLOYEE CODE</Text>
+                                                <TextInput
+                                                    style={styles.input}
+                                                    placeholder="e.g. ACME-SA-01"
+                                                    placeholderTextColor="#a1a1aa"
+                                                    value={employeeCode}
+                                                    onChangeText={setEmployeeCode}
+                                                    autoCapitalize="characters"
+                                                />
+                                            </View>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.inputLabel}>DESIGNATION</Text>
+                                                <TextInput
+                                                    style={styles.input}
+                                                    placeholder="Founder & CEO"
+                                                    placeholderTextColor="#a1a1aa"
+                                                    value={designation}
+                                                    onChangeText={setDesignation}
+                                                />
+                                            </View>
+                                        </View>
+
+                                        <TouchableOpacity
+                                            style={styles.submitBtn}
+                                            onPress={handleCreateCompany}
+                                            disabled={creating}
+                                            activeOpacity={0.8}
+                                        >
+                                            {creating ? (
+                                                <ActivityIndicator color="#ffffff" />
+                                            ) : (
+                                                <Text style={styles.submitBtnText}>🚀 Onboard Company & Create First Account</Text>
+                                            )}
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
+
+                        {/* Developer Master Credentials Footer */}
+                        <View style={styles.devFooter}>
+                            <Text style={styles.devFooterTag}>PLATFORM ADMIN CREDENTIALS</Text>
+                            <Text style={styles.devFooterText}>
+                                Login ID: <Text style={{ fontWeight: '700', color: '#18181b' }}>dev@gmail.com</Text> • Pass: <Text style={{ fontWeight: '700', color: '#18181b' }}>12345678</Text>
+                            </Text>
                         </View>
-
-                        <Text style={styles.formTitle}>Onboard Client Company</Text>
-                        <Text style={styles.formSub}>
-                            This transaction creates the company record and its single initial Super Admin (CEO/Founder). The Super Admin will then configure the rest of their company.
-                        </Text>
-
-                        {/* Section 1: Company Details */}
-                        <Text style={styles.fieldSection}>1. COMPANY DETAILS</Text>
-
-                        <Text style={styles.inputLabel}>COMPANY NAME *</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="e.g. Acme Corporation"
-                            placeholderTextColor="#a1a1aa"
-                            value={compName}
-                            onChangeText={setCompName}
-                        />
-
-                        <Text style={styles.inputLabel}>COMPANY EMAIL</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="e.g. contact@acme.com"
-                            placeholderTextColor="#a1a1aa"
-                            value={compEmail}
-                            onChangeText={setCompEmail}
-                            autoCapitalize="none"
-                            keyboardType="email-address"
-                        />
-
-                        <View style={{ flexDirection: 'row', gap: 10 }}>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.inputLabel}>INDUSTRY</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="e.g. Technology"
-                                    placeholderTextColor="#a1a1aa"
-                                    value={industry}
-                                    onChangeText={setIndustry}
-                                />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.inputLabel}>SIZE</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="e.g. 10-50"
-                                    placeholderTextColor="#a1a1aa"
-                                    value={companySize}
-                                    onChangeText={setCompanySize}
-                                />
-                            </View>
-                        </View>
-
-                        {/* Section 2: Initial Super Admin */}
-                        <Text style={[styles.fieldSection, { marginTop: 18 }]}>2. INITIAL SUPER ADMIN (FOUNDER / CEO)</Text>
-
-                        <Text style={styles.inputLabel}>FULL NAME *</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="e.g. Jane Doe (CEO)"
-                            placeholderTextColor="#a1a1aa"
-                            value={superAdminName}
-                            onChangeText={setSuperAdminName}
-                        />
-
-                        <Text style={styles.inputLabel}>WORK EMAIL / LOGIN ID *</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="e.g. ceo@acme.com"
-                            placeholderTextColor="#a1a1aa"
-                            value={superAdminEmail}
-                            onChangeText={setSuperAdminEmail}
-                            autoCapitalize="none"
-                            keyboardType="email-address"
-                        />
-
-                        <Text style={styles.inputLabel}>INITIAL PASSWORD *</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="e.g. password123"
-                            placeholderTextColor="#a1a1aa"
-                            value={superAdminPassword}
-                            onChangeText={setSuperAdminPassword}
-                            autoCapitalize="none"
-                        />
-
-                        <View style={{ flexDirection: 'row', gap: 10 }}>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.inputLabel}>EMPLOYEE CODE</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="e.g. ACME-SA-01"
-                                    placeholderTextColor="#a1a1aa"
-                                    value={employeeCode}
-                                    onChangeText={setEmployeeCode}
-                                    autoCapitalize="characters"
-                                />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.inputLabel}>DESIGNATION</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="Founder & CEO"
-                                    placeholderTextColor="#a1a1aa"
-                                    value={designation}
-                                    onChangeText={setDesignation}
-                                />
-                            </View>
-                        </View>
-
-                        <TouchableOpacity
-                            style={styles.submitBtn}
-                            onPress={handleCreateCompany}
-                            disabled={creating}
-                            activeOpacity={0.8}
-                        >
-                            {creating ? (
-                                <ActivityIndicator color="#ffffff" />
-                            ) : (
-                                <Text style={styles.submitBtnText}>🚀 Onboard Company & Create First Account</Text>
-                            )}
-                        </TouchableOpacity>
-                    </View>
-                )}
-
-                {/* Developer Master Credentials Footer */}
-                <View style={styles.devFooter}>
-                    <Text style={styles.devFooterTag}>PLATFORM ADMIN CREDENTIALS</Text>
-                    <Text style={styles.devFooterText}>
-                        Login ID: <Text style={{ fontWeight: '700', color: '#18181b' }}>dev@gmail.com</Text> • Pass: <Text style={{ fontWeight: '700', color: '#18181b' }}>12345678</Text>
-                    </Text>
-                </View>
-            </ScrollView>
+                    </ScrollView>
         </KeyboardAvoidingView>
 
         {/* Members Modal */}
@@ -692,22 +806,118 @@ return (
                         <Text style={styles.modalEmptyText}>No members found in this company.</Text>
                     ) : (
                         <ScrollView style={{ maxHeight: 400 }}>
-                            {companyUsers.map((u) => (
-                                <View key={u.id} style={styles.userRow}>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.userName}>{u.fullName}</Text>
-                                        <Text style={styles.userEmail}>{u.email}</Text>
-                                        <Text style={styles.userMeta}>{u.designation || 'Staff'} • {u.department || 'General'}</Text>
+                                        {companyUsers.map((u) => {
+                                            const isSuper = u.role === 'Super Admin' || u.role === 'SUPER_ADMIN' || u.roles?.some((r: any) => r.name === 'Super Admin');
+                                            return (
+                                    <View key={u.id} style={styles.userRow}>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.userName}>{u.fullName}</Text>
+                                            <Text style={styles.userEmail}>{u.email}</Text>
+                                            <Text style={styles.userMeta}>{u.designation || 'Staff'} • {u.department || 'General'}</Text>
+
+                                            {isSuper && selectedCompany && (
+                                                <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+                                                    <TouchableOpacity
+                                                        style={styles.modalMiniPwdBtn}
+                                                        onPress={() => handleOpenChangePassword({
+                                                            id: u.id,
+                                                            fullName: u.fullName,
+                                                            email: u.email,
+                                                            employeeCode: u.employeeCode,
+                                                            designation: u.designation,
+                                                            role: u.role,
+                                                        })}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={styles.modalMiniPwdBtnText}>🔑 Password</Text>
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        style={styles.modalMiniDelBtn}
+                                                        onPress={() => handleDeleteSuperAdmin({
+                                                            id: u.id,
+                                                            fullName: u.fullName,
+                                                            email: u.email,
+                                                            employeeCode: u.employeeCode,
+                                                            designation: u.designation,
+                                                            role: u.role,
+                                                        }, selectedCompany)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text style={styles.modalMiniDelBtnText}>🗑️ Delete</Text>
+                                                    </TouchableOpacity>
+                                                </View>
+                                            )}
+                                        </View>
+                                        <View style={[styles.userRoleBadge, isSuper && styles.userRoleBadgeAdmin]}>
+                                            <Text style={[styles.userRoleText, isSuper && styles.userRoleTextAdmin]}>
+                                                {u.role}
+                                            </Text>
+                                        </View>
                                     </View>
-                                    <View style={[styles.userRoleBadge, u.role === 'Super Admin' && styles.userRoleBadgeAdmin]}>
-                                        <Text style={[styles.userRoleText, u.role === 'Super Admin' && styles.userRoleTextAdmin]}>
-                                            {u.role}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
-                        </ScrollView>
-                    )}
+                                    );
+                            })}
+                                </ScrollView>
+                            )}
+                        </View>
+            </View>
+        </Modal>
+
+        {/* Change Super Admin Password Modal */}
+        <Modal
+            visible={pwdModalVisible}
+            animationType="fade"
+            transparent={true}
+            onRequestClose={() => setPwdModalVisible(false)}
+        >
+            <View style={styles.modalOverlay}>
+                <View style={styles.pwdModalContainer}>
+                    <View style={styles.modalHeader}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.modalTitle}>Change Super Admin Password</Text>
+                            <Text style={styles.modalSub}>{targetSuperAdmin?.fullName} ({targetSuperAdmin?.email})</Text>
+                        </View>
+                        <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setPwdModalVisible(false)}>
+                            <Text style={styles.modalCloseText}>✕</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    <View style={{ padding: 18 }}>
+                        <Text style={styles.inputLabel}>ENTER NEW PASSWORD *</Text>
+                        <TextInput
+                            style={styles.input}
+                            placeholder="Minimum 6 characters (e.g. password123)"
+                            placeholderTextColor="#a1a1aa"
+                            value={newPassword}
+                            onChangeText={setNewPassword}
+                            autoCapitalize="none"
+                        />
+                        <Text style={{ fontSize: 11, color: '#64748b', marginTop: -6, marginBottom: 14 }}>
+                            💡 Set a memorable password like "password123" for instant dev/demo sign-in.
+                        </Text>
+
+                        <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
+                            <TouchableOpacity
+                                style={styles.pwdCancelBtn}
+                                onPress={() => setPwdModalVisible(false)}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.pwdCancelBtnText}>Cancel</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.pwdSaveBtn}
+                                onPress={handleSavePassword}
+                                disabled={savingPassword}
+                                activeOpacity={0.8}
+                            >
+                                {savingPassword ? (
+                                    <ActivityIndicator color="#ffffff" size="small" />
+                                ) : (
+                                    <Text style={styles.pwdSaveBtnText}>Save Password</Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </View>
                 </View>
             </View>
         </Modal>
@@ -1020,9 +1230,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: 6,
         marginTop: 8,
+        flexWrap: 'wrap',
     },
     adminLoginBtn: {
         flex: 1,
+        minWidth: 70,
         backgroundColor: colors.primary,
         paddingVertical: 6,
         borderRadius: 6,
@@ -1033,8 +1245,39 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         color: colors.primaryText,
     },
+    adminPwdBtn: {
+        flex: 1,
+        minWidth: 75,
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        paddingVertical: 6,
+        borderRadius: 6,
+        alignItems: 'center',
+    },
+    adminPwdBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    adminDeleteBtn: {
+        flex: 1,
+        minWidth: 65,
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fecaca',
+        paddingVertical: 6,
+        borderRadius: 6,
+        alignItems: 'center',
+    },
+    adminDeleteBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#dc2626',
+    },
     adminPreFillBtn: {
         flex: 1,
+        minWidth: 65,
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: colors.border,
@@ -1046,6 +1289,89 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: '600',
         color: colors.textPrimary,
+    },
+    superAdminsSection: {
+        marginTop: 8,
+        marginBottom: 6,
+    },
+    superAdminsSectionHeader: {
+        marginBottom: 6,
+    },
+    superAdminsSectionTitle: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#334155',
+        letterSpacing: 0.5,
+    },
+    noAdminBox: {
+        padding: 10,
+        backgroundColor: '#fffbeb',
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#fef3c7',
+        marginBottom: 6,
+    },
+    noAdminText: {
+        fontSize: 11,
+        color: '#92400e',
+        fontWeight: '600',
+    },
+    pwdModalContainer: {
+        backgroundColor: colors.surface,
+        borderRadius: 16,
+        width: '90%',
+        maxWidth: 400,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    pwdCancelBtn: {
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 8,
+        backgroundColor: '#f4f4f5',
+    },
+    pwdCancelBtnText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#52525b',
+    },
+    pwdSaveBtn: {
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 8,
+        backgroundColor: '#09090b',
+    },
+    pwdSaveBtnText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    modalMiniPwdBtn: {
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        paddingVertical: 3,
+        paddingHorizontal: 7,
+        borderRadius: 5,
+    },
+    modalMiniPwdBtnText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    modalMiniDelBtn: {
+        backgroundColor: '#fef2f2',
+        borderWidth: 1,
+        borderColor: '#fecaca',
+        paddingVertical: 3,
+        paddingHorizontal: 7,
+        borderRadius: 5,
+    },
+    modalMiniDelBtnText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#dc2626',
     },
     compLifecycleRow: {
         flexDirection: 'row',
