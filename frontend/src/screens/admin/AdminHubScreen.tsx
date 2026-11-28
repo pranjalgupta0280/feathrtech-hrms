@@ -162,6 +162,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [targetUserBalances, setTargetUserBalances] = useState<any[]>([]);
     const [adjusting, setAdjusting] = useState(false);
     const [leaveTypesList, setLeaveTypesList] = useState<any[]>([]);
+    const [showLeaveTypeDropdown, setShowLeaveTypeDropdown] = useState(false);
 
     // Bulk File Adjustment State
     const [bulkFile, setBulkFile] = useState<any | null>(null);
@@ -210,7 +211,12 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
 
             setEmployees(Array.isArray(empRes.data) ? empRes.data : []);
             setRoles(Array.isArray(rolesRes.data) ? rolesRes.data : []);
-            setLeaveTypesList(Array.isArray(ltRes.data) ? ltRes.data : []);
+            if (Array.isArray(ltRes.data) && ltRes.data.length > 0) {
+                setLeaveTypesList(ltRes.data);
+                setTargetLeaveTypeId((prev) => prev || ltRes.data[0].id);
+            } else {
+                setLeaveTypesList([]);
+            }
             apiClient.get('/admin/approvers').then(res => {
                 if (Array.isArray(res.data)) setAvailableApprovers(res.data);
             }).catch(() => { });
@@ -470,9 +476,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             return;
         }
 
-        const daysNum = parseFloat(adjustmentDays);
-        if (isNaN(daysNum) || daysNum === 0) {
-            Alert.alert('Invalid Days', 'Please provide a valid day count (greater than 0)');
+        const daysNum = parseInt(adjustmentDays, 10);
+        if (isNaN(daysNum) || daysNum <= 0 || parseFloat(adjustmentDays) !== daysNum) {
+            Alert.alert('Invalid Days', 'Only complete (full) days are allowed. Half-days or fractional days cannot be adjusted.');
             return;
         }
 
@@ -641,7 +647,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     }, [targetLeaveTypeId, targetUserBalances, selectedAdjustLeaveTypeObj]);
 
     const projectedAllocatedBalance = useMemo(() => {
-        const d = parseFloat(adjustmentDays) || 0;
+        const d = parseInt(adjustmentDays, 10) || 0;
         const signed = adjustAction === 'DEBIT' ? -Math.abs(d) : Math.abs(d);
         return currentAllocatedBalance + signed;
     }, [currentAllocatedBalance, adjustmentDays, adjustAction]);
@@ -1926,25 +1932,69 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         </View>
                                     )}
 
-                                    {/* 2. SELECT LEAVE TYPE */}
+                                    {/* 2. SELECT LEAVE TYPE DROPDOWN */}
                                     <Text style={[styles.fieldLabel, { marginTop: 12 }]}>LEAVE TYPE *</Text>
-                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 6 }}>
-                                        {leaveTypesList.map((lt) => {
-                                            const isSelected = targetLeaveTypeId === lt.id;
-                                            return (
-                                                <TouchableOpacity
-                                                    key={lt.id}
-                                                    style={[styles.leaveTypeChip, isSelected && styles.leaveTypeChipActive]}
-                                                    onPress={() => setTargetLeaveTypeId(lt.id)}
-                                                    activeOpacity={0.8}
-                                                >
-                                                    <Text style={[styles.leaveTypeChipText, isSelected && styles.leaveTypeChipTextActive]}>
-                                                        {lt.code || lt.name}
+                                    <TouchableOpacity
+                                        style={styles.dropdownSelectorBtn}
+                                        onPress={() => setShowLeaveTypeDropdown(!showLeaveTypeDropdown)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                            {selectedAdjustLeaveTypeObj ? (
+                                                <>
+                                                    <View style={styles.dropdownBadge}>
+                                                        <Text style={styles.dropdownBadgeText}>{selectedAdjustLeaveTypeObj.code}</Text>
+                                                    </View>
+                                                    <Text style={styles.dropdownSelectedText} numberOfLines={1}>
+                                                        {selectedAdjustLeaveTypeObj.name}
                                                     </Text>
-                                                </TouchableOpacity>
-                                            );
-                                        })}
-                                    </ScrollView>
+                                                </>
+                                            ) : (
+                                                <Text style={styles.dropdownPlaceholderText}>
+                                                    Select leave type available in company...
+                                                </Text>
+                                            )}
+                                        </View>
+                                        <Text style={styles.dropdownChevronText}>{showLeaveTypeDropdown ? '▲' : '▼'}</Text>
+                                    </TouchableOpacity>
+
+                                    {showLeaveTypeDropdown && (
+                                        <View style={styles.dropdownMenu}>
+                                            <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                                                {leaveTypesList.length === 0 ? (
+                                                    <View style={styles.dropdownMenuItem}>
+                                                        <Text style={{ fontSize: 12, color: '#94a3b8' }}>No leave types configured for this company</Text>
+                                                    </View>
+                                                ) : (
+                                                    leaveTypesList.map((lt) => {
+                                                        const isSelected = targetLeaveTypeId === lt.id;
+                                                        return (
+                                                            <TouchableOpacity
+                                                                key={lt.id}
+                                                                style={[styles.dropdownMenuItem, isSelected && styles.dropdownMenuItemActive]}
+                                                                onPress={() => {
+                                                                    setTargetLeaveTypeId(lt.id);
+                                                                    setShowLeaveTypeDropdown(false);
+                                                                }}
+                                                            >
+                                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                                                                    <View style={[styles.dropdownBadge, isSelected && { backgroundColor: '#09090b' }]}>
+                                                                        <Text style={[styles.dropdownBadgeText, isSelected && { color: '#ffffff' }]}>
+                                                                            {lt.code}
+                                                                        </Text>
+                                                                    </View>
+                                                                    <Text style={[styles.dropdownMenuItemText, isSelected && { fontWeight: '700', color: '#09090b' }]}>
+                                                                        {lt.name}
+                                                                    </Text>
+                                                                </View>
+                                                                {isSelected && <Text style={{ color: '#09090b', fontWeight: '800' }}>✓</Text>}
+                                                            </TouchableOpacity>
+                                                        );
+                                                    })
+                                                )}
+                                            </ScrollView>
+                                        </View>
+                                    )}
 
                                     {/* 3. ACTION (CREDIT VS DEBIT) */}
                                     <Text style={[styles.fieldLabel, { marginTop: 12 }]}>ADJUSTMENT ACTION *</Text>
@@ -1954,8 +2004,8 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             onPress={() => setAdjustAction('CREDIT')}
                                             activeOpacity={0.8}
                                         >
-                                            <Text style={[styles.actionToggleText, adjustAction === 'CREDIT' && styles.actionCreditTextActive]}>
-                                                ➕ Credit (Add Leave)
+                                            <Text style={[styles.actionToggleText, adjustAction === 'CREDIT' && styles.actionCreditTextActive]} numberOfLines={1}>
+                                                ➕ Credit (Add)
                                             </Text>
                                         </TouchableOpacity>
 
@@ -1964,25 +2014,25 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             onPress={() => setAdjustAction('DEBIT')}
                                             activeOpacity={0.8}
                                         >
-                                            <Text style={[styles.actionToggleText, adjustAction === 'DEBIT' && styles.actionDebitTextActive]}>
-                                                ➖ Debit (Deduct Leave)
+                                            <Text style={[styles.actionToggleText, adjustAction === 'DEBIT' && styles.actionDebitTextActive]} numberOfLines={1}>
+                                                ➖ Debit (Deduct)
                                             </Text>
                                         </TouchableOpacity>
                                     </View>
 
                                     {/* 4. NUMBER OF DAYS */}
-                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>NUMBER OF DAYS *</Text>
+                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>NUMBER OF DAYS (COMPLETE DAYS ONLY) *</Text>
                                     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
                                         <TextInput
                                             style={[styles.modalInput, { flex: 1, marginBottom: 0 }]}
-                                            placeholder="e.g. 1.0, 2.5"
+                                            placeholder="e.g. 1, 2, 5"
                                             placeholderTextColor="#a1a1aa"
-                                            keyboardType="numeric"
+                                            keyboardType="number-pad"
                                             value={adjustmentDays}
-                                            onChangeText={setAdjustmentDays}
+                                            onChangeText={(txt) => setAdjustmentDays(txt.replace(/[^0-9]/g, ''))}
                                         />
                                         <View style={{ flexDirection: 'row', gap: 6 }}>
-                                            {['0.5', '1.0', '2.0', '5.0'].map((d) => (
+                                            {['1', '2', '3', '5'].map((d) => (
                                                 <TouchableOpacity
                                                     key={d}
                                                     style={styles.quickDayPill}
@@ -2004,7 +2054,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
                                                 <Text style={styles.calcLabel}>Adjustment:</Text>
                                                 <Text style={[styles.calcVal, { color: adjustAction === 'CREDIT' ? '#16a34a' : '#e11d48' }]}>
-                                                    {adjustAction === 'CREDIT' ? '+' : '-'}{parseFloat(adjustmentDays) || 0} days
+                                                    {adjustAction === 'CREDIT' ? '+' : '-'}{parseInt(adjustmentDays, 10) || 0} days
                                                 </Text>
                                             </View>
                                             <View style={styles.calcDivider} />
@@ -3231,6 +3281,72 @@ const styles = StyleSheet.create({
     leaveTypeChipTextActive: {
         color: '#ffffff',
     },
+    dropdownSelectorBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 11,
+        marginBottom: 4,
+    },
+    dropdownBadge: {
+        backgroundColor: '#e0f2fe',
+        borderRadius: 6,
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+    },
+    dropdownBadgeText: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#0369a1',
+    },
+    dropdownSelectedText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#09090b',
+        flex: 1,
+    },
+    dropdownPlaceholderText: {
+        fontSize: 13,
+        color: '#a1a1aa',
+        flex: 1,
+    },
+    dropdownChevronText: {
+        fontSize: 11,
+        color: '#64748b',
+        marginLeft: 6,
+    },
+    dropdownMenu: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        borderRadius: 10,
+        marginTop: 2,
+        marginBottom: 8,
+        overflow: 'hidden',
+    },
+    dropdownMenuItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f9',
+    },
+    dropdownMenuItemActive: {
+        backgroundColor: '#f8fafc',
+    },
+    dropdownMenuItemText: {
+        fontSize: 13,
+        color: '#334155',
+        fontWeight: '500',
+        flex: 1,
+    },
     actionToggleRow: {
         flexDirection: 'row',
         gap: 10,
@@ -3238,20 +3354,22 @@ const styles = StyleSheet.create({
     },
     actionToggleBtn: {
         flex: 1,
-        paddingVertical: 10,
-        borderRadius: 8,
+        paddingVertical: 12,
+        paddingHorizontal: 8,
+        borderRadius: 10,
         alignItems: 'center',
-        borderWidth: 1,
+        justifyContent: 'center',
+        borderWidth: 1.5,
         borderColor: colors.border,
         backgroundColor: colors.surfaceSubtle,
     },
     actionCreditActive: {
         backgroundColor: '#f0fdf4',
-        borderColor: '#86efac',
+        borderColor: '#16a34a',
     },
     actionDebitActive: {
         backgroundColor: '#fff1f2',
-        borderColor: '#fecdd3',
+        borderColor: '#e11d48',
     },
     actionToggleText: {
         fontSize: 12,
@@ -3267,15 +3385,20 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     quickDayPill: {
-        paddingHorizontal: 8,
-        paddingVertical: 8,
-        borderRadius: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 9,
+        borderRadius: 8,
         backgroundColor: '#f4f4f5',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minWidth: 38,
     },
     quickDayPillText: {
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: '700',
-        color: '#3f3f46',
+        color: '#09090b',
     },
     calcPreviewCard: {
         backgroundColor: '#f8fafc',
@@ -3313,16 +3436,17 @@ const styles = StyleSheet.create({
     },
     saveAdjustBtn: {
         backgroundColor: '#09090b',
-        paddingVertical: 12,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
         borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 6,
+        marginTop: 10,
         marginBottom: 12,
     },
     saveAdjustBtnText: {
         color: '#ffffff',
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: '700',
     },
     fileActionRow: {
