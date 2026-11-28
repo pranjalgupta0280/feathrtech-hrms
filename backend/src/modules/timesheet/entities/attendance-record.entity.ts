@@ -27,7 +27,7 @@ export class AttendanceRecord {
     @Column({ type: 'date' })
     date: string; // 'YYYY-MM-DD'
 
-    @Column({ name: 'attended_hours', type: 'decimal', precision: 4, scale: 2, default: 8.0 })
+    @Column({ name: 'attended_hours', type: 'decimal', precision: 4, scale: 2, default: 0.0 })
     attendedHours: number;
 
     @Column({ name: 'check_in_time', length: 16, nullable: true })

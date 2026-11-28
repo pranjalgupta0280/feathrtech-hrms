@@ -9,6 +9,7 @@ import { Task } from '../tasks/entities/task.entity';
 import { LogTimeDto } from './dto/log-time.dto';
 import { Holiday } from '../calendar/entities/holiday.entity';
 import { LeaveRequest } from '../leave/entities/leave-request.entity';
+import { Attendance } from '../attendance/attendance.entity';
 import { UserRole } from '../../common/constants/roles.enum';
 import { isSuperAdminUser } from '../../common/utils/rbac.util';
 
@@ -19,6 +20,8 @@ export class TimesheetService implements OnModuleInit {
         private readonly timeLogRepo: Repository<TimeLog>,
         @InjectRepository(AttendanceRecord)
         private readonly attendanceRepo: Repository<AttendanceRecord>,
+        @InjectRepository(Attendance)
+        private readonly mainAttendanceRepo: Repository<Attendance>,
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
         @InjectRepository(Task)
@@ -266,13 +269,21 @@ export class TimesheetService implements OnModuleInit {
             relations: ['task'],
         });
 
-        // 2. Fetch attendance records for this user in date range
-        const attendanceRecords = await this.attendanceRepo.find({
-            where: {
-                userId: user.id,
-                date: Between(startDateStr, endDateStr),
-            },
-        });
+        // 2. Fetch attendance records for this user in date range from both tables
+        const [attendanceRecords, mainAttendances] = await Promise.all([
+            this.attendanceRepo.find({
+                where: {
+                    userId: user.id,
+                    date: Between(startDateStr, endDateStr),
+                },
+            }),
+            this.mainAttendanceRepo.find({
+                where: {
+                    userId: user.id,
+                    attendanceDate: Between(startDateStr, endDateStr),
+                },
+            }),
+        ]);
 
         // 3. Fetch leaves & holidays for conflict detection
         const userLeaves = await this.leaveRepo.find({
@@ -283,16 +294,42 @@ export class TimesheetService implements OnModuleInit {
         });
         const holidays = await this.holidayRepo.find();
 
-        // Map daily attendance
+        // Map daily attendance (strictly 0 if no check-in)
         const attendanceMap = new Map<string, number>();
         const todayStr = this.getTodayDateStr();
+
+        // Cross-reference primary attendance table
+        for (const ma of mainAttendances) {
+            if (!ma.checkInTime || ma.isAbsent) {
+                attendanceMap.set(ma.attendanceDate, 0);
+                continue;
+            }
+            let hrs = 0;
+            if (ma.checkOutTime) {
+                const durationMs = new Date(ma.checkOutTime).getTime() - new Date(ma.checkInTime).getTime();
+                hrs = Math.max(0, Number((durationMs / (1000 * 60 * 60)).toFixed(2)));
+            } else if (ma.attendanceDate === todayStr) {
+                const durationMs = Date.now() - new Date(ma.checkInTime).getTime();
+                hrs = Math.max(0, Number((durationMs / (1000 * 60 * 60)).toFixed(2)));
+            }
+            attendanceMap.set(ma.attendanceDate, hrs);
+        }
+
+        // Cross-reference timesheet attendance records table
         for (const att of attendanceRecords) {
+            if (!att.checkInTime || att.status === 'Absent') {
+                if (!attendanceMap.has(att.date)) {
+                    attendanceMap.set(att.date, 0);
+                }
+                continue;
+            }
             let hours = Number(att.attendedHours) || 0;
             if (att.date === todayStr && att.checkInTime && !att.checkOutTime) {
                 const { attendedHours: liveHours } = this.calculateDuration(att.checkInTime);
                 hours = liveHours;
             }
-            attendanceMap.set(att.date, hours);
+            const existing = attendanceMap.get(att.date) || 0;
+            attendanceMap.set(att.date, Math.max(existing, hours));
         }
 
         // Group logs by item: tasks and non-task categories
@@ -362,10 +399,8 @@ export class TimesheetService implements OnModuleInit {
                 dailyLoggedTotals[i] += c.hours[i];
             }
 
-            // Attended hours (default standard 8.0 on weekdays if not recorded, 0 on weekends)
-            const attendedHrs = attendanceMap.has(dateStr)
-                ? attendanceMap.get(dateStr)!
-                : (i < 5 ? 8.0 : 0);
+            // Attended hours (strictly 0 if no check-in recorded)
+            const attendedHrs = attendanceMap.get(dateStr) || 0;
             dailyAttendedTotals[i] = attendedHrs;
 
             // Check if on leave
@@ -373,7 +408,7 @@ export class TimesheetService implements OnModuleInit {
             // Check if holiday
             const isHol = holidays.some((h) => h.date === dateStr);
 
-            const isOverAttended = dailyLoggedTotals[i] > dailyAttendedTotals[i] && dailyAttendedTotals[i] > 0;
+            const isOverAttended = dailyLoggedTotals[i] > dailyAttendedTotals[i];
 
             dayFlags.push({
                 date: dateStr,
@@ -383,9 +418,15 @@ export class TimesheetService implements OnModuleInit {
             });
 
             if (isOverAttended) {
-                dayWarnings.push(
-                    `${days[i].fullDay} ${days[i].dayNumber}: ${dailyLoggedTotals[i]} h logged but only ${dailyAttendedTotals[i]} h attended. Please review.`
-                );
+                if (dailyAttendedTotals[i] === 0) {
+                    dayWarnings.push(
+                        `${days[i].fullDay} ${days[i].dayNumber}: ${dailyLoggedTotals[i]} h logged but no check-in recorded (0 h attended).`
+                    );
+                } else {
+                    dayWarnings.push(
+                        `${days[i].fullDay} ${days[i].dayNumber}: ${dailyLoggedTotals[i]} h logged but only ${dailyAttendedTotals[i]} h attended. Please review.`
+                    );
+                }
             }
             if (dailyLoggedTotals[i] > 0 && onLeave) {
                 dayWarnings.push(

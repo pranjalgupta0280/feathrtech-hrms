@@ -9,12 +9,14 @@ import { User } from '../auth-rbac/entities/user.entity';
 import { Task } from '../tasks/entities/task.entity';
 import { Holiday } from '../calendar/entities/holiday.entity';
 import { LeaveRequest } from '../leave/entities/leave-request.entity';
+import { Attendance } from '../attendance/attendance.entity';
 
 @Module({
     imports: [
         TypeOrmModule.forFeature([
             TimeLog,
             AttendanceRecord,
+            Attendance,
             User,
             Task,
             Holiday,

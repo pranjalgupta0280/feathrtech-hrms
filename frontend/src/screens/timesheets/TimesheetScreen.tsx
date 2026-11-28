@@ -486,7 +486,7 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                         </View>
                         {dailyAttendedTotals.map((att, idx) => (
                             <View key={idx} style={styles.dayColData}>
-                                <Text style={styles.attendedTotalText}>{att > 0 ? att : ''}</Text>
+                                <Text style={styles.attendedTotalText}>{att > 0 ? att : 0}</Text>
                             </View>
                         ))}
                     </View>
