@@ -1,0 +1,120 @@
+================================================================================
+LEAVE BALANCE ADJUSTMENTS (SINGLE & BULK FILE) - ARCHITECTURE & FLOWCHART
+================================================================================
+
++-----------------------------------------------------------------------------+
+|                               USER REQUEST                                  |
+|   "Balance adjustments Credit or debit leave for one employee or many       |
+|    (from a file), with a reason."                                           |
++-----------------------------------------------------------------------------+
+
+--------------------------------------------------------------------------------
+ARCHITECTURE & WORKFLOW FLOWCHART
+--------------------------------------------------------------------------------
+
+             [ User / HR Admin opens "Balance Adjustments" ]
+             - More Tab -> "Balance Adjustments"
+             - Admin Dashboard -> "Balance Adjustments" (⚖️)
+                                    |
+                                    v
+                     +-----------------------------+
+                     |  Balance Adjustments Modal  |
+                     +--------------+--------------+
+                                    |
+                  +-----------------+-----------------+
+                  |                                   |
+                  v                                   v
+      [ Mode 1: Single Employee ]         [ Mode 2: Many (From a File) ]
+                  |                                   |
+                  v                                   v
+      +-------------------------+         +-------------------------------+
+      | 1. Select Employee:     |         | 1. Provide Data:              |
+      |    Search name/email/ID |         |    - Upload CSV File (Picker) |
+      | 2. Select Leave Type:   |         |    - Or Paste CSV Text        |
+      |    CL, SL, PL, etc.     |         |    - Or "Load Sample Template"|
+      |    (Shows live balance) |         | 2. File Format:               |
+      | 3. Action Toggle:       |         |    employee,leave_type,action,|
+      |    ➕ Credit vs ➖ Debit |         |    days,reason                |
+      | 4. Days to Adjust:      |         | 3. Live Preview:              |
+      |    Number + quick pills |         |    Parses rows, displays chips|
+      | 5. Mandatory Reason:    |         | 4. Optional Fallback Reason   |
+      |    Text + quick tags    |         +---------------+---------------+
+      | 6. Live Balance Preview:|                         |
+      |    Current -> Projected |                         |
+      +------------+------------+                         |
+                   |                                      |
+                   | [Submit Single]                      | [Execute Bulk]
+                   v                                      v
+      +-------------------------+         +-------------------------------+
+      | POST /admin/            |         | POST /admin/bulk-adjust-      |
+      |   adjust-balance        |         |   balance                     |
+      | { userId, leaveTypeId,  |         | Multipart form-data or JSON   |
+      |   adjustmentDays,       |         | { csvText, defaultReason }    |
+      |   action, reason }      |         +---------------+---------------+
+      +------------+------------+                         |
+                   |                                      v
+                   v                       /-----------------------------\
+      +-------------------------+         <  Process each row in memory:  >
+      | Update LeaveBalance     |         <  1. Match user (email/code/ID)>
+      | .allocated += signedDays|         <  2. Match leave type (code/ID)>
+      | Create LeaveLedger:     |         <  3. Calculate signed days     >
+      |   HR_ADJUSTMENT audit   |         <  4. Update LeaveBalance       >
+      |   days & reason logged  |         <  5. Create LeaveLedger entry  >
+      +------------+------------+          \-----------------------------/
+                   |                               /               \
+                   |                    [Row Success]             [Row Failure]
+                   |                           |                        |
+                   |                           v                        v
+                   |                 +------------------+     +------------------+
+                   |                 | Append to        |     | Append to        |
+                   |                 | successes array  |     | errors array     |
+                   |                 +---------+--------+     +---------+--------+
+                   |                           \                       /
+                   |                            \                     /
+                   |                             v                   v
+                   |                     +-------------------------------+
+                   |                     | Return Comprehensive Summary: |
+                   |                     | - Total processed             |
+                   |                     | - Success count (green pill)  |
+                   |                     | - Error count & details (row) |
+                   |                     +---------------+---------------+
+                   |                                     |
+                   +------------------+------------------+
+                                      |
+                                      v
+                        +----------------------------+
+                        | Feedback & State Updates:  |
+                        | - Refresh Leave Balances   |
+                        | - Audit trail in Ledger    |
+                        | - Dismiss modal / display  |
+                        |   results card             |
+                        +----------------------------+
+
+--------------------------------------------------------------------------------
+SUPPORTED FILE / CSV TEMPLATE FORMAT
+--------------------------------------------------------------------------------
+employee,leave_type,action,days,reason
+emp.01@feathrtech.com,CL,CREDIT,2.0,Weekend deployment comp off
+emp.02@feathrtech.com,SL,DEBIT,1.0,Leave policy correction
+FT-DEV-03,PL,CREDIT,1.5,Annual bonus adjustment
+
+- employee: Email, employeeCode, or UUID
+- leave_type: Code ('CL', 'SL', 'PL', 'COMP_OFF'), Name ('Casual Leave'), or UUID
+- action: CREDIT (adds leave) or DEBIT (deducts leave)
+- days: Float (e.g. 0.5, 1.0, 2.5)
+- reason: Mandatory audit description for why the balance was modified
+
+--------------------------------------------------------------------------------
+KEY SOURCE FILES
+--------------------------------------------------------------------------------
+1. `backend/src/modules/leave/leave.service.ts`:
+   - `adjustBalance()`: Handles single employee credit/debit & creates `LeaveLedger`.
+   - `bulkAdjustBalance()`: Processes multipart CSV or text rows, validates each record, updates balances, and logs audit trail.
+2. `backend/src/modules/leave/leave.controller.ts`:
+   - `POST /api/v1/leaves/admin/adjust-balance`
+   - `POST /api/v1/leaves/admin/bulk-adjust-balance`
+3. `frontend/src/screens/admin/AdminDashboard.tsx`:
+   - Two-tab modal with employee autocomplete, leave type chips, live calculation, document picker, CSV editor, and preview.
+4. `frontend/src/screens/main/MoreScreen.tsx`:
+   - Added direct navigation tile to "Balance Adjustments".
+================================================================================

@@ -17,6 +17,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CreateLeaveTypeDto } from '../leave/dto/create-leave-type.dto';
 import { CompanyLeavePolicy } from './entities/company-leave-policy.entity';
 import { SaveLeavePolicyDto } from './dto/save-leave-policy.dto';
+import { Attendance } from '../attendance/attendance.entity';
 import * as fs from 'fs';
 const pdf = require('pdf-parse');
 
@@ -28,8 +29,42 @@ export class LeaveService implements OnModuleInit {
         @InjectRepository(LeaveRequest) private leaveRequestRepo: Repository<LeaveRequest>,
         @InjectRepository(CompanyLeavePolicy) private policyRepo: Repository<CompanyLeavePolicy>,
         @InjectRepository(User) private userRepo: Repository<User>,
+        @InjectRepository(Attendance) private attendanceRepo: Repository<Attendance>,
+        @InjectRepository(LeaveLedger) private ledgerRepo: Repository<LeaveLedger>,
         private readonly notificationsService: NotificationsService,
     ) { }
+
+    /**
+     * Reconciles attendance records for an approved leave request.
+     * Removes any 'isAbsent' records created by the midnight cron for the leave dates
+     * so backdated/approved leave is never counted as an absentee.
+     */
+    async reconcileAttendanceForApprovedLeave(req: LeaveRequest) {
+        try {
+            const start = new Date(req.startDate + 'T00:00:00Z');
+            const end = new Date(req.endDate + 'T00:00:00Z');
+            const cur = new Date(start);
+            while (cur <= end) {
+                const dateStr = cur.toISOString().split('T')[0];
+                const existing = await this.attendanceRepo.findOne({
+                    where: { userId: req.userId, attendanceDate: dateStr },
+                });
+                if (existing) {
+                    if (existing.isAbsent) {
+                        // Delete the absent placeholder created by the cron
+                        await this.attendanceRepo.remove(existing);
+                    } else {
+                        // Unset isAbsent flag if checked in
+                        existing.isAbsent = false;
+                        await this.attendanceRepo.save(existing);
+                    }
+                }
+                cur.setDate(cur.getDate() + 1);
+            }
+        } catch (err) {
+            console.error('[LeaveService] Error reconciling attendance for approved leave:', err);
+        }
+    }
 
     async onModuleInit() {
         // Seed default leave types if empty
@@ -469,6 +504,53 @@ export class LeaveService implements OnModuleInit {
             throw new BadRequestException('Medical certificate attachment is mandatory for sick leaves exceeding 2 days.');
         }
 
+        if (dto.endDate < dto.startDate) {
+            throw new BadRequestException('End date cannot be earlier than start date.');
+        }
+
+        const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
+
+        // Policy rule validations (enforced for non-Super Admins)
+        if (!isSuperAdmin) {
+            // 1. Max Days Per Request Check
+            if (leaveType.maxDaysPerRequest != null && Number(leaveType.maxDaysPerRequest) > 0) {
+                const maxReq = Number(leaveType.maxDaysPerRequest);
+                if (dto.totalDays > maxReq) {
+                    throw new BadRequestException(
+                        `Maximum allowed duration for ${leaveType.name} is ${maxReq} day(s) per request. You requested ${dto.totalDays} day(s).`,
+                    );
+                }
+            }
+
+            const todayISTStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+            // 2. Backdate Check (if applying for a past date)
+            if (dto.startDate < todayISTStr) {
+                const allowedBackdate = leaveType.backdateDays != null ? Number(leaveType.backdateDays) : 0;
+                const todayMs = new Date(todayISTStr + 'T00:00:00Z').getTime();
+                const startMs = new Date(dto.startDate + 'T00:00:00Z').getTime();
+                const pastDays = Math.round((todayMs - startMs) / (1000 * 60 * 60 * 24));
+                if (pastDays > allowedBackdate) {
+                    throw new BadRequestException(
+                        `${leaveType.name} can only be backdated by up to ${allowedBackdate} day(s). The requested start date is ${pastDays} day(s) in the past.`,
+                    );
+                }
+            }
+
+            // 3. Notice Period Check (if applying for today or a future date)
+            if (dto.startDate >= todayISTStr && leaveType.noticeDays != null && Number(leaveType.noticeDays) > 0) {
+                const requiredNotice = Number(leaveType.noticeDays);
+                const todayMs = new Date(todayISTStr + 'T00:00:00Z').getTime();
+                const startMs = new Date(dto.startDate + 'T00:00:00Z').getTime();
+                const noticeGiven = Math.round((startMs - todayMs) / (1000 * 60 * 60 * 24));
+                if (noticeGiven < requiredNotice) {
+                    throw new BadRequestException(
+                        `${leaveType.name} requires at least ${requiredNotice} day(s) advance notice. You provided ${noticeGiven} day(s) notice.`,
+                    );
+                }
+            }
+        }
+
         const isUnpaid = dto.isUnpaid === true;
 
         // ONLY check balance if it is NOT an unpaid leave request
@@ -497,8 +579,6 @@ export class LeaveService implements OnModuleInit {
                 );
             }
         }
-
-        const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
 
         // 1. Super Admin: No approval needed - auto-approved immediately
         if (isSuperAdmin) {
@@ -531,6 +611,9 @@ export class LeaveService implements OnModuleInit {
             });
 
             const savedRequest = await this.leaveRequestRepo.save(leaveRequest);
+
+            // Reconcile attendance: clear any 'isAbsent' records for these dates
+            await this.reconcileAttendanceForApprovedLeave(savedRequest);
 
             // Deduct directly from balance if paid
             if (!isUnpaid) {
@@ -744,29 +827,262 @@ export class LeaveService implements OnModuleInit {
         return query.getMany();
     }
 
-    async adjustBalance(adminId: string, dto: AdjustBalanceDto) {
+    async adjustBalance(adminId: string, dto: any) {
+        const userId = dto.userId;
+        const leaveTypeId = dto.leaveTypeId;
+        let adjDays = Number(dto.adjustmentDays ?? dto.days ?? 0);
+        const reason = dto.reason?.trim() || 'Manual administrative balance adjustment';
+
+        if (!userId) throw new BadRequestException('Employee userId is required');
+        if (!leaveTypeId) throw new BadRequestException('LeaveTypeId is required');
+        if (!adjDays || isNaN(adjDays)) throw new BadRequestException('Valid adjustment days count is required');
+        if (!dto.reason || !dto.reason.trim()) throw new BadRequestException('Reason for balance adjustment is mandatory');
+
+        const actionStr = String(dto.action || '').toUpperCase();
+        if (actionStr === 'DEBIT' || actionStr === 'DEDUCT' || actionStr === 'SUBTRACT') {
+            adjDays = -Math.abs(adjDays);
+        } else if (actionStr === 'CREDIT' || actionStr === 'ADD') {
+            adjDays = Math.abs(adjDays);
+        }
+
+        const [user, leaveType] = await Promise.all([
+            this.userRepo.findOne({ where: { id: userId } }),
+            this.leaveTypeRepo.findOne({ where: { id: leaveTypeId } }),
+        ]);
+
+        if (!user) throw new NotFoundException('Employee not found');
+        if (!leaveType) throw new NotFoundException('Leave type not found');
+
         let balance = await this.leaveBalanceRepo.findOne({
-            where: { userId: dto.userId, leaveTypeId: dto.leaveTypeId, year: 2026 },
+            where: { userId, leaveTypeId, year: 2026 },
         });
 
         if (!balance) {
             balance = this.leaveBalanceRepo.create({
-                userId: dto.userId,
-                leaveTypeId: dto.leaveTypeId,
+                userId,
+                leaveTypeId,
                 year: 2026,
-                allocated: 12,
+                allocated: leaveType.defaultQuota || 12,
                 consumed: 0,
                 pending: 0,
             });
         }
 
-        balance.allocated = Number(balance.allocated) + dto.adjustmentDays;
+        const prevAllocated = Number(balance.allocated);
+        balance.allocated = Number(balance.allocated) + adjDays;
         await this.leaveBalanceRepo.save(balance);
 
+        const runningBal = Number(balance.allocated) - Number(balance.consumed);
+
+        // Record in LeaveLedger for complete audit trail
+        await this.ledgerRepo.save({
+            userId,
+            leaveTypeId,
+            transactionType: 'HR_ADJUSTMENT',
+            days: adjDays,
+            runningBalance: runningBal,
+            description: reason,
+        });
+
         return {
-            message: 'Leave balance adjusted successfully',
-            userId: dto.userId,
+            message: `Leave balance adjusted successfully: ${adjDays > 0 ? '+' : ''}${adjDays} days (${adjDays > 0 ? 'CREDIT' : 'DEBIT'})`,
+            userId,
+            employeeName: user.fullName,
+            leaveTypeName: leaveType.name,
+            adjustmentDays: adjDays,
+            action: adjDays > 0 ? 'CREDIT' : 'DEBIT',
+            previousAllocated: prevAllocated,
             newAllocatedTotal: balance.allocated,
+            newAvailableBalance: runningBal,
+            reason,
+        };
+    }
+
+    async bulkAdjustBalance(
+        adminId: string,
+        payload: {
+            csvText?: string;
+            records?: { employee: string; leaveType: string; action?: string; days: number; reason: string }[];
+            defaultReason?: string;
+        },
+        file?: Express.Multer.File,
+    ) {
+        let csvContent = payload.csvText || '';
+        if (file && file.buffer) {
+            csvContent = file.buffer.toString('utf-8');
+        }
+
+        let parsedRecords: { employee: string; leaveType: string; action?: string; days: number; reason: string }[] = [];
+
+        if (Array.isArray(payload.records) && payload.records.length > 0) {
+            parsedRecords = payload.records;
+        } else if (csvContent && csvContent.trim()) {
+            const lines = csvContent.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+            if (lines.length > 0) {
+                const firstLine = lines[0].toLowerCase();
+                const hasHeader =
+                    firstLine.includes('employee') ||
+                    firstLine.includes('leave') ||
+                    firstLine.includes('days') ||
+                    firstLine.includes('reason');
+                const dataLines = hasHeader ? lines.slice(1) : lines;
+
+                for (let i = 0; i < dataLines.length; i++) {
+                    const rawLine = dataLines[i];
+                    const cols = rawLine.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').trim());
+                    if (cols.length >= 3) {
+                        let employee = cols[0];
+                        let leaveType = cols[1];
+                        let action = 'CREDIT';
+                        let days = 0;
+                        let reason = payload.defaultReason || 'Bulk file balance adjustment';
+
+                        if (cols.length >= 5) {
+                            action = cols[2].toUpperCase();
+                            days = parseFloat(cols[3]);
+                            reason = cols.slice(4).join(', ') || reason;
+                        } else if (cols.length === 4) {
+                            if (isNaN(parseFloat(cols[2]))) {
+                                action = cols[2].toUpperCase();
+                                days = parseFloat(cols[3]);
+                            } else {
+                                days = parseFloat(cols[2]);
+                                action = days >= 0 ? 'CREDIT' : 'DEBIT';
+                                reason = cols[3] || reason;
+                            }
+                        } else if (cols.length === 3) {
+                            days = parseFloat(cols[2]);
+                            action = days >= 0 ? 'CREDIT' : 'DEBIT';
+                        }
+
+                        parsedRecords.push({ employee, leaveType, action, days, reason });
+                    }
+                }
+            }
+        }
+
+        if (parsedRecords.length === 0) {
+            throw new BadRequestException('No valid records found in the uploaded file or payload. Please provide at least one row with columns: employee, leave_type, action, days, reason.');
+        }
+
+        const [allUsers, allLeaveTypes] = await Promise.all([
+            this.userRepo.find(),
+            this.leaveTypeRepo.find(),
+        ]);
+
+        const successes: any[] = [];
+        const errors: any[] = [];
+
+        for (let i = 0; i < parsedRecords.length; i++) {
+            const rec = parsedRecords[i];
+            const rowNum = i + 1;
+
+            if (!rec.employee) {
+                errors.push({ row: rowNum, employee: '(empty)', error: 'Missing employee identifier' });
+                continue;
+            }
+
+            const empClean = rec.employee.trim().toLowerCase();
+            const targetUser = allUsers.find(
+                u =>
+                    u.id.toLowerCase() === empClean ||
+                    (u.email && u.email.toLowerCase() === empClean) ||
+                    (u.employeeCode && u.employeeCode.toLowerCase() === empClean) ||
+                    (u.fullName && u.fullName.toLowerCase() === empClean)
+            );
+
+            if (!targetUser) {
+                errors.push({ row: rowNum, employee: rec.employee, error: `Employee '${rec.employee}' not found in directory` });
+                continue;
+            }
+
+            if (!rec.leaveType) {
+                errors.push({ row: rowNum, employee: targetUser.fullName, error: 'Missing leave type identifier' });
+                continue;
+            }
+
+            const ltClean = rec.leaveType.trim().toLowerCase();
+            const targetLeaveType = allLeaveTypes.find(
+                lt =>
+                    lt.id.toLowerCase() === ltClean ||
+                    (lt.code && lt.code.toLowerCase() === ltClean) ||
+                    (lt.name && lt.name.toLowerCase() === ltClean)
+            );
+
+            if (!targetLeaveType) {
+                errors.push({ row: rowNum, employee: targetUser.fullName, error: `Leave type '${rec.leaveType}' not found` });
+                continue;
+            }
+
+            let rawDays = Number(rec.days);
+            if (isNaN(rawDays) || rawDays === 0) {
+                errors.push({ row: rowNum, employee: targetUser.fullName, error: `Invalid days value '${rec.days}'` });
+                continue;
+            }
+
+            const actionStr = String(rec.action || '').toUpperCase();
+            let signedDays = rawDays;
+            if (actionStr === 'DEBIT' || actionStr === 'DEDUCT' || actionStr === 'SUBTRACT') {
+                signedDays = -Math.abs(rawDays);
+            } else if (actionStr === 'CREDIT' || actionStr === 'ADD') {
+                signedDays = Math.abs(rawDays);
+            }
+
+            const reasonStr = rec.reason?.trim() || payload.defaultReason || 'Bulk balance adjustment';
+
+            let balance = await this.leaveBalanceRepo.findOne({
+                where: { userId: targetUser.id, leaveTypeId: targetLeaveType.id, year: 2026 },
+            });
+
+            if (!balance) {
+                balance = this.leaveBalanceRepo.create({
+                    userId: targetUser.id,
+                    leaveTypeId: targetLeaveType.id,
+                    year: 2026,
+                    allocated: targetLeaveType.defaultQuota || 12,
+                    consumed: 0,
+                    pending: 0,
+                });
+            }
+
+            const prevAlloc = Number(balance.allocated);
+            balance.allocated = Number(balance.allocated) + signedDays;
+            await this.leaveBalanceRepo.save(balance);
+
+            const runningBal = Number(balance.allocated) - Number(balance.consumed);
+
+            await this.ledgerRepo.save({
+                userId: targetUser.id,
+                leaveTypeId: targetLeaveType.id,
+                transactionType: 'HR_ADJUSTMENT',
+                days: signedDays,
+                runningBalance: runningBal,
+                description: reasonStr,
+            });
+
+            successes.push({
+                row: rowNum,
+                employee: targetUser.fullName,
+                email: targetUser.email,
+                employeeCode: targetUser.employeeCode,
+                leaveType: targetLeaveType.name,
+                leaveTypeCode: targetLeaveType.code,
+                action: signedDays > 0 ? 'CREDIT' : 'DEBIT',
+                adjustmentDays: signedDays,
+                previousAllocated: prevAlloc,
+                newAllocated: balance.allocated,
+                newAvailable: runningBal,
+                reason: reasonStr,
+            });
+        }
+
+        return {
+            message: `Processed ${parsedRecords.length} row(s): ${successes.length} adjusted successfully, ${errors.length} failed.`,
+            total: parsedRecords.length,
+            successCount: successes.length,
+            errorCount: errors.length,
+            successes,
+            errors,
         };
     }
 
@@ -885,6 +1201,9 @@ export class LeaveService implements OnModuleInit {
         if (action === 'Approved') {
             req.status = 'Approved';
             await this.leaveRequestRepo.save(req);
+
+            // Reconcile attendance: clear any 'isAbsent' records for these dates
+            await this.reconcileAttendanceForApprovedLeave(req);
 
             // If it was a paid leave, move days from 'pending' to 'consumed'
             if (!isUnpaid) {
@@ -1060,6 +1379,9 @@ export class LeaveService implements OnModuleInit {
                 req.approvalTrail = trail;
                 req.status = 'Approved';
                 await this.leaveRequestRepo.save(req);
+
+                // Reconcile attendance: clear any 'isAbsent' records for these dates
+                await this.reconcileAttendanceForApprovedLeave(req);
 
                 // Deduct from pending and add to consumed
                 if (!isUnpaid) {

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as DocumentPicker from 'expo-document-picker';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
 import { hasPermission, isSuperAdmin } from '../../utils/permissions';
@@ -85,6 +86,10 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         return isSuperAdmin(currentUser) || hasPermission(currentUser, 'role.delete');
     }, [currentUser]);
 
+    const canEditPassword = useMemo(() => {
+        return isSuperAdmin(currentUser) || hasPermission(currentUser, 'user.edit_password');
+    }, [currentUser]);
+
     // Automatic tab fallback if user does not have permission for the current activeTab
     useEffect(() => {
         if (!currentUser) return;
@@ -121,6 +126,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [empDirectPerms, setEmpDirectPerms] = useState<string[]>([]);
     const [empDirectPermsOpen, setEmpDirectPermsOpen] = useState(false);
     const [empDirectPermSearch, setEmpDirectPermSearch] = useState('');
+    const [empNewPassword, setEmpNewPassword] = useState('');
+    const [showEmpPassword, setShowEmpPassword] = useState(false);
+    const [empEmail, setEmpEmail] = useState('');
 
     // Tab 3: Roles & Granular RBAC
     const [roles, setRoles] = useState<any[]>([]);
@@ -141,6 +149,50 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     const [importText, setImportText] = useState('');
     const [importResult, setImportResult] = useState<any>(null);
 
+    // Leave Balance Adjustments State
+    const [adjustModalVisible, setAdjustModalVisible] = useState(false);
+    const [adjustTab, setAdjustTab] = useState<'single' | 'file'>('single');
+    const [adjustAction, setAdjustAction] = useState<'CREDIT' | 'DEBIT'>('CREDIT');
+    const [targetUserId, setTargetUserId] = useState('');
+    const [targetLeaveTypeId, setTargetLeaveTypeId] = useState('');
+    const [adjustmentDays, setAdjustmentDays] = useState('');
+    const [adjustReason, setAdjustReason] = useState('');
+    const [adjustEmployeeSearch, setAdjustEmployeeSearch] = useState('');
+    const [showAdjustEmployeePicker, setShowAdjustEmployeePicker] = useState(false);
+    const [targetUserBalances, setTargetUserBalances] = useState<any[]>([]);
+    const [adjusting, setAdjusting] = useState(false);
+    const [leaveTypesList, setLeaveTypesList] = useState<any[]>([]);
+
+    // Bulk File Adjustment State
+    const [bulkFile, setBulkFile] = useState<any | null>(null);
+    const [bulkCsvText, setBulkCsvText] = useState('');
+    const [bulkDefaultReason, setBulkDefaultReason] = useState('');
+    const [bulkProcessing, setBulkProcessing] = useState(false);
+    const [bulkResult, setBulkResult] = useState<any | null>(null);
+
+    useEffect(() => {
+        if (route?.params?.openAdjustModal) {
+            setAdjustModalVisible(true);
+            if (route?.params?.initialTab) {
+                setActiveTab(route.params.initialTab);
+            }
+        }
+    }, [route?.params?.openAdjustModal, route?.params?.initialTab]);
+
+    useEffect(() => {
+        if (targetUserId) {
+            apiClient.get(`/leaves/balances?userId=${targetUserId}`)
+                .then(res => {
+                    if (Array.isArray(res.data)) {
+                        setTargetUserBalances(res.data);
+                    }
+                })
+                .catch(() => { });
+        } else {
+            setTargetUserBalances([]);
+        }
+    }, [targetUserId]);
+
     const fetchAllData = useCallback(async () => {
         try {
             setLoading(true);
@@ -148,14 +200,17 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 empRes,
                 rolesRes,
                 permsRes,
+                ltRes,
             ] = await Promise.all([
                 apiClient.get('/admin/employees').catch(() => ({ data: [] })),
                 apiClient.get('/roles').catch(() => ({ data: [] })),
                 apiClient.get('/permissions').catch(() => ({ data: { grouped: {} } })),
+                apiClient.get('/leaves/types').catch(() => ({ data: [] })),
             ]);
 
             setEmployees(Array.isArray(empRes.data) ? empRes.data : []);
             setRoles(Array.isArray(rolesRes.data) ? rolesRes.data : []);
+            setLeaveTypesList(Array.isArray(ltRes.data) ? ltRes.data : []);
             apiClient.get('/admin/approvers').then(res => {
                 if (Array.isArray(res.data)) setAvailableApprovers(res.data);
             }).catch(() => { });
@@ -207,6 +262,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
         setEmpDirectPerms(existingDirect);
         setEmpDirectPermsOpen(false);
         setEmpDirectPermSearch('');
+        setEmpEmail(emp.email || '');
+        setEmpNewPassword('');
+        setShowEmpPassword(false);
         setRoleDropdownVisible(false);
         setEmpModalVisible(true);
     };
@@ -308,12 +366,20 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             }
         }
 
+        if (empNewPassword.trim()) {
+            if (empNewPassword.trim().length < 6) {
+                Alert.alert('Validation Error', 'Password must be at least 6 characters long');
+                return;
+            }
+        }
+
         try {
             setLoading(true);
             const res = await apiClient.patch(`/admin/employees/${selectedEmployee.id}`, {
                 department: empDept.trim() || undefined,
                 designation: empDesig.trim() || undefined,
                 location: empLoc.trim() || undefined,
+                email: empEmail.trim() || undefined,
                 reportingManagerId: !isEmpSuperAdmin && empReportingManagerIds.length > 0 ? empReportingManagerIds[0] : null,
                 reportingManagerIds: !isEmpSuperAdmin ? empReportingManagerIds : [],
                 joiningDate: empJoining.trim() ? empJoining.trim().split('T')[0] : (selectedEmployee.joiningDate ? selectedEmployee.joiningDate.split('T')[0] : undefined),
@@ -321,6 +387,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 isActive: empActive,
                 roles: empRoles,
                 directPermissions: empDirectPerms,
+                newPassword: empNewPassword.trim() || undefined,
             });
 
             Alert.alert('Success', res.data?.message || 'Employee profile updated');
@@ -391,6 +458,193 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
             setLoading(false);
         }
     };
+
+    // Balance Adjustments Handlers
+    const handleAdjustBalance = async () => {
+        if (!targetUserId || !targetLeaveTypeId || !adjustmentDays) {
+            Alert.alert('Missing Field', 'Please select an employee, leave type, and day count');
+            return;
+        }
+        if (!adjustReason.trim()) {
+            Alert.alert('Missing Reason', 'Please provide a mandatory reason for this balance adjustment');
+            return;
+        }
+
+        const daysNum = parseFloat(adjustmentDays);
+        if (isNaN(daysNum) || daysNum === 0) {
+            Alert.alert('Invalid Days', 'Please provide a valid day count (greater than 0)');
+            return;
+        }
+
+        try {
+            setAdjusting(true);
+            const signedDays = adjustAction === 'DEBIT' ? -Math.abs(daysNum) : Math.abs(daysNum);
+            const res = await apiClient.post('/leaves/admin/adjust-balance', {
+                userId: targetUserId,
+                leaveTypeId: targetLeaveTypeId,
+                adjustmentDays: signedDays,
+                action: adjustAction,
+                reason: adjustReason.trim(),
+            });
+            Alert.alert('Success', res.data?.message || 'Employee leave balance adjusted successfully');
+            setAdjustModalVisible(false);
+            setAdjustmentDays('');
+            setAdjustReason('');
+            fetchAllData();
+        } catch (err: any) {
+            Alert.alert('Adjustment Failed', err.response?.data?.message || 'Server error');
+        } finally {
+            setAdjusting(false);
+        }
+    };
+
+    const handlePickCsvFile = async () => {
+        try {
+            const res = await DocumentPicker.getDocumentAsync({
+                type: ['text/csv', 'text/plain', 'text/comma-separated-values', 'application/vnd.ms-excel', '*/*'],
+                copyToCacheDirectory: true,
+            });
+            if (!res.canceled && res.assets && res.assets.length > 0) {
+                const f = res.assets[0];
+                setBulkFile(f);
+                try {
+                    const content = await fetch(f.uri).then(r => r.text());
+                    if (content) {
+                        setBulkCsvText(content);
+                    }
+                } catch {
+                    // direct file send fallback
+                }
+            }
+        } catch (err: any) {
+            Alert.alert('File Picker Error', err.message || 'Could not access file');
+        }
+    };
+
+    const handleLoadSampleTemplate = () => {
+        const sample = `employee,leave_type,action,days,reason\nemp.01@feathrtech.com,CL,CREDIT,2.0,Weekend deployment comp off\nemp.02@feathrtech.com,SL,DEBIT,1.0,Leave policy correction\nFT-DEV-03,PL,CREDIT,1.5,Annual bonus adjustment`;
+        setBulkCsvText(sample);
+        setBulkFile(null);
+    };
+
+    const handleBulkAdjust = async () => {
+        if (!bulkCsvText.trim() && !bulkFile) {
+            Alert.alert('No File or Data', 'Please select a CSV file or paste CSV rows into the text area');
+            return;
+        }
+
+        try {
+            setBulkProcessing(true);
+            setBulkResult(null);
+
+            let res;
+            if (bulkFile) {
+                const formData = new FormData();
+                formData.append('file', {
+                    uri: bulkFile.uri,
+                    name: bulkFile.name || 'adjustments.csv',
+                    type: bulkFile.mimeType || 'text/csv',
+                } as any);
+                if (bulkDefaultReason.trim()) {
+                    formData.append('defaultReason', bulkDefaultReason.trim());
+                }
+                res = await apiClient.post('/leaves/admin/bulk-adjust-balance', formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                });
+            } else {
+                res = await apiClient.post('/leaves/admin/bulk-adjust-balance', {
+                    csvText: bulkCsvText.trim(),
+                    defaultReason: bulkDefaultReason.trim() || undefined,
+                });
+            }
+
+            setBulkResult(res.data);
+            if (res.data?.successCount > 0) {
+                fetchAllData();
+            }
+            Alert.alert('Bulk Processed', res.data?.message || 'Bulk adjustment processed');
+        } catch (err: any) {
+            Alert.alert('Bulk Adjustment Failed', err.response?.data?.message || 'Failed to process bulk adjustments');
+        } finally {
+            setBulkProcessing(false);
+        }
+    };
+
+    const parsedCsvPreview = useMemo(() => {
+        if (!bulkCsvText || !bulkCsvText.trim()) return [];
+        const lines = bulkCsvText.trim().split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+        if (lines.length === 0) return [];
+        const firstLine = lines[0].toLowerCase();
+        const hasHeader =
+            firstLine.includes('employee') ||
+            firstLine.includes('leave') ||
+            firstLine.includes('days') ||
+            firstLine.includes('reason');
+        const dataLines = hasHeader ? lines.slice(1) : lines;
+        return dataLines.slice(0, 10).map((line, idx) => {
+            const cols = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').trim());
+            let emp = cols[0] || 'Unknown';
+            let lt = cols[1] || 'CL';
+            let act = 'CREDIT';
+            let d = 0;
+            let reas = cols.slice(4).join(', ') || cols[3] || 'Bulk balance adjustment';
+            if (cols.length >= 5) {
+                act = cols[2]?.toUpperCase() || 'CREDIT';
+                d = parseFloat(cols[3]) || 0;
+            } else if (cols.length === 4) {
+                if (isNaN(parseFloat(cols[2]))) {
+                    act = cols[2]?.toUpperCase() || 'CREDIT';
+                    d = parseFloat(cols[3]) || 0;
+                } else {
+                    d = parseFloat(cols[2]) || 0;
+                    act = d >= 0 ? 'CREDIT' : 'DEBIT';
+                }
+            } else if (cols.length === 3) {
+                d = parseFloat(cols[2]) || 0;
+                act = d >= 0 ? 'CREDIT' : 'DEBIT';
+            }
+            return {
+                id: idx,
+                employee: emp,
+                leaveType: lt,
+                action: act,
+                days: Math.abs(d),
+                reason: reas,
+            };
+        });
+    }, [bulkCsvText]);
+
+    const filteredAdjustEmployees = useMemo(() => {
+        if (!adjustEmployeeSearch.trim()) return employees.slice(0, 8);
+        const q = adjustEmployeeSearch.toLowerCase().trim();
+        return employees.filter(
+            e =>
+                (e.fullName && e.fullName.toLowerCase().includes(q)) ||
+                (e.email && e.email.toLowerCase().includes(q)) ||
+                (e.employeeCode && e.employeeCode.toLowerCase().includes(q)) ||
+                (e.department && e.department.toLowerCase().includes(q))
+        ).slice(0, 10);
+    }, [employees, adjustEmployeeSearch]);
+
+    const selectedAdjustEmployeeObj = useMemo(() => {
+        return employees.find(e => e.id === targetUserId);
+    }, [employees, targetUserId]);
+
+    const selectedAdjustLeaveTypeObj = useMemo(() => {
+        return leaveTypesList.find(lt => lt.id === targetLeaveTypeId);
+    }, [leaveTypesList, targetLeaveTypeId]);
+
+    const currentAllocatedBalance = useMemo(() => {
+        if (!targetLeaveTypeId || targetUserBalances.length === 0) return 0;
+        const b = targetUserBalances.find(bal => bal.leaveTypeId === targetLeaveTypeId);
+        return b ? Number(b.allocated) : (selectedAdjustLeaveTypeObj?.defaultQuota || 12);
+    }, [targetLeaveTypeId, targetUserBalances, selectedAdjustLeaveTypeObj]);
+
+    const projectedAllocatedBalance = useMemo(() => {
+        const d = parseFloat(adjustmentDays) || 0;
+        const signed = adjustAction === 'DEBIT' ? -Math.abs(d) : Math.abs(d);
+        return currentAllocatedBalance + signed;
+    }, [currentAllocatedBalance, adjustmentDays, adjustAction]);
 
     // Role Management Handlers
     const handleOpenCreateRole = () => {
@@ -490,13 +744,15 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
     // Filtered employees for directory tab
     const filteredEmployees = useMemo(() => {
         if (!employeeSearch.trim()) return employees;
-        const q = employeeSearch.toLowerCase();
+        const q = employeeSearch.toLowerCase().trim();
         return employees.filter(
             e =>
                 e.fullName?.toLowerCase().includes(q) ||
+                e.email?.toLowerCase().includes(q) ||
                 e.employeeCode?.toLowerCase().includes(q) ||
                 e.department?.toLowerCase().includes(q) ||
-                e.designation?.toLowerCase().includes(q)
+                e.designation?.toLowerCase().includes(q) ||
+                e.id?.toLowerCase().includes(q)
         );
     }, [employees, employeeSearch]);
 
@@ -600,10 +856,27 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     </TouchableOpacity>
                                 )}
 
+                                {canViewOperations && (
+                                    <TouchableOpacity
+                                        style={[styles.actionHeroCard, { marginTop: canCreateUser ? -6 : 0, marginBottom: 16 }]}
+                                        onPress={() => setAdjustModalVisible(true)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <View style={styles.actionHeroLeft}>
+                                            <Text style={styles.actionHeroEmoji}>⚖️</Text>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.actionHeroTitle}>Adjust Leave Balance</Text>
+                                                <Text style={styles.actionHeroSub}>Credit or debit employee quota individually or in bulk from a CSV file</Text>
+                                            </View>
+                                        </View>
+                                        <Text style={styles.actionHeroArrow}>›</Text>
+                                    </TouchableOpacity>
+                                )}
+
                                 <Text style={styles.sectionHeading}>EMPLOYEE HR PROFILES & GOVERNANCE</Text>
                                 <TextInput
                                     style={styles.searchInput}
-                                    placeholder="Search by name, code or department..."
+                                    placeholder="Search by name, email, code, ID or department..."
                                     placeholderTextColor="#9ca3af"
                                     value={employeeSearch}
                                     onChangeText={setEmployeeSearch}
@@ -619,9 +892,24 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         <View style={styles.cardHeaderRow}>
                                             <View style={{ flex: 1 }}>
                                                 <Text style={styles.cardTitle}>{emp.fullName}</Text>
-                                                <Text style={styles.cardSub}>
-                                                    {emp.employeeCode} · {emp.designation} ({emp.department})
+                                                <Text style={styles.empEmailText} selectable={true}>
+                                                    ✉ {emp.email}
                                                 </Text>
+                                                <Text style={styles.cardSub}>
+                                                    {emp.designation} ({emp.department})
+                                                </Text>
+                                                <View style={styles.empIdRow}>
+                                                    <View style={styles.empCodeBadge}>
+                                                        <Text style={styles.empCodeLabel}>EMP CODE: </Text>
+                                                        <Text style={styles.empCodeValue}>{emp.employeeCode}</Text>
+                                                    </View>
+                                                    <View style={styles.empEmailPillBadge}>
+                                                        <Text style={styles.empEmailPillLabel}>EMAIL ID: </Text>
+                                                        <Text style={styles.empEmailPillValue} numberOfLines={1} ellipsizeMode="tail" selectable={true}>
+                                                            {emp.email}
+                                                        </Text>
+                                                    </View>
+                                                </View>
                                                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                                                     {(Array.isArray(emp.roles) && emp.roles.length > 0 ? emp.roles : [{ name: emp.role || 'Employee' }]).map((r: any) => (
                                                         <View key={r.id || r.name || r} style={styles.empRoleBadge}>
@@ -652,7 +940,9 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                 </View>
                                             )}
                                         </View>
-                                        <Text style={styles.editHintText}>Tap to edit HR details & manager ›</Text>
+                                        <Text style={styles.editHintText}>
+                                            {canEditPassword ? 'Tap to edit HR details, roles & reset password ›' : 'Tap to edit HR details & manager ›'}
+                                        </Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
@@ -762,9 +1052,27 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             </View>
                         )}
 
-                        {/* TAB 4: OPERATIONS (YEAR-END & IMPORTS) */}
+                        {/* TAB 4: OPERATIONS (YEAR-END & IMPORTS & BALANCE ADJUSTMENT) */}
                         {activeTab === 'operations' && (
                             <View>
+                                <Text style={styles.sectionHeading}>LEAVE BALANCE ADJUSTMENTS</Text>
+                                <TouchableOpacity
+                                    style={styles.actionHeroCard}
+                                    onPress={() => setAdjustModalVisible(true)}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={styles.actionHeroLeft}>
+                                        <Text style={styles.actionHeroEmoji}>⚖️</Text>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.actionHeroTitle}>Adjust Leave Balance</Text>
+                                            <Text style={styles.actionHeroSub}>
+                                                Credit or debit employee quota individually or in bulk from a CSV file with mandatory audit reason
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    <Text style={styles.actionHeroArrow}>›</Text>
+                                </TouchableOpacity>
+
                                 <Text style={styles.sectionHeading}>YEAR-END PROCESSING & CARRY FORWARD</Text>
                                 <View style={styles.card}>
                                     <Text style={styles.cardTitle}>2026 Year-End Transition Engine</Text>
@@ -830,7 +1138,19 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalBox}>
                         <Text style={styles.modalHeader}>Edit Employee HR Profile</Text>
-                        <Text style={styles.modalSub}>{selectedEmployee?.fullName} ({selectedEmployee?.employeeCode})</Text>
+                        <Text style={styles.modalSub}>{selectedEmployee?.fullName}</Text>
+                        <View style={styles.modalIdContainer}>
+                            <View style={styles.modalIdPill}>
+                                <Text style={styles.modalIdPillLabel}>EMP CODE: </Text>
+                                <Text style={styles.modalIdPillValue}>{selectedEmployee?.employeeCode}</Text>
+                            </View>
+                            <View style={[styles.modalIdPill, { backgroundColor: '#eff6ff', borderColor: '#bfdbfe' }]}>
+                                <Text style={[styles.modalIdPillLabel, { color: '#1d4ed8' }]}>EMAIL ID: </Text>
+                                <Text style={[styles.modalIdPillValue, { color: '#1d4ed8' }]} selectable={true}>
+                                    {empEmail || selectedEmployee?.email}
+                                </Text>
+                            </View>
+                        </View>
 
                         <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
                             {/* MULTIPLE ROLES ASSIGNMENT */}
@@ -936,6 +1256,16 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 </View>
                             )}
 
+                            <Text style={styles.inputLabel}>WORKING EMAIL ID</Text>
+                            <TextInput
+                                style={styles.modalInput}
+                                value={empEmail}
+                                onChangeText={setEmpEmail}
+                                placeholder="e.g. emp.01@feathrtech.com"
+                                autoCapitalize="none"
+                                keyboardType="email-address"
+                            />
+
                             <Text style={styles.inputLabel}>DESIGNATION</Text>
                             <TextInput style={styles.modalInput} value={empDesig} onChangeText={setEmpDesig} />
 
@@ -1009,7 +1339,10 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                             <>
                                                                 <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }}>{approver.fullName || approver.name}</Text>
                                                                 <Text style={{ fontSize: 11, color: '#64748b' }}>
-                                                                    {approver.employeeCode} · {approver.role || approver.designation} ({approver.department})
+                                                                    Code: {approver.employeeCode} · {approver.role || approver.designation} ({approver.department})
+                                                                </Text>
+                                                                <Text style={{ fontSize: 11, color: '#2563eb', fontWeight: '500' }}>
+                                                                    Email: {approver.email}
                                                                 </Text>
                                                             </>
                                                         ) : (
@@ -1200,6 +1533,37 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     )}
                                 </View>
                             )}
+
+                            {/* RESET EMPLOYEE PASSWORD (Super Admin / user.edit_password) */}
+                            {canEditPassword && (
+                                <View style={{ marginTop: 16, padding: 12, backgroundColor: '#f8fafc', borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0' }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                                        <Text style={[styles.inputLabel, { marginBottom: 0 }]}>RESET EMPLOYEE PASSWORD</Text>
+                                        <View style={{ backgroundColor: '#eff6ff', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                                            <Text style={{ fontSize: 9, fontWeight: '700', color: '#2563eb' }}>SUPER ADMIN ONLY</Text>
+                                        </View>
+                                    </View>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 6, borderWidth: 1, borderColor: '#d1d5db', paddingHorizontal: 10 }}>
+                                        <TextInput
+                                            style={{ flex: 1, height: 40, fontSize: 13, color: '#09090b' }}
+                                            placeholder="Enter new password (min 6 chars)"
+                                            placeholderTextColor="#9ca3af"
+                                            value={empNewPassword}
+                                            onChangeText={setEmpNewPassword}
+                                            secureTextEntry={!showEmpPassword}
+                                            autoCapitalize="none"
+                                        />
+                                        <TouchableOpacity onPress={() => setShowEmpPassword(!showEmpPassword)} style={{ padding: 6 }}>
+                                            <Text style={{ fontSize: 12, color: '#2563eb', fontWeight: '600' }}>
+                                                {showEmpPassword ? 'Hide' : 'Show'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                    <Text style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                                        Leave blank to keep existing password. Super Admin permission granted.
+                                    </Text>
+                                </View>
+                            )}
                         </ScrollView>
 
                         <View style={styles.modalActions}>
@@ -1261,7 +1625,10 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                                     {a.fullName || a.name}
                                                 </Text>
                                                 <Text style={{ fontSize: 11, color: '#64748b' }}>
-                                                    {a.employeeCode} · {a.role || a.designation} ({a.department})
+                                                    Code: {a.employeeCode} · {a.role || a.designation} ({a.department})
+                                                </Text>
+                                                <Text style={{ fontSize: 11, color: '#2563eb', fontWeight: '500' }}>
+                                                    Email: {a.email}
                                                 </Text>
                                                 {isSelectedAtOtherLevel && (
                                                     <Text style={{ fontSize: 10, color: '#f59e0b', fontWeight: '700', marginTop: 2 }}>
@@ -1449,6 +1816,384 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                 )}
                             </TouchableOpacity>
                         </View>
+                    </View>
+                </View>
+            </Modal>
+            {/* MODAL: BALANCE ADJUSTMENTS (SINGLE OR FILE) */}
+            <Modal visible={adjustModalVisible} animationType="slide" transparent onRequestClose={() => setAdjustModalVisible(false)}>
+                <View style={styles.modalOverlay}>
+                    <View style={styles.adjustModalContent}>
+                        {/* Header */}
+                        <View style={styles.adjustModalHeader}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.adjustModalTitle}>Balance Adjustments</Text>
+                                <Text style={styles.adjustModalSub}>
+                                    Credit or debit leave for one employee or many (from a file)
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                style={styles.adjustCloseBtn}
+                                onPress={() => setAdjustModalVisible(false)}
+                            >
+                                <Text style={styles.adjustCloseBtnText}>✕</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Top Mode Switcher */}
+                        <View style={styles.adjustTabRow}>
+                            <TouchableOpacity
+                                style={[styles.adjustTabBtn, adjustTab === 'single' && styles.adjustTabBtnActive]}
+                                onPress={() => setAdjustTab('single')}
+                            >
+                                <Text style={[styles.adjustTabText, adjustTab === 'single' && styles.adjustTabTextActive]}>
+                                    Single Employee
+                                </Text>
+                            </TouchableOpacity>
+
+                            {/* <TouchableOpacity
+                                style={[styles.adjustTabBtn, adjustTab === 'file' && styles.adjustTabBtnActive]}
+                                onPress={() => setAdjustTab('file')}
+                            >
+                                <Text style={[styles.adjustTabText, adjustTab === 'file' && styles.adjustTabTextActive]}>
+                                    📁 Many (From a File)
+                                </Text>
+                            </TouchableOpacity> */}
+                        </View>
+
+                        <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                            {adjustTab === 'single' ? (
+                                <View style={{ paddingTop: 6 }}>
+                                    {/* 1. SELECT EMPLOYEE */}
+                                    <Text style={styles.fieldLabel}>TARGET EMPLOYEE *</Text>
+                                    {selectedAdjustEmployeeObj ? (
+                                        <View style={styles.selectedEmpCard}>
+                                            <View style={styles.empAvatarCircle}>
+                                                <Text style={styles.empAvatarText}>
+                                                    {(selectedAdjustEmployeeObj.fullName || 'U').charAt(0).toUpperCase()}
+                                                </Text>
+                                            </View>
+                                            <View style={{ flex: 1, marginLeft: 10 }}>
+                                                <Text style={styles.selectedEmpName}>{selectedAdjustEmployeeObj.fullName}</Text>
+                                                <Text style={styles.selectedEmpSub}>
+                                                    {selectedAdjustEmployeeObj.email || selectedAdjustEmployeeObj.employeeCode || selectedAdjustEmployeeObj.department}
+                                                </Text>
+                                            </View>
+                                            <TouchableOpacity
+                                                style={styles.changeEmpBtn}
+                                                onPress={() => {
+                                                    setTargetUserId('');
+                                                    setShowAdjustEmployeePicker(true);
+                                                }}
+                                            >
+                                                <Text style={styles.changeEmpBtnText}>Change</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    ) : (
+                                        <View>
+                                            <TextInput
+                                                style={styles.modalInput}
+                                                placeholder="Type name, email, or employee code..."
+                                                placeholderTextColor="#a1a1aa"
+                                                value={adjustEmployeeSearch}
+                                                onChangeText={(txt) => {
+                                                    setAdjustEmployeeSearch(txt);
+                                                    setShowAdjustEmployeePicker(true);
+                                                }}
+                                                onFocus={() => setShowAdjustEmployeePicker(true)}
+                                            />
+                                            {showAdjustEmployeePicker && (
+                                                <View style={styles.pickerDropdown}>
+                                                    <ScrollView style={{ maxHeight: 150 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                                                        {filteredAdjustEmployees.map((emp) => (
+                                                            <TouchableOpacity
+                                                                key={emp.id}
+                                                                style={styles.pickerItem}
+                                                                onPress={() => {
+                                                                    setTargetUserId(emp.id);
+                                                                    setShowAdjustEmployeePicker(false);
+                                                                    setAdjustEmployeeSearch('');
+                                                                }}
+                                                            >
+                                                                <Text style={styles.pickerItemName}>{emp.fullName}</Text>
+                                                                <Text style={styles.pickerItemSub}>
+                                                                    {emp.employeeCode ? `[${emp.employeeCode}] ` : ''}{emp.email || emp.department}
+                                                                </Text>
+                                                            </TouchableOpacity>
+                                                        ))}
+                                                    </ScrollView>
+                                                </View>
+                                            )}
+                                        </View>
+                                    )}
+
+                                    {/* 2. SELECT LEAVE TYPE */}
+                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>LEAVE TYPE *</Text>
+                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 6 }}>
+                                        {leaveTypesList.map((lt) => {
+                                            const isSelected = targetLeaveTypeId === lt.id;
+                                            return (
+                                                <TouchableOpacity
+                                                    key={lt.id}
+                                                    style={[styles.leaveTypeChip, isSelected && styles.leaveTypeChipActive]}
+                                                    onPress={() => setTargetLeaveTypeId(lt.id)}
+                                                    activeOpacity={0.8}
+                                                >
+                                                    <Text style={[styles.leaveTypeChipText, isSelected && styles.leaveTypeChipTextActive]}>
+                                                        {lt.code || lt.name}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </ScrollView>
+
+                                    {/* 3. ACTION (CREDIT VS DEBIT) */}
+                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>ADJUSTMENT ACTION *</Text>
+                                    <View style={styles.actionToggleRow}>
+                                        <TouchableOpacity
+                                            style={[styles.actionToggleBtn, adjustAction === 'CREDIT' && styles.actionCreditActive]}
+                                            onPress={() => setAdjustAction('CREDIT')}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={[styles.actionToggleText, adjustAction === 'CREDIT' && styles.actionCreditTextActive]}>
+                                                ➕ Credit (Add Leave)
+                                            </Text>
+                                        </TouchableOpacity>
+
+                                        <TouchableOpacity
+                                            style={[styles.actionToggleBtn, adjustAction === 'DEBIT' && styles.actionDebitActive]}
+                                            onPress={() => setAdjustAction('DEBIT')}
+                                            activeOpacity={0.8}
+                                        >
+                                            <Text style={[styles.actionToggleText, adjustAction === 'DEBIT' && styles.actionDebitTextActive]}>
+                                                ➖ Debit (Deduct Leave)
+                                            </Text>
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    {/* 4. NUMBER OF DAYS */}
+                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>NUMBER OF DAYS *</Text>
+                                    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                                        <TextInput
+                                            style={[styles.modalInput, { flex: 1, marginBottom: 0 }]}
+                                            placeholder="e.g. 1.0, 2.5"
+                                            placeholderTextColor="#a1a1aa"
+                                            keyboardType="numeric"
+                                            value={adjustmentDays}
+                                            onChangeText={setAdjustmentDays}
+                                        />
+                                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                                            {['0.5', '1.0', '2.0', '5.0'].map((d) => (
+                                                <TouchableOpacity
+                                                    key={d}
+                                                    style={styles.quickDayPill}
+                                                    onPress={() => setAdjustmentDays(d)}
+                                                >
+                                                    <Text style={styles.quickDayPillText}>+{d}</Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    </View>
+
+                                    {/* 5. LIVE BALANCE CALCULATION PREVIEW */}
+                                    {targetUserId && targetLeaveTypeId && (
+                                        <View style={styles.calcPreviewCard}>
+                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                                <Text style={styles.calcLabel}>Current Balance:</Text>
+                                                <Text style={styles.calcVal}>{currentAllocatedBalance} days</Text>
+                                            </View>
+                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                                <Text style={styles.calcLabel}>Adjustment:</Text>
+                                                <Text style={[styles.calcVal, { color: adjustAction === 'CREDIT' ? '#16a34a' : '#e11d48' }]}>
+                                                    {adjustAction === 'CREDIT' ? '+' : '-'}{parseFloat(adjustmentDays) || 0} days
+                                                </Text>
+                                            </View>
+                                            <View style={styles.calcDivider} />
+                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                                                <Text style={[styles.calcLabel, { fontWeight: '700', color: '#09090b' }]}>New Total Quota:</Text>
+                                                <Text style={[styles.calcVal, { fontWeight: '800', color: '#09090b' }]}>
+                                                    {projectedAllocatedBalance} days
+                                                </Text>
+                                            </View>
+                                        </View>
+                                    )}
+
+                                    {/* 6. REASON / AUDIT TRAIL */}
+                                    <Text style={[styles.fieldLabel, { marginTop: 12 }]}>REASON FOR ADJUSTMENT *</Text>
+                                    <TextInput
+                                        style={styles.modalInput}
+                                        placeholder="e.g. Compensatory off for weekend deployment, correction..."
+                                        placeholderTextColor="#a1a1aa"
+                                        value={adjustReason}
+                                        onChangeText={setAdjustReason}
+                                    />
+                                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 12 }}>
+                                        {['Compensatory Off Grant', 'Policy Adjustment', 'Lapse Correction', 'Disciplinary Debit'].map((tag) => (
+                                            <TouchableOpacity
+                                                key={tag}
+                                                style={styles.reasonTag}
+                                                onPress={() => setAdjustReason(tag)}
+                                            >
+                                                <Text style={styles.reasonTagText}>{tag}</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </ScrollView>
+
+                                    {/* SUBMIT BUTTON */}
+                                    <TouchableOpacity
+                                        style={[styles.saveAdjustBtn, adjusting && { opacity: 0.7 }]}
+                                        onPress={handleAdjustBalance}
+                                        disabled={adjusting}
+                                        activeOpacity={0.8}
+                                    >
+                                        {adjusting ? (
+                                            <ActivityIndicator size="small" color="#ffffff" />
+                                        ) : (
+                                            <Text style={styles.saveAdjustBtnText}>
+                                                {adjustAction === 'CREDIT' ? '➕ Apply Credit Adjustment' : '➖ Apply Debit Adjustment'}
+                                            </Text>
+                                        )}
+                                    </TouchableOpacity>
+                                </View>
+                            )
+                                :
+                                (
+                                    <View style={{ paddingTop: 6 }}>
+                                        {/* FILE PICKER ACTIONS */}
+                                        <View style={styles.fileActionRow}>
+                                            <TouchableOpacity
+                                                style={styles.pickFileBtn}
+                                                onPress={handlePickCsvFile}
+                                                activeOpacity={0.8}
+                                            >
+                                                <Text style={styles.pickFileBtnText}>📂 Pick CSV File</Text>
+                                            </TouchableOpacity>
+
+                                            <TouchableOpacity
+                                                style={styles.sampleTemplateBtn}
+                                                onPress={handleLoadSampleTemplate}
+                                                activeOpacity={0.8}
+                                            >
+                                                <Text style={styles.sampleTemplateBtnText}>📋 Load Sample CSV</Text>
+                                            </TouchableOpacity>
+
+                                            {bulkCsvText.length > 0 && (
+                                                <TouchableOpacity
+                                                    style={styles.clearBulkBtn}
+                                                    onPress={() => {
+                                                        setBulkCsvText('');
+                                                        setBulkFile(null);
+                                                        setBulkResult(null);
+                                                    }}
+                                                >
+                                                    <Text style={styles.clearBulkBtnText}>✕ Clear</Text>
+                                                </TouchableOpacity>
+                                            )}
+                                        </View>
+
+                                        {bulkFile && (
+                                            <View style={styles.fileSelectedCard}>
+                                                <Text style={styles.fileSelectedIcon}>📄</Text>
+                                                <View style={{ flex: 1, marginLeft: 8 }}>
+                                                    <Text style={styles.fileSelectedName} numberOfLines={1}>{bulkFile.name}</Text>
+                                                    <Text style={styles.fileSelectedSize}>{bulkFile.size ? `${Math.round(bulkFile.size / 1024)} KB` : 'CSV File'}</Text>
+                                                </View>
+                                                <TouchableOpacity onPress={() => setBulkFile(null)}>
+                                                    <Text style={{ color: '#ef4444', fontWeight: '700' }}>Remove</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        )}
+
+                                        {/* CSV CONTENT TEXT AREA */}
+                                        <Text style={[styles.fieldLabel, { marginTop: 12 }]}>
+                                            CSV ROWS (employee, leave_type, action, days, reason)
+                                        </Text>
+                                        <TextInput
+                                            style={styles.csvTextArea}
+                                            placeholder={`employee,leave_type,action,days,reason\nemp.01@feathrtech.com,CL,CREDIT,2.0,Weekend deployment\nemp.02@feathrtech.com,SL,DEBIT,1.0,Policy correction`}
+                                            placeholderTextColor="#a1a1aa"
+                                            multiline
+                                            numberOfLines={6}
+                                            value={bulkCsvText}
+                                            onChangeText={setBulkCsvText}
+                                        />
+
+                                        {/* LIVE PREVIEW OF PARSED ROWS */}
+                                        {parsedCsvPreview.length > 0 && (
+                                            <View style={styles.previewContainer}>
+                                                <Text style={styles.csvPreviewHeading}>
+                                                    📋 Parsed Rows Preview ({parsedCsvPreview.length} items):
+                                                </Text>
+                                                {parsedCsvPreview.map((item) => (
+                                                    <View key={item.id} style={styles.previewRowCard}>
+                                                        <View style={{ flex: 1 }}>
+                                                            <Text style={styles.previewEmpText}>{item.employee}</Text>
+                                                            <Text style={styles.previewReasonText} numberOfLines={1}>
+                                                                {item.reason}
+                                                            </Text>
+                                                        </View>
+                                                        <View style={[styles.previewActionBadge, item.action === 'DEBIT' ? styles.previewDebitBadge : styles.previewCreditBadge]}>
+                                                            <Text style={[styles.previewActionText, item.action === 'DEBIT' ? styles.previewDebitText : styles.previewCreditText]}>
+                                                                {item.action === 'DEBIT' ? '-' : '+'}{item.days}d {item.leaveType}
+                                                            </Text>
+                                                        </View>
+                                                    </View>
+                                                ))}
+                                            </View>
+                                        )}
+
+                                        {/* DEFAULT REASON FALLBACK */}
+                                        <Text style={[styles.fieldLabel, { marginTop: 12 }]}>FALLBACK REASON (OPTIONAL)</Text>
+                                        <TextInput
+                                            style={styles.modalInput}
+                                            placeholder="e.g. Q4 Company-wide leave balance reconciliation"
+                                            placeholderTextColor="#a1a1aa"
+                                            value={bulkDefaultReason}
+                                            onChangeText={setBulkDefaultReason}
+                                        />
+
+                                        {/* EXECUTION RESULTS */}
+                                        {bulkResult && (
+                                            <View style={styles.resultsCard}>
+                                                <Text style={styles.resultsTitle}>{bulkResult.message}</Text>
+                                                <View style={styles.resultsCountersRow}>
+                                                    <View style={styles.successPill}>
+                                                        <Text style={styles.successPillText}>✅ {bulkResult.successCount} Succeeded</Text>
+                                                    </View>
+                                                    {bulkResult.errorCount > 0 && (
+                                                        <View style={styles.errorPill}>
+                                                            <Text style={styles.errorPillText}>❌ {bulkResult.errorCount} Failed</Text>
+                                                        </View>
+                                                    )}
+                                                </View>
+                                                {Array.isArray(bulkResult.errors) && bulkResult.errors.length > 0 && (
+                                                    <View style={{ marginTop: 8 }}>
+                                                        {bulkResult.errors.map((e: any, idx: number) => (
+                                                            <Text key={idx} style={styles.errorItemText}>
+                                                                • Row {e.row}: {e.employee} - {e.error}
+                                                            </Text>
+                                                        ))}
+                                                    </View>
+                                                )}
+                                            </View>
+                                        )}
+
+                                        {/* EXECUTE BULK ADJUSTMENT BUTTON */}
+                                        <TouchableOpacity
+                                            style={[styles.saveAdjustBtn, bulkProcessing && { opacity: 0.7 }]}
+                                            onPress={handleBulkAdjust}
+                                            disabled={bulkProcessing}
+                                            activeOpacity={0.8}
+                                        >
+                                            {bulkProcessing ? (
+                                                <ActivityIndicator size="small" color="#ffffff" />
+                                            ) : (
+                                                <Text style={styles.saveAdjustBtnText}>🚀 Execute Bulk Balance Adjustments</Text>
+                                            )}
+                                        </TouchableOpacity>
+                                    </View>
+                                )
+                            }
+                        </ScrollView>
                     </View>
                 </View>
             </Modal>
@@ -2227,6 +2972,531 @@ const styles = StyleSheet.create({
         fontSize: 18,
         color: '#64748b',
         fontWeight: 'bold',
+    },
+    empIdRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginTop: 4,
+        marginBottom: 2,
+    },
+    empCodeBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f1f5f9',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    empCodeLabel: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#475569',
+    },
+    empCodeValue: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#0f172a',
+    },
+    empEmailPillBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#eff6ff',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        maxWidth: 240,
+    },
+    empEmailPillLabel: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    empEmailPillValue: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#1e40af',
+        fontFamily: 'monospace',
+    },
+    modalIdContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginTop: 4,
+        marginBottom: 12,
+    },
+    modalIdPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        borderRadius: 6,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+    },
+    modalIdPillLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#64748b',
+    },
+    modalIdPillValue: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#0f172a',
+        fontFamily: 'monospace',
+    },
+    empEmailText: {
+        fontSize: 12,
+        color: '#2563eb',
+        fontWeight: '600',
+        marginTop: 2,
+        marginBottom: 2,
+    },
+    modalEmailText: {
+        fontSize: 12,
+        color: '#2563eb',
+        fontWeight: '600',
+        marginTop: 2,
+        marginBottom: 6,
+    },
+    // Balance Adjustments Modal Styles
+    adjustModalContent: {
+        backgroundColor: colors.surface,
+        borderRadius: 20,
+        padding: 20,
+        width: '92%',
+        maxWidth: 500,
+        maxHeight: '85%',
+        borderWidth: 1,
+        borderColor: colors.border,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 12,
+        elevation: 8,
+    },
+    adjustModalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 12,
+    },
+    adjustModalTitle: {
+        fontSize: 17,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        letterSpacing: -0.2,
+    },
+    adjustModalSub: {
+        fontSize: 11.5,
+        color: colors.textMuted,
+        marginTop: 2,
+    },
+    adjustCloseBtn: {
+        padding: 6,
+        borderRadius: 8,
+        backgroundColor: colors.surfaceSubtle,
+    },
+    adjustCloseBtnText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.textSecondary,
+    },
+    adjustTabRow: {
+        flexDirection: 'row',
+        gap: 8,
+        backgroundColor: colors.surfaceSubtle,
+        padding: 4,
+        borderRadius: 10,
+        marginBottom: 12,
+    },
+    adjustTabBtn: {
+        flex: 1,
+        paddingVertical: 8,
+        alignItems: 'center',
+        borderRadius: 8,
+    },
+    adjustTabBtnActive: {
+        backgroundColor: colors.surface,
+        shadowColor: '#000',
+        shadowOpacity: 0.05,
+        shadowOffset: { width: 0, height: 1 },
+        shadowRadius: 2,
+        elevation: 1,
+    },
+    adjustTabText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textMuted,
+    },
+    adjustTabTextActive: {
+        color: colors.textPrimary,
+        fontWeight: '700',
+    },
+    fieldLabel: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: colors.textSecondary,
+        marginBottom: 6,
+        letterSpacing: 0.4,
+    },
+    selectedEmpCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        padding: 10,
+    },
+    empAvatarCircle: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: '#0284c7',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    empAvatarText: {
+        color: '#ffffff',
+        fontWeight: '800',
+        fontSize: 14,
+    },
+    selectedEmpName: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    selectedEmpSub: {
+        fontSize: 11,
+        color: colors.textMuted,
+    },
+    changeEmpBtn: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        backgroundColor: '#e0f2fe',
+    },
+    changeEmpBtnText: {
+        color: '#0369a1',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    pickerDropdown: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 8,
+        marginTop: 4,
+        elevation: 3,
+    },
+    pickerItem: {
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        borderBottomWidth: 1,
+        borderColor: colors.borderSubtle,
+    },
+    pickerItemName: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    pickerItemSub: {
+        fontSize: 11,
+        color: colors.textMuted,
+    },
+    leaveTypeChip: {
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surfaceSubtle,
+    },
+    leaveTypeChipActive: {
+        backgroundColor: '#0f172a',
+        borderColor: '#0f172a',
+    },
+    leaveTypeChipText: {
+        fontSize: 11.5,
+        fontWeight: '700',
+        color: colors.textSecondary,
+    },
+    leaveTypeChipTextActive: {
+        color: '#ffffff',
+    },
+    actionToggleRow: {
+        flexDirection: 'row',
+        gap: 10,
+        marginBottom: 8,
+    },
+    actionToggleBtn: {
+        flex: 1,
+        paddingVertical: 10,
+        borderRadius: 8,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surfaceSubtle,
+    },
+    actionCreditActive: {
+        backgroundColor: '#f0fdf4',
+        borderColor: '#86efac',
+    },
+    actionDebitActive: {
+        backgroundColor: '#fff1f2',
+        borderColor: '#fecdd3',
+    },
+    actionToggleText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textSecondary,
+    },
+    actionCreditTextActive: {
+        color: '#16a34a',
+        fontWeight: '700',
+    },
+    actionDebitTextActive: {
+        color: '#e11d48',
+        fontWeight: '700',
+    },
+    quickDayPill: {
+        paddingHorizontal: 8,
+        paddingVertical: 8,
+        borderRadius: 6,
+        backgroundColor: '#f4f4f5',
+    },
+    quickDayPillText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#3f3f46',
+    },
+    calcPreviewCard: {
+        backgroundColor: '#f8fafc',
+        padding: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginTop: 10,
+        marginBottom: 6,
+    },
+    calcLabel: {
+        fontSize: 12,
+        color: '#64748b',
+    },
+    calcVal: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    calcDivider: {
+        height: 1,
+        backgroundColor: '#e2e8f0',
+        marginVertical: 6,
+    },
+    reasonTag: {
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 6,
+        backgroundColor: '#f1f5f9',
+    },
+    reasonTagText: {
+        fontSize: 11,
+        color: '#475569',
+        fontWeight: '600',
+    },
+    saveAdjustBtn: {
+        backgroundColor: '#09090b',
+        paddingVertical: 12,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 6,
+        marginBottom: 12,
+    },
+    saveAdjustBtnText: {
+        color: '#ffffff',
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    fileActionRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginBottom: 10,
+    },
+    pickFileBtn: {
+        flex: 1,
+        backgroundColor: '#0284c7',
+        paddingVertical: 9,
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+    pickFileBtnText: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    sampleTemplateBtn: {
+        flex: 1,
+        backgroundColor: '#f4f4f5',
+        borderWidth: 1,
+        borderColor: '#d4d4d8',
+        paddingVertical: 9,
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+    sampleTemplateBtnText: {
+        color: '#27272a',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    clearBulkBtn: {
+        paddingHorizontal: 10,
+        paddingVertical: 9,
+        borderRadius: 8,
+        backgroundColor: '#fee2e2',
+        alignItems: 'center',
+    },
+    clearBulkBtnText: {
+        color: '#b91c1c',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    fileSelectedCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f0fdf4',
+        borderWidth: 1,
+        borderColor: '#bbf7d0',
+        padding: 10,
+        borderRadius: 8,
+        marginBottom: 10,
+    },
+    fileSelectedIcon: {
+        fontSize: 18,
+    },
+    fileSelectedName: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#166534',
+    },
+    fileSelectedSize: {
+        fontSize: 10,
+        color: '#15803d',
+    },
+    csvTextArea: {
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        padding: 10,
+        fontSize: 12,
+        color: colors.textPrimary,
+        minHeight: 85,
+        textAlignVertical: 'top',
+        marginBottom: 8,
+    },
+    previewContainer: {
+        backgroundColor: '#fafafa',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        borderRadius: 10,
+        padding: 10,
+        marginBottom: 10,
+    },
+    csvPreviewHeading: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#71717a',
+        marginBottom: 6,
+    },
+    previewRowCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 4,
+        borderBottomWidth: 1,
+        borderColor: '#f4f4f5',
+    },
+    previewEmpText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#18181b',
+    },
+    previewReasonText: {
+        fontSize: 10,
+        color: '#71717a',
+    },
+    previewActionBadge: {
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    previewCreditBadge: {
+        backgroundColor: '#dcfce7',
+    },
+    previewDebitBadge: {
+        backgroundColor: '#fee2e2',
+    },
+    previewActionText: {
+        fontSize: 10,
+        fontWeight: '800',
+    },
+    previewCreditText: {
+        color: '#15803d',
+    },
+    previewDebitText: {
+        color: '#b91c1c',
+    },
+    resultsCard: {
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        borderRadius: 10,
+        padding: 12,
+        marginBottom: 12,
+    },
+    resultsTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1e293b',
+        marginBottom: 6,
+    },
+    resultsCountersRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    successPill: {
+        backgroundColor: '#dcfce7',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    successPillText: {
+        color: '#166534',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    errorPill: {
+        backgroundColor: '#fee2e2',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    errorPillText: {
+        color: '#b91c1c',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    errorItemText: {
+        fontSize: 11,
+        color: '#dc2626',
+        marginTop: 2,
     },
 });
 

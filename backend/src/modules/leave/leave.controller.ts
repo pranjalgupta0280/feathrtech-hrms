@@ -135,6 +135,18 @@ export class LeaveController {
         return this.leaveService.adjustBalance(user.id, dto);
     }
 
+    @Post('admin/bulk-adjust-balance')
+    @RequirePermission('leave.adjust_balance')
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiOperation({ summary: 'Bulk credit or debit leave balances for many employees from a file or CSV (HR/Admin only)' })
+    bulkAdjustBalance(
+        @CurrentUser() user: User,
+        @UploadedFile() file: Express.Multer.File,
+        @Body() body: any,
+    ) {
+        return this.leaveService.bulkAdjustBalance(user.id, body, file);
+    }
+
     @Post('admin/apply')
     @RequirePermission('leave.adjust_balance')
     @ApiOperation({ summary: 'Apply and auto-approve leave on behalf of an employee (HR/Admin only)' })

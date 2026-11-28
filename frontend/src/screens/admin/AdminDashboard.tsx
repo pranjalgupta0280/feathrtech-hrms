@@ -9,14 +9,13 @@ import {
     Alert,
     RefreshControl,
     TextInput,
-    Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
 
-type AdminTab = 'records' | 'approvals' | 'escalations' | 'calendar' | 'tools';
+type AdminTab = 'records' | 'approvals' | 'escalations' | 'calendar';
 
 export default function AdminDashboard({ route, navigation }: { route?: any; navigation: any }) {
     const [user, setUser] = useState<any>(null);
@@ -38,17 +37,16 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
     const [statusFilter, setStatusFilter] = useState<string>('All');
     const [searchQuery, setSearchQuery] = useState<string>('');
 
-    // Adjust Balance Modal State
-    const [adjustModalVisible, setAdjustModalVisible] = useState(false);
-    const [targetUserId, setTargetUserId] = useState('');
-    const [targetLeaveTypeId, setTargetLeaveTypeId] = useState('');
-    const [adjustmentDays, setAdjustmentDays] = useState('');
-    const [adjustReason, setAdjustReason] = useState('');
-
     useEffect(() => {
         loadUser();
         fetchData();
     }, []);
+
+    useEffect(() => {
+        if (route?.params?.openAdjustModal) {
+            navigation.navigate('AdminHub', { initialTab: 'operations', openAdjustModal: true });
+        }
+    }, [route?.params?.openAdjustModal, navigation]);
 
     const loadUser = async () => {
         const u = await AsyncStorage.getItem('user');
@@ -90,31 +88,6 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
             fetchData();
         } catch (err: any) {
             Alert.alert('Action Failed', err.response?.data?.message || 'Server error');
-            setLoading(false);
-        }
-    };
-
-    const handleAdjustBalance = async () => {
-        if (!targetUserId || !targetLeaveTypeId || !adjustmentDays) {
-            Alert.alert('Missing Field', 'Please provide user ID, leave type ID and day count');
-            return;
-        }
-
-        try {
-            setLoading(true);
-            await apiClient.post('/leaves/admin/adjust-balance', {
-                userId: targetUserId,
-                leaveTypeId: targetLeaveTypeId,
-                days: parseFloat(adjustmentDays),
-                reason: adjustReason || 'Administrative quota adjustment',
-            });
-            Alert.alert('Success', 'Employee leave balance adjusted successfully');
-            setAdjustModalVisible(false);
-            setAdjustmentDays('');
-            setAdjustReason('');
-            fetchData();
-        } catch (err: any) {
-            Alert.alert('Adjustment Failed', err.response?.data?.message || 'Server error');
             setLoading(false);
         }
     };
@@ -391,16 +364,6 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
                     >
                         <Text style={[styles.tabText, activeTab === 'calendar' && styles.tabTextActive]}>
                             Calendar
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.tabItem, activeTab === 'tools' && styles.tabItemActive]}
-                        onPress={() => handleTabChange('tools')}
-                        activeOpacity={0.7}
-                    >
-                        <Text style={[styles.tabText, activeTab === 'tools' && styles.tabTextActive]}>
-                            Admin Tools
                         </Text>
                     </TouchableOpacity>
                 </ScrollView>
@@ -794,126 +757,7 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
                     </View>
                 )}
 
-                {/* TAB 5: ADMIN TOOLS */}
-                {activeTab === 'tools' && (
-                    <View>
-                        <Text style={styles.sectionTitle}>Administrative Functions</Text>
-                        <View style={styles.toolsGrid}>
-                            <TouchableOpacity
-                                style={styles.toolTile}
-                                onPress={() => setAdjustModalVisible(true)}
-                                activeOpacity={0.8}
-                            >
-                                <Text style={styles.toolIcon}>⚖️</Text>
-                                <Text style={styles.toolTitle}>Adjust Balance</Text>
-                                <Text style={styles.toolSub}>Credit or debit employee leave quota</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.toolTile}
-                                onPress={() => Alert.alert('Apply on Behalf', 'Feature wired to POST /leaves/admin/apply')}
-                                activeOpacity={0.8}
-                            >
-                                <Text style={styles.toolIcon}>✍️</Text>
-                                <Text style={styles.toolTitle}>Apply on Behalf</Text>
-                                <Text style={styles.toolSub}>Submit direct offline application</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.toolTile}
-                                onPress={() => navigation.navigate('AdminHub')}
-                                activeOpacity={0.8}
-                            >
-                                <Text style={styles.toolIcon}>🏛️</Text>
-                                <Text style={styles.toolTitle}>Admin Hub & Governance</Text>
-                                <Text style={styles.toolSub}>Policies, workflows, HR profiles & year-end</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.toolTile}
-                                onPress={() => navigation.navigate('LeaveTypeManagement', { initialTab: 'edit' })}
-                                activeOpacity={0.8}
-                            >
-                                <Text style={styles.toolIcon}>⚙️</Text>
-                                <Text style={styles.toolTitle}>Edit Leave Type</Text>
-                                <Text style={styles.toolSub}>Configure rules, accruals & quotas</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.toolTile}
-                                onPress={() => navigation.navigate('ManageCalendarEvents')}
-                                activeOpacity={0.8}
-                            >
-                                <Text style={styles.toolIcon}>🎉</Text>
-                                <Text style={styles.toolTitle}>Offs & Celebrations</Text>
-                                <Text style={styles.toolSub}>Declare holidays, offs & birthdays</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                )}
             </ScrollView>
-
-            {/* ADJUST BALANCE MODAL */}
-            <Modal visible={adjustModalVisible} animationType="fade" transparent>
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <Text style={styles.modalTitle}>Adjust Leave Balance</Text>
-
-                        <Text style={styles.fieldLabel}>EMPLOYEE USER ID (UUID)</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="e.g. 1a2b3c4d-..."
-                            placeholderTextColor="#a1a1aa"
-                            value={targetUserId}
-                            onChangeText={setTargetUserId}
-                        />
-
-                        <Text style={styles.fieldLabel}>LEAVE TYPE ID (UUID)</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="e.g. 5e6f7g8h-..."
-                            placeholderTextColor="#a1a1aa"
-                            value={targetLeaveTypeId}
-                            onChangeText={setTargetLeaveTypeId}
-                        />
-
-                        <Text style={styles.fieldLabel}>DAYS TO ADJUST (+ OR -)</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="e.g. 2.5 or -1"
-                            placeholderTextColor="#a1a1aa"
-                            keyboardType="numeric"
-                            value={adjustmentDays}
-                            onChangeText={setAdjustmentDays}
-                        />
-
-                        <Text style={styles.fieldLabel}>REASON / AUDIT NOTE</Text>
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="Reason for adjustment"
-                            placeholderTextColor="#a1a1aa"
-                            value={adjustReason}
-                            onChangeText={setAdjustReason}
-                        />
-
-                        <View style={styles.modalBtnRow}>
-                            <TouchableOpacity
-                                style={[styles.modalBtn, { backgroundColor: colors.surfaceSubtle, borderWidth: 1, borderColor: colors.border }]}
-                                onPress={() => setAdjustModalVisible(false)}
-                            >
-                                <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Cancel</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[styles.modalBtn, { backgroundColor: colors.primary }]}
-                                onPress={handleAdjustBalance}
-                            >
-                                <Text style={{ color: '#ffffff', fontWeight: '700' }}>Save Quota</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                </View>
-            </Modal>
         </SafeAreaView>
     );
 }
@@ -1370,6 +1214,429 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
         borderRadius: 10,
         alignItems: 'center',
+    },
+    // Balance Adjustments Modal Styles
+    adjustModalContent: {
+        backgroundColor: colors.surface,
+        borderRadius: 20,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: colors.border,
+        maxHeight: '90%',
+    },
+    adjustModalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 12,
+    },
+    adjustModalTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: colors.textPrimary,
+    },
+    adjustModalSub: {
+        fontSize: 11,
+        color: colors.textSecondary,
+        marginTop: 2,
+    },
+    adjustCloseBtn: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: colors.surfaceSubtle,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    adjustCloseBtnText: {
+        fontSize: 14,
+        color: colors.textPrimary,
+        fontWeight: '700',
+    },
+    adjustTabRow: {
+        flexDirection: 'row',
+        backgroundColor: '#f4f4f5',
+        borderRadius: 10,
+        padding: 3,
+        marginBottom: 12,
+    },
+    adjustTabBtn: {
+        flex: 1,
+        paddingVertical: 8,
+        alignItems: 'center',
+        borderRadius: 8,
+    },
+    adjustTabBtnActive: {
+        backgroundColor: '#ffffff',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+        elevation: 1,
+    },
+    adjustTabText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#71717a',
+    },
+    adjustTabTextActive: {
+        color: '#09090b',
+        fontWeight: '700',
+    },
+    selectedEmpCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f8fafc',
+        padding: 10,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginBottom: 8,
+    },
+    empAvatarCircle: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: '#0284c7',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    empAvatarText: {
+        color: '#ffffff',
+        fontWeight: '800',
+        fontSize: 14,
+    },
+    selectedEmpName: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    selectedEmpSub: {
+        fontSize: 11,
+        color: '#64748b',
+    },
+    changeEmpBtn: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+        backgroundColor: '#e2e8f0',
+    },
+    changeEmpBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#334155',
+    },
+    pickerDropdown: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        marginTop: -8,
+        marginBottom: 12,
+        overflow: 'hidden',
+    },
+    pickerItem: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderBottomWidth: 1,
+        borderColor: '#f1f5f9',
+    },
+    pickerItemName: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+    pickerItemSub: {
+        fontSize: 11,
+        color: colors.textMuted,
+    },
+    leaveTypeChip: {
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    leaveTypeChipActive: {
+        backgroundColor: '#09090b',
+        borderColor: '#09090b',
+    },
+    leaveTypeChipText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textPrimary,
+    },
+    leaveTypeChipTextActive: {
+        color: '#ffffff',
+        fontWeight: '700',
+    },
+    actionToggleRow: {
+        flexDirection: 'row',
+        gap: 10,
+        marginBottom: 8,
+    },
+    actionToggleBtn: {
+        flex: 1,
+        paddingVertical: 10,
+        borderRadius: 8,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surfaceSubtle,
+    },
+    actionCreditActive: {
+        backgroundColor: '#f0fdf4',
+        borderColor: '#86efac',
+    },
+    actionDebitActive: {
+        backgroundColor: '#fff1f2',
+        borderColor: '#fecdd3',
+    },
+    actionToggleText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textSecondary,
+    },
+    actionCreditTextActive: {
+        color: '#16a34a',
+        fontWeight: '700',
+    },
+    actionDebitTextActive: {
+        color: '#e11d48',
+        fontWeight: '700',
+    },
+    quickDayPill: {
+        paddingHorizontal: 8,
+        paddingVertical: 8,
+        borderRadius: 6,
+        backgroundColor: '#f4f4f5',
+    },
+    quickDayPillText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#3f3f46',
+    },
+    calcPreviewCard: {
+        backgroundColor: '#f8fafc',
+        padding: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginTop: 10,
+        marginBottom: 6,
+    },
+    calcLabel: {
+        fontSize: 12,
+        color: '#64748b',
+    },
+    calcVal: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    calcDivider: {
+        height: 1,
+        backgroundColor: '#e2e8f0',
+        marginVertical: 6,
+    },
+    reasonTag: {
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 6,
+        backgroundColor: '#f1f5f9',
+    },
+    reasonTagText: {
+        fontSize: 11,
+        color: '#475569',
+        fontWeight: '600',
+    },
+    saveAdjustBtn: {
+        backgroundColor: '#09090b',
+        paddingVertical: 12,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 6,
+        marginBottom: 12,
+    },
+    saveAdjustBtnText: {
+        color: '#ffffff',
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    fileActionRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginBottom: 10,
+    },
+    pickFileBtn: {
+        flex: 1,
+        backgroundColor: '#0284c7',
+        paddingVertical: 9,
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+    pickFileBtnText: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    sampleTemplateBtn: {
+        flex: 1,
+        backgroundColor: '#f4f4f5',
+        borderWidth: 1,
+        borderColor: '#d4d4d8',
+        paddingVertical: 9,
+        borderRadius: 8,
+        alignItems: 'center',
+    },
+    sampleTemplateBtnText: {
+        color: '#27272a',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    clearBulkBtn: {
+        paddingHorizontal: 10,
+        paddingVertical: 9,
+        borderRadius: 8,
+        backgroundColor: '#fee2e2',
+        alignItems: 'center',
+    },
+    clearBulkBtnText: {
+        color: '#b91c1c',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    fileSelectedCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f0fdf4',
+        borderWidth: 1,
+        borderColor: '#bbf7d0',
+        padding: 10,
+        borderRadius: 8,
+        marginBottom: 10,
+    },
+    fileSelectedIcon: {
+        fontSize: 18,
+    },
+    fileSelectedName: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#166534',
+    },
+    fileSelectedSize: {
+        fontSize: 10,
+        color: '#15803d',
+    },
+    csvTextArea: {
+        backgroundColor: colors.surfaceSubtle,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: 10,
+        padding: 10,
+        fontSize: 12,
+        color: colors.textPrimary,
+        minHeight: 85,
+        textAlignVertical: 'top',
+        marginBottom: 8,
+    },
+    previewContainer: {
+        backgroundColor: '#fafafa',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        borderRadius: 10,
+        padding: 10,
+        marginBottom: 10,
+    },
+    previewHeading: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#71717a',
+        marginBottom: 6,
+    },
+    previewRowCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 4,
+        borderBottomWidth: 1,
+        borderColor: '#f4f4f5',
+    },
+    previewEmpText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#18181b',
+    },
+    previewReasonText: {
+        fontSize: 10,
+        color: '#71717a',
+    },
+    previewActionBadge: {
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    previewCreditBadge: {
+        backgroundColor: '#dcfce7',
+    },
+    previewDebitBadge: {
+        backgroundColor: '#fee2e2',
+    },
+    previewActionText: {
+        fontSize: 10,
+        fontWeight: '800',
+    },
+    previewCreditText: {
+        color: '#15803d',
+    },
+    previewDebitText: {
+        color: '#b91c1c',
+    },
+    resultsCard: {
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        borderRadius: 10,
+        padding: 12,
+        marginBottom: 12,
+    },
+    resultsTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1e293b',
+        marginBottom: 6,
+    },
+    resultsCountersRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    successPill: {
+        backgroundColor: '#dcfce7',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    successPillText: {
+        color: '#166534',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    errorPill: {
+        backgroundColor: '#fee2e2',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    errorPillText: {
+        color: '#b91c1c',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    errorItemText: {
+        fontSize: 11,
+        color: '#dc2626',
+        marginTop: 2,
     },
     // Bulk Multi-Select & Approve Styles
     bulkNavbarCard: {

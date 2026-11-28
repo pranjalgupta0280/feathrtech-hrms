@@ -1,0 +1,139 @@
+================================================================================
+ADMIN HUB LEAVE BALANCE ADJUSTMENTS TILE ARCHITECTURE & FLOWCHART
+================================================================================
+
+1. OVERVIEW & USER REQUIREMENT
+--------------------------------------------------------------------------------
+User Directive:
+"replace that from super admin portal delete the admin tools tile and place the
+adjust balance tile in admin hub screen"
+
+Changes Executed:
+1. Super Admin Portal (AdminDashboard.tsx):
+   - Completely deleted the "Admin Tools" tab (activeTab === 'tools') and tile.
+   - Removed the modal from AdminDashboard.tsx to ensure a lightweight, fast,
+     and streamlined super admin dashboard.
+   - Set automatic redirect if any legacy route calls openAdjustModal.
+2. More Navigation (MoreScreen.tsx):
+   - Updated "Balance Adjustments" quick link to navigate directly to Admin Hub
+     with `{ initialTab: 'operations', openAdjustModal: true }`.
+3. Admin Hub Screen (AdminHubScreen.tsx):
+   - Positioned the prominent "⚖️ Adjust Leave Balance" action hero tile in
+     both:
+     a) Operations tab (under LEAVE BALANCE ADJUSTMENTS section)
+     b) HR Directory tab (hero quick action row)
+   - Integrated the high-performance Balance Adjustments Modal directly in
+     AdminHubScreen supporting:
+     a) Single Employee Mode: live balance calculation, credit/debit toggles,
+        quick day chips (+0.5, +1.0, +2.0, +5.0), searchable employee selector,
+        and mandatory audit reason tags.
+     b) Bulk File Mode: CSV file picker, load sample CSV, live table preview
+        of parsed rows with badge statuses, fallback reason, and execution summary.
+
+
+2. ARCHITECTURAL TRANSFORMATION FLOWCHART
+--------------------------------------------------------------------------------
+
++-------------------------------------------------------------------------------+
+|                               PREVIOUS STATE                                  |
++-------------------------------------------------------------------------------+
+|  Super Admin Portal (AdminDashboard.tsx)                                      |
+|    |                                                                          |
+|    +---> [Records] [Approvals] [Escalations] [Calendar] [Admin Tools (Tab 5)]  |
+|                                                              |                |
+|                                                              +-> Tile: Adjust |
+|                                                                  Balance      |
++-------------------------------------------------------------------------------+
+                                      |
+                                      | REFRACTORED & RELOCATED
+                                      v
++-------------------------------------------------------------------------------+
+|                                CURRENT STATE                                  |
++-------------------------------------------------------------------------------+
+|  Super Admin Portal (AdminDashboard.tsx)                                      |
+|    |                                                                          |
+|    +---> [Records] [Approvals] [Escalations] [Calendar]                       |
+|          (Admin Tools Tab & Tile REMOVED)                                     |
+|                                                                               |
+|  Admin Hub Screen (AdminHubScreen.tsx)                                        |
+|    |                                                                          |
+|    +---> [HR Directory]                                                       |
+|    |       +-> ⚖️ Adjust Leave Balance Tile (Hero Card)                       |
+|    |                                                                          |
+|    +---> [Roles & RBAC]                                                       |
+|    |                                                                          |
+|    +---> [Operations]                                                         |
+|            +-> ⚖️ Adjust Leave Balance Tile (Hero Card)                       |
+|                                                                               |
+|  More Screen (MoreScreen.tsx)                                                 |
+|    |                                                                          |
+|    +---> ⚖️ Balance Adjustments -> Opens AdminHubScreen directly              |
++-------------------------------------------------------------------------------+
+
+
+3. USER INTERACTION & EXECUTION FLOWCHART
+--------------------------------------------------------------------------------
+
+   User (Super Admin / HR Admin)
+                 |
+                 v
+   Opens "Admin Hub & Governance" Screen
+                 |
+                 +--------------------------------------+
+                 |                                      |
+                 v                                      v
+      [HR Directory Tab]                        [Operations Tab]
+                 |                                      |
+                 +-------------------+------------------+
+                                     |
+                                     v
+                       Taps "⚖️ Adjust Leave Balance"
+                                     |
+                                     v
+               +-------------------------------------------+
+               |     BALANCE ADJUSTMENTS MODAL OPENS       |
+               +-------------------------------------------+
+                                     |
+                 +-------------------+-------------------+
+                 |                                       |
+                 v                                       v
+         [👤 Single Employee]                   [📁 Many (From a File)]
+                 |                                       |
+   +-------------+-------------+           +-------------+-------------+
+   | 1. Pick Employee (search) |           | 1. Upload CSV or Load     |
+   | 2. Select Leave Type      |           |    Sample Template        |
+   | 3. Action (Credit/Debit)  |           | 2. Live preview of parsed |
+   | 4. Input Days (+quick)    |           |    records & actions      |
+   | 5. Live Balance Preview   |           | 3. Optional fallback      |
+   | 6. Mandatory Reason       |           |    reason                 |
+   +-------------+-------------+           +-------------+-------------+
+                 |                                       |
+                 v                                       v
+      Taps "Apply Adjustment"                Taps "Execute Bulk Adjust"
+                 |                                       |
+                 v                                       v
+   POST /leaves/admin/adjust-balance      POST /leaves/admin/bulk-adjust-balance
+                 |                                       |
+                 +-------------------+-------------------+
+                                     |
+                                     v
+                 +---------------------------------------+
+                 |           BACKEND EXECUTION           |
+                 | - Validates permissions & inputs      |
+                 | - Adjusts allocated quota in balance  |
+                 | - Creates audit entry in LeaveLedger  |
+                 |   (type: HR_ADJUSTMENT)               |
+                 +---------------------------------------+
+                                     |
+                                     v
+                 Alert: "Employee leave balance adjusted"
+                 Modal Closes & Live Refresh of Admin Hub
+
+
+4. VERIFICATION & TEST RESULTS
+--------------------------------------------------------------------------------
+- TypeScript Check: PASSED with 0 errors across frontend and backend.
+- Tile Deletion: Admin Tools tab and tile confirmed 100% removed from AdminDashboard.tsx.
+- Tile Placement: Adjust Leave Balance tile live in AdminHubScreen.tsx.
+- Navigation Linkage: MoreScreen.tsx properly mapped to AdminHubScreen.
+================================================================================

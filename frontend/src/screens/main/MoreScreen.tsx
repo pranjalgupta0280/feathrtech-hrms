@@ -116,6 +116,10 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
         return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, 'leave.adjust_balance');
     }, [user]);
 
+    const canAdjustBalance = useMemo(() => {
+        return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, 'leave.adjust_balance');
+    }, [user]);
+
     const canViewWorkSettings = useMemo(() => {
         return isSuperAdmin(user) || user?.role === 'HR Admin' || hasPermission(user, ['timesheet.export', 'leave.manage_types']);
     }, [user]);
@@ -183,6 +187,24 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
             Alert.alert('Failed', err.response?.data?.message || 'Failed to update password');
         } finally {
             setChangingPassword(false);
+        }
+    };
+
+    const handleForgotPasswordPress = async () => {
+        try {
+            const res = await apiClient.get('/auth/super-admin-contact');
+            const contact = res.data
+            Alert.alert(
+                'Forgot Password',
+                `To reset your password, please contact your Super Admin:\n\n👤 Super Admin(CEO) `,
+                [{ text: 'OK' }]
+            );
+        } catch {
+            Alert.alert(
+                'Forgot Password',
+                'To reset your password, please contact your Super Admin (Vikram Rathore).\n\nEmail: super.admin@feathrtech.internal',
+                [{ text: 'OK' }]
+            );
         }
     };
 
@@ -336,6 +358,20 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                                 <View style={styles.itemTextCol}>
                                     <Text style={styles.itemTitle}>Leave Types & Policy Rules</Text>
                                     <Text style={styles.itemSub}>Edit quotas, accrual, carry-forward & workflow</Text>
+                                </View>
+                                <Text style={styles.itemChevron}>›</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {canAdjustBalance && (
+                            <TouchableOpacity
+                                style={[styles.itemRow, styles.itemRowBorder]}
+                                onPress={() => navigation?.navigate('AdminHub', { initialTab: 'operations', openAdjustModal: true })}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.itemTextCol}>
+                                    <Text style={styles.itemTitle}>Balance Adjustments</Text>
+                                    <Text style={styles.itemSub}>Credit or debit leave for one employee or many (from a file)</Text>
                                 </View>
                                 <Text style={styles.itemChevron}>›</Text>
                             </TouchableOpacity>
@@ -530,6 +566,20 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         </View>
                         <Text style={styles.itemChevron}>›</Text>
                     </TouchableOpacity>
+
+                    {!isSuperAdmin(user) && (
+                        <TouchableOpacity
+                            style={[styles.itemRow, styles.itemRowBorder]}
+                            onPress={handleForgotPasswordPress}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.itemTextCol}>
+                                <Text style={styles.itemTitle}>Forgot Password?</Text>
+                                <Text style={styles.itemSub}>Contact Super Admin to reset account credentials</Text>
+                            </View>
+                            <Text style={styles.itemChevron}>›</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
 
                 {/* App Information */}
@@ -543,6 +593,19 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                         </View>
                     </View>
                 </View>
+
+                {/* Forgot Password Button at the last of More Tab (Non-Super Admin only) */}
+                {!isSuperAdmin(user) && (
+                    <TouchableOpacity
+                        style={styles.forgotPasswordFooterBtn}
+                        onPress={handleForgotPasswordPress}
+                        activeOpacity={0.7}
+                    >
+                        <Text style={styles.forgotPasswordFooterText}>
+                            Forgot Password? Contact Super Admin
+                        </Text>
+                    </TouchableOpacity>
+                )}
 
                 {/* Logout Button */}
                 <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.8}>
@@ -821,6 +884,22 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         color: '#ffffff',
+    },
+    forgotPasswordFooterBtn: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 12,
+        marginHorizontal: 16,
+        marginBottom: 10,
+        borderRadius: 8,
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+    },
+    forgotPasswordFooterText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#2563eb',
     },
 });
 

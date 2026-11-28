@@ -1,6 +1,6 @@
 // backend/src/modules/leave/dto/admin-leave.dto.ts
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsNumber, IsString, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class AdjustBalanceDto {
     @ApiProperty({ example: 'uuid-of-employee', description: 'Target employee user ID' })
@@ -11,9 +11,20 @@ export class AdjustBalanceDto {
     @IsUUID()
     leaveTypeId: string;
 
-    @ApiProperty({ example: 2.5, description: 'Number of days to add (positive) or deduct (negative)' })
+    @ApiProperty({ example: 2.5, description: 'Number of days to add (positive) or deduct (negative)', required: false })
     @IsNumber()
-    adjustmentDays: number;
+    @IsOptional()
+    adjustmentDays?: number;
+
+    @ApiProperty({ example: 2.5, description: 'Alias for adjustmentDays', required: false })
+    @IsNumber()
+    @IsOptional()
+    days?: number;
+
+    @ApiProperty({ example: 'CREDIT', description: 'Optional explicit CREDIT or DEBIT', required: false })
+    @IsString()
+    @IsOptional()
+    action?: string;
 
     @ApiProperty({ example: 'Manual correction for compensatory duty', description: 'Reason for adjustment' })
     @IsString()
