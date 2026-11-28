@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull, LessThanOrEqual } from 'typeorm';
+import { Repository, IsNull, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
 import { User } from '../auth-rbac/entities/user.entity';
 import { Attendance } from './attendance.entity';
 import { AttendanceConfig } from './attendance-config.entity';
+import { LeaveRequest } from '../leave/entities/leave-request.entity';
 
 @Injectable()
 export class AttendanceCronService {
@@ -17,6 +18,8 @@ export class AttendanceCronService {
         private attendanceRepo: Repository<Attendance>,
         @InjectRepository(AttendanceConfig)
         private configRepo: Repository<AttendanceConfig>,
+        @InjectRepository(LeaveRequest)
+        private leaveRequestRepo: Repository<LeaveRequest>,
     ) { }
 
     @Cron('*/15 * * * *')
@@ -176,6 +179,21 @@ export class AttendanceCronService {
                         `[Cron] Force closed old shift for ${staff.fullName} on ${existing.attendanceDate}`,
                     );
                 }
+            }
+
+            // Check if staff has an approved leave covering yesterday
+            const hasApprovedLeave = await this.leaveRequestRepo.findOne({
+                where: {
+                    userId: staff.id,
+                    status: 'Approved',
+                    startDate: LessThanOrEqual(targetDate),
+                    endDate: MoreThanOrEqual(targetDate),
+                },
+            });
+
+            if (hasApprovedLeave) {
+                // Staff was on approved leave for targetDate; do NOT mark absent
+                continue;
             }
 
             // Mark absent if no record exists for yesterday

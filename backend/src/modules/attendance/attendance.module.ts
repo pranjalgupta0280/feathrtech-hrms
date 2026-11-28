@@ -6,6 +6,7 @@ import { AttendanceConfig } from './attendance-config.entity';
 import { User } from '../auth-rbac/entities/user.entity';
 import { Role } from '../auth-rbac/entities/role.entity';
 import { AttendanceRecord } from '../timesheet/entities/attendance-record.entity';
+import { LeaveRequest } from '../leave/entities/leave-request.entity';
 
 import { AttendanceService } from './attendance.service';
 import { AttendanceController } from './attendance.controller';
@@ -21,6 +22,7 @@ import { AttendanceCronService } from './attendance-cron.service';
             User,
             Role,
             AttendanceRecord,
+            LeaveRequest,
         ]),
     ],
     controllers: [

@@ -12,6 +12,7 @@ import { User } from '../auth-rbac/entities/user.entity';
 import { Role } from '../auth-rbac/entities/role.entity';
 import { AttendanceConfig } from './attendance-config.entity';
 import { AttendanceRecord } from '../timesheet/entities/attendance-record.entity';
+import { LeaveRequest } from '../leave/entities/leave-request.entity';
 import { saveLocalPhoto } from '../../common/utils/file-upload.util';
 
 export type StaffAttendanceDto = {
@@ -43,6 +44,9 @@ export class AttendanceService {
 
         @InjectRepository(AttendanceRecord)
         private timesheetAttendanceRepo: Repository<AttendanceRecord>,
+
+        @InjectRepository(LeaveRequest)
+        private leaveRequestRepo: Repository<LeaveRequest>,
     ) { }
 
     // ============================
@@ -238,8 +242,11 @@ export class AttendanceService {
                     nightShiftRefreshTime: configs.find((c) => c.roleId === a.user.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 }));
         } else if (filter === 'absent') {
+            const approvedLeaves = await this.leaveRequestRepo.find({
+                where: { status: 'Approved' },
+            });
             staff = attendances
-                .filter((a) => a.isAbsent)
+                .filter((a) => a.isAbsent && !approvedLeaves.some((l) => l.userId === a.user.id && l.startDate <= date && l.endDate >= date))
                 .map((a) => ({
                     id: a.user.id,
                     attendanceId: a.id,
@@ -963,6 +970,13 @@ export class AttendanceService {
             workingDays = config?.workingDays || [1, 2, 3, 4, 5];
         }
 
+        const approvedLeaves = await this.leaveRequestRepo.find({
+            where: {
+                userId,
+                status: 'Approved',
+            },
+        });
+
         const d = new Date(startOfMonth);
         while (d <= endOfMonth) {
             const dateStr = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -982,6 +996,7 @@ export class AttendanceService {
             const istDate = new Date(dateStr + 'T12:00:00');
             const dayOfWeek = istDate.getDay();
             const isWorkingDay = workingDays ? workingDays.includes(dayOfWeek) : true;
+            const isApprovedLeave = approvedLeaves.some((l) => l.startDate <= dateStr && l.endDate >= dateStr);
 
             let status: string;
 
@@ -989,6 +1004,8 @@ export class AttendanceService {
                 status = r.checkOutTime ? 'Completed' : (r.isLate ? 'Late' : 'Present');
                 daysWorked++;
                 if (r.isLate) lateDays++;
+            } else if (isApprovedLeave) {
+                status = 'On Leave';
             } else if (!isWorkingDay) {
                 status = 'Off';
             } else if (r?.isAbsent) {
@@ -1137,8 +1154,13 @@ export class AttendanceService {
         let grandTotalNightShifts = 0;
         let grandTotalAutoCheckOuts = 0;
 
+        const allApprovedLeaves = await this.leaveRequestRepo.find({
+            where: { status: 'Approved' },
+        });
+
         const staffSummary = users.map((u) => {
             const userRecords = records.filter((r) => r.userId === u.id || r.user?.id === u.id);
+            const userLeaves = allApprovedLeaves.filter((l) => l.userId === u.id);
 
             const userJoinDate = u.createdAt
                 ? new Date(u.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -1166,6 +1188,13 @@ export class AttendanceService {
                 const isWorkingDay = workingDays.includes(dayOfWeek);
 
                 let status = 'Off';
+
+                const approvedLeave = userLeaves.find((l) => l.startDate <= dateStr && l.endDate >= dateStr);
+                if (approvedLeave && (!record || !record.checkInTime)) {
+                    status = 'On Leave';
+                    matrix[dateStr] = { status, checkIn: null, checkOut: null, workingHours: null };
+                    continue;
+                }
 
                 if (!isWorkingDay && (!record || (!record.checkInTime && !record.isAbsent))) {
                     status = 'Off';

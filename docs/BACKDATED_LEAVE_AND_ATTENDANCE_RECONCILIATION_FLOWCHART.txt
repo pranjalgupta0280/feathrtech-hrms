@@ -1,0 +1,104 @@
+========================================================================================
+   BACKDATED LEAVE & ATTENDANCE RECONCILIATION ARCHITECTURE & LIFECYCLE FLOWCHART
+========================================================================================
+
++--------------------------------------------------------------------------------------+
+| 1. PAST DATE / YESTERDAY ABSENCE EVENT                                               |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+           [ Employee does not check in for a scheduled workday ]
+                                  |
+                                  v
+           [ At 00:01 AM IST, AttendanceCronService.autoMarkAbsent() runs ]
+                                  |
+                                  v
+              +------------------------------------------+
+              | Does staff have an Approved Leave for    |
+              | that date (startDate <= targetDate <=    |
+              | endDate)?                                |
+              +------------------------------------------+
+                               /          \
+                        YES   /            \   NO
+                             v              v
+           +--------------------+     +-----------------------------------------+
+           | SKIP: Do NOT mark  |     | Insert attendance record:               |
+           | absent.            |     | { userId, attendanceDate: yesterday,   |
+           +--------------------+     |   isAbsent: true, status: 'Absent' }    |
+                                      +-----------------------------------------+
+                                                           |
+                                                           v
++--------------------------------------------------------------------------------------+
+| 2. EMPLOYEE APPLIES FOR BACKDATED LEAVE (e.g., YESTERDAY)                            |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+             [ Employee submits Leave Request for yesterday / past date ]
+                                  |
+                                  v
+            +---------------------------------------------------------+
+            | Leave Approval Workflow:                                |
+            | - Super Admin: Auto-approved immediately                |
+            | - Employee: HR Review -> Line Manager / Final Approval  |
+            +---------------------------------------------------------+
+                                  |
+                                  v
+                    [ Leave Request Status -> 'Approved' ]
+                                  |
+                                  v
++--------------------------------------------------------------------------------------+
+| 3. ATTENDANCE RECONCILIATION TRIGGER (reconcileAttendanceForApprovedLeave)            |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+            [ Iterate through all dates: startDate to endDate ]
+                                  |
+                                  v
+             +------------------------------------------------------+
+             | Query attendance table for { userId, attendanceDate }|
+             +------------------------------------------------------+
+                                     |
+              +----------------------+----------------------+
+              |                                             |
+    [ Record exists & isAbsent = true ]       [ Record exists with check-in ]
+              |                                             |
+              v                                             v
+    +----------------------------------+       +----------------------------------+
+    | DELETE the attendance record     |       | Reset isAbsent = false           |
+    | (removes the absentee record)    |       | (preserves shift check-in/out)   |
+    +----------------------------------+       +----------------------------------+
+                                  |
+                                  v
++--------------------------------------------------------------------------------------+
+| 4. ATTENDANCE CALENDAR, SUMMARY & METRICS EVALUATION                                 |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+     [ User or Admin views Monthly Summary, Daily Register, or Filter metrics ]
+                                  |
+                                  v
+          +---------------------------------------------------------+
+          | AttendanceService queries both Attendance &             |
+          | LeaveRequest (status: 'Approved')                       |
+          +---------------------------------------------------------+
+                                  |
+                                  v
+                   +-------------------------------+
+                   | Is date covered by an         |
+                   | Approved Leave for the user?  |
+                   +-------------------------------+
+                               /       \
+                        YES   /         \   NO
+                             v           v
+          +------------------------+  +--------------------------------------------+
+          | - Status: 'On Leave'   |  | Fallback to attendance record:             |
+          | - absents: NOT counted |  | - If checkInTime -> Present / Late         |
+          | - absentDays: NOT      |  | - If !isWorkingDay -> Off                  |
+          |   incremented          |  | - If isAbsent or missing past -> Absent    |
+          | - Visual: Leave badge  |  +--------------------------------------------+
+          +------------------------+
+                                  |
+                                  v
+========================================================================================
+ RESULT: Backdated approved leaves seamlessly override past absentees across the app.
+========================================================================================
