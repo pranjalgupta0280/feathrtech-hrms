@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     TextInput,
@@ -100,22 +99,22 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
     };
 
     return (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-                <View style={styles.card}>
-                    <View style={styles.brandBox}>
-                        <View style={styles.logoBadge}>
-                            <Text style={styles.logoText}>F</Text>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1" style={{ backgroundColor: colors.background }}>
+            <ScrollView contentContainerClassName="grow justify-center p-[24px]" showsVerticalScrollIndicator={false}>
+                <View className="p-[24px] rounded-[20px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                    <View className="items-center mb-[24px]">
+                        <View className="w-[44px] h-[44px] rounded-[12px] items-center justify-center mb-[12px]" style={{ backgroundColor: colors.primary }}>
+                            <Text className="text-[22px] font-extrabold text-[#ffffff]">F</Text>
                         </View>
-                        <Text style={styles.title}>FeathrTech PMS</Text>
-                        <Text style={styles.subtitle}>HRMS, Leaves & Workflow Platform</Text>
+                        <Text className="text-[24px] font-extrabold" style={{ color: colors.textPrimary, letterSpacing: -0.5 }}>FeathrTech PMS</Text>
+                        <Text className="text-[13px] mt-[4px]" style={{ color: colors.textSecondary }}>HRMS, Leaves & Workflow Platform</Text>
                     </View>
 
-                    {error ? <Text style={styles.error}>{error}</Text> : null}
+                    {error ? <Text className="text-[#b91c1c] bg-[#fef2f2] border border-[#fca5a5] rounded-[8px] p-[10px] mb-[16px] text-center text-[12px]">{error}</Text> : null}
 
-                    <Text style={styles.fieldLabel}>CORPORATE EMAIL</Text>
+                    <Text className="text-[11px] font-bold mb-[6px] tracking-[0.5px]" style={{ color: colors.textSecondary }}>CORPORATE EMAIL</Text>
                     <TextInput
-                        style={styles.input}
+                        className="border rounded-[12px] px-[14px] py-[12px] mb-[16px] text-[14px]" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.textPrimary }}
                         placeholder="e.g. emp.01@feathrtech.com"
                         placeholderTextColor="#a1a1aa"
                         value={email}
@@ -124,9 +123,9 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
                         keyboardType="email-address"
                     />
 
-                    <Text style={styles.fieldLabel}>PASSWORD</Text>
+                    <Text className="text-[11px] font-bold mb-[6px] tracking-[0.5px]" style={{ color: colors.textSecondary }}>PASSWORD</Text>
                     <TextInput
-                        style={styles.input}
+                        className="border rounded-[12px] px-[14px] py-[12px] mb-[16px] text-[14px]" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.textPrimary }}
                         placeholder="••••••••"
                         placeholderTextColor="#a1a1aa"
                         value={password}
@@ -134,49 +133,49 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
                         secureTextEntry
                     />
 
-                    <TouchableOpacity style={styles.button} onPress={() => handleLogin()} disabled={loading} activeOpacity={0.8}>
-                        {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Sign In</Text>}
+                    <TouchableOpacity className="py-[14px] rounded-[12px] items-center mt-[4px]" style={{ backgroundColor: colors.primary }} onPress={() => handleLogin()} disabled={loading} activeOpacity={0.8}>
+                        {loading ? <ActivityIndicator color="#ffffff" /> : <Text className="font-bold text-[15px]" style={{ color: colors.primaryText }}>Sign In</Text>}
                     </TouchableOpacity>
 
                     {/* 1-Tap Quick Select to test all dashboards */}
-                    <View style={styles.divider} />
-                    <Text style={styles.quickTitle}>Quick Demo Sign-In</Text>
+                    <View className="h-[1px] my-[20px]" style={{ backgroundColor: colors.border }} />
+                    <Text className="text-[12px] font-bold mb-[12px] text-center tracking-[0.5px] uppercase" style={{ color: colors.textSecondary }}>Quick Demo Sign-In</Text>
 
-                    <View style={styles.personaGrid}>
+                    <View className="gap-[8px]">
                         <TouchableOpacity
-                            style={styles.personaChip}
+                            className="py-[10px] px-[14px] rounded-[10px] border flex-row justify-between items-center" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}
                             onPress={() => quickFillAndLogin('emp.01@feathrtech.com', 'password123')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.personaTitle}>Aarav Mehta</Text>
-                            <Text style={styles.personaRole}>Employee • Senior Engineer</Text>
+                            <Text className="text-[13px] font-bold" style={{ color: colors.textPrimary }}>Aarav Mehta</Text>
+                            <Text className="text-[11px]" style={{ color: colors.textMuted }}>Employee • Senior Engineer</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={styles.personaChip}
+                            className="py-[10px] px-[14px] rounded-[10px] border flex-row justify-between items-center" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}
                             onPress={() => quickFillAndLogin('manager.01@feathrtech.com', 'password123')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.personaTitle}>Priya Kapoor</Text>
-                            <Text style={styles.personaRole}>Reporting Manager • Approver</Text>
+                            <Text className="text-[13px] font-bold" style={{ color: colors.textPrimary }}>Priya Kapoor</Text>
+                            <Text className="text-[11px]" style={{ color: colors.textMuted }}>Reporting Manager • Approver</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={styles.personaChip}
+                            className="py-[10px] px-[14px] rounded-[10px] border flex-row justify-between items-center" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}
                             onPress={() => quickFillAndLogin('hr.admin.01@feathrtech.com', 'password123')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.personaTitle}>Vikram Malhotra</Text>
-                            <Text style={styles.personaRole}>HR Administrator</Text>
+                            <Text className="text-[13px] font-bold" style={{ color: colors.textPrimary }}>Vikram Malhotra</Text>
+                            <Text className="text-[11px]" style={{ color: colors.textMuted }}>HR Administrator</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={styles.personaChip}
+                            className="py-[10px] px-[14px] rounded-[10px] border flex-row justify-between items-center" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}
                             onPress={() => quickFillAndLogin('super.admin@feathrtech.com', 'password123')}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.personaTitle}>Vikram Rathore</Text>
-                            <Text style={styles.personaRole}>Super Admin • Executive</Text>
+                            <Text className="text-[13px] font-bold" style={{ color: colors.textPrimary }}>Vikram Rathore</Text>
+                            <Text className="text-[11px]" style={{ color: colors.textMuted }}>Super Admin • Executive</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -185,128 +184,4 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
     );
 }
 
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    scroll: {
-        flexGrow: 1,
-        justifyContent: 'center',
-        padding: 24,
-    },
-    card: {
-        backgroundColor: colors.surface,
-        padding: 24,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    brandBox: {
-        alignItems: 'center',
-        marginBottom: 24,
-    },
-    logoBadge: {
-        width: 44,
-        height: 44,
-        borderRadius: 12,
-        backgroundColor: colors.primary,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 12,
-    },
-    logoText: {
-        fontSize: 22,
-        fontWeight: '800',
-        color: '#ffffff',
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: '800',
-        color: colors.textPrimary,
-        letterSpacing: -0.5,
-    },
-    subtitle: {
-        fontSize: 13,
-        color: colors.textSecondary,
-        marginTop: 4,
-    },
-    fieldLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: colors.textSecondary,
-        marginBottom: 6,
-        letterSpacing: 0.5,
-    },
-    input: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        color: colors.textPrimary,
-        marginBottom: 16,
-        fontSize: 14,
-    },
-    button: {
-        backgroundColor: colors.primary,
-        paddingVertical: 14,
-        borderRadius: 12,
-        alignItems: 'center',
-        marginTop: 4,
-    },
-    buttonText: {
-        color: colors.primaryText,
-        fontWeight: '700',
-        fontSize: 15,
-    },
-    error: {
-        color: '#b91c1c',
-        backgroundColor: '#fef2f2',
-        borderWidth: 1,
-        borderColor: '#fca5a5',
-        borderRadius: 8,
-        padding: 10,
-        marginBottom: 16,
-        textAlign: 'center',
-        fontSize: 12,
-    },
-    divider: {
-        height: 1,
-        backgroundColor: colors.border,
-        marginVertical: 20,
-    },
-    quickTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: colors.textSecondary,
-        marginBottom: 12,
-        textAlign: 'center',
-        letterSpacing: 0.5,
-        textTransform: 'uppercase',
-    },
-    personaGrid: {
-        gap: 8,
-    },
-    personaChip: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingVertical: 10,
-        paddingHorizontal: 14,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: colors.border,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    personaTitle: {
-        color: colors.textPrimary,
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    personaRole: {
-        color: colors.textMuted,
-        fontSize: 11,
-    },
-});
+
