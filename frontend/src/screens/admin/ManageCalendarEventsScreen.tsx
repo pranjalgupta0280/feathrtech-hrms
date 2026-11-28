@@ -54,6 +54,8 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
     const [weeklyOffModalVisible, setWeeklyOffModalVisible] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [savingWeeklyOff, setSavingWeeklyOff] = useState(false);
+    const [copyingLastYear, setCopyingLastYear] = useState(false);
+    const [copyNoticeMessage, setCopyNoticeMessage] = useState<string | null>(null);
 
     // Form: Off / Holiday
     const [offName, setOffName] = useState('');
@@ -531,6 +533,46 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
         }
     };
 
+    // Copy Company Offs from previous year
+    const handleCopyLastYearOffs = () => {
+        const currentYear = new Date().getFullYear();
+        const lastYear = currentYear - 1;
+        Alert.alert(
+            'Copy Last Year Offs',
+            `Copy company offs from last year (${lastYear}) into ${currentYear}?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Copy List',
+                    onPress: async () => {
+                        try {
+                            setCopyingLastYear(true);
+                            setCopyNoticeMessage(null);
+                            const res = await apiClient.post('/calendar/copy-last-year', {
+                                targetYear: currentYear,
+                                sourceYear: lastYear,
+                            });
+                            if (res.data?.success) {
+                                Alert.alert('Success', res.data.message || `Copied company offs from ${lastYear}`);
+                                fetchEvents();
+                            } else {
+                                const msg = res.data?.message || `No company offs found for last year (${lastYear}) to copy.`;
+                                setCopyNoticeMessage(msg);
+                                Alert.alert('Notice', msg);
+                            }
+                        } catch (err: any) {
+                            const msg = err.response?.data?.message || `No company offs found for last year (${lastYear}) to copy.`;
+                            setCopyNoticeMessage(msg);
+                            Alert.alert('Notice', msg);
+                        } finally {
+                            setCopyingLastYear(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     // Submit Celebration / Birthday / Event
     const handleSaveCelebration = async () => {
         let resolvedTitle = '';
@@ -814,33 +856,46 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
 
             {/* Quick Action Buttons */}
             <View style={styles.actionToolbar}>
-                <TouchableOpacity
-                    style={[styles.actionBtn, styles.actionBtnPrimary]}
-                    onPress={() => setModalType('off')}
-                    activeOpacity={0.8}
-                >
-                    <Text style={styles.actionBtnPrimaryText}>+ Declare Off</Text>
-                </TouchableOpacity>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actionScrollContent}>
+                    <TouchableOpacity
+                        style={[styles.actionBtn, styles.actionBtnPrimary]}
+                        onPress={() => setModalType('off')}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.actionBtnPrimaryText}>+ Declare Off</Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[styles.actionBtn, styles.actionBtnWeekly]}
-                    onPress={openAddWeeklyOff}
-                    activeOpacity={0.8}
-                >
-                    <Text style={styles.actionBtnWeeklyText}>+ Weekly Off</Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.actionBtn, styles.actionBtnWeekly]}
+                        onPress={openAddWeeklyOff}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.actionBtnWeeklyText}>+ Weekly Off</Text>
+                    </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[styles.actionBtn, styles.actionBtnSecondary]}
-                    onPress={() => {
-                        setAutoFilledBadge(null);
-                        setMemberSearchFocused(false);
-                        setModalType('celeb');
-                    }}
-                    activeOpacity={0.8}
-                >
-                    <Text style={styles.actionBtnSecondaryText}>+ Celebration</Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.actionBtn, styles.actionBtnSecondary]}
+                        onPress={() => {
+                            setAutoFilledBadge(null);
+                            setMemberSearchFocused(false);
+                            setModalType('celeb');
+                        }}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.actionBtnSecondaryText}>+ Celebration</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.actionBtn, styles.actionBtnCopy]}
+                        onPress={handleCopyLastYearOffs}
+                        disabled={copyingLastYear}
+                        activeOpacity={0.8}
+                    >
+                        <Text style={styles.actionBtnCopyText}>
+                            {copyingLastYear ? 'Copying...' : '📋 Copy Last Year'}
+                        </Text>
+                    </TouchableOpacity>
+                </ScrollView>
             </View>
 
             {/* Segmented Filter Tabs */}
@@ -895,6 +950,39 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                 }
                 showsVerticalScrollIndicator={false}
             >
+                {/* On-screen Notice if no last year list or copy status */}
+                {copyNoticeMessage && (
+                    <View style={styles.copyNoticeBanner}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                            <Text style={styles.copyNoticeIcon}>⚠️</Text>
+                            <Text style={styles.copyNoticeText}>{copyNoticeMessage}</Text>
+                        </View>
+                        <TouchableOpacity onPress={() => setCopyNoticeMessage(null)}>
+                            <Text style={styles.copyNoticeClose}>✕</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+                {/* Offs Tab Top Banner */}
+                {activeTab === 'offs' && (
+                    <View style={styles.offsHeaderBar}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.offsHeaderTitle}>Annual Company Offs ({counts.offs})</Text>
+                            <Text style={styles.offsHeaderSub}>Declared official holidays & public off-days</Text>
+                        </View>
+                        <TouchableOpacity
+                            style={styles.copyLastYearPill}
+                            onPress={handleCopyLastYearOffs}
+                            disabled={copyingLastYear}
+                            activeOpacity={0.8}
+                        >
+                            <Text style={styles.copyLastYearPillText}>
+                                {copyingLastYear ? 'Copying...' : '📋 Copy Last Year'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
                 {loading && !refreshing ? (
                     <ActivityIndicator size="large" color="#2563eb" style={{ marginTop: 40 }} />
                 ) : activeTab === 'weekly' ? (
@@ -943,10 +1031,26 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                 ) : filteredEvents.length === 0 ? (
                     <View style={styles.emptyCard}>
                         <Text style={styles.emptyIcon}>📅</Text>
-                        <Text style={styles.emptyTitle}>No Entries Found</Text>
-                        <Text style={styles.emptySub}>
-                            Tap above to declare a company off or add a birthday celebration.
+                        <Text style={styles.emptyTitle}>
+                            {activeTab === 'offs' ? 'No Company Offs Found' : 'No Entries Found'}
                         </Text>
+                        <Text style={styles.emptySub}>
+                            {activeTab === 'offs'
+                                ? 'Tap "+ Declare Off" above to declare a holiday, or copy the entire list from last year.'
+                                : 'Tap above to declare a company off or add a birthday celebration.'}
+                        </Text>
+                        {activeTab === 'offs' && (
+                            <TouchableOpacity
+                                style={styles.emptyActionBtn}
+                                onPress={handleCopyLastYearOffs}
+                                disabled={copyingLastYear}
+                                activeOpacity={0.8}
+                            >
+                                <Text style={styles.emptyActionBtnText}>
+                                    {copyingLastYear ? 'Copying...' : '📋 Copy Last Year List'}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                 ) : (
                     filteredEvents.map((item) => renderEventCard(item))
@@ -1676,15 +1780,17 @@ const styles = StyleSheet.create({
     },
     actionToolbar: {
         flexDirection: 'row',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingVertical: 10,
         backgroundColor: colors.surface,
-        gap: 10,
         borderBottomWidth: 1,
         borderColor: colors.border,
     },
+    actionScrollContent: {
+        paddingHorizontal: 16,
+        gap: 8,
+    },
     actionBtn: {
-        flex: 1,
+        paddingHorizontal: 14,
         paddingVertical: 10,
         borderRadius: 8,
         alignItems: 'center',
@@ -1715,6 +1821,87 @@ const styles = StyleSheet.create({
         color: '#ffffff',
         fontSize: 13,
         fontWeight: '600',
+    },
+    actionBtnCopy: {
+        backgroundColor: '#f0fdf4',
+        borderWidth: 1,
+        borderColor: '#bbf7d0',
+    },
+    actionBtnCopyText: {
+        color: '#166534',
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    copyNoticeBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fef3c7',
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#fde68a',
+        marginBottom: 14,
+        gap: 8,
+    },
+    copyNoticeIcon: {
+        fontSize: 16,
+    },
+    copyNoticeText: {
+        fontSize: 13,
+        color: '#92400e',
+        fontWeight: '600',
+        flex: 1,
+    },
+    copyNoticeClose: {
+        fontSize: 14,
+        color: '#92400e',
+        fontWeight: '700',
+        paddingHorizontal: 4,
+    },
+    offsHeaderBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f8fafc',
+        padding: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        marginBottom: 14,
+        gap: 8,
+    },
+    offsHeaderTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    offsHeaderSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    copyLastYearPill: {
+        backgroundColor: '#18181b',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 8,
+    },
+    copyLastYearPillText: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    emptyActionBtn: {
+        marginTop: 14,
+        backgroundColor: '#18181b',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 8,
+    },
+    emptyActionBtnText: {
+        color: '#ffffff',
+        fontSize: 13,
+        fontWeight: '700',
     },
     tabsRow: {
         flexDirection: 'row',

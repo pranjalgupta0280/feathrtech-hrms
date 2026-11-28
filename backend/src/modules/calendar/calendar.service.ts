@@ -79,6 +79,120 @@ export class CalendarService implements OnModuleInit {
         return { message: `'${item.name}' deleted successfully` };
     }
 
+    // Admin-Only: Copy company offs from previous year into target year
+    async copyLastYearOffs(admin: User, targetYear?: number, sourceYear?: number) {
+        const currentYear = new Date().getFullYear();
+        const effectiveTargetYear = targetYear ? Number(targetYear) : currentYear;
+        const effectiveSourceYear = sourceYear ? Number(sourceYear) : effectiveTargetYear - 1;
+
+        // 1. Fetch holidays/offs from sourceYear
+        const sourceStart = `${effectiveSourceYear}-01-01`;
+        const sourceEnd = `${effectiveSourceYear}-12-31`;
+
+        const whereClause: any = {
+            date: Between(sourceStart, sourceEnd),
+        };
+        if (admin.companyId) {
+            whereClause.companyId = admin.companyId;
+        }
+
+        const lastYearHolidays = await this.holidayRepo.find({
+            where: whereClause,
+            order: { date: 'ASC' },
+        });
+
+        // 2. If no last year list exists, return clear indicator and message
+        if (lastYearHolidays.length === 0) {
+            return {
+                success: false,
+                message: `No company offs found for last year (${effectiveSourceYear}) to copy.`,
+                copiedCount: 0,
+                sourceYear: effectiveSourceYear,
+                targetYear: effectiveTargetYear,
+            };
+        }
+
+        // 3. Fetch existing holidays in targetYear to prevent duplicates
+        const targetStart = `${effectiveTargetYear}-01-01`;
+        const targetEnd = `${effectiveTargetYear}-12-31`;
+        const targetWhereClause: any = {
+            date: Between(targetStart, targetEnd),
+        };
+        if (admin.companyId) {
+            targetWhereClause.companyId = admin.companyId;
+        }
+        const existingTargetHolidays = await this.holidayRepo.find({
+            where: targetWhereClause,
+        });
+
+        const existingKeys = new Set(
+            existingTargetHolidays.map((h) => `${h.name.trim().toLowerCase()}_${h.date}`)
+        );
+        const existingNames = new Set(
+            existingTargetHolidays.map((h) => h.name.trim().toLowerCase())
+        );
+
+        const holidaysToCreate: Partial<Holiday>[] = [];
+        let skippedCount = 0;
+
+        for (const item of lastYearHolidays) {
+            const dateParts = item.date.split('-');
+            if (dateParts.length !== 3) continue;
+            const month = dateParts[1];
+            let day = dateParts[2];
+
+            // Leap year safety check for Feb 29
+            if (month === '02' && day === '29') {
+                const isLeap = (effectiveTargetYear % 4 === 0 && effectiveTargetYear % 100 !== 0) || (effectiveTargetYear % 400 === 0);
+                if (!isLeap) {
+                    day = '28';
+                }
+            }
+
+            const newDate = `${effectiveTargetYear}-${month}-${day}`;
+            const key = `${item.name.trim().toLowerCase()}_${newDate}`;
+
+            // Skip if duplicate exists
+            if (existingKeys.has(key) || existingNames.has(item.name.trim().toLowerCase())) {
+                skippedCount++;
+                continue;
+            }
+
+            holidaysToCreate.push({
+                name: item.name.trim(),
+                date: newDate,
+                type: item.type || 'Holiday',
+                isMandatory: item.isMandatory !== false,
+                description: item.description || null,
+                createdBy: admin.id,
+                companyId: admin.companyId || null,
+            });
+        }
+
+        if (holidaysToCreate.length === 0) {
+            return {
+                success: true,
+                message: `All ${lastYearHolidays.length} company off(s) from ${effectiveSourceYear} already exist in ${effectiveTargetYear}.`,
+                copiedCount: 0,
+                skippedCount,
+                sourceYear: effectiveSourceYear,
+                targetYear: effectiveTargetYear,
+            };
+        }
+
+        const saved = await this.holidayRepo.save(holidaysToCreate);
+
+        return {
+            success: true,
+            message: `Successfully copied ${saved.length} company off(s) from ${effectiveSourceYear} into ${effectiveTargetYear}.`,
+            copiedCount: saved.length,
+            skippedCount,
+            sourceYear: effectiveSourceYear,
+            targetYear: effectiveTargetYear,
+            holidays: saved,
+        };
+    }
+
     // Get all holidays in date range (or all if omitted)
     async getHolidays(startDate?: string, endDate?: string, currentUser?: User) {
         const whereClause: any = {};

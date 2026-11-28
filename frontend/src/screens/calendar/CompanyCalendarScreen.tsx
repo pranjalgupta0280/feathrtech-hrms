@@ -61,6 +61,7 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
     const [alternateSaturdays, setAlternateSaturdays] = useState<boolean>(false);
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
+    const [copyingLastYear, setCopyingLastYear] = useState(false);
     const [userRole, setUserRole] = useState<string>('');
     const [currentUser, setCurrentUser] = useState<any>(null);
 
@@ -237,6 +238,42 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
         );
     };
 
+    // Admin-Only: Copy Last Year Offs
+    const handleCopyLastYearOffs = () => {
+        const targetYear = currentYear;
+        const sourceYear = targetYear - 1;
+        Alert.alert(
+            'Copy Last Year Offs',
+            `Copy company offs from last year (${sourceYear}) into ${targetYear}?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Copy List',
+                    onPress: async () => {
+                        try {
+                            setCopyingLastYear(true);
+                            const res = await apiClient.post('/calendar/copy-last-year', {
+                                targetYear,
+                                sourceYear,
+                            });
+                            if (res.data?.success) {
+                                Alert.alert('Success', res.data.message || `Copied company offs from ${sourceYear}`);
+                                fetchCompanyCalendar(currentYear, currentMonth);
+                            } else {
+                                Alert.alert('Notice', res.data?.message || `No company offs found for last year (${sourceYear}) to copy.`);
+                            }
+                        } catch (err: any) {
+                            const msg = err.response?.data?.message || `No company offs found for last year (${sourceYear}) to copy.`;
+                            Alert.alert('Notice', msg);
+                        } finally {
+                            setCopyingLastYear(false);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     const formattedSelectedDate = useMemo(() => {
         try {
             const [y, m, d] = selectedDateStr.split('-').map(Number);
@@ -301,6 +338,18 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                 </View>
 
                 <View style={styles.headerRight}>
+                    {isAdmin && (
+                        <TouchableOpacity
+                            style={styles.copyLastYearBtn}
+                            onPress={handleCopyLastYearOffs}
+                            activeOpacity={0.7}
+                            disabled={copyingLastYear}
+                        >
+                            <Text style={styles.copyLastYearBtnText}>
+                                {copyingLastYear ? 'Copying...' : '📋 Copy Last Year'}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                     <TouchableOpacity style={styles.todayBtn} onPress={handleToday} activeOpacity={0.7}>
                         <Text style={styles.todayBtnText}>Today</Text>
                     </TouchableOpacity>
@@ -589,6 +638,19 @@ const styles = StyleSheet.create({
     },
     addOffBtnText: {
         color: colors.primaryText,
+        fontSize: 12,
+        fontWeight: '700',
+    },
+    copyLastYearBtn: {
+        backgroundColor: colors.surfaceSubtle,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    copyLastYearBtnText: {
+        color: colors.textPrimary,
         fontSize: 12,
         fontWeight: '700',
     },

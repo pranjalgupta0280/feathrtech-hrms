@@ -81,6 +81,18 @@ export class CalendarController {
         return this.calendarService.addHoliday(admin, dto);
     }
 
+    @Post('copy-last-year')
+    @UseGuards(RolesGuard)
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @RequirePermission('calendar.manage_holidays')
+    @ApiOperation({ summary: 'Copy company offs from previous year into target year (SCR-CA-01)' })
+    copyLastYear(
+        @CurrentUser() admin: User,
+        @Body() body: { targetYear?: number; sourceYear?: number },
+    ) {
+        return this.calendarService.copyLastYearOffs(admin, body?.targetYear, body?.sourceYear);
+    }
+
     @Get('members')
     @RequirePermission('calendar.manage_holidays', 'user.view_directory')
     @ApiOperation({ summary: 'List company members with DOB and joining dates for celebration scheduling' })
