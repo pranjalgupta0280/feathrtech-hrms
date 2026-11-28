@@ -836,6 +836,7 @@ export class LeaveService implements OnModuleInit {
         if (!userId) throw new BadRequestException('Employee userId is required');
         if (!leaveTypeId) throw new BadRequestException('LeaveTypeId is required');
         if (!adjDays || isNaN(adjDays)) throw new BadRequestException('Valid adjustment days count is required');
+        if (!Number.isInteger(adjDays)) throw new BadRequestException('Only complete (full) days are allowed. Half-days or fractional days cannot be adjusted.');
         if (!dto.reason || !dto.reason.trim()) throw new BadRequestException('Reason for balance adjustment is mandatory');
 
         const actionStr = String(dto.action || '').toUpperCase();
