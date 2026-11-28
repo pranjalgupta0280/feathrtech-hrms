@@ -306,26 +306,26 @@ export default function AttendanceCheckInScreen({ navigation, route }: Attendanc
                         <View className="mt-2">
                             <View
                                 className={`flex-row items-center self-start rounded-full px-3 py-1.5 ${isCheckOut
-                                        ? 'bg-sky-100'
-                                        : shiftInfo.isLate
-                                            ? 'bg-amber-100'
-                                            : 'bg-green-100'
+                                    ? 'bg-sky-100'
+                                    : shiftInfo.isLate
+                                        ? 'bg-amber-100'
+                                        : 'bg-green-100'
                                     }`}
                             >
                                 <View
                                     className={`mr-1.5 h-2 w-2 rounded-full ${isCheckOut
-                                            ? 'bg-sky-600'
-                                            : shiftInfo.isLate
-                                                ? 'bg-amber-600'
-                                                : 'bg-green-600'
+                                        ? 'bg-sky-600'
+                                        : shiftInfo.isLate
+                                            ? 'bg-amber-600'
+                                            : 'bg-green-600'
                                         }`}
                                 />
                                 <Text
                                     className={`text-xs font-bold ${isCheckOut
-                                            ? 'text-sky-700'
-                                            : shiftInfo.isLate
-                                                ? 'text-amber-700'
-                                                : 'text-green-700'
+                                        ? 'text-sky-700'
+                                        : shiftInfo.isLate
+                                            ? 'text-amber-700'
+                                            : 'text-green-700'
                                         }`}
                                 >
                                     {isCheckOut ? 'Ending Shift' : (shiftInfo.isLate ? 'Late Check-In' : 'On-Time Shift')}

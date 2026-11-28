@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-    StyleSheet,
     View,
     Text,
     TouchableOpacity,
@@ -175,11 +174,11 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
     const isTodayCompleted = todayStatus?.checkedOut;
 
     return (
-        <SafeAreaView style={styles.safeContainer}>
+        <SafeAreaView className="flex-1 bg-slate-50">
             {/* 1. HEADER */}
-            <View style={styles.header}>
+            <View className="flex-row items-center justify-between border-b border-slate-100 bg-white px-4 py-3.5">
                 <TouchableOpacity
-                    style={styles.headerBtn}
+                    className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                     onPress={() => navigation.goBack()}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
@@ -187,9 +186,9 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
                         <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                     </Svg>
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>My Attendance</Text>
+                <Text className="text-base font-bold text-zinc-950">My Attendance</Text>
                 <TouchableOpacity
-                    style={styles.headerBtn}
+                    className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                     onPress={() => navigation.navigate('AttendanceDashboard')}
                 >
                     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2}>
@@ -199,57 +198,61 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
             </View>
 
             <ScrollView
-                style={styles.scrollContainer}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1"
+                contentContainerClassName="p-4"
                 showsVerticalScrollIndicator={false}
             >
                 {/* 2. TODAY SHIFT HERO CARD */}
-                <View style={styles.todayCard}>
-                    <View style={styles.todayCardHeader}>
+                <View className="mb-4 rounded-2xl border border-slate-200 bg-white p-[18px] shadow-sm">
+                    <View className="mb-3.5 flex-row items-center justify-between">
                         <View>
-                            <Text style={styles.todayCardSub}>Today's Work Shift</Text>
-                            <Text style={styles.todayCardDuration}>{todayStatus?.durationText || 'Shift timer ready'}</Text>
+                            <Text className="text-xs font-semibold uppercase text-slate-500">Today's Work Shift</Text>
+                            <Text className="mt-0.5 text-xl font-extrabold text-zinc-950">{todayStatus?.durationText || 'Shift timer ready'}</Text>
                         </View>
-                        <View style={[styles.statusBadge, { backgroundColor: getStatusColor(todayStatus?.status).bg }]}>
-                            <View style={[styles.statusDot, { backgroundColor: getStatusColor(todayStatus?.status).dot }]} />
-                            <Text style={[styles.statusBadgeText, { color: getStatusColor(todayStatus?.status).text }]}>
+                        <View className="flex-row items-center rounded-xl px-2.5 py-1"
+                            style={{ backgroundColor: getStatusColor(todayStatus?.status).bg }}>
+                            <View className="mr-1.5 h-1.5 w-1.5 rounded-full"
+                                style={{ backgroundColor: getStatusColor(todayStatus?.status).dot }} />
+                            <Text className="text-[11px] font-bold"
+                                style={{ color: getStatusColor(todayStatus?.status).text }}>
                                 {todayStatus?.status || 'Not Checked In'}
                             </Text>
                         </View>
                     </View>
 
-                    <View style={styles.todayTimesRow}>
-                        <View style={styles.timeBlock}>
-                            <Text style={styles.timeLabel}>Check-In</Text>
-                            <Text style={styles.timeValue}>
+                    <View className="mb-3.5 flex-row items-center rounded-xl bg-slate-50 px-2.5 py-3">
+                        <View className="flex-1 items-center">
+                            <Text className="mb-0.5 text-[11px] text-slate-500">Check-In</Text>
+                            <Text className="text-[13px] font-bold text-zinc-950">
                                 {todayStatus?.checkInTime
                                     ? new Date(todayStatus.checkInTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
                                     : '--:--'}
                             </Text>
                         </View>
-                        <View style={styles.timeDivider} />
-                        <View style={styles.timeBlock}>
-                            <Text style={styles.timeLabel}>Check-Out</Text>
-                            <Text style={styles.timeValue}>
+                        <View className="h-6 w-px bg-slate-200" />
+                        <View className="flex-1 items-center">
+                            <Text className="mb-0.5 text-[11px] text-slate-500">Check-Out</Text>
+                            <Text className="text-[13px] font-bold text-zinc-950">
                                 {todayStatus?.checkOutTime
                                     ? new Date(todayStatus.checkOutTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
                                     : '--:--'}
                             </Text>
                         </View>
-                        <View style={styles.timeDivider} />
-                        <View style={styles.timeBlock}>
-                            <Text style={styles.timeLabel}>Hours</Text>
-                            <Text style={styles.timeValue}>{todayStatus?.attendedHours || 0} hrs</Text>
+                        <View className="h-6 w-px bg-slate-200" />
+                        <View className="flex-1 items-center">
+                            <Text className="mb-0.5 text-[11px] text-slate-500">Hours</Text>
+                            <Text className="text-[13px] font-bold text-zinc-950">{todayStatus?.attendedHours || 0} hrs</Text>
                         </View>
                     </View>
 
                     {/* Action Button */}
                     <TouchableOpacity
-                        style={[
-                            styles.actionBtn,
-                            isTodayCheckedIn ? styles.actionBtnOut : null,
-                            isTodayCompleted ? styles.actionBtnDone : null,
-                        ]}
+                        className={`items-center justify-center rounded-xl py-[13px] ${isTodayCompleted
+                                ? 'bg-slate-100'
+                                : isTodayCheckedIn
+                                    ? 'bg-slate-900'
+                                    : 'bg-sky-600'
+                            }`}
                         disabled={isTodayCompleted}
                         activeOpacity={0.8}
                         onPress={() => {
@@ -259,22 +262,23 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
                             });
                         }}
                     >
-                        <Text style={[styles.actionBtnText, isTodayCompleted && styles.actionBtnDoneText]}>
+                        <Text className={`text-sm font-bold ${isTodayCompleted ? 'text-slate-400' : 'text-white'}`}>
                             {isTodayCheckedIn ? 'Check Out Now' : isTodayCompleted ? 'Shift Completed' : 'Check In Now'}
                         </Text>
                     </TouchableOpacity>
                 </View>
 
                 {/* 3. MONTH SELECTOR */}
-                <View style={styles.monthSelectorRow}>
-                    <TouchableOpacity style={styles.monthNavBtn} onPress={handlePrevMonth}>
+                <View className="mb-3 flex-row items-center justify-between">
+                    <TouchableOpacity className="h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white" onPress={handlePrevMonth}>
                         <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2}>
                             <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                         </Svg>
                     </TouchableOpacity>
-                    <Text style={styles.monthTitleText}>{monthLabel}</Text>
+                    <Text className="text-[15px] font-bold text-zinc-950">{monthLabel}</Text>
                     <TouchableOpacity
-                        style={[styles.monthNavBtn, selectedMonth.getMonth() === new Date().getMonth() && { opacity: 0.3 }]}
+                        className={`h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white ${selectedMonth.getMonth() === new Date().getMonth() ? 'opacity-30' : ''
+                            }`}
                         onPress={handleNextMonth}
                         disabled={selectedMonth.getMonth() === new Date().getMonth()}
                     >
@@ -285,48 +289,48 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
                 </View>
 
                 {/* 4. SUMMARY METRIC CARDS */}
-                <View style={styles.metricsRow}>
-                    <View style={styles.metricCard}>
-                        <Text style={styles.metricNumber}>{summary.daysWorked}</Text>
-                        <Text style={styles.metricTitle}>Days Worked</Text>
+                <View className="mb-4 flex-row gap-2">
+                    <View className="flex-1 items-center rounded-xl border border-slate-200 bg-white px-2 py-3">
+                        <Text className="mb-0.5 text-lg font-extrabold text-green-600">{summary.daysWorked}</Text>
+                        <Text className="text-center text-[10px] font-semibold text-slate-500">Days Worked</Text>
                     </View>
-                    <View style={styles.metricCard}>
-                        <Text style={[styles.metricNumber, { color: '#d97706' }]}>{summary.lateDays}</Text>
-                        <Text style={styles.metricTitle}>Late Days</Text>
+                    <View className="flex-1 items-center rounded-xl border border-slate-200 bg-white px-2 py-3">
+                        <Text className="mb-0.5 text-lg font-extrabold text-amber-600">{summary.lateDays}</Text>
+                        <Text className="text-center text-[10px] font-semibold text-slate-500">Late Days</Text>
                     </View>
-                    <View style={styles.metricCard}>
-                        <Text style={[styles.metricNumber, { color: '#ef4444' }]}>{summary.absents}</Text>
-                        <Text style={styles.metricTitle}>Absents</Text>
+                    <View className="flex-1 items-center rounded-xl border border-slate-200 bg-white px-2 py-3">
+                        <Text className="mb-0.5 text-lg font-extrabold text-red-500">{summary.absents}</Text>
+                        <Text className="text-center text-[10px] font-semibold text-slate-500">Absents</Text>
                     </View>
-                    <View style={styles.metricCard}>
-                        <Text style={[styles.metricNumber, { color: '#0284c7' }]}>
+                    <View className="flex-1 items-center rounded-xl border border-slate-200 bg-white px-2 py-3">
+                        <Text className="mb-0.5 text-lg font-extrabold text-sky-600">
                             {summary.daysWorked + summary.absents > 0
                                 ? Math.round((summary.daysWorked / (summary.daysWorked + summary.absents)) * 100)
                                 : 100}%
                         </Text>
-                        <Text style={styles.metricTitle}>Rate</Text>
+                        <Text className="text-center text-[10px] font-semibold text-slate-500">Rate</Text>
                     </View>
                 </View>
 
                 {/* 5. MONTHLY CALENDAR GRID */}
-                <View style={styles.calendarContainer}>
+                <View className="mb-4 rounded-2xl border border-slate-200 bg-white p-4">
                     {/* Weekday headers */}
-                    <View style={styles.weekDaysRow}>
+                    <View className="mb-2 flex-row justify-between border-b border-slate-100 pb-1.5">
                         {weekDays.map((wd, idx) => (
-                            <Text key={idx} style={styles.weekDayText}>{wd}</Text>
+                            <Text key={idx} className="w-[14.28%] text-center text-[11px] font-semibold text-slate-400">{wd}</Text>
                         ))}
                     </View>
 
                     {/* Day cells */}
                     {loading ? (
-                        <View style={{ paddingVertical: 40 }}>
+                        <View className="py-10">
                             <ActivityIndicator size="small" color="#0284c7" />
                         </View>
                     ) : (
-                        <View style={styles.daysGrid}>
+                        <View className="flex-row flex-wrap">
                             {calendarGrid.map((item, index) => {
                                 if (!item.dayNumber) {
-                                    return <View key={index} style={styles.emptyDayCell} />;
+                                    return <View key={index} className="h-11 w-[14.28%]" />;
                                 }
 
                                 const isSelected = selectedDay?.date === item.dateStr;
@@ -335,19 +339,18 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
                                 return (
                                     <TouchableOpacity
                                         key={index}
-                                        style={[
-                                            styles.dayCell,
-                                            isSelected && styles.dayCellSelected,
-                                        ]}
+                                        className={`h-11 w-[14.28%] items-center justify-center rounded-lg ${isSelected ? 'border border-sky-600 bg-sky-100' : ''
+                                            }`}
                                         activeOpacity={0.7}
                                         onPress={() => item.record && setSelectedDay(item.record)}
                                     >
-                                        <Text style={[styles.dayNumberText, isSelected && styles.dayNumberSelected]}>
+                                        <Text className={`text-[13px] text-slate-800 ${isSelected ? 'font-extrabold text-sky-600' : 'font-semibold'}`}>
                                             {item.dayNumber}
                                         </Text>
 
                                         {item.record && item.record.status !== 'Off' && (
-                                            <View style={[styles.calendarDot, { backgroundColor: colors.dot }]} />
+                                            <View className="mt-[3px] h-[5px] w-[5px] rounded-full"
+                                                style={{ backgroundColor: colors.dot }} />
                                         )}
                                     </TouchableOpacity>
                                 );
@@ -358,60 +361,63 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
 
                 {/* 6. SELECTED DAY BREAKDOWN CARD */}
                 {selectedDay && (
-                    <View style={styles.dayDetailCard}>
-                        <View style={styles.dayDetailHeader}>
+                    <View className="rounded-2xl border border-slate-200 bg-white p-4">
+                        <View className="mb-3 flex-row items-center justify-between">
                             <View>
-                                <Text style={styles.dayDetailDate}>
+                                <Text className="text-sm font-bold text-zinc-950">
                                     {new Date(selectedDay.date + 'T12:00:00').toLocaleDateString('en-US', {
                                         weekday: 'long',
                                         month: 'short',
                                         day: 'numeric',
                                     })}
                                 </Text>
-                                <Text style={styles.dayDetailSub}>Detailed log record</Text>
+                                <Text className="text-[11px] text-slate-500">Detailed log record</Text>
                             </View>
-                            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(selectedDay.status).bg }]}>
-                                <View style={[styles.statusDot, { backgroundColor: getStatusColor(selectedDay.status).dot }]} />
-                                <Text style={[styles.statusBadgeText, { color: getStatusColor(selectedDay.status).text }]}>
+                            <View className="flex-row items-center rounded-xl px-2.5 py-1"
+                                style={{ backgroundColor: getStatusColor(selectedDay.status).bg }}>
+                                <View className="mr-1.5 h-1.5 w-1.5 rounded-full"
+                                    style={{ backgroundColor: getStatusColor(selectedDay.status).dot }} />
+                                <Text className="text-[11px] font-bold"
+                                    style={{ color: getStatusColor(selectedDay.status).text }}>
                                     {selectedDay.status}
                                 </Text>
                             </View>
                         </View>
 
-                        <View style={styles.detailGrid}>
-                            <View style={styles.detailItem}>
-                                <Text style={styles.detailLabel}>Clock In</Text>
-                                <Text style={styles.detailValue}>{selectedDay.checkInTime || 'No record'}</Text>
+                        <View className="flex-row justify-between rounded-[10px] bg-slate-50 p-3">
+                            <View className="items-center">
+                                <Text className="mb-0.5 text-[11px] text-slate-500">Clock In</Text>
+                                <Text className="text-[13px] font-bold text-zinc-950">{selectedDay.checkInTime || 'No record'}</Text>
                             </View>
-                            <View style={styles.detailItem}>
-                                <Text style={styles.detailLabel}>Clock Out</Text>
-                                <Text style={styles.detailValue}>{selectedDay.checkOutTime || 'No record'}</Text>
+                            <View className="items-center">
+                                <Text className="mb-0.5 text-[11px] text-slate-500">Clock Out</Text>
+                                <Text className="text-[13px] font-bold text-zinc-950">{selectedDay.checkOutTime || 'No record'}</Text>
                             </View>
-                            <View style={styles.detailItem}>
-                                <Text style={styles.detailLabel}>Night Shift</Text>
-                                <Text style={styles.detailValue}>{selectedDay.isNightShift ? 'Yes' : 'No'}</Text>
+                            <View className="items-center">
+                                <Text className="mb-0.5 text-[11px] text-slate-500">Night Shift</Text>
+                                <Text className="text-[13px] font-bold text-zinc-950">{selectedDay.isNightShift ? 'Yes' : 'No'}</Text>
                             </View>
                         </View>
 
                         {/* Selfie Photos preview if available */}
                         {(selectedDay.checkInPhoto || selectedDay.checkOutPhoto) && (
-                            <View style={styles.selfieRow}>
+                            <View className="mt-3 flex-row gap-3">
                                 {selectedDay.checkInPhoto && (
                                     <TouchableOpacity
-                                        style={styles.selfieThumbBox}
+                                        className="items-center"
                                         onPress={() => setPreviewPhoto(selectedDay.checkInPhoto)}
                                     >
-                                        <Image source={{ uri: selectedDay.checkInPhoto }} style={styles.selfieThumb} />
-                                        <Text style={styles.selfieThumbLabel}>In Selfie</Text>
+                                        <Image source={{ uri: selectedDay.checkInPhoto }} className="h-[60px] w-[60px] rounded-lg bg-slate-200" />
+                                        <Text className="mt-1 text-[10px] text-slate-500">In Selfie</Text>
                                     </TouchableOpacity>
                                 )}
                                 {selectedDay.checkOutPhoto && (
                                     <TouchableOpacity
-                                        style={styles.selfieThumbBox}
+                                        className="items-center"
                                         onPress={() => setPreviewPhoto(selectedDay.checkOutPhoto)}
                                     >
-                                        <Image source={{ uri: selectedDay.checkOutPhoto }} style={styles.selfieThumb} />
-                                        <Text style={styles.selfieThumbLabel}>Out Selfie</Text>
+                                        <Image source={{ uri: selectedDay.checkOutPhoto }} className="h-[60px] w-[60px] rounded-lg bg-slate-200" />
+                                        <Text className="mt-1 text-[10px] text-slate-500">Out Selfie</Text>
                                     </TouchableOpacity>
                                 )}
                             </View>
@@ -419,17 +425,17 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
                     </View>
                 )}
 
-                <View style={{ height: 40 }} />
+                <View className="h-10" />
             </ScrollView>
 
             {/* FULL PHOTO MODAL PREVIEW */}
             <Modal visible={!!previewPhoto} transparent animationType="fade">
-                <View style={styles.modalBackdrop}>
-                    <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setPreviewPhoto(null)}>
-                        <Text style={styles.modalCloseBtnText}>✕ Close</Text>
+                <View className="flex-1 items-center justify-center bg-black/85 p-5">
+                    <TouchableOpacity className="absolute right-5 top-[50px] z-10 rounded-lg bg-white p-2" onPress={() => setPreviewPhoto(null)}>
+                        <Text className="text-sm font-bold text-zinc-950">✕ Close</Text>
                     </TouchableOpacity>
                     {previewPhoto && (
-                        <Image source={{ uri: previewPhoto }} style={styles.modalImage} resizeMode="contain" />
+                        <Image source={{ uri: previewPhoto }} className="h-[70%] w-full rounded-xl" resizeMode="contain" />
                     )}
                 </View>
             </Modal>
@@ -437,328 +443,3 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
     );
 }
 
-const styles = StyleSheet.create({
-    safeContainer: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    headerBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#f1f5f9',
-    },
-    headerTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    scrollContainer: {
-        flex: 1,
-    },
-    scrollContent: {
-        padding: 16,
-    },
-    todayCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 18,
-        marginBottom: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        shadowColor: '#0f172a',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 6,
-        elevation: 2,
-    },
-    todayCardHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 14,
-    },
-    todayCardSub: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#64748b',
-        textTransform: 'uppercase',
-    },
-    todayCardDuration: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#09090b',
-        marginTop: 2,
-    },
-    statusBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 12,
-    },
-    statusDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        marginRight: 6,
-    },
-    statusBadgeText: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    todayTimesRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f8fafc',
-        borderRadius: 12,
-        paddingVertical: 12,
-        paddingHorizontal: 10,
-        marginBottom: 14,
-    },
-    timeBlock: {
-        flex: 1,
-        alignItems: 'center',
-    },
-    timeDivider: {
-        width: 1,
-        height: 24,
-        backgroundColor: '#e2e8f0',
-    },
-    timeLabel: {
-        fontSize: 11,
-        color: '#64748b',
-        marginBottom: 2,
-    },
-    timeValue: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    actionBtn: {
-        backgroundColor: '#0284c7',
-        borderRadius: 12,
-        paddingVertical: 13,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    actionBtnOut: {
-        backgroundColor: '#0f172a',
-    },
-    actionBtnDone: {
-        backgroundColor: '#f1f5f9',
-    },
-    actionBtnText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-    actionBtnDoneText: {
-        color: '#94a3b8',
-    },
-    monthSelectorRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-    monthNavBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    monthTitleText: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    metricsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 16,
-    },
-    metricCard: {
-        flex: 1,
-        backgroundColor: '#ffffff',
-        borderRadius: 12,
-        paddingVertical: 12,
-        paddingHorizontal: 8,
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    metricNumber: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#16a34a',
-        marginBottom: 2,
-    },
-    metricTitle: {
-        fontSize: 10,
-        fontWeight: '600',
-        color: '#64748b',
-        textAlign: 'center',
-    },
-    calendarContainer: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 16,
-    },
-    weekDaysRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-        paddingBottom: 6,
-    },
-    weekDayText: {
-        width: '14.28%',
-        textAlign: 'center',
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#94a3b8',
-    },
-    daysGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-    },
-    emptyDayCell: {
-        width: '14.28%',
-        height: 44,
-    },
-    dayCell: {
-        width: '14.28%',
-        height: 44,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 8,
-    },
-    dayCellSelected: {
-        backgroundColor: '#e0f2fe',
-        borderWidth: 1,
-        borderColor: '#0284c7',
-    },
-    dayNumberText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#1e293b',
-    },
-    dayNumberSelected: {
-        fontWeight: '800',
-        color: '#0284c7',
-    },
-    calendarDot: {
-        width: 5,
-        height: 5,
-        borderRadius: 2.5,
-        marginTop: 3,
-    },
-    dayDetailCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    dayDetailHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-    dayDetailDate: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    dayDetailSub: {
-        fontSize: 11,
-        color: '#64748b',
-    },
-    detailGrid: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        padding: 12,
-    },
-    detailItem: {
-        alignItems: 'center',
-    },
-    detailLabel: {
-        fontSize: 11,
-        color: '#64748b',
-        marginBottom: 2,
-    },
-    detailValue: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    selfieRow: {
-        flexDirection: 'row',
-        gap: 12,
-        marginTop: 12,
-    },
-    selfieThumbBox: {
-        alignItems: 'center',
-    },
-    selfieThumb: {
-        width: 60,
-        height: 60,
-        borderRadius: 8,
-        backgroundColor: '#e2e8f0',
-    },
-    selfieThumbLabel: {
-        fontSize: 10,
-        color: '#64748b',
-        marginTop: 4,
-    },
-    modalBackdrop: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.85)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
-    },
-    modalCloseBtn: {
-        position: 'absolute',
-        top: 50,
-        right: 20,
-        padding: 8,
-        backgroundColor: '#ffffff',
-        borderRadius: 8,
-        zIndex: 10,
-    },
-    modalCloseBtnText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    modalImage: {
-        width: '100%',
-        height: '70%',
-        borderRadius: 12,
-    },
-});

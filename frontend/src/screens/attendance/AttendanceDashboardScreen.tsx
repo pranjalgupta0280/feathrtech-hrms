@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-    StyleSheet,
     View,
     Text,
     TouchableOpacity,
@@ -233,11 +232,11 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
     };
 
     return (
-        <SafeAreaView style={styles.safeContainer}>
+        <SafeAreaView className="flex-1 bg-slate-50">
             {/* 1. HEADER */}
-            <View style={styles.header}>
+            <View className="flex-row items-center justify-between border-b border-slate-100 bg-white px-4 py-3.5">
                 <TouchableOpacity
-                    style={styles.headerBtn}
+                    className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                     onPress={() => navigation.goBack()}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
@@ -245,29 +244,29 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                         <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                     </Svg>
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Team Attendance Roster</Text>
-                <View style={{ width: 36 }} />
+                <Text className="text-base font-bold text-zinc-950">Team Attendance Roster</Text>
+                <View className="w-9" />
             </View>
 
             {/* 2. DATE SELECTOR */}
-            <View style={styles.dateSelectorRow}>
-                <TouchableOpacity style={styles.dateNavBtn} onPress={handlePrevDay}>
+            <View className="flex-row items-center justify-between border-b border-slate-100 bg-white px-4 py-3">
+                <TouchableOpacity className="h-8 w-8 items-center justify-center rounded-full bg-slate-50" onPress={handlePrevDay}>
                     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2}>
                         <Path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                     </Svg>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    style={styles.dateCenterBtn}
+                    className="flex-row items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5"
                     onPress={openCalendarModal}
                     activeOpacity={0.7}
                 >
-                    <View style={styles.calendarIconBadge}>
+                    <View className="h-[22px] w-[22px] items-center justify-center rounded-full bg-sky-100">
                         <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
                             <Path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </Svg>
                     </View>
-                    <Text style={styles.dateTitleText}>
+                    <Text className="text-sm font-bold text-zinc-950">
                         {selectedDate.toLocaleDateString('en-US', {
                             weekday: 'short',
                             month: 'short',
@@ -281,7 +280,7 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    style={[styles.dateNavBtn, dateStr === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) && { opacity: 0.3 }]}
+                    className={`h-8 w-8 items-center justify-center rounded-full bg-[#f8fafc] ${dateStr === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) ? 'opacity-30' : ''}`}
                     onPress={handleNextDay}
                     disabled={dateStr === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}
                 >
@@ -292,17 +291,17 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
             </View>
 
             {/* 3. FILTER PILLS */}
-            <View style={styles.filtersScroll}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsContainer}>
+            <View className="border-b border-slate-100 bg-white py-2.5">
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4">
                     {filterPills.map((pill) => {
                         const isActive = activeFilter === pill.id;
                         return (
                             <TouchableOpacity
                                 key={pill.id}
-                                style={[styles.filterPill, isActive && styles.filterPillActive]}
+                                className={`rounded-full bg-[#f1f5f9] px-3 py-1.5 ${isActive ? 'bg-sky-600' : ''}`}
                                 onPress={() => setActiveFilter(pill.id)}
                             >
-                                <Text style={[styles.filterPillText, isActive && styles.filterPillTextActive]}>
+                                <Text className={`text-xs font-semibold ${isActive ? 'text-white' : 'text-slate-500'}`}>
                                     {pill.label} ({pill.count})
                                 </Text>
                             </TouchableOpacity>
@@ -312,12 +311,12 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
             </View>
 
             {/* 4. SEARCH INPUT */}
-            <View style={styles.searchContainer}>
+            <View className="mx-4 my-3 flex-row h-10 items-center rounded-[10px] border border-slate-200 bg-white px-3">
                 <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={2}>
                     <Path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </Svg>
                 <TextInput
-                    style={styles.searchInput}
+                    className="ml-2 flex-1 text-[13px] text-zinc-950"
                     placeholder="Search staff by name..."
                     placeholderTextColor="#94a3b8"
                     value={searchQuery}
@@ -327,14 +326,14 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
 
             {/* 5. STAFF LIST */}
             {loading ? (
-                <View style={styles.loaderCenter}>
+                <View className="flex-1 items-center justify-center">
                     <ActivityIndicator size="large" color="#0284c7" />
                 </View>
             ) : (
-                <ScrollView contentContainerStyle={styles.staffListContent}>
+                <ScrollView contentContainerClassName="px-4 pb-10">
                     {filteredStaff.length === 0 ? (
-                        <View style={styles.emptyBox}>
-                            <Text style={styles.emptyText}>No staff members found for this filter</Text>
+                        <View className="items-center py-10">
+                            <Text className="text-[13px] text-slate-400">No staff members found for this filter</Text>
                         </View>
                     ) : (
                         filteredStaff.map((item) => {
@@ -342,28 +341,30 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                             const roleName = item.roles?.[0]?.name || 'Employee';
 
                             return (
-                                <View key={item.id} style={styles.staffCard}>
-                                    <View style={styles.staffLeft}>
-                                        <View style={styles.avatarCircle}>
-                                            <Text style={styles.avatarText}>
+                                <View key={item.id} className="mb-2 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white p-3.5">
+                                    <View className="flex-1 flex-row items-center">
+                                        <View className="h-[38px] w-[38px] items-center justify-center rounded-full bg-sky-100">
+                                            <Text className="text-[13px] font-bold text-sky-600">
                                                 {item.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
                                             </Text>
                                         </View>
-                                        <View style={{ flex: 1, marginLeft: 12 }}>
-                                            <Text style={styles.staffName}>{item.name}</Text>
-                                            <Text style={styles.staffRole}>{roleName}</Text>
+                                        <View className="ml-3 flex-1">
+                                            <Text className="text-sm font-bold text-zinc-950">{item.name}</Text>
+                                            <Text className="mt-px text-[11px] text-slate-500">{roleName}</Text>
                                         </View>
                                     </View>
 
-                                    <View style={styles.staffRight}>
-                                        <View style={[styles.statusBadge, { backgroundColor: statusColor.bg }]}>
-                                            <Text style={[styles.statusBadgeText, { color: statusColor.text }]}>
+                                    <View className="flex-row items-center gap-2">
+                                        <View className="rounded-[10px] px-[9px] py-1"
+                                            style={{ backgroundColor: statusColor.bg }}>
+                                            <Text className="text-[11px] font-bold"
+                                                style={{ color: statusColor.text }}>
                                                 {item.status}
                                             </Text>
                                         </View>
 
                                         <TouchableOpacity
-                                            style={styles.actionMenuBtn}
+                                            className="p-1"
                                             onPress={() => setSelectedStaff(item)}
                                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                         >
@@ -381,40 +382,40 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
 
             {/* 6. ADMIN ACTION BOTTOM SHEET MODAL */}
             <Modal visible={!!selectedStaff} transparent animationType="slide">
-                <View style={styles.sheetBackdrop}>
-                    <View style={styles.sheetContainer}>
-                        <View style={styles.sheetHeader}>
-                            <Text style={styles.sheetTitle}>{selectedStaff?.name}</Text>
+                <View className="flex-1 justify-end bg-black/50">
+                    <View className="rounded-t-[20px] bg-white px-5 pt-5 pb-9">
+                        <View className="mb-1.5 flex-row items-center justify-between">
+                            <Text className="text-base font-extrabold text-zinc-950">{selectedStaff?.name}</Text>
                             <TouchableOpacity onPress={() => setSelectedStaff(null)}>
-                                <Text style={styles.sheetClose}>Close</Text>
+                                <Text className="text-sm font-semibold text-sky-600">Close</Text>
                             </TouchableOpacity>
                         </View>
 
-                        <Text style={styles.sheetSub}>Select administrative override action:</Text>
+                        <Text className="mb-4 text-xs text-slate-500">Select administrative override action:</Text>
 
                         {actionLoading ? (
-                            <View style={{ paddingVertical: 20 }}>
+                            <View className="py-5">
                                 <ActivityIndicator size="small" color="#0284c7" />
                             </View>
                         ) : (
-                            <View style={styles.actionButtonsCol}>
+                            <View className="overflow-hidden rounded-xl border border-slate-200">
                                 {selectedStaff?.isLate && (
-                                    <TouchableOpacity style={styles.sheetActionBtn} onPress={() => handleAction('override_late')}>
-                                        <Text style={styles.sheetActionText}>Override Late Status</Text>
+                                    <TouchableOpacity className="border-b border-slate-100 px-4 py-3.5" onPress={() => handleAction('override_late')}>
+                                        <Text className="text-sm font-semibold text-slate-800">Override Late Status</Text>
                                     </TouchableOpacity>
                                 )}
 
-                                <TouchableOpacity style={styles.sheetActionBtn} onPress={() => handleAction('mark_present')}>
-                                    <Text style={styles.sheetActionText}>Force Mark Present</Text>
+                                <TouchableOpacity className="border-b border-slate-100 px-4 py-3.5" onPress={() => handleAction('mark_present')}>
+                                    <Text className="text-sm font-semibold text-slate-800">Force Mark Present</Text>
                                 </TouchableOpacity>
 
-                                <TouchableOpacity style={styles.sheetActionBtn} onPress={() => handleAction('mark_absent')}>
-                                    <Text style={[styles.sheetActionText, { color: '#dc2626' }]}>Mark Absent</Text>
+                                <TouchableOpacity className="border-b border-slate-100 px-4 py-3.5" onPress={() => handleAction('mark_absent')}>
+                                    <Text className="text-sm font-semibold text-red-600">Mark Absent</Text>
                                 </TouchableOpacity>
 
                                 {selectedStaff?.attendanceId && (
-                                    <TouchableOpacity style={[styles.sheetActionBtn, { borderBottomWidth: 0 }]} onPress={() => handleAction('delete')}>
-                                        <Text style={[styles.sheetActionText, { color: '#dc2626' }]}>Delete Record</Text>
+                                    <TouchableOpacity className="border-b-0 px-4 py-3.5" onPress={() => handleAction('delete')}>
+                                        <Text className="text-sm font-semibold text-red-600">Delete Record</Text>
                                     </TouchableOpacity>
                                 )}
                             </View>
@@ -430,17 +431,17 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                 animationType="fade"
                 onRequestClose={() => setCalendarModalVisible(false)}
             >
-                <View style={styles.calendarModalBackdrop}>
+                <View className="flex-1 items-center justify-center bg-black/45 p-5">
                     <TouchableOpacity
-                        style={StyleSheet.absoluteFill}
+                        className="absolute inset-0"
                         activeOpacity={1}
                         onPress={() => setCalendarModalVisible(false)}
                     />
-                    <View style={styles.calendarModalCard}>
+                    <View className="w-full max-w-[360px] rounded-[20px] bg-white p-[18px] shadow-lg">
                         {/* Header with Month/Year Navigation */}
-                        <View style={styles.calendarHeaderRow}>
+                        <View className="mb-3 flex-row items-center justify-between">
                             <TouchableOpacity
-                                style={styles.calendarNavBtn}
+                                className="h-8 w-8 items-center justify-center rounded-full bg-slate-100"
                                 onPress={handleCalendarPrevMonth}
                             >
                                 <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#09090b" strokeWidth={2}>
@@ -448,17 +449,16 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                                 </Svg>
                             </TouchableOpacity>
 
-                            <Text style={styles.calendarMonthText}>
+                            <Text className="text-base font-extrabold text-zinc-950">
                                 {MONTH_NAMES[calendarMonth]} {calendarYear}
                             </Text>
 
                             <TouchableOpacity
-                                style={[
-                                    styles.calendarNavBtn,
-                                    (calendarYear > new Date().getFullYear() ||
-                                        (calendarYear === new Date().getFullYear() &&
-                                            calendarMonth >= new Date().getMonth())) && { opacity: 0.3 },
-                                ]}
+                                className={`h-8 w-8 items-center justify-center rounded-full bg-slate-100 ${calendarYear > new Date().getFullYear() ||
+                                        (calendarYear === new Date().getFullYear() && calendarMonth >= new Date().getMonth())
+                                        ? 'opacity-30'
+                                        : ''
+                                    }`}
                                 onPress={handleCalendarNextMonth}
                                 disabled={
                                     calendarYear > new Date().getFullYear() ||
@@ -473,80 +473,76 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                         </View>
 
                         {/* Quick Presets */}
-                        <View style={styles.calendarQuickPresetsRow}>
+                        <View className="mb-3 flex-row gap-2">
                             <TouchableOpacity
-                                style={[
-                                    styles.quickPresetChip,
-                                    dateStr ===
-                                        new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) &&
-                                        styles.quickPresetChipActive,
-                                ]}
+                                className={`rounded-[14px] border border-[#e2e8f0] bg-[#f1f5f9] px-3 py-[5px] ${dateStr === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+                                        ? 'border-sky-600 bg-sky-100'
+                                        : ''
+                                    }`}
                                 onPress={() => handleQuickDateSelect('today')}
                             >
                                 <Text
-                                    style={[
-                                        styles.quickPresetText,
-                                        dateStr ===
-                                            new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) &&
-                                            styles.quickPresetTextActive,
-                                    ]}
+                                    className={`text-xs font-semibold ${dateStr === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+                                            ? 'font-bold text-sky-600'
+                                            : 'text-slate-600'
+                                        }`}
                                 >
                                     Today
                                 </Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
-                                style={styles.quickPresetChip}
+                                className="rounded-[14px] border border-slate-200 bg-slate-100 px-3 py-[5px]"
                                 onPress={() => handleQuickDateSelect('yesterday')}
                             >
-                                <Text style={styles.quickPresetText}>Yesterday</Text>
+                                <Text className="text-xs font-semibold text-slate-600">Yesterday</Text>
                             </TouchableOpacity>
                         </View>
 
                         {/* Weekday Row */}
-                        <View style={styles.calendarWeekRow}>
+                        <View className="mb-2 flex-row justify-between px-1">
                             {WEEK_DAYS.map((day) => (
-                                <Text key={day} style={styles.calendarWeekDayText}>
+                                <Text key={day} className="w-[38px] text-center text-[11px] font-bold text-slate-400">
                                     {day}
                                 </Text>
                             ))}
                         </View>
 
                         {/* Days Grid */}
-                        <View style={styles.calendarGrid}>
+                        <View className="flex-row flex-wrap justify-between">
                             {calendarGrid.map((item, index) => {
                                 if (item.day === null) {
-                                    return <View key={`empty-${index}`} style={styles.calendarDayCell} />;
+                                    return <View key={`empty-${index}`} className="mb-1 h-[38px] w-[38px] items-center justify-center rounded-full" />;
                                 }
 
                                 return (
                                     <TouchableOpacity
                                         key={`day-${item.dateString}`}
-                                        style={[
-                                            styles.calendarDayCell,
-                                            item.isSelected && styles.calendarDaySelected,
-                                            item.isToday && !item.isSelected && styles.calendarDayToday,
-                                            item.isFuture && styles.calendarDayDisabled,
-                                        ]}
+                                        className={`mb-1 h-[38px] w-[38px] items-center justify-center rounded-full ${item.isSelected
+                                                ? 'bg-sky-600'
+                                                : item.isToday
+                                                    ? 'border-[1.5px] border-sky-600'
+                                                    : ''
+                                            } ${item.isFuture ? 'opacity-30' : ''}`}
                                         disabled={item.isFuture}
                                         onPress={() => item.dateString && handleSelectDateFromCalendar(item.dateString)}
                                     >
                                         <Text
-                                            style={[
-                                                styles.calendarDayText,
-                                                item.isSelected && styles.calendarDayTextSelected,
-                                                item.isToday && !item.isSelected && styles.calendarDayTextToday,
-                                                item.isFuture && styles.calendarDayTextDisabled,
-                                            ]}
+                                            className={`text-[13px] font-semibold ${item.isSelected
+                                                    ? 'font-extrabold text-white'
+                                                    : item.isToday
+                                                        ? 'font-extrabold text-sky-600'
+                                                        : item.isFuture
+                                                            ? 'text-slate-300'
+                                                            : 'text-slate-800'
+                                                }`}
                                         >
                                             {item.day}
                                         </Text>
                                         {item.isToday && (
                                             <View
-                                                style={[
-                                                    styles.todayDot,
-                                                    item.isSelected && { backgroundColor: '#ffffff' },
-                                                ]}
+                                                className={`absolute bottom-[3px] h-1 w-1 rounded-full ${item.isSelected ? 'bg-white' : 'bg-sky-600'
+                                                    }`}
                                             />
                                         )}
                                     </TouchableOpacity>
@@ -556,10 +552,10 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
 
                         {/* Close button */}
                         <TouchableOpacity
-                            style={styles.calendarCloseBtn}
+                            className="mt-3.5 items-center rounded-[10px] bg-slate-50 py-2.5"
                             onPress={() => setCalendarModalVisible(false)}
                         >
-                            <Text style={styles.calendarCloseText}>Cancel</Text>
+                            <Text className="text-[13px] font-bold text-slate-500">Cancel</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -568,378 +564,3 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
     );
 }
 
-const styles = StyleSheet.create({
-    safeContainer: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    headerBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#f1f5f9',
-    },
-    headerTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    dateSelectorRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    dateNavBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#f8fafc',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    dateTitleText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    filtersScroll: {
-        backgroundColor: '#ffffff',
-        paddingVertical: 10,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    filterPillsContainer: {
-        paddingHorizontal: 16,
-        gap: 8,
-    },
-    filterPill: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 20,
-        backgroundColor: '#f1f5f9',
-    },
-    filterPillActive: {
-        backgroundColor: '#0284c7',
-    },
-    filterPillText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    filterPillTextActive: {
-        color: '#ffffff',
-    },
-    searchContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#ffffff',
-        marginHorizontal: 16,
-        marginVertical: 12,
-        paddingHorizontal: 12,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        height: 40,
-    },
-    searchInput: {
-        flex: 1,
-        marginLeft: 8,
-        fontSize: 13,
-        color: '#09090b',
-    },
-    staffListContent: {
-        paddingHorizontal: 16,
-        paddingBottom: 40,
-    },
-    loaderCenter: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    emptyBox: {
-        paddingVertical: 40,
-        alignItems: 'center',
-    },
-    emptyText: {
-        fontSize: 13,
-        color: '#94a3b8',
-    },
-    staffCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#ffffff',
-        borderRadius: 12,
-        padding: 14,
-        marginBottom: 8,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    staffLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flex: 1,
-    },
-    avatarCircle: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: '#e0f2fe',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    avatarText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    staffName: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    staffRole: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    staffRight: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    statusBadge: {
-        paddingHorizontal: 9,
-        paddingVertical: 4,
-        borderRadius: 10,
-    },
-    statusBadgeText: {
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    actionMenuBtn: {
-        padding: 4,
-    },
-    sheetBackdrop: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'flex-end',
-    },
-    sheetContainer: {
-        backgroundColor: '#ffffff',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        padding: 20,
-        paddingBottom: 36,
-    },
-    sheetHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 6,
-    },
-    sheetTitle: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    sheetClose: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#0284c7',
-    },
-    sheetSub: {
-        fontSize: 12,
-        color: '#64748b',
-        marginBottom: 16,
-    },
-    actionButtonsCol: {
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        overflow: 'hidden',
-    },
-    sheetActionBtn: {
-        paddingVertical: 14,
-        paddingHorizontal: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    sheetActionText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#1e293b',
-    },
-    dateCenterBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#f8fafc',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        gap: 6,
-    },
-    calendarIconBadge: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        backgroundColor: '#e0f2fe',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    calendarModalBackdrop: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.45)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
-    },
-    calendarModalCard: {
-        width: '100%',
-        maxWidth: 360,
-        backgroundColor: '#ffffff',
-        borderRadius: 20,
-        padding: 18,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.15,
-        shadowRadius: 16,
-        elevation: 8,
-    },
-    calendarHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-    },
-    calendarNavBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    calendarMonthText: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    calendarQuickPresetsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 12,
-    },
-    quickPresetChip: {
-        paddingHorizontal: 12,
-        paddingVertical: 5,
-        borderRadius: 14,
-        backgroundColor: '#f1f5f9',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    quickPresetChipActive: {
-        backgroundColor: '#e0f2fe',
-        borderColor: '#0284c7',
-    },
-    quickPresetText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    quickPresetTextActive: {
-        color: '#0284c7',
-        fontWeight: '700',
-    },
-    calendarWeekRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginBottom: 8,
-        paddingHorizontal: 4,
-    },
-    calendarWeekDayText: {
-        width: 38,
-        textAlign: 'center',
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#94a3b8',
-    },
-    calendarGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-    },
-    calendarDayCell: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 4,
-    },
-    calendarDaySelected: {
-        backgroundColor: '#0284c7',
-    },
-    calendarDayToday: {
-        borderWidth: 1.5,
-        borderColor: '#0284c7',
-    },
-    calendarDayDisabled: {
-        opacity: 0.3,
-    },
-    calendarDayText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#1e293b',
-    },
-    calendarDayTextSelected: {
-        color: '#ffffff',
-        fontWeight: '800',
-    },
-    calendarDayTextToday: {
-        color: '#0284c7',
-        fontWeight: '800',
-    },
-    calendarDayTextDisabled: {
-        color: '#cbd5e1',
-    },
-    todayDot: {
-        width: 4,
-        height: 4,
-        borderRadius: 2,
-        backgroundColor: '#0284c7',
-        position: 'absolute',
-        bottom: 3,
-    },
-    calendarCloseBtn: {
-        marginTop: 14,
-        alignItems: 'center',
-        paddingVertical: 10,
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-    },
-    calendarCloseText: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-});
