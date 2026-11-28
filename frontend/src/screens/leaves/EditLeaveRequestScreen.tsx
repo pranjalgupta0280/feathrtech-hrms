@@ -286,6 +286,15 @@ export default function EditLeaveRequestScreen({
                     label="START DATE"
                     value={startDate}
                     onChange={setStartDate}
+                    minDate={
+                        leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays != null
+                            ? (() => {
+                                const d = new Date();
+                                d.setDate(d.getDate() - Number(leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays));
+                                return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+                            })()
+                            : undefined
+                    }
                     required={true}
                 />
 

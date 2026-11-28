@@ -1,0 +1,85 @@
+========================================================================================
+   LEAVE POLICY RULES: BACKDATE, NOTICE PERIOD & MAX REQUEST FLOWCHART
+========================================================================================
+
++--------------------------------------------------------------------------------------+
+| 1. EMPLOYEE SELECTS LEAVE TYPE & OPENS APPLY MODAL                                   |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+         [ Fetch Leave Type Rules: backdateDays, noticeDays, maxDaysPerRequest ]
+                                  |
+                                  v
++--------------------------------------------------------------------------------------+
+| 2. DYNAMIC CALENDAR DATE BLOCKING (FRONTEND DATEPICKER)                              |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+        [ Calculate minAllowedDate = Today (IST) - backdateDays ]
+                                  |
+       +--------------------------+--------------------------+
+       |                                                     |
+  [ backdateDays = 1 ]                                  [ backdateDays = 0 ]
+       |                                                     |
+       v                                                     v
+  - Allowed past dates: Yesterday & Today               - Allowed past dates: Today only
+  - BLOCKED in Calendar:                                - BLOCKED in Calendar:
+    All days before yesterday (< Today - 1 day)           All past days (< Today)
+       |                                                     |
+       +--------------------------+--------------------------+
+                                  |
+                                  v
+        [ In DatePickerField: If cellDate < minAllowedDate -> isSelectable = false ]
+        (Cell disabled, grayed out, clicks ignored)
+                                  |
+                                  v
++--------------------------------------------------------------------------------------+
+| 3. SUBMISSION VALIDATION PIPELINE (FRONTEND & BACKEND ENFORCEMENT)                   |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+    [ Employee clicks 'Apply Leave' / POST /api/v1/leaves/apply ]
+                                  |
+                                  v
+     +----------------------------------------------------------------------------+
+     | RULE A: Date Range Order                                                   |
+     | Is endDate >= startDate?                                                   |
+     | - NO  -> 400 Bad Request: "End date cannot be earlier than start date."    |
+     +----------------------------------------------------------------------------+
+                                  | YES
+                                  v
+     +----------------------------------------------------------------------------+
+     | RULE B: Max Days Per Request (maxDaysPerRequest)                           |
+     | Is maxDaysPerRequest > 0 AND totalDays > maxDaysPerRequest?                |
+     | - YES -> 400 Bad Request: "Maximum allowed duration for [Type] is X day(s) |
+     |          per request. You requested Y day(s)."                             |
+     +----------------------------------------------------------------------------+
+                                  | PASS
+                                  v
+     +----------------------------------------------------------------------------+
+     | RULE C: Backdate Window (when startDate < Today)                           |
+     | Past days = Today - startDate.                                             |
+     | Is pastDays > backdateDays?                                                |
+     | - YES -> 400 Bad Request: "[Type] can only be backdated by up to X day(s). |
+     |          The requested start date is Y day(s) in the past."                |
+     +----------------------------------------------------------------------------+
+                                  | PASS
+                                  v
+     +----------------------------------------------------------------------------+
+     | RULE D: Advance Notice Period (when startDate >= Today)                    |
+     | Notice days = startDate - Today.                                           |
+     | Is noticeDays < leaveType.noticeDays?                                      |
+     | - YES -> 400 Bad Request: "[Type] requires at least X day(s) advance       |
+     |          notice. You provided Y day(s) notice."                            |
+     +----------------------------------------------------------------------------+
+                                  | PASS
+                                  v
++--------------------------------------------------------------------------------------+
+| 4. LEAVE APPROVED & RECONCILED                                                       |
++--------------------------------------------------------------------------------------+
+                                  |
+                                  v
+         [ For backdated leaves: Any existing 'isAbsent: true' record for ]
+         [ approved dates is removed from attendance table.              ]
+         [ Daily Register / Monthly Summary mark day as 'On Leave'.       ]
+========================================================================================

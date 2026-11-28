@@ -38,13 +38,25 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
     const [filter, setFilter] = useState<LeaveFilter>('All');
     const [viewMode, setViewMode] = useState<'my' | 'team'>('my');
 
+    // Helper to calculate working days count
+    const calculateWorkingDays = (s: string, e: string) => {
+        if (!s || !e) return '1';
+        const d1 = new Date(s + 'T00:00:00');
+        const d2 = new Date(e + 'T00:00:00');
+        const diff = d2.getTime() - d1.getTime();
+        if (diff < 0) return '1';
+        const days = Math.round(diff / (1000 * 60 * 60 * 24)) + 1;
+        return String(days > 0 ? days : 1);
+    };
+
     // Apply Leave Modal State
+    const todayIST = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const [applyModalVisible, setApplyModalVisible] = useState(false);
     const [selectedTypeId, setSelectedTypeId] = useState('');
     const [isLeaveTypeDropdownOpen, setIsLeaveTypeDropdownOpen] = useState(false);
-    const [startDate, setStartDate] = useState('2026-11-10');
-    const [endDate, setEndDate] = useState('2026-11-12');
-    const [totalDays, setTotalDays] = useState('3');
+    const [startDate, setStartDate] = useState(todayIST);
+    const [endDate, setEndDate] = useState(todayIST);
+    const [totalDays, setTotalDays] = useState('1');
     const [reason, setReason] = useState('');
     const [isUnpaid, setIsUnpaid] = useState(false);
     const [attachment, setAttachment] = useState<any>(null);
@@ -140,6 +152,57 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
             return;
         }
 
+        const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+        // 1. Validate End Date >= Start Date
+        if (endDate < startDate) {
+            Alert.alert('Invalid Date Range', 'End date cannot be earlier than start date.');
+            return;
+        }
+
+        // 2. Validate Backdate limit (if applying for a past date)
+        if (startDate < todayStr) {
+            const allowedBackdate = selectedType?.backdateDays != null ? Number(selectedType.backdateDays) : 0;
+            const todayMs = new Date(todayStr + 'T00:00:00').getTime();
+            const startMs = new Date(startDate + 'T00:00:00').getTime();
+            const pastDays = Math.round((todayMs - startMs) / (1000 * 60 * 60 * 24));
+            if (pastDays > allowedBackdate) {
+                Alert.alert(
+                    'Backdate Policy Restriction',
+                    `${selectedType?.name || 'This leave'} can only be backdated by up to ${allowedBackdate} day(s). You selected ${pastDays} day(s) in the past.`,
+                );
+                return;
+            }
+        }
+
+        // 3. Validate Notice Period (for today or future dates)
+        if (startDate >= todayStr && selectedType?.noticeDays != null && Number(selectedType.noticeDays) > 0) {
+            const requiredNotice = Number(selectedType.noticeDays);
+            const todayMs = new Date(todayStr + 'T00:00:00').getTime();
+            const startMs = new Date(startDate + 'T00:00:00').getTime();
+            const noticeGiven = Math.round((startMs - todayMs) / (1000 * 60 * 60 * 24));
+            if (noticeGiven < requiredNotice) {
+                Alert.alert(
+                    'Advance Notice Required',
+                    `${selectedType?.name || 'This leave'} requires at least ${requiredNotice} day(s) advance notice. You provided ${noticeGiven} day(s) notice.`,
+                );
+                return;
+            }
+        }
+
+        // 4. Validate Max Days Per Request
+        const requestedDays = parseFloat(totalDays) || 1;
+        if (selectedType?.maxDaysPerRequest != null && Number(selectedType.maxDaysPerRequest) > 0) {
+            const maxReq = Number(selectedType.maxDaysPerRequest);
+            if (requestedDays > maxReq) {
+                Alert.alert(
+                    'Maximum Duration Exceeded',
+                    `Maximum allowed duration for ${selectedType?.name || 'this leave'} is ${maxReq} day(s) per request. You are applying for ${requestedDays} day(s).`,
+                );
+                return;
+            }
+        }
+
         try {
             setSubmitting(true);
             let attachmentUrl: string | undefined = undefined;
@@ -151,7 +214,7 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                 leaveTypeId: selectedTypeId,
                 startDate,
                 endDate,
-                totalDays: parseFloat(totalDays) || 1,
+                totalDays: requestedDays,
                 sessionType: 'Full Day',
                 reason: reason.trim(),
                 isUnpaid,
@@ -214,6 +277,43 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
 
     const selectedType = leaveTypes.find((t) => t.id === selectedTypeId) || leaveTypes[0];
 
+    const minDateForStart = useMemo(() => {
+        const today = new Date();
+        const backDays = selectedType?.backdateDays != null ? Number(selectedType.backdateDays) : 0;
+        const minD = new Date(today);
+        minD.setDate(minD.getDate() - backDays);
+        return minD.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    }, [selectedType?.backdateDays]);
+
+    useEffect(() => {
+        if (minDateForStart && startDate < minDateForStart) {
+            setStartDate(minDateForStart);
+            if (endDate < minDateForStart) {
+                setEndDate(minDateForStart);
+                setTotalDays('1');
+            } else {
+                setTotalDays(calculateWorkingDays(minDateForStart, endDate));
+            }
+        }
+    }, [minDateForStart]);
+
+    const handleOpenApplyModal = () => {
+        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const backDays = selectedType?.backdateDays != null ? Number(selectedType.backdateDays) : 0;
+        const minD = new Date();
+        minD.setDate(minD.getDate() - backDays);
+        const minStr = minD.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        const initialDate = startDate < minStr ? today : startDate;
+
+        setStartDate(initialDate);
+        setEndDate(endDate < initialDate ? initialDate : endDate);
+        setTotalDays(calculateWorkingDays(initialDate, endDate < initialDate ? initialDate : endDate));
+        setReason('');
+        setIsUnpaid(false);
+        setAttachment(null);
+        setApplyModalVisible(true);
+    };
+
     return (
         <SafeAreaView style={styles.safeArea}>
             {/* Top Bar */}
@@ -224,17 +324,17 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <TouchableOpacity
+                    {/* <TouchableOpacity
                         style={styles.policyBtn}
                         onPress={() => navigation?.navigate('LeavePolicy')}
                         activeOpacity={0.8}
                     >
                         <Text style={styles.policyBtnText}>📋 Policy</Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity> */}
 
                     <TouchableOpacity
                         style={styles.applyBtn}
-                        onPress={() => setApplyModalVisible(true)}
+                        onPress={handleOpenApplyModal}
                         activeOpacity={0.8}
                     >
                         <Text style={styles.applyBtnText}>+ Apply Leave</Text>
@@ -538,13 +638,52 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                 )}
                             </View>
 
+                            {/* Policy Limits Summary Badges */}
+                            {selectedType && (
+                                <View style={styles.policyBadgesRow}>
+                                    <View style={styles.policyBadge}>
+                                        <Text style={styles.policyBadgeLabel}>BACKDATE</Text>
+                                        <Text style={styles.policyBadgeVal}>
+                                            {selectedType.backdateDays != null && Number(selectedType.backdateDays) > 0
+                                                ? `Max ${selectedType.backdateDays}d`
+                                                : '0d (None)'}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.policyBadge}>
+                                        <Text style={styles.policyBadgeLabel}>MAX / REQ</Text>
+                                        <Text style={styles.policyBadgeVal}>
+                                            {selectedType.maxDaysPerRequest != null && Number(selectedType.maxDaysPerRequest) > 0
+                                                ? `${selectedType.maxDaysPerRequest}d`
+                                                : 'No limit'}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.policyBadge}>
+                                        <Text style={styles.policyBadgeLabel}>ADV. NOTICE</Text>
+                                        <Text style={styles.policyBadgeVal}>
+                                            {selectedType.noticeDays != null && Number(selectedType.noticeDays) > 0
+                                                ? `${selectedType.noticeDays}d`
+                                                : 'None'}
+                                        </Text>
+                                    </View>
+                                </View>
+                            )}
+
                             {/* Dates */}
                             <View style={styles.row}>
                                 <View style={styles.flex1}>
                                     <DatePickerField
                                         label="START DATE"
                                         value={startDate}
-                                        onChange={setStartDate}
+                                        onChange={(d) => {
+                                            setStartDate(d);
+                                            if (endDate < d) {
+                                                setEndDate(d);
+                                                setTotalDays('1');
+                                            } else {
+                                                setTotalDays(calculateWorkingDays(d, endDate));
+                                            }
+                                        }}
+                                        minDate={minDateForStart}
                                         required={true}
                                     />
                                 </View>
@@ -552,8 +691,11 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                     <DatePickerField
                                         label="END DATE"
                                         value={endDate}
-                                        onChange={setEndDate}
-                                        minDate={startDate}
+                                        onChange={(d) => {
+                                            setEndDate(d);
+                                            setTotalDays(calculateWorkingDays(startDate, d));
+                                        }}
+                                        minDate={startDate || minDateForStart}
                                         required={true}
                                     />
                                 </View>
@@ -567,6 +709,11 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                 onChangeText={setTotalDays}
                                 keyboardType="numeric"
                             />
+                            {selectedType?.maxDaysPerRequest != null && Number(selectedType.maxDaysPerRequest) > 0 && (
+                                <Text style={styles.fieldHint}>
+                                    ℹ️ Policy limit: Max {selectedType.maxDaysPerRequest} day(s) per request
+                                </Text>
+                            )}
 
                             {/* Reason */}
                             <Text style={styles.fieldLabel}>REASON *</Text>
@@ -1178,6 +1325,41 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: '700',
         color: '#ffffff',
+    },
+    policyBadgesRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 6,
+        marginBottom: 12,
+    },
+    policyBadge: {
+        flex: 1,
+        backgroundColor: '#f1f5f9',
+        borderRadius: 8,
+        paddingVertical: 6,
+        paddingHorizontal: 8,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+    },
+    policyBadgeLabel: {
+        fontSize: 9,
+        fontWeight: '700',
+        color: '#64748b',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    policyBadgeVal: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#0f172a',
+        marginTop: 2,
+    },
+    fieldHint: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: -6,
+        marginBottom: 10,
     },
 });
 
