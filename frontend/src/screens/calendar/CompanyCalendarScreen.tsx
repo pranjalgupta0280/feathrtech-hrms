@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -312,13 +311,13 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
     }, [selectedDateStr, isDayWeeklyOff]);
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1" style={{ backgroundColor: colors.background }}>
             {/* Header */}
-            <View style={styles.header}>
-                <View style={styles.headerLeft}>
+            <View className="flex-row items-center justify-between px-[20px] py-[16px] border-b" style={{ borderColor: colors.border, backgroundColor: colors.surface }}>
+                <View className="flex-row items-center gap-[12px]">
                     {(navigation || onTabSelect) && (
                         <TouchableOpacity
-                            style={styles.backBtn}
+                            className="px-[10px] py-[6px] rounded-[8px] border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}
                             onPress={() => {
                                 if (onTabSelect) {
                                     onTabSelect('Home');
@@ -328,82 +327,82 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                             }}
                             activeOpacity={0.7}
                         >
-                            <Text style={styles.backBtnText}>‹ Back</Text>
+                            <Text className="text-[13px] font-bold" style={{ color: colors.textPrimary }}>‹ Back</Text>
                         </TouchableOpacity>
                     )}
                     <View>
-                        <Text style={styles.headerTitle}>Company Offs</Text>
-                        <Text style={styles.headerSub}>Official Organization Calendar</Text>
+                        <Text className="text-[18px] font-extrabold" style={{ color: colors.textPrimary }}>Company Offs</Text>
+                        <Text className="text-[11px] mt-[1px]" style={{ color: colors.textMuted }}>Official Organization Calendar</Text>
                     </View>
                 </View>
 
-                <View style={styles.headerRight}>
+                <View className="flex-row items-center gap-[8px]">
                     {isAdmin && (
                         <TouchableOpacity
-                            style={styles.copyLastYearBtn}
+                            className="px-[10px] py-[6px] rounded-[8px] border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}
                             onPress={handleCopyLastYearOffs}
                             activeOpacity={0.7}
                             disabled={copyingLastYear}
                         >
-                            <Text style={styles.copyLastYearBtnText}>
+                            <Text className="text-[12px] font-bold" style={{ color: colors.textPrimary }}>
                                 {copyingLastYear ? 'Copying...' : '📋 Copy Last Year'}
                             </Text>
                         </TouchableOpacity>
                     )}
-                    <TouchableOpacity style={styles.todayBtn} onPress={handleToday} activeOpacity={0.7}>
-                        <Text style={styles.todayBtnText}>Today</Text>
+                    <TouchableOpacity className="px-[12px] py-[6px] rounded-[8px] border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }} onPress={handleToday} activeOpacity={0.7}>
+                        <Text className="text-[12px] font-bold" style={{ color: colors.textPrimary }}>Today</Text>
                     </TouchableOpacity>
                 </View>
             </View>
 
             {/* Filter Chips */}
-            <View style={styles.filterBar}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterContent}>
+            <View className="py-[8px] border-b" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="px-[16px] gap-[8px]">
                     <TouchableOpacity
-                        style={[styles.filterChip, activeFilter === 'all' && styles.filterChipActive]}
+                        className="px-[12px] py-[6px] rounded-[16px] border" style={[{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }, (activeFilter === 'all') ? { backgroundColor: colors.primary, borderColor: colors.primary } : undefined]}
                         onPress={() => setActiveFilter('all')}
                         activeOpacity={0.7}
                     >
-                        <Text style={[styles.filterText, activeFilter === 'all' && styles.filterTextActive]}>All Offs</Text>
+                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'all') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>All Offs</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.filterChip, activeFilter === 'holiday' && styles.filterChipActive]}
+                        className="px-[12px] py-[6px] rounded-[16px] border" style={[{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }, (activeFilter === 'holiday') ? { backgroundColor: colors.primary, borderColor: colors.primary } : undefined]}
                         onPress={() => setActiveFilter('holiday')}
                         activeOpacity={0.7}
                     >
-                        <Text style={[styles.filterText, activeFilter === 'holiday' && styles.filterTextActive]}>Holidays</Text>
+                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'holiday') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>Holidays</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.filterChip, activeFilter === 'optional' && styles.filterChipActive]}
+                        className="px-[12px] py-[6px] rounded-[16px] border" style={[{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }, (activeFilter === 'optional') ? { backgroundColor: colors.primary, borderColor: colors.primary } : undefined]}
                         onPress={() => setActiveFilter('optional')}
                         activeOpacity={0.7}
                     >
-                        <Text style={[styles.filterText, activeFilter === 'optional' && styles.filterTextActive]}>Optional</Text>
+                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'optional') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>Optional</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.filterChip, activeFilter === 'event' && styles.filterChipActive]}
+                        className="px-[12px] py-[6px] rounded-[16px] border" style={[{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }, (activeFilter === 'event') ? { backgroundColor: colors.primary, borderColor: colors.primary } : undefined]}
                         onPress={() => setActiveFilter('event')}
                         activeOpacity={0.7}
                     >
-                        <Text style={[styles.filterText, activeFilter === 'event' && styles.filterTextActive]}>Events</Text>
+                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'event') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>Events</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.filterChip, activeFilter === 'celebration' && styles.filterChipActive]}
+                        className="px-[12px] py-[6px] rounded-[16px] border" style={[{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }, (activeFilter === 'celebration') ? { backgroundColor: colors.primary, borderColor: colors.primary } : undefined]}
                         onPress={() => setActiveFilter('celebration')}
                         activeOpacity={0.7}
                     >
-                        <Text style={[styles.filterText, activeFilter === 'celebration' && styles.filterTextActive]}>Celebrations</Text>
+                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'celebration') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>Celebrations</Text>
                     </TouchableOpacity>
                 </ScrollView>
             </View>
 
             <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1" style={{ backgroundColor: colors.background }}
+                contentContainerClassName="p-[16px] pb-[40px]"
                 refreshControl={
                     <RefreshControl
                         refreshing={refreshing}
@@ -417,29 +416,29 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                 showsVerticalScrollIndicator={false}
             >
                 {/* Month Navigator */}
-                <View style={styles.monthNav}>
-                    <TouchableOpacity style={styles.navArrowBtn} onPress={handlePrevMonth} activeOpacity={0.7}>
-                        <Text style={styles.navArrowText}>‹</Text>
+                <View className="flex-row items-center justify-between rounded-[14px] py-[12px] px-[16px] mb-[12px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                    <TouchableOpacity className="w-[36px] h-[36px] rounded-[8px] items-center justify-center border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }} onPress={handlePrevMonth} activeOpacity={0.7}>
+                        <Text className="text-[18px] font-bold" style={{ color: colors.textPrimary }}>‹</Text>
                     </TouchableOpacity>
 
-                    <View style={styles.monthTitleBox}>
-                        <Text style={styles.monthTitleText}>
+                    <View className="items-center">
+                        <Text className="text-[16px] font-extrabold" style={{ color: colors.textPrimary }}>
                             {MONTH_NAMES[currentMonth]} {currentYear}
                         </Text>
                     </View>
 
-                    <TouchableOpacity style={styles.navArrowBtn} onPress={handleNextMonth} activeOpacity={0.7}>
-                        <Text style={styles.navArrowText}>›</Text>
+                    <TouchableOpacity className="w-[36px] h-[36px] rounded-[8px] items-center justify-center border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }} onPress={handleNextMonth} activeOpacity={0.7}>
+                        <Text className="text-[18px] font-bold" style={{ color: colors.textPrimary }}>›</Text>
                     </TouchableOpacity>
                 </View>
 
                 {/* Day of Week Headers */}
-                <View style={styles.weekRow}>
+                <View className="flex-row rounded-[8px] py-[8px] mb-[6px]" style={{ backgroundColor: colors.surface }}>
                     {DAYS_OF_WEEK.map((w, idx) => {
                         const isOffDay = weeklyOffDays.some(d => d.toLowerCase() === FULL_DAY_NAMES[idx].toLowerCase());
                         return (
-                            <View key={idx} style={styles.weekCell}>
-                                <Text style={[styles.weekText, isOffDay && styles.weekendText]}>
+                            <View key={idx} className="flex-1 items-center">
+                                <Text className={`text-[11px] font-bold uppercase ${(isOffDay) ? "text-[#b91c1c]" : ''}`} style={{ color: colors.textMuted }}>
                                     {w}
                                 </Text>
                             </View>
@@ -449,12 +448,12 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
 
                 {/* Calendar Grid */}
                 {loading && !refreshing ? (
-                    <ActivityIndicator size="large" color="#09090b" style={{ marginVertical: 30 }} />
+                    <ActivityIndicator size="large" color="#09090b" className="my-[30px]" />
                 ) : (
-                    <View style={styles.grid}>
+                    <View className="flex-row flex-wrap rounded-[16px] p-[6px] mb-[16px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
                         {calendarGrid.map((item, index) => {
                             if (!item.day || !item.dateStr) {
-                                return <View key={`blank-${index}`} style={styles.emptyDayCell} />;
+                                return <View key={`blank-${index}`} className="w-[14.28%] h-[48px]" />;
                             }
 
                             const isSelected = item.dateStr === selectedDateStr;
@@ -473,32 +472,22 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                             return (
                                 <TouchableOpacity
                                     key={item.dateStr}
-                                    style={[
-                                        styles.dayCell,
-                                        isWeekend && styles.weekendDayCell,
-                                        isToday && styles.todayCell,
-                                        isSelected && styles.selectedDayCell,
-                                    ]}
+                                    className={`w-[14.28%] h-[48px] items-center justify-center py-[4px] rounded-[8px] ${(isToday) ? "border-[1.5px]" : ''}`} style={[(isWeekend) ? { backgroundColor: colors.surfaceSubtle } : undefined, (isToday) ? { borderColor: colors.borderDark } : undefined, (isSelected) ? { backgroundColor: colors.primary, borderColor: colors.primary } : undefined]}
                                     onPress={() => setSelectedDateStr(item.dateStr!)}
                                     activeOpacity={0.7}
                                 >
                                     <Text
-                                        style={[
-                                            styles.dayNumber,
-                                            isWeekend && styles.weekendDayNumber,
-                                            isToday && styles.todayNumber,
-                                            isSelected && styles.selectedDayNumber,
-                                        ]}
+                                        className={`text-[13px] font-bold ${(isToday) ? "font-extrabold" : ''} ${(isSelected) ? "text-[#ffffff] font-extrabold" : ''}`} style={[{ color: colors.textPrimary }, (isWeekend) ? { color: colors.textMuted } : undefined, (isToday) ? { color: colors.textPrimary } : undefined]}
                                     >
                                         {item.day}
                                     </Text>
 
                                     {/* Minimalist dot indicator */}
-                                    <View style={styles.dotsRow}>
-                                        {hasHoliday && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#18181b' }]} />}
-                                        {hasOptional && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#71717a' }]} />}
-                                        {hasEvent && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#a1a1aa' }]} />}
-                                        {hasCeleb && <View style={[styles.gridDot, { backgroundColor: isSelected ? '#ffffff' : '#09090b' }]} />}
+                                    <View className="flex-row gap-[3px] mt-[3px] items-center justify-center min-h-[5px]">
+                                        {hasHoliday && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: isSelected ? '#ffffff' : '#18181b' }} />}
+                                        {hasOptional && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: isSelected ? '#ffffff' : '#71717a' }} />}
+                                        {hasEvent && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: isSelected ? '#ffffff' : '#a1a1aa' }} />}
+                                        {hasCeleb && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: isSelected ? '#ffffff' : '#09090b' }} />}
                                     </View>
                                 </TouchableOpacity>
                             );
@@ -507,34 +496,34 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                 )}
 
                 {/* Agenda View for Selected Date */}
-                <View style={styles.detailsContainer}>
-                    <View style={styles.dateHeaderRow}>
-                        <View style={{ flex: 1 }}>
-                            <Text style={styles.detailsDateTitle}>{formattedSelectedDate}</Text>
-                            <Text style={styles.detailsDateSubtitle}>Scheduled Offs & Holidays</Text>
+                <View className="rounded-[16px] p-[16px] border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                    <View className="flex-row items-center justify-between mb-[12px] pb-[8px] border-b" style={{ borderColor: colors.borderSubtle }}>
+                        <View className="flex-1">
+                            <Text className="text-[16px] font-extrabold" style={{ color: colors.textPrimary }}>{formattedSelectedDate}</Text>
+                            <Text className="text-[12px] mt-[2px]" style={{ color: colors.textMuted }}>Scheduled Offs & Holidays</Text>
                         </View>
                     </View>
 
                     {/* Declared Holidays & Offs */}
                     {filteredHolidays.map((h) => {
                         return (
-                            <View key={h.id} style={styles.agendaCard}>
-                                <View style={styles.agendaTop}>
-                                    <View style={{ flex: 1 }}>
-                                        <View style={styles.pillBadge}>
-                                            <Text style={styles.pillBadgeText}>{h.type}</Text>
+                            <View key={h.id} className="rounded-[12px] p-[14px] mb-[10px] border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                                <View className="flex-row justify-between items-start">
+                                    <View className="flex-1">
+                                        <View className="self-start px-[8px] py-[3px] rounded-[6px] mb-[6px]" style={{ backgroundColor: colors.primary }}>
+                                            <Text className="text-[#ffffff] text-[10px] font-bold">{h.type}</Text>
                                         </View>
-                                        <Text style={styles.agendaTitle}>{h.name}</Text>
-                                        {h.description ? <Text style={styles.agendaDesc}>{h.description}</Text> : null}
+                                        <Text className="text-[15px] font-bold" style={{ color: colors.textPrimary }}>{h.name}</Text>
+                                        {h.description ? <Text className="text-[12px] mt-[2px]" style={{ color: colors.textSecondary }}>{h.description}</Text> : null}
                                     </View>
 
                                     {isAdmin && (
                                         <TouchableOpacity
-                                            style={styles.deleteOffBtn}
+                                            className="bg-[#fef2f2] border border-[#fca5a5] px-[8px] py-[4px] rounded-[6px]"
                                             onPress={() => handleDeleteOff(h)}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={styles.deleteOffText}>Remove</Text>
+                                            <Text className="text-[#991b1b] text-[11px] font-bold">Remove</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
@@ -544,14 +533,14 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
 
                     {/* Celebrations */}
                     {filteredCelebrations.map((c) => (
-                        <View key={c.id} style={styles.agendaCard}>
-                            <View style={styles.agendaTop}>
-                                <View style={{ flex: 1 }}>
-                                    <View style={[styles.pillBadge, { backgroundColor: colors.surfaceMuted }]}>
-                                        <Text style={[styles.pillBadgeText, { color: colors.textPrimary }]}>Celebration</Text>
+                        <View key={c.id} className="rounded-[12px] p-[14px] mb-[10px] border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                            <View className="flex-row justify-between items-start">
+                                <View className="flex-1">
+                                    <View className="self-start px-[8px] py-[3px] rounded-[6px] mb-[6px]" style={[{ backgroundColor: colors.primary }, { backgroundColor: colors.surfaceMuted }]}>
+                                        <Text className="text-[#ffffff] text-[10px] font-bold" style={{ color: colors.textPrimary }}>Celebration</Text>
                                     </View>
-                                    <Text style={styles.agendaTitle}>{c.title}</Text>
-                                    <Text style={styles.agendaDesc}>{c.department || 'FeathrTech Team Member'}</Text>
+                                    <Text className="text-[15px] font-bold" style={{ color: colors.textPrimary }}>{c.title}</Text>
+                                    <Text className="text-[12px] mt-[2px]" style={{ color: colors.textSecondary }}>{c.department || 'FeathrTech Team Member'}</Text>
                                 </View>
                             </View>
                         </View>
@@ -559,19 +548,19 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
 
                     {/* Weekly Off Notice */}
                     {isSelectedDateWeekend && filteredHolidays.length === 0 && (
-                        <View style={styles.weekendCard}>
-                            <Text style={styles.weekendEmoji}>🗓️</Text>
-                            <Text style={styles.weekendTitle}>Weekly Off</Text>
-                            <Text style={styles.weekendSub}>Company scheduled weekly non-working day.</Text>
+                        <View className="items-center justify-center p-[24px] rounded-[12px] border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                            <Text className="text-[24px] mb-[6px]">🗓️</Text>
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Weekly Off</Text>
+                            <Text className="text-[12px] mt-[2px]" style={{ color: colors.textMuted }}>Company scheduled weekly non-working day.</Text>
                         </View>
                     )}
 
                     {/* Normal Working Day */}
                     {!isSelectedDateWeekend && filteredHolidays.length === 0 && filteredCelebrations.length === 0 && (
-                        <View style={styles.allClearCard}>
-                            <Text style={styles.allClearEmoji}>💼</Text>
-                            <Text style={styles.allClearTitle}>Official Working Day</Text>
-                            <Text style={styles.allClearSub}>
+                        <View className="items-center justify-center p-[24px] rounded-[12px] border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                            <Text className="text-[24px] mb-[6px]">💼</Text>
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Official Working Day</Text>
+                            <Text className="text-[12px] mt-[2px]" style={{ color: colors.textMuted }}>
                                 Regular company working hours. No scheduled public or optional holidays.
                             </Text>
                         </View>
@@ -582,471 +571,4 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
     );
 }
 
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingVertical: 16,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-    },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    headerRight: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    backBtn: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    backBtnText: {
-        color: colors.textPrimary,
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: colors.textPrimary,
-    },
-    headerSub: {
-        fontSize: 11,
-        color: colors.textMuted,
-        marginTop: 1,
-    },
-    addOffBtn: {
-        backgroundColor: colors.primary,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-    },
-    addOffBtnText: {
-        color: colors.primaryText,
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    copyLastYearBtn: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    copyLastYearBtnText: {
-        color: colors.textPrimary,
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    todayBtn: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    todayBtnText: {
-        color: colors.textPrimary,
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    filterBar: {
-        backgroundColor: colors.surface,
-        paddingVertical: 8,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-    },
-    filterContent: {
-        paddingHorizontal: 16,
-        gap: 8,
-    },
-    filterChip: {
-        backgroundColor: colors.surfaceSubtle,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    filterChipActive: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    filterText: {
-        fontSize: 12,
-        color: colors.textSecondary,
-        fontWeight: '600',
-    },
-    filterTextActive: {
-        color: '#ffffff',
-        fontWeight: '700',
-    },
-    container: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    scrollContent: {
-        padding: 16,
-        paddingBottom: 40,
-    },
-    monthNav: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: colors.surface,
-        borderRadius: 14,
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        marginBottom: 12,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    navArrowBtn: {
-        width: 36,
-        height: 36,
-        backgroundColor: colors.surfaceSubtle,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    navArrowText: {
-        color: colors.textPrimary,
-        fontSize: 18,
-        fontWeight: '700',
-    },
-    monthTitleBox: {
-        alignItems: 'center',
-    },
-    monthTitleText: {
-        color: colors.textPrimary,
-        fontSize: 16,
-        fontWeight: '800',
-    },
-    weekRow: {
-        flexDirection: 'row',
-        backgroundColor: colors.surface,
-        borderRadius: 8,
-        paddingVertical: 8,
-        marginBottom: 6,
-    },
-    weekCell: {
-        flex: 1,
-        alignItems: 'center',
-    },
-    weekText: {
-        color: colors.textMuted,
-        fontSize: 11,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-    },
-    weekendText: {
-        color: '#b91c1c',
-    },
-    grid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        backgroundColor: colors.surface,
-        borderRadius: 16,
-        padding: 6,
-        marginBottom: 16,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    emptyDayCell: {
-        width: '14.28%',
-        height: 48,
-    },
-    dayCell: {
-        width: '14.28%',
-        height: 48,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 4,
-        borderRadius: 8,
-    },
-    weekendDayCell: {
-        backgroundColor: colors.surfaceSubtle,
-    },
-    todayCell: {
-        borderWidth: 1.5,
-        borderColor: colors.borderDark,
-    },
-    selectedDayCell: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    dayNumber: {
-        color: colors.textPrimary,
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    weekendDayNumber: {
-        color: colors.textMuted,
-    },
-    todayNumber: {
-        color: colors.textPrimary,
-        fontWeight: '800',
-    },
-    selectedDayNumber: {
-        color: '#ffffff',
-        fontWeight: '800',
-    },
-    dotsRow: {
-        flexDirection: 'row',
-        gap: 3,
-        marginTop: 3,
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: 5,
-    },
-    gridDot: {
-        width: 4,
-        height: 4,
-        borderRadius: 2,
-    },
-    detailsContainer: {
-        backgroundColor: colors.surface,
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    dateHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-        paddingBottom: 8,
-        borderBottomWidth: 1,
-        borderColor: colors.borderSubtle,
-    },
-    detailsDateTitle: {
-        color: colors.textPrimary,
-        fontSize: 16,
-        fontWeight: '800',
-    },
-    detailsDateSubtitle: {
-        color: colors.textMuted,
-        fontSize: 12,
-        marginTop: 2,
-    },
-    agendaCard: {
-        backgroundColor: colors.surfaceSubtle,
-        borderRadius: 12,
-        padding: 14,
-        marginBottom: 10,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    agendaTop: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-    },
-    pillBadge: {
-        alignSelf: 'flex-start',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 6,
-        marginBottom: 6,
-        backgroundColor: colors.primary,
-    },
-    pillBadgeText: {
-        color: '#ffffff',
-        fontSize: 10,
-        fontWeight: '700',
-    },
-    agendaTitle: {
-        color: colors.textPrimary,
-        fontSize: 15,
-        fontWeight: '700',
-    },
-    agendaDesc: {
-        color: colors.textSecondary,
-        fontSize: 12,
-        marginTop: 2,
-    },
-    deleteOffBtn: {
-        backgroundColor: '#fef2f2',
-        borderWidth: 1,
-        borderColor: '#fca5a5',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 6,
-    },
-    deleteOffText: {
-        color: '#991b1b',
-        fontSize: 11,
-        fontWeight: '700',
-    },
-    weekendCard: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24,
-        backgroundColor: colors.surfaceSubtle,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    weekendEmoji: {
-        fontSize: 24,
-        marginBottom: 6,
-    },
-    weekendTitle: {
-        color: colors.textPrimary,
-        fontSize: 14,
-        fontWeight: '700',
-    },
-    weekendSub: {
-        color: colors.textMuted,
-        fontSize: 12,
-        marginTop: 2,
-    },
-    allClearCard: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24,
-        backgroundColor: colors.surfaceSubtle,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    allClearEmoji: {
-        fontSize: 24,
-        marginBottom: 6,
-    },
-    allClearTitle: {
-        color: colors.textPrimary,
-        fontSize: 14,
-        fontWeight: '700',
-    },
-    allClearSub: {
-        color: colors.textMuted,
-        fontSize: 12,
-        marginTop: 2,
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 20,
-    },
-    modalBox: {
-        width: '100%',
-        maxWidth: 420,
-        backgroundColor: colors.surface,
-        borderRadius: 18,
-        padding: 22,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    modalHeader: {
-        color: colors.textPrimary,
-        fontSize: 18,
-        fontWeight: '800',
-    },
-    modalSub: {
-        color: colors.textMuted,
-        fontSize: 12,
-        marginBottom: 16,
-        marginTop: 2,
-    },
-    inputLabel: {
-        color: colors.textSecondary,
-        fontSize: 11,
-        fontWeight: '700',
-        marginBottom: 6,
-        marginTop: 10,
-        letterSpacing: 0.5,
-    },
-    modalInput: {
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        color: colors.textPrimary,
-        fontSize: 13,
-    },
-    typeRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 6,
-    },
-    typeChip: {
-        flex: 1,
-        backgroundColor: colors.surfaceSubtle,
-        paddingVertical: 8,
-        borderRadius: 8,
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    typeChipActive: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-    },
-    typeChipText: {
-        color: colors.textSecondary,
-        fontSize: 11,
-        fontWeight: '600',
-    },
-    typeChipTextActive: {
-        color: '#ffffff',
-        fontWeight: '700',
-    },
-    modalActions: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: 10,
-        marginTop: 20,
-    },
-    modalCancelBtn: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 10,
-        backgroundColor: colors.surfaceSubtle,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    modalCancelText: {
-        color: colors.textPrimary,
-        fontSize: 13,
-        fontWeight: '700',
-    },
-    modalSaveBtn: {
-        paddingHorizontal: 18,
-        paddingVertical: 10,
-        borderRadius: 10,
-        backgroundColor: colors.primary,
-        minWidth: 100,
-        alignItems: 'center',
-    },
-    modalSaveText: {
-        color: '#ffffff',
-        fontSize: 13,
-        fontWeight: '700',
-    },
 
-});

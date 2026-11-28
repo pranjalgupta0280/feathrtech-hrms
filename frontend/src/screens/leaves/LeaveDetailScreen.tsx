@@ -315,16 +315,16 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
 
     if (loadingDetail) {
         return (
-            <SafeAreaView style={styles.safeArea}>
-                <View style={styles.navBar}>
+            <SafeAreaView className="flex-1" style={{ backgroundColor: colors.background }}>
+                <View className="flex-row items-center justify-between px-4 py-3 border-b" style={{ borderColor: colors.border, backgroundColor: colors.background }}>
                     <TouchableOpacity
-                        style={styles.backButton}
+                        className="pr-[10px] py-1"
                         onPress={() => navigation.goBack()}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.backButtonText}>‹</Text>
+                        <Text className="text-[26px] leading-[28px]" style={{ fontWeight: '300', color: colors.textPrimary }}>‹</Text>
                     </TouchableOpacity>
-                    <Text style={styles.navTitle}>Leave Details</Text>
+                    <Text className="text-[15px] font-extrabold flex-1 ml-1" style={{ color: colors.textPrimary, letterSpacing: -0.3 }}>Leave Details</Text>
                 </View>
                 <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
                     <ActivityIndicator size="large" color="#18181b" />
@@ -335,17 +335,17 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
     }
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1" style={{ backgroundColor: colors.background }}>
             {/* Top Navigation */}
-            <View style={styles.navBar}>
+            <View className="flex-row items-center justify-between px-4 py-3 border-b" style={{ borderColor: colors.border, backgroundColor: colors.background }}>
                 <TouchableOpacity
-                    style={styles.backButton}
+                    className="pr-[10px] py-1"
                     onPress={() => navigation.goBack()}
                     activeOpacity={0.7}
                 >
-                    <Text style={styles.backButtonText}>‹</Text>
+                    <Text className="text-[26px] leading-[28px]" style={{ fontWeight: '300', color: colors.textPrimary }}>‹</Text>
                 </TouchableOpacity>
-                <Text style={styles.navTitle}>
+                <Text className="text-[15px] font-extrabold flex-1 ml-1" style={{ color: colors.textPrimary, letterSpacing: -0.3 }}>
                     {leave.requestNumber || (leave.id ? `REQ-${leave.id.slice(0, 6).toUpperCase()}` : 'Leave Request')}
                 </Text>
                 <View style={[styles.badge, getBadgeStyle(leave.status)]}>
@@ -357,49 +357,49 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
 
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {/* 1. OVERVIEW HERO CARD */}
-                <View style={styles.card}>
-                    <Text style={styles.leaveTypeHeader}>
+                <View className="rounded-xl p-4 border mb-4 shadow-md" style={{ backgroundColor: colors.surface, borderColor: colors.border, shadowColor: '#000', shadowOffset: {width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 4 }}>
+                    <Text className="text-[18px] font-extrabold" style={{ color: colors.textPrimary, letterSpacing: -0.5 }}>
                         {leave.leaveType?.name || leave.leaveTypeName || 'Privilege Leave (PL)'}
                     </Text>
 
-                    <View style={styles.tilesRow}>
-                        <View style={styles.tile}>
-                            <Text style={styles.tileLabel}>Dates</Text>
-                            <Text style={styles.tileValue} numberOfLines={1}>{formattedDates}</Text>
+                    <View className="flex-row gap-3 my-4">
+                        <View className="flex-1 rounded-xl px-[14px] py-3 border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                            <Text className="text-[11px] font-semibold mb-1 uppercase" style={{ color: colors.textMuted }}>Dates</Text>
+                            <Text className="text-[14px] font-extrabold" style={{ color: colors.textPrimary }} numberOfLines={1}>{formattedDates}</Text>
                         </View>
-                        <View style={styles.tile}>
-                            <Text style={styles.tileLabel}>Duration</Text>
-                            <Text style={styles.tileValue}>
+                        <View className="flex-1 rounded-xl px-[14px] py-3 border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                            <Text className="text-[11px] font-semibold mb-1 uppercase" style={{ color: colors.textMuted }}>Duration</Text>
+                            <Text className="text-[14px] font-extrabold" style={{ color: colors.textPrimary }}>
                                 {totalDaysCount} {totalDaysCount === 1 ? 'day' : 'days'}
                             </Text>
                         </View>
                     </View>
 
-                    <View style={styles.metaRow}>
-                        <Text style={styles.metaLabel}>Reason: </Text>
-                        <Text style={styles.metaValue}>
+                    <View className="flex-row mt-1">
+                        <Text className="text-[13px] font-semibold" style={{ color: colors.textSecondary }}>Reason: </Text>
+                        <Text className="text-[13px] font-medium flex-1" style={{ color: colors.textPrimary }}>
                             {leave.reason || 'Family function / Personal commitment'}
                         </Text>
                     </View>
 
-                    <Text style={styles.appliedText}>
+                    <Text className="text-[12px] mt-2 border-t pt-2" style={{ color: colors.textMuted, borderColor: colors.borderSubtle }}>
                         Applied by {employeeName} on {formattedAppliedTime}
                     </Text>
                 </View>
 
                 {/* 2. APPROVAL WORKFLOW PROGRESS CARD */}
-                <View style={styles.card}>
-                    <Text style={styles.sectionHeader}>Approval Workflow</Text>
+                <View className="rounded-xl p-4 border mb-4 shadow-md" style={{ backgroundColor: colors.surface, borderColor: colors.border, shadowColor: '#000', shadowOffset: {width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 4 }}>
+                    <Text className="text-[16px] font-extrabold mb-4" style={{ color: colors.textPrimary }}>Approval Workflow</Text>
 
                     {/* Step 1: Submission */}
-                    <View style={styles.timelineItem}>
-                        <View style={styles.timelineLeft}>
+                    <View className="flex-row mb-3">
+                        <View className="items-center w-5 mr-[10px]">
                             <View style={[styles.circleDot, { backgroundColor: '#18181b' }]} />
-                            <View style={styles.verticalLine} />
+                            <View className="w-[2px] flex-1 my-1" style={{ backgroundColor: colors.border }} />
                         </View>
-                        <View style={styles.timelineRight}>
-                            <Text style={styles.stepTitle}>Request Submitted</Text>
-                            <Text style={styles.stepSubtitle}>
+                        <View className="flex-1 pb-[14px]">
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Request Submitted</Text>
+                            <Text className="text-[12px] mt-[2px]" style={{ color: colors.textMuted }}>
                                 {employeeName} · {formattedAppliedTime}
                             </Text>
                         </View>
@@ -408,12 +408,12 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                 {/* Dynamic Multi-Level Timeline */}
                                 {leave.totalApprovalLevels === 0 || leave.user?.role === 'Super Admin' ? (
                                     <View style={[styles.timelineItem, { marginBottom: 0 }]}>
-                                        <View style={styles.timelineLeft}>
+                                        <View className="items-center w-5 mr-[10px]">
                                             <View style={[styles.circleDot, { backgroundColor: '#16a34a' }]} />
                                         </View>
-                                                <View style={styles.timelineRight}>
-                                                    <Text style={styles.stepTitle}>Auto-Approved (Super Admin)</Text>
-                                                    <Text style={styles.stepSubtitle}>
+                                                <View className="flex-1 pb-[14px]">
+                                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>Auto-Approved (Super Admin)</Text>
+                                                    <Text className="text-[12px] mt-[2px]" style={{ color: colors.textMuted }}>
                                                         Zero approvals required · Direct quota deduction
                                                     </Text>
                                                 </View>
@@ -456,15 +456,15 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
 
                                             return (
                                             <View key={lvl} style={[styles.timelineItem, isLast && { marginBottom: 0 }]}>
-                                                <View style={styles.timelineLeft}>
+                                                <View className="items-center w-5 mr-[10px]">
                                                     <View style={[styles.circleDot, { backgroundColor: dotColor }]} />
-                                                    {!isLast && <View style={styles.verticalLine} />}
+                                                    {!isLast && <View className="w-[2px] flex-1 my-1" style={{ backgroundColor: colors.border }} />}
                                                 </View>
-                                                <View style={styles.timelineRight}>
-                                    <Text style={styles.stepTitle}>{title}</Text>
-                                    <Text style={styles.stepSubtitle}>{subtitle}</Text>
+                                                <View className="flex-1 pb-[14px]">
+                                    <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>{title}</Text>
+                                    <Text className="text-[12px] mt-[2px]" style={{ color: colors.textMuted }}>{subtitle}</Text>
                                     {trailEntry?.remarks ? (
-                                                        <Text style={styles.quoteComment}>"{trailEntry.remarks}"</Text>
+                                                        <Text className="text-[12px] mt-1" style={{ color: colors.textSecondary, fontStyle: 'italic' }}>"{trailEntry.remarks}"</Text>
                                                     ) : null}
                                                 </View>
                                             </View>
@@ -474,41 +474,41 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                     </View>
 
             {/* 3. ATTACHMENTS CARD */}
-                                <View style={styles.card}>
-                                    <Text style={styles.sectionHeader}>Attachments</Text>
+                                <View className="rounded-xl p-4 border mb-4 shadow-md" style={{ backgroundColor: colors.surface, borderColor: colors.border, shadowColor: '#000', shadowOffset: {width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 4 }}>
+                                    <Text className="text-[16px] font-extrabold mb-4" style={{ color: colors.textPrimary }}>Attachments</Text>
                                     {leave.attachmentUrl ? (
                                         <TouchableOpacity
-                                            style={styles.attachmentRow}
+                                            className="py-1"
                                             onPress={() => Alert.alert('Attachment', leave.attachmentUrl)}
                                         >
-                                            <Text style={styles.attachmentText}>📎 {leave.attachmentUrl}</Text>
+                                            <Text className="text-[13px] font-semibold" style={{ color: colors.textPrimary }}>📎 {leave.attachmentUrl}</Text>
                                         </TouchableOpacity>
                                     ) : (
-                                        <Text style={styles.noneText}>None attached</Text>
+                                        <Text className="text-[13px]" style={{ color: colors.textMuted }}>None attached</Text>
                                     )}
                                 </View>
 
                                 {/* 4. APPROVER CONTROLS OR APPLICANT CANCEL / EDIT BANNER */}
                                 {isApprover ? (
-                                    <View style={styles.approverPanel}>
-                                        <View style={styles.approverPanelHeader}>
-                                            <Text style={styles.approverPanelTitle}>
+                                    <View className="bg-[#ffffff] rounded-xl p-4 mb-4 border border-[#e2e8f0] shadow-md" style={{ shadowColor: '#000', shadowOpacity: 0.04, shadowOffset: {width: 0, height: 2 }, shadowRadius: 4 }}>
+                                        <View className="mb-3">
+                                            <Text className="text-[15px] font-bold text-[#0f172a]">
                                                 {canApproveAsHr
                                                     ? 'HR Clearance Review'
                                                     : isIntermediateLevel
                                                         ? `Level ${leave.currentApprovalLevel || 1} Reviewer Action`
                                                         : `Level ${leave.currentApprovalLevel || 1} Final Reviewer Action`}
                                             </Text>
-                                            <Text style={styles.approverPanelSub}>
+                                            <Text className="text-[12px] text-[#64748b] mt-[2px]">
                                                 {isIntermediateLevel
                                                     ? `Allow this request to forward it to Level ${nextLevelNum} review, return for edits, or reject.`
                                                     : 'Grant final approval, return for edits, or reject.'}
                                             </Text>
                                         </View>
 
-                                        <Text style={styles.inputLabel}>Review Notes / Clarification Comments</Text>
+                                        <Text className="text-[12px] font-semibold text-[#334155] mb-[6px]">Review Notes / Clarification Comments</Text>
                                         <TextInput
-                                            style={styles.commentInput}
+                                            className="border border-[#cbd5e1] rounded-lg px-3 py-[10px] text-[13px] text-[#0f172a] bg-[#f8fafc] mb-[14px] min-h-[70px]" style={{ textAlignVertical: 'top' }}
                                             placeholder="Add reason, conditions, or return feedback (optional for approve)..."
                                             placeholderTextColor="#a1a1aa"
                                             value={reviewComment}
@@ -522,13 +522,13 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                                 <ActivityIndicator size="small" color="#18181b" />
                                             </View>
                                         ) : (
-                                            <View style={styles.approverBtnRow}>
+                                            <View className="flex-row gap-2">
                                                 <TouchableOpacity
                                                     style={[styles.approverBtn, styles.approveBtn]}
                                                     onPress={() => handleApproverAction('approve')}
                                                     activeOpacity={0.8}
                                                 >
-                                                    <Text style={styles.approverBtnText}>
+                                                    <Text className="text-[#ffffff] text-[12px] font-bold">
                                                         {isIntermediateLevel ? `✓ Allow (Level ${nextLevelNum})` : (canApproveAsHr ? '✓ Final Approve' : '✓ Approve')}
                                                     </Text>
                                                 </TouchableOpacity>
@@ -538,7 +538,7 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                                     onPress={() => handleApproverAction('return')}
                                                     activeOpacity={0.8}
                                                 >
-                                                    <Text style={styles.approverBtnText}>↩ Return</Text>
+                                                    <Text className="text-[#ffffff] text-[12px] font-bold">↩ Return</Text>
                                                 </TouchableOpacity>
 
                                                 <TouchableOpacity
@@ -546,7 +546,7 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                                     onPress={() => handleApproverAction('reject')}
                                                     activeOpacity={0.8}
                                                 >
-                                                    <Text style={styles.approverBtnText}>✕ Reject</Text>
+                                                    <Text className="text-[#ffffff] text-[12px] font-bold">✕ Reject</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         )}
@@ -555,26 +555,26 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                     <>
                                         {/* If Returned: Allow applicant to Edit & Resubmit the leave request */}
                                         {leave.status === 'Returned' && (
-                                            <View style={styles.actionCard}>
-                                                <View style={styles.returnedCalloutBox}>
-                                                    <Text style={styles.returnedCalloutTitle}>Clarification Requested</Text>
-                                                    <Text style={styles.returnedCalloutText}>
+                                            <View className="bg-[#fffbeb] rounded-xl p-4 mb-4 border border-[#fcd34d]">
+                                                <View className="mb-3">
+                                                    <Text className="text-[14px] font-extrabold text-[#92400e] mb-1">Clarification Requested</Text>
+                                                    <Text className="text-[12.5px] text-[#b45309] leading-[18px]">
                                                         Your approver has returned this leave request. Please review the comments, update dates, reason or attach files, and resubmit.
                                                     </Text>
                                                 </View>
                                                 <TouchableOpacity
-                                                    style={styles.editLeaveBtn}
+                                                    className="bg-[#d97706] rounded-lg py-3 items-center justify-center"
                                                     onPress={() => navigation.navigate('EditLeaveRequest', { leaveId: leave.id, leave })}
                                                     activeOpacity={0.8}
                                                 >
-                                                    <Text style={styles.editLeaveBtnText}>✏️ Edit & Resubmit Request</Text>
+                                                    <Text className="text-[#ffffff] text-[14px] font-bold">✏️ Edit & Resubmit Request</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         )}
 
                                         {canCancel && (
-                                            <View style={styles.calloutBox}>
-                                                <Text style={styles.calloutText}>
+                                            <View className="rounded-xl border p-[14px] mb-4" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                                                <Text className="text-[12px] leading-[18px]" style={{ color: colors.textSecondary }}>
                                                     You can cancel all or some of the remaining days. Your approver will review the cancellation and quota will be restored.
                                                 </Text>
                                             </View>
@@ -582,7 +582,7 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
 
                                         {canCancel && (
                                             <TouchableOpacity
-                                                style={styles.cancelRequestBtn}
+                                                className="rounded-xl py-[14px] items-center justify-center mb-4" style={{ backgroundColor: colors.primary }}
                                                 onPress={handleCancellation}
                                                 disabled={loadingAction}
                                                 activeOpacity={0.8}
@@ -590,7 +590,7 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                                 {loadingAction ? (
                                                     <ActivityIndicator color="#ffffff" size="small" />
                                                 ) : (
-                                                    <Text style={styles.cancelRequestBtnText}>Request Cancellation</Text>
+                                                    <Text className="text-[14px] font-bold" style={{ color: colors.primaryText }}>Request Cancellation</Text>
                                                 )}
                                             </TouchableOpacity>
                                         )}
@@ -604,15 +604,15 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                     animationType="fade"
                                     onRequestClose={() => setReturnModalVisible(false)}
                                 >
-                                    <View style={styles.modalOverlay}>
-                                        <View style={styles.modalBox}>
-                                            <Text style={styles.modalTitle}>Return for Clarification</Text>
-                                            <Text style={styles.modalSubtitle}>
+                                    <View className="flex-1 justify-center items-center p-5" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+                                        <View className="bg-[#ffffff] rounded-2xl p-5 max-w-105 shadow-md" style={{ width: '100%', shadowColor: '#000', shadowOffset: {width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 10 }}>
+                                            <Text className="text-[17px] font-bold text-[#0f172a] mb-1">Return for Clarification</Text>
+                                            <Text className="text-[12px] text-[#64748b] mb-[14px] leading-[18px]">
                                                 Provide details on what needs modification (e.g. adjust dates, attach medical proof, or hand over tasks).
                                             </Text>
 
                                             <TextInput
-                                                style={styles.modalInput}
+                                                className="bg-[#f8fafc] rounded-lg border border-[#e2e8f0] p-3 text-[13px] text-[#0f172a] min-h-20 mb-4" style={{ textAlignVertical: 'top' }}
                                                 placeholder="Enter reason for returning..."
                                                 placeholderTextColor="#9ca3af"
                                                 value={returnComments}
@@ -621,26 +621,26 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                                 numberOfLines={3}
                                             />
 
-                                            <View style={styles.modalBtnRow}>
+                                            <View className="flex-row gap-[10px]">
                                                 <TouchableOpacity
-                                                    style={styles.modalCancelBtn}
+                                                    className="flex-1 py-3 rounded-lg border border-[#e2e8f0] items-center"
                                                     onPress={() => {
                                                         setReturnModalVisible(false);
                                                         setReturnComments('');
                                                     }}
                                                 >
-                                                    <Text style={styles.modalCancelText}>Cancel</Text>
+                                                    <Text className="text-[13px] font-semibold text-[#64748b]">Cancel</Text>
                                                 </TouchableOpacity>
 
                                                 <TouchableOpacity
-                                                    style={styles.modalSubmitBtn}
+                                                    className="flex-1 py-3 rounded-lg bg-[#d97706] items-center"
                                                     onPress={handleReturnSubmit}
                                                     disabled={loadingAction}
                                                 >
                                                     {loadingAction ? (
                                                         <ActivityIndicator color="#ffffff" size="small" />
                                                     ) : (
-                                                        <Text style={styles.modalSubmitText}>Submit Return</Text>
+                                                        <Text className="text-[13px] font-bold text-[#ffffff]">Submit Return</Text>
                                                     )}
                                                 </TouchableOpacity>
                                             </View>
@@ -649,8 +649,8 @@ export default function LeaveDetailScreen({ route, navigation }: { route: any; n
                                 </Modal>
 
                                 {leave.status === 'Cancelled' && (
-                                    <View style={styles.closedStatusBox}>
-                                        <Text style={styles.closedStatusText}>This leave request has been cancelled.</Text>
+                                    <View className="p-[14px] rounded-xl items-center border mb-4" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                                        <Text className="text-[13px] font-semibold" style={{ color: colors.textMuted }}>This leave request has been cancelled.</Text>
                                     </View>
                                 )}
 

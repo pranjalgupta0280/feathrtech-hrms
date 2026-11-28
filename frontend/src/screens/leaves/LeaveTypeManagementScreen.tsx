@@ -101,30 +101,30 @@ type TabName = 'create' | 'edit';
         };
 
         const renderCreateTab = () => (
-            <View style={styles.createPanel}>
-                <View style={styles.createIconCircle}>
-                    <Text style={styles.createIcon}>＋</Text>
+            <View className="bg-[#ffffff] rounded-2xl border border-[#e2e8f0] p-5 items-center mt-1">
+                <View className="w-[58px] h-[58px] rounded-[29px] bg-[#e0f2fe] items-center justify-center mb-[14px]">
+                    <Text className="text-[#0284c7] text-[34px] leading-[38px] font-normal">＋</Text>
                 </View>
-                <Text style={styles.panelTitle}>Create a leave type</Text>
-                <Text style={styles.panelDescription}>
+                <Text className="text-[17px] font-extrabold text-[#0f172a]">Create a leave type</Text>
+                <Text className="mt-2 text-[13px] leading-[19px] text-[#64748b] text-center">
                     Add a new leave policy such as Maternity Leave, Paternity Leave,
                     Bereavement Leave, or another company-specific leave category.
                 </Text>
 
-                <View style={styles.infoBox}>
-                    <Text style={styles.infoTitle}>What you can configure</Text>
-                    <Text style={styles.infoText}>
+                <View className="mt-5 p-[14px] rounded-xl bg-[#f0f9ff] border border-[#bae6fd]" style={{ width: '100%' }}>
+                    <Text className="text-[12px] font-extrabold text-[#0369a1] mb-[5px]">What you can configure</Text>
+                    <Text className="text-[12px] leading-[18px] text-[#075985]">
                         Name and code, yearly entitlement, accrual frequency, paid or unpaid
                         status, carry-forward rules, documents, and notice period.
                     </Text>
                 </View>
 
                 <TouchableOpacity
-                    style={styles.primaryButton}
+                    className="mt-5 py-[14px] rounded-xl bg-[#0284c7] items-center" style={{ width: '100%' }}
                     onPress={openCreateScreen}
                     activeOpacity={0.85}
                 >
-                    <Text style={styles.primaryButtonText}>Create Leave Type</Text>
+                    <Text className="text-[#ffffff] text-[14px] font-extrabold">Create Leave Type</Text>
                 </TouchableOpacity>
             </View>
         );
@@ -135,78 +135,78 @@ type TabName = 'create' | 'edit';
             return (
                 <TouchableOpacity
                     key={item.id}
-                    style={styles.leaveTypeCard}
+                    className="flex-row items-center p-[14px] mb-[10px] rounded-xl border border-[#e2e8f0] bg-[#ffffff]"
                     onPress={() => openEditScreen(item)}
                     activeOpacity={0.8}
                 >
-                    <View style={styles.codeBox}>
-                        <Text style={styles.codeText}>{item.code}</Text>
+                    <View className="w-12 h-12 rounded-xl bg-[#f1f5f9] items-center justify-center mr-3">
+                        <Text className="text-[13px] font-extrabold text-[#334155]">{item.code}</Text>
                     </View>
 
-                    <View style={styles.leaveTypeInfo}>
-                        <Text style={styles.leaveTypeName}>{item.name}</Text>
-                        <Text style={styles.leaveTypeMeta}>
+                    <View className="flex-1">
+                        <Text className="text-[14px] font-extrabold text-[#0f172a]">{item.name}</Text>
+                        <Text className="mt-1 text-[12px] text-[#64748b]">
                             {quota} days/year{item.accrual ? ` · ${item.accrual}` : ''}
                         </Text>
-                        <View style={styles.badgeRow}>
+                        <View className="flex-row items-center mt-[7px] gap-[6px]">
                             <View style={[styles.statusBadge, item.isPaid === false && styles.unpaidBadge]}>
                                 <Text style={[styles.statusBadgeText, item.isPaid === false && styles.unpaidBadgeText]}>
                                     {item.isPaid === false ? 'Unpaid' : 'Paid'}
                                 </Text>
                             </View>
                             {item.isActive === false && (
-                                <View style={styles.inactiveBadge}>
-                                    <Text style={styles.inactiveBadgeText}>Inactive</Text>
+                                <View className="px-2 py-[3px] rounded-md bg-[#fee2e2]">
+                                    <Text className="text-[#991b1b] text-[10px] font-extrabold">Inactive</Text>
                                 </View>
                             )}
                         </View>
                     </View>
 
-                    <Text style={styles.editArrow}>›</Text>
+                    <Text className="ml-[10px] text-[#94a3b8] text-[28px] leading-[30px]">›</Text>
                 </TouchableOpacity>
             );
         };
 
         const renderEditTab = () => (
-            <View style={styles.listPanel}>
-                <View style={styles.listHeader}>
-                    <View style={styles.listHeaderText}>
-                        <Text style={styles.panelTitle}>Existing leave types</Text>
-                        <Text style={styles.listSubtitle}>
+            <View className="mt-1">
+                <View className="flex-row items-center justify-between mb-3">
+                    <View className="flex-1">
+                        <Text className="text-[17px] font-extrabold text-[#0f172a]">Existing leave types</Text>
+                        <Text className="mt-1 text-[12px] text-[#64748b]">
                             Select a leave type to view or edit its policy settings.
                         </Text>
                     </View>
-                    <View style={styles.countBadge}>
-                        <Text style={styles.countBadgeText}>{leaveTypes.length}</Text>
+                    <View className="min-w-[30px] h-[30px] rounded-[15px] px-2 bg-[#e0f2fe] items-center justify-center ml-[10px]">
+                        <Text className="text-[#0369a1] text-[12px] font-extrabold">{leaveTypes.length}</Text>
                     </View>
                 </View>
 
                 {loading ? (
-                    <View style={styles.centerState}>
+                    <View className="py-10 px-5 items-center justify-center bg-[#ffffff] rounded-xl border border-[#e2e8f0]">
                         <ActivityIndicator size="large" color="#0284c7" />
-                        <Text style={styles.stateText}>Loading leave types...</Text>
+                        <Text className="mt-[10px] text-[12px] text-[#64748b] text-center leading-[18px]">Loading leave types...</Text>
                     </View>
                 ) : error ? (
-                    <View style={styles.centerState}>
-                        <Text style={styles.errorText}>{error}</Text>
+                    <View className="py-10 px-5 items-center justify-center bg-[#ffffff] rounded-xl border border-[#e2e8f0]">
+                        <Text className="text-[13px] text-[#b91c1c] text-center leading-[19px]">{error}</Text>
                         <TouchableOpacity
-                            style={styles.retryButton}
+                            className="mt-[14px] px-[18px] py-[10px] rounded-[9px] bg-[#e0f2fe]"
                             onPress={() => fetchLeaveTypes()}
                         >
-                            <Text style={styles.retryButtonText}>Try again</Text>
+                            <Text className="text-[#0369a1] text-[12px] font-extrabold">Try again</Text>
                         </TouchableOpacity>
                     </View>
                 ) : leaveTypes.length === 0 ? (
-                    <View style={styles.centerState}>
-                        <Text style={styles.emptyTitle}>No leave types found</Text>
-                        <Text style={styles.stateText}>
+                    <View className="py-10 px-5 items-center justify-center bg-[#ffffff] rounded-xl border border-[#e2e8f0]">
+                        <Text className="text-[15px] font-extrabold text-[#0f172a]">No leave types found</Text>
+                        <Text className="mt-[10px] text-[12px] text-[#64748b] text-center leading-[18px]">
                             Create your first leave type from the Create tab.
                         </Text>
                         <TouchableOpacity
-                            style={styles.retryButton}
+                            className="mt-[14px] px-[18px] py-[10px] rounded-[9px] bg-[#e0f2fe]"
                             onPress={() => setActiveTab('create')}
                         >
-                            <Text style={styles.retryButtonText}>Go to Create</Text>
+                            <Text className="text-[#0369a1] text-[12px] font-extrabold">Go to Create</Text>
                         </TouchableOpacity>
                     </View>
                 ) : (
@@ -216,22 +216,22 @@ type TabName = 'create' | 'edit';
         );
 
         return (
-            <SafeAreaView style={styles.safeArea}>
-                <View style={styles.header}>
+            <SafeAreaView className="flex-1 bg-[#f8fafc]">
+                <View className="flex-row items-center px-4 pt-2 pb-[14px]">
                     <TouchableOpacity
-                        style={styles.backButton}
+                        className="w-9 h-9 items-center justify-center mr-2"
                         onPress={() => navigation.goBack()}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.backArrow}>‹</Text>
+                        <Text className="text-[#0284c7] text-[32px] leading-[34px] font-normal">‹</Text>
                     </TouchableOpacity>
-                    <View style={styles.headerTextContainer}>
-                        <Text style={styles.headerTitle}>Leave types</Text>
-                        <Text style={styles.headerSubtitle}>Admin · Leave policy settings</Text>
+                    <View className="flex-1">
+                        <Text className="text-[20px] font-extrabold text-[#0f172a]">Leave types</Text>
+                        <Text className="mt-[2px] text-[12px] text-[#64748b] font-medium">Admin · Leave policy settings</Text>
                     </View>
                 </View>
 
-                <View style={styles.tabs}>
+                <View className="flex-row mx-4 mb-[14px] p-1 bg-[#e2e8f0] rounded-xl">
                     <TouchableOpacity
                         style={[styles.tabButton, activeTab === 'create' && styles.activeTabButton]}
                         onPress={() => setActiveTab('create')}
@@ -253,7 +253,7 @@ type TabName = 'create' | 'edit';
                 </View>
 
                 <ScrollView
-                    style={styles.container}
+                    className="flex-1"
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                     refreshControl={

@@ -4,7 +4,6 @@ import {
     ActivityIndicator,
     Alert,
     ScrollView,
-    StyleSheet,
     Switch,
     Text,
     TextInput,
@@ -210,9 +209,9 @@ export default function EditLeaveRequestScreen({
 
     if (loading) {
         return (
-            <SafeAreaView style={styles.center}>
+            <SafeAreaView className="flex-1 justify-center items-center" style={{ backgroundColor: colors.background }}>
                 <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={styles.loadingText}>
+                <Text className="mt-[12px] text-[#64748b]">
                     Loading leave request...
                 </Text>
             </SafeAreaView>
@@ -220,308 +219,156 @@ export default function EditLeaveRequestScreen({
     }
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1" style={{ backgroundColor: colors.background }}>
             <KeyboardAvoidingView
-                style={{ flex: 1 }}
+                className="flex-1"
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 keyboardVerticalOffset={0}
             >
                 <ScrollView
                     ref={scrollViewRef}
-                    contentContainerStyle={[styles.container, { paddingBottom: 160 }]}
+                    contentContainerClassName="p-[20px] pb-[160px]"
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
-                <TouchableOpacity
-                    onPress={() => navigation.goBack()}
-                    style={styles.backButton}
-                >
-                    <Text style={styles.backText}>‹ Back</Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        onPress={() => navigation.goBack()}
+                        className="mb-[18px]"
+                    >
+                        <Text className="text-[#2563eb] text-[15px] font-semibold">‹ Back</Text>
+                    </TouchableOpacity>
 
-                <Text style={styles.title}>Edit Leave Request</Text>
-                <Text style={styles.subtitle}>
-                    Update the details requested by your approver and
-                    resubmit your application.
-                </Text>
-
-                {returnComment ? (
-                    <View style={styles.returnCard}>
-                        <Text style={styles.returnTitle}>
-                            Request sent back for clarification
-                        </Text>
-                        <Text style={styles.returnReason}>
-                            {returnComment}
-                        </Text>
-                    </View>
-                ) : null}
-
-                <Text style={styles.label}>LEAVE TYPE *</Text>
-
-                <View style={styles.typeContainer}>
-                    {leaveTypes.map((type) => (
-                        <TouchableOpacity
-                            key={type.id}
-                            style={[
-                                styles.typeChip,
-                                selectedTypeId === type.id &&
-                                styles.typeChipActive,
-                            ]}
-                            onPress={() => setSelectedTypeId(type.id)}
-                        >
-                            <Text
-                                style={[
-                                    styles.typeText,
-                                    selectedTypeId === type.id &&
-                                    styles.typeTextActive,
-                                ]}
-                            >
-                                {type.name}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                <DatePickerField
-                    label="START DATE"
-                    value={startDate}
-                    onChange={setStartDate}
-                    minDate={
-                        leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays != null
-                            ? (() => {
-                                const d = new Date();
-                                d.setDate(d.getDate() - Number(leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays));
-                                return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-                            })()
-                            : undefined
-                    }
-                    required={true}
-                />
-
-                <DatePickerField
-                    label="END DATE"
-                    value={endDate}
-                    onChange={setEndDate}
-                    minDate={startDate}
-                    required={true}
-                />
-
-                <Text style={styles.label}>TOTAL WORKING DAYS *</Text>
-                <TextInput
-                    style={styles.input}
-                    value={totalDays}
-                    onChangeText={setTotalDays}
-                    keyboardType="decimal-pad"
-                    placeholder="Number of days"
-                />
-
-                <Text style={styles.label}>REASON *</Text>
-                <TextInput
-                    style={[styles.input, styles.reasonInput]}
-                    value={reason}
-                    onChangeText={setReason}
-                    placeholder="Explain your reason for leave..."
-                    multiline
-                    textAlignVertical="top"
-                    onFocus={() => {
-                        setTimeout(() => {
-                            scrollViewRef.current?.scrollToEnd({ animated: true });
-                        }, 150);
-                    }}
-                />
-
-                <View style={styles.switchRow}>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.switchTitle}>
-                            Loss of Pay
-                        </Text>
-                        <Text style={styles.switchSubtitle}>
-                            Apply as unpaid leave
-                        </Text>
-                    </View>
-
-                    <Switch
-                        value={isUnpaid}
-                        onValueChange={setIsUnpaid}
-                    />
-                </View>
-
-                <Text style={styles.label}>ATTACHMENT</Text>
-
-                <TouchableOpacity
-                    style={styles.attachButton}
-                    onPress={handlePickDocument}
-                >
-                    <Text style={styles.attachText}>
-                        {attachment
-                            ? attachment.name
-                            : existingAttachmentUrl
-                                ? 'Existing attachment available · Replace'
-                                : '＋ Upload certificate / document'}
+                    <Text className="text-[25px] font-extrabold text-[#111827]">Edit Leave Request</Text>
+                    <Text className="text-[#64748b] mt-[7px] mb-[22px] leading-[20px]">
+                        Update the details requested by your approver and
+                        resubmit your application.
                     </Text>
-                </TouchableOpacity>
 
-                <TouchableOpacity
-                    style={[
-                        styles.submitButton,
-                        submitting && { opacity: 0.6 },
-                    ]}
-                    onPress={handleResubmit}
-                    disabled={submitting}
-                >
-                    {submitting ? (
-                        <ActivityIndicator color="#fff" />
-                    ) : (
-                        <Text style={styles.submitText}>
-                            Resubmit Leave Request
+                    {returnComment ? (
+                        <View className="bg-[#fff7ed] border-[#fed7aa] border p-[14px] rounded-[12px] mb-[22px]">
+                            <Text className="text-[#9a3412] font-bold mb-[6px]">
+                                Request sent back for clarification
+                            </Text>
+                            <Text className="text-[#7c2d12] leading-[20px]">
+                                {returnComment}
+                            </Text>
+                        </View>
+                    ) : null}
+
+                    <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">LEAVE TYPE *</Text>
+
+                    <View className="flex-row flex-wrap gap-[9px]">
+                        {leaveTypes.map((type) => (
+                            <TouchableOpacity
+                                key={type.id}
+                                className={`px-[14px] py-[10px] rounded-[20px] bg-[#f1f5f9] border border-[#e2e8f0] ${(selectedTypeId === type.id) ? "bg-[#dbeafe] border-[#2563eb]" : ''}`}
+                                onPress={() => setSelectedTypeId(type.id)}
+                            >
+                                <Text
+                                    className={`text-[#475569] font-semibold ${(selectedTypeId === type.id) ? "text-[#1d4ed8]" : ''}`}
+                                >
+                                    {type.name}
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+
+                    <DatePickerField
+                        label="START DATE"
+                        value={startDate}
+                        onChange={setStartDate}
+                        minDate={
+                            leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays != null
+                                ? (() => {
+                                    const d = new Date();
+                                    d.setDate(d.getDate() - Number(leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays));
+                                    return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+                                })()
+                                : undefined
+                        }
+                        required={true}
+                    />
+
+                    <DatePickerField
+                        label="END DATE"
+                        value={endDate}
+                        onChange={setEndDate}
+                        minDate={startDate}
+                        required={true}
+                    />
+
+                    <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">TOTAL WORKING DAYS *</Text>
+                    <TextInput
+                        className="bg-[#fff] border border-[#e2e8f0] rounded-[10px] p-[13px] text-[#111827] text-[14px]"
+                        value={totalDays}
+                        onChangeText={setTotalDays}
+                        keyboardType="decimal-pad"
+                        placeholder="Number of days"
+                    />
+
+                    <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">REASON *</Text>
+                    <TextInput
+                        className="bg-[#fff] border border-[#e2e8f0] rounded-[10px] p-[13px] text-[#111827] text-[14px] min-h-[105px]"
+                        value={reason}
+                        onChangeText={setReason}
+                        placeholder="Explain your reason for leave..."
+                        multiline
+                        textAlignVertical="top"
+                        onFocus={() => {
+                            setTimeout(() => {
+                                scrollViewRef.current?.scrollToEnd({ animated: true });
+                            }, 150);
+                        }}
+                    />
+
+                    <View className="flex-row items-center mt-[22px] p-[14px] bg-[#fff] rounded-[10px] border border-[#e2e8f0]">
+                        <View className="flex-1">
+                            <Text className="font-bold text-[#111827]">
+                                Loss of Pay
+                            </Text>
+                            <Text className="text-[#64748b] text-[12px] mt-[3px]">
+                                Apply as unpaid leave
+                            </Text>
+                        </View>
+
+                        <Switch
+                            value={isUnpaid}
+                            onValueChange={setIsUnpaid}
+                        />
+                    </View>
+
+                    <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">ATTACHMENT</Text>
+
+                    <TouchableOpacity
+                        className="p-[15px] rounded-[10px] border-dashed border-[#94a3b8] bg-[#fff]"
+                        onPress={handlePickDocument}
+                    >
+                        <Text className="text-[#2563eb] font-semibold">
+                            {attachment
+                                ? attachment.name
+                                : existingAttachmentUrl
+                                    ? 'Existing attachment available · Replace'
+                                    : '＋ Upload certificate / document'}
                         </Text>
-                    )}
-                </TouchableOpacity>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        className={`mt-[30px] bg-[#2563eb] rounded-[12px] p-[16px] items-center ${(submitting) ? "opacity-[0.6]" : ''}`}
+                        onPress={handleResubmit}
+                        disabled={submitting}
+                    >
+                        {submitting ? (
+                            <ActivityIndicator color="#fff" />
+                        ) : (
+                            <Text className="text-[#fff] text-[15px] font-extrabold">
+                                Resubmit Leave Request
+                            </Text>
+                        )}
+                    </TouchableOpacity>
                 </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }
 
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    center: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: colors.background,
-    },
-    loadingText: {
-        marginTop: 12,
-        color: '#64748b',
-    },
-    container: {
-        padding: 20,
-        paddingBottom: 40,
-    },
-    backButton: {
-        marginBottom: 18,
-    },
-    backText: {
-        color: '#2563eb',
-        fontSize: 15,
-        fontWeight: '600',
-    },
-    title: {
-        fontSize: 25,
-        fontWeight: '800',
-        color: '#111827',
-    },
-    subtitle: {
-        color: '#64748b',
-        marginTop: 7,
-        marginBottom: 22,
-        lineHeight: 20,
-    },
-    returnCard: {
-        backgroundColor: '#fff7ed',
-        borderColor: '#fed7aa',
-        borderWidth: 1,
-        padding: 14,
-        borderRadius: 12,
-        marginBottom: 22,
-    },
-    returnTitle: {
-        color: '#9a3412',
-        fontWeight: '700',
-        marginBottom: 6,
-    },
-    returnReason: {
-        color: '#7c2d12',
-        lineHeight: 20,
-    },
-    label: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#64748b',
-        marginTop: 18,
-        marginBottom: 9,
-    },
-    input: {
-        backgroundColor: '#fff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 10,
-        padding: 13,
-        color: '#111827',
-        fontSize: 14,
-    },
-    reasonInput: {
-        minHeight: 105,
-    },
-    typeContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 9,
-    },
-    typeChip: {
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 20,
-        backgroundColor: '#f1f5f9',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    typeChipActive: {
-        backgroundColor: '#dbeafe',
-        borderColor: '#2563eb',
-    },
-    typeText: {
-        color: '#475569',
-        fontWeight: '600',
-    },
-    typeTextActive: {
-        color: '#1d4ed8',
-    },
-    switchRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 22,
-        padding: 14,
-        backgroundColor: '#fff',
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    switchTitle: {
-        fontWeight: '700',
-        color: '#111827',
-    },
-    switchSubtitle: {
-        color: '#64748b',
-        fontSize: 12,
-        marginTop: 3,
-    },
-    attachButton: {
-        padding: 15,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderStyle: 'dashed',
-        borderColor: '#94a3b8',
-        backgroundColor: '#fff',
-    },
-    attachText: {
-        color: '#2563eb',
-        fontWeight: '600',
-    },
-    submitButton: {
-        marginTop: 30,
-        backgroundColor: '#2563eb',
-        borderRadius: 12,
-        padding: 16,
-        alignItems: 'center',
-    },
-    submitText: {
-        color: '#fff',
-        fontSize: 15,
-        fontWeight: '800',
-    },
-});
+

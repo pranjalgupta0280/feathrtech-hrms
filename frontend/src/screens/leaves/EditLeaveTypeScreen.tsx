@@ -1,7 +1,6 @@
 // frontend/src/screens/EditLeaveTypeScreen.tsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -242,26 +241,23 @@ export default function EditLeaveTypeScreen({
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1 bg-[#f8fafc]">
             <KeyboardAvoidingView
-                style={{ flex: 1 }}
+                className="flex-1"
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
             >
                 <ScrollView
                     ref={scrollViewRef}
-                    style={styles.container}
-                    contentContainerStyle={[
-                        styles.scrollContent,
-                        { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 100 : 160 }
-                    ]}
+                    className="flex-1"
+                    contentContainerClassName="px-[16px] pt-[8px] pb-[24px]" contentContainerStyle={{ paddingBottom: keyboardHeight > 0 ? keyboardHeight + 100 : 160 }}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
                     {/* 1. TOP HEADER: Back arrow + Title + Subtitle */}
-                    <View style={styles.headerRow}>
+                    <View className="flex-row items-center mb-[12px]">
                         <TouchableOpacity
-                            style={styles.backButton}
+                            className="w-[34px] h-[34px] items-center justify-center mr-[6px]"
                             onPress={() => navigation?.goBack()}
                             activeOpacity={0.7}
                         >
@@ -269,9 +265,9 @@ export default function EditLeaveTypeScreen({
                                 <Path d="M15 18l-6-6 6-6" />
                             </Svg>
                         </TouchableOpacity>
-                        <View style={styles.headerTitleBox}>
-                            <Text style={styles.headerTitle}>{isEditMode ? 'Edit leave type' : 'Create leave type'}</Text>
-                            <Text style={styles.headerSub}>Admin · Leave types</Text>
+                        <View className="flex-1">
+                            <Text className="text-[20px] font-extrabold text-[#0f172a]" style={{ letterSpacing: -0.4 }}>{isEditMode ? 'Edit leave type' : 'Create leave type'}</Text>
+                            <Text className="text-[12px] font-medium text-[#64748b] mt-[1px]">Admin · Leave types</Text>
                         </View>
                         {/* {isEditMode && (
                         <TouchableOpacity
@@ -288,31 +284,31 @@ export default function EditLeaveTypeScreen({
                     </View>
 
                     {/* 2. NOTICE CALLOUT BANNER (Soft blue container) */}
-                    <View style={styles.noticeBanner}>
-                        <Text style={styles.noticeText}>
+                    <View className="bg-[#f0f9ff] rounded-[10px] px-[14px] py-[12px] border border-[#bae6fd] mb-[16px]">
+                        <Text className="text-[12px] text-[#0369a1] leading-[17px] font-medium">
                             Changes apply from the effective date. Approved requests are not recalculated.
                         </Text>
                     </View>
 
                     {/* 3. SECTION: BASICS */}
-                    <Text style={styles.sectionHeading}>BASICS</Text>
+                    <Text className="text-[11px] font-bold text-[#64748b] tracking-[0.5px] mb-[8px]">BASICS</Text>
 
                     {/* Name & Code Row */}
-                    <View style={styles.row2}>
-                        <View style={styles.colFlex2}>
-                            <Text style={styles.inputLabel}>NAME *</Text>
+                    <View className="flex-row gap-[10px]">
+                        <View className="flex-[2]">
+                            <Text className="text-[10px] font-bold text-[#64748b] mb-[6px]">NAME *</Text>
                             <TextInput
-                                style={styles.textInput}
+                                className="bg-[#ffffff] border border-[#cbd5e1] rounded-[10px] px-[12px] py-[9px] text-[13.5px] font-semibold text-[#0f172a]"
                                 value={name}
                                 onChangeText={setName}
                                 placeholder="Earned Leave"
                                 placeholderTextColor="#94a3b8"
                             />
                         </View>
-                        <View style={styles.colFlex1}>
-                            <Text style={styles.inputLabel}>CODE *</Text>
+                        <View className="flex-1">
+                            <Text className="text-[10px] font-bold text-[#64748b] mb-[6px]">CODE *</Text>
                             <TextInput
-                                style={styles.textInput}
+                                className="bg-[#ffffff] border border-[#cbd5e1] rounded-[10px] px-[12px] py-[9px] text-[13.5px] font-semibold text-[#0f172a]"
                                 value={code}
                                 onChangeText={setCode}
                                 placeholder="EL"
@@ -323,19 +319,19 @@ export default function EditLeaveTypeScreen({
                     </View>
 
                     {/* Entitlement & Accrual Row */}
-                    <View style={[styles.row2, { marginTop: 12 }]}>
-                        <View style={styles.colFlex1}>
-                            <Text style={styles.inputLabel}>ENTITLEMENT *</Text>
-                            <View style={styles.inputWithSuffix}>
+                    <View className="flex-row gap-[10px] mt-[12px]">
+                        <View className="flex-1">
+                            <Text className="text-[10px] font-bold text-[#64748b] mb-[6px]">ENTITLEMENT *</Text>
+                            <View className="flex-row items-center bg-[#ffffff] border border-[#cbd5e1] rounded-[10px] px-[12px] py-[7px]">
                                 <TextInput
-                                    style={styles.innerNumberInput}
+                                    className="flex-1 text-[13.5px] font-bold text-[#0f172a] p-0"
                                     value={entitlement}
                                     onChangeText={setEntitlement}
                                     keyboardType="numeric"
                                     placeholder="15"
                                     onFocus={() => scrollToInput(120)}
                                 />
-                                <Text style={styles.suffixText}>days / yr</Text>
+                                <Text className="text-[11px] font-medium text-[#64748b]">days / yr</Text>
                             </View>
                         </View>
 
@@ -353,11 +349,11 @@ export default function EditLeaveTypeScreen({
                     </View>
 
                     {/* 4. SECTION: RULES CARD */}
-                    <Text style={[styles.sectionHeading, { marginTop: 20 }]}>RULES</Text>
-                    <View style={styles.rulesCard}>
+                    <Text className="text-[11px] font-bold text-[#64748b] tracking-[0.5px] mb-[8px] mt-[20px]">RULES</Text>
+                    <View className="bg-[#ffffff] rounded-[14px] border border-[#e2e8f0] px-[14px] mb-[16px]">
                         {/* Rule 1: Paid */}
-                        <View style={styles.ruleRow}>
-                            <Text style={styles.ruleLabel}>Paid</Text>
+                        <View className="flex-row items-center justify-between py-[11px]">
+                            <Text className="text-[13px] font-semibold text-[#0f172a]">Paid</Text>
                             <Switch
                                 value={isPaid}
                                 onValueChange={setIsPaid}
@@ -367,8 +363,8 @@ export default function EditLeaveTypeScreen({
                         </View>
 
                         {/* Rule 2: Half-day allowed */}
-                        <View style={[styles.ruleRow, styles.ruleRowBorder]}>
-                            <Text style={styles.ruleLabel}>Half-day allowed</Text>
+                        <View className="flex-row items-center justify-between py-[11px] border-t border-[#f1f5f9]">
+                            <Text className="text-[13px] font-semibold text-[#0f172a]">Half-day allowed</Text>
                             <Switch
                                 value={halfDayAllowed}
                                 onValueChange={setHalfDayAllowed}
@@ -378,10 +374,10 @@ export default function EditLeaveTypeScreen({
                         </View>
 
                         {/* Rule 3: Carry forward */}
-                        <View style={[styles.ruleRow, styles.ruleRowBorder]}>
+                        <View className="flex-row items-center justify-between py-[11px] border-t border-[#f1f5f9]">
                             <View>
-                                <Text style={styles.ruleLabel}>Carry forward</Text>
-                                <Text style={styles.ruleSubtext}>Cap {carryForwardCap} days</Text>
+                                <Text className="text-[13px] font-semibold text-[#0f172a]">Carry forward</Text>
+                                <Text className="text-[11px] text-[#64748b] mt-[1px]">Cap {carryForwardCap} days</Text>
                             </View>
                             <Switch
                                 value={carryForward}
@@ -392,8 +388,8 @@ export default function EditLeaveTypeScreen({
                         </View>
 
                         {/* Rule 4: Sandwich rule */}
-                        <View style={[styles.ruleRow, styles.ruleRowBorder]}>
-                            <Text style={styles.ruleLabel}>Sandwich rule</Text>
+                        <View className="flex-row items-center justify-between py-[11px] border-t border-[#f1f5f9]">
+                            <Text className="text-[13px] font-semibold text-[#0f172a]">Sandwich rule</Text>
                             <Switch
                                 value={sandwichRule}
                                 onValueChange={setSandwichRule}
@@ -403,8 +399,8 @@ export default function EditLeaveTypeScreen({
                         </View>
 
                         {/* Rule 5: Document required */}
-                        <View style={[styles.ruleRow, styles.ruleRowBorder]}>
-                            <Text style={styles.ruleLabel}>Document required</Text>
+                        <View className="flex-row items-center justify-between py-[11px] border-t border-[#f1f5f9]">
+                            <Text className="text-[13px] font-semibold text-[#0f172a]">Document required</Text>
                             <Switch
                                 value={documentRequired}
                                 onValueChange={setDocumentRequired}
@@ -415,28 +411,28 @@ export default function EditLeaveTypeScreen({
                     </View>
 
                     {/* 5. NUMERIC LIMITS ROW: NOTICE, MAX/REQ, BACKDATE */}
-                    <View style={styles.limitsRow}>
+                    <View className="flex-row gap-[8px] mb-[4px]">
                         {/* Notice */}
-                        <View style={styles.limitCol}>
-                            <Text style={styles.limitLabel}>NOTICE</Text>
-                            <View style={styles.inputWithSuffix}>
+                        <View className="flex-1">
+                            <Text className="text-[10px] font-bold text-[#64748b] mb-[6px]">NOTICE</Text>
+                            <View className="flex-row items-center bg-[#ffffff] border border-[#cbd5e1] rounded-[10px] px-[12px] py-[7px]">
                                 <TextInput
-                                    style={styles.innerNumberInput}
+                                    className="flex-1 text-[13.5px] font-bold text-[#0f172a] p-0"
                                     value={noticeDays}
                                     onChangeText={setNoticeDays}
                                     keyboardType="numeric"
                                     onFocus={() => scrollToInput(360)}
                                 />
-                                <Text style={styles.suffixText}>days</Text>
+                                <Text className="text-[11px] font-medium text-[#64748b]">days</Text>
                             </View>
                         </View>
 
                         {/* Max / Req */}
-                        <View style={styles.limitCol}>
-                            <Text style={styles.limitLabel}>MAX / REQ</Text>
-                            <View style={styles.inputWithSuffix}>
+                        <View className="flex-1">
+                            <Text className="text-[10px] font-bold text-[#64748b] mb-[6px]">MAX / REQ</Text>
+                            <View className="flex-row items-center bg-[#ffffff] border border-[#cbd5e1] rounded-[10px] px-[12px] py-[7px]">
                                 <TextInput
-                                    style={styles.innerNumberInput}
+                                    className="flex-1 text-[13.5px] font-bold text-[#0f172a] p-0"
                                     value={maxPerReq}
                                     onChangeText={setMaxPerReq}
                                     keyboardType="numeric"
@@ -444,28 +440,28 @@ export default function EditLeaveTypeScreen({
                                     placeholderTextColor="#94a3b8"
                                     onFocus={() => scrollToInput(360)}
                                 />
-                                <Text style={styles.suffixText}>days</Text>
+                                <Text className="text-[11px] font-medium text-[#64748b]">days</Text>
                             </View>
                         </View>
 
                         {/* Backdate */}
-                        <View style={styles.limitCol}>
-                            <Text style={styles.limitLabel}>BACKDATE</Text>
-                            <View style={styles.inputWithSuffix}>
+                        <View className="flex-1">
+                            <Text className="text-[10px] font-bold text-[#64748b] mb-[6px]">BACKDATE</Text>
+                            <View className="flex-row items-center bg-[#ffffff] border border-[#cbd5e1] rounded-[10px] px-[12px] py-[7px]">
                                 <TextInput
-                                    style={styles.innerNumberInput}
+                                    className="flex-1 text-[13.5px] font-bold text-[#0f172a] p-0"
                                     value={backdateDays}
                                     onChangeText={setBackdateDays}
                                     keyboardType="numeric"
                                     onFocus={() => scrollToInput(360)}
                                 />
-                                <Text style={styles.suffixText}>days</Text>
+                                <Text className="text-[11px] font-medium text-[#64748b]">days</Text>
                             </View>
                         </View>
                     </View>
 
                     {/* 6. EFFECTIVE FROM */}
-                    <View style={{ marginTop: 18 }}>
+                    <View className="mt-[18px]">
                         <DatePickerField
                             label="EFFECTIVE FROM"
                             value={effectiveFrom}
@@ -476,25 +472,25 @@ export default function EditLeaveTypeScreen({
 
                     {/* 7.5. DANGER ZONE: Delete Leave Type */}
                     {isEditMode && (
-                        <View style={styles.dangerSection}>
-                            <Text style={styles.dangerHeading}>DANGER ZONE</Text>
+                        <View className="mt-[24px] mb-[4px]">
+                            <Text className="text-[11px] font-bold text-[#dc2626] tracking-[0.5px] mb-[8px]">DANGER ZONE</Text>
                             <TouchableOpacity
-                                style={[styles.dangerCard, deleting && { opacity: 0.6 }]}
+                                className={`flex-row items-center justify-between bg-[#ffffff] rounded-[12px] p-[14px] border-[1.5px] border-[#fca5a5] ${(deleting) ? "opacity-[0.6]" : ''}`}
                                 onPress={handleDelete}
                                 disabled={deleting}
                                 activeOpacity={0.8}
                             >
-                                <View style={styles.dangerTextContainer}>
-                                    <Text style={styles.dangerTitle}>Delete this leave type</Text>
-                                    <Text style={styles.dangerSub}>
+                                <View className="flex-1 mr-[12px]">
+                                    <Text className="text-[13px] font-bold text-[#dc2626]">Delete this leave type</Text>
+                                    <Text className="text-[11px] text-[#64748b] mt-[2px]">
                                         Permanently remove {name || 'this leave type'} ({code}) and all its allocated quotas.
                                     </Text>
                                 </View>
                                 {deleting ? (
                                     <ActivityIndicator size="small" color="#ef4444" />
                                 ) : (
-                                    <View style={styles.deleteBadge}>
-                                        <Text style={styles.deleteBadgeText}>Delete</Text>
+                                    <View className="bg-[#fee2e2] rounded-[8px] px-[12px] py-[6px]">
+                                        <Text className="text-[12px] font-bold text-[#dc2626]">Delete</Text>
                                     </View>
                                 )}
                             </TouchableOpacity>
@@ -502,17 +498,17 @@ export default function EditLeaveTypeScreen({
                     )}
 
                     {/* 8. BOTTOM ACTION BUTTONS: Cancel & Save */}
-                    <View style={styles.bottomButtonsRow}>
+                    <View className="flex-row gap-[12px] mt-[24px]">
                         <TouchableOpacity
-                            style={styles.cancelButton}
+                            className="flex-1 bg-[#ffffff] border-[1.5px] border-[#0284c7] rounded-[12px] py-[12px] items-center justify-center"
                             onPress={() => navigation?.goBack()}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.cancelButtonText}>Cancel</Text>
+                            <Text className="text-[14px] font-bold text-[#0284c7]">Cancel</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.saveButton, saving && { opacity: 0.7 }]}
+                            className={`flex-[1.4] bg-[#0284c7] rounded-[12px] py-[12px] items-center justify-center ${(saving) ? "opacity-[0.7]" : ''}`}
                             onPress={handleSave}
                             disabled={saving}
                             activeOpacity={0.8}
@@ -520,12 +516,12 @@ export default function EditLeaveTypeScreen({
                             {saving ? (
                                 <ActivityIndicator color="#ffffff" />
                             ) : (
-                                <Text style={styles.saveButtonText}>{isEditMode ? 'Save changes' : 'Create leave type'}</Text>
+                                <Text className="text-[14px] font-bold text-[#ffffff]">{isEditMode ? 'Save changes' : 'Create leave type'}</Text>
                             )}
                         </TouchableOpacity>
                     </View>
 
-                    <View style={{ height: 30 }} />
+                    <View className="h-[30px]" />
                 </ScrollView>
             </KeyboardAvoidingView>
 
@@ -564,350 +560,4 @@ export default function EditLeaveTypeScreen({
     );
 }
 
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 8,
-        paddingBottom: 24,
-    },
 
-    // 1. Header
-    headerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 12,
-    },
-    backButton: {
-        width: 34,
-        height: 34,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 6,
-    },
-    headerTitleBox: {
-        flex: 1,
-    },
-    headerTitle: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#0f172a',
-        letterSpacing: -0.4,
-    },
-    headerSub: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 1,
-    },
-
-    // 2. Notice Callout Banner
-    noticeBanner: {
-        backgroundColor: '#f0f9ff',
-        borderRadius: 10,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        borderWidth: 1,
-        borderColor: '#bae6fd',
-        marginBottom: 16,
-    },
-    noticeText: {
-        fontSize: 12,
-        color: '#0369a1',
-        lineHeight: 17,
-        fontWeight: '500',
-    },
-
-    // Section headings
-    sectionHeading: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#64748b',
-        letterSpacing: 0.5,
-        marginBottom: 8,
-    },
-
-    // Basics Inputs
-    row2: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    colFlex2: {
-        flex: 2,
-    },
-    colFlex1: {
-        flex: 1,
-    },
-    inputLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#64748b',
-        marginBottom: 6,
-    },
-    textInput: {
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        fontSize: 13.5,
-        fontWeight: '600',
-        color: '#0f172a',
-    },
-    inputWithSuffix: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 7,
-    },
-    innerNumberInput: {
-        flex: 1,
-        fontSize: 13.5,
-        fontWeight: '700',
-        color: '#0f172a',
-        padding: 0,
-    },
-    suffixText: {
-        fontSize: 11,
-        fontWeight: '500',
-        color: '#64748b',
-    },
-    dropdownBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-    },
-    dropdownValText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#0f172a',
-    },
-    dropdownArrow: {
-        fontSize: 8,
-        color: '#64748b',
-    },
-
-    // 4. Rules Card
-    rulesCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        paddingHorizontal: 14,
-        marginBottom: 16,
-    },
-    ruleRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 11,
-    },
-    ruleRowBorder: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: '#f1f5f9',
-    },
-    ruleLabel: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#0f172a',
-    },
-    ruleSubtext: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 1,
-    },
-
-    // 5. Numeric Limits Row
-    limitsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 4,
-    },
-    limitCol: {
-        flex: 1,
-    },
-    limitLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#64748b',
-        marginBottom: 6,
-    },
-
-    // 6. Approval Workflow
-    dropdownBoxFull: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 11,
-    },
-    dropdownValTextFull: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#0f172a',
-    },
-
-    // 7. Effective From
-    effectiveInput: {
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#0f172a',
-    },
-
-    // 8. Bottom Action Buttons
-    bottomButtonsRow: {
-        flexDirection: 'row',
-        gap: 12,
-        marginTop: 24,
-    },
-    cancelButton: {
-        flex: 1,
-        backgroundColor: '#ffffff',
-        borderWidth: 1.5,
-        borderColor: '#0284c7',
-        borderRadius: 12,
-        paddingVertical: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    cancelButtonText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    saveButton: {
-        flex: 1.4,
-        backgroundColor: '#0284c7',
-        borderRadius: 12,
-        paddingVertical: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    saveButtonText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-
-    // Delete & Danger Zone
-    headerDeleteButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#fee2e2',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginLeft: 8,
-    },
-    dangerSection: {
-        marginTop: 24,
-        marginBottom: 4,
-    },
-    dangerHeading: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#dc2626',
-        letterSpacing: 0.5,
-        marginBottom: 8,
-    },
-    dangerCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#ffffff',
-        borderRadius: 12,
-        padding: 14,
-        borderWidth: 1.5,
-        borderColor: '#fca5a5',
-    },
-    dangerTextContainer: {
-        flex: 1,
-        marginRight: 12,
-    },
-    dangerTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#dc2626',
-    },
-    dangerSub: {
-        fontSize: 11,
-        color: '#64748b',
-        marginTop: 2,
-    },
-    deleteBadge: {
-        backgroundColor: '#fee2e2',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-    },
-    deleteBadgeText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#dc2626',
-    },
-
-    // Picker Modals
-    modalBackdrop: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 24,
-    },
-    pickerModalCard: {
-        width: '100%',
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-    },
-    modalHeading: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#09090b',
-        marginBottom: 12,
-    },
-    pickerRow: {
-        paddingVertical: 11,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-    },
-    pickerRowActive: {
-        backgroundColor: '#f1f5f9',
-    },
-    pickerText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#334155',
-    },
-    pickerTextActive: {
-        color: '#0284c7',
-        fontWeight: '700',
-    },
-});

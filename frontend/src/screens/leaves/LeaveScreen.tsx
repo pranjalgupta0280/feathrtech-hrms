@@ -315,25 +315,25 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
     };
 
     return (
-        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <SafeAreaView className="flex-1" style={{ backgroundColor: colors.background }} edges={['top', 'left', 'right']}>
             {/* Top Bar */}
-            <View style={styles.topBar}>
+            <View className="flex-row justify-between items-center px-4 py-3 border-b" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
                 <View style={{ flex: 1, marginRight: 12 }}>
-                    <Text style={styles.topTitle} numberOfLines={1}>Leave Management</Text>
-                    <Text style={styles.topSub} numberOfLines={1}>Balances, Quotas & History</Text>
+                    <Text className="text-[18px] font-extrabold" style={{ color: colors.textPrimary }} numberOfLines={1}>Leave Management</Text>
+                    <Text className="text-[12px]" style={{ color: colors.textMuted }} numberOfLines={1}>Balances, Quotas & History</Text>
                 </View>
 
                 <TouchableOpacity
-                    style={styles.applyBtn}
+                    className="px-[14px] py-2 rounded-lg" style={{ backgroundColor: colors.primary }}
                     onPress={handleOpenApplyModal}
                     activeOpacity={0.8}
                 >
-                    <Text style={styles.applyBtnText}>+ Apply Leave</Text>
+                    <Text className="text-[12px] font-bold" style={{ color: colors.primaryText }}>+ Apply Leave</Text>
                 </TouchableOpacity>
             </View>
 
             <ScrollView
-                style={styles.container}
+                className="flex-1"
                 contentContainerStyle={styles.scrollContent}
                 refreshControl={
                     <RefreshControl
@@ -349,15 +349,15 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
             >
                 {/* 1. LEAVE BALANCES HORIZONTAL SCROLL */}
                 <View>
-                    <Text style={styles.sectionHeader}>ANNUAL LEAVE BALANCES</Text>
+                    <Text className="text-[11px] font-extrabold tracking-[0.5px] mb-2" style={{ color: colors.textSecondary }}>ANNUAL LEAVE BALANCES</Text>
                     {loading && balances.length === 0 ? (
-                        <View style={styles.balanceLoadingContainer}>
+                        <View className="flex-row items-center gap-2 py-[14px] px-2">
                             <ActivityIndicator size="small" color={colors.primary} />
-                            <Text style={styles.balanceLoadingText}>Loading balances...</Text>
+                            <Text className="text-[12px]" style={{ color: colors.textMuted }}>Loading balances...</Text>
                         </View>
                     ) : balances.length === 0 ? (
-                        <View style={styles.balanceLoadingContainer}>
-                            <Text style={styles.balanceLoadingText}>No leave balances available</Text>
+                        <View className="flex-row items-center gap-2 py-[14px] px-2">
+                            <Text className="text-[12px]" style={{ color: colors.textMuted }}>No leave balances available</Text>
                         </View>
                     ) : (
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.balanceScroll}>
@@ -374,22 +374,22 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                 const code = b.leaveTypeCode || b.leaveType?.code || '';
 
                                 return (
-                                    <View key={b.id || b.leaveTypeId || code} style={styles.balanceCard}>
-                                        <View style={styles.balanceCardTop}>
-                                            <Text style={styles.balanceType} numberOfLines={1}>{typeName}</Text>
+                                    <View key={b.id || b.leaveTypeId || code} className="border rounded-xl p-[14px] min-w-[145px]" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                                        <View className="flex-row items-center justify-between gap-[6px]">
+                                            <Text className="text-[12px] font-bold shrink" style={{ color: colors.textMuted }} numberOfLines={1}>{typeName}</Text>
                                             {code ? (
-                                                <View style={styles.balanceCodeBadge}>
-                                                    <Text style={styles.balanceCodeText}>{code}</Text>
+                                                <View className="rounded-md px-[6px] py-[2px]" style={{ backgroundColor: colors.surfaceSubtle }}>
+                                                    <Text className="text-[10px] font-extrabold" style={{ color: colors.textSecondary }}>{code}</Text>
                                                 </View>
                                             ) : null}
                                         </View>
-                                        <View style={styles.balanceNumberRow}>
+                                        <View className="flex-row items-baseline gap-1 my-1">
                                             <Text style={[styles.balanceNumber, avail <= 0 && { color: '#64748b' }]}>
                                                 {avail}
                                             </Text>
-                                            <Text style={styles.balanceUnit}>days</Text>
+                                            <Text className="text-[12px] font-semibold" style={{ color: colors.textMuted }}>days</Text>
                                         </View>
-                                        <Text style={styles.balanceSub}>
+                                        <Text className="text-[10px]" style={{ color: colors.textMuted }}>
                                             Total: {allocated}d · Used: {consumed}d{pending > 0 ? ` · Pending: ${pending}d` : ''}
                                         </Text>
                                     </View>
@@ -401,7 +401,7 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
 
                 {/* 2. MANAGER/ADMIN TOGGLE (MY LEAVES VS TEAM LEAVES) */}
                 {isManagerOrAdmin && (
-                    <View style={styles.viewToggleBar}>
+                    <View className="flex-row rounded-lg p-1 border items-stretch" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
                         <TouchableOpacity
                             style={[styles.toggleBtn, viewMode === 'my' && styles.toggleBtnActive]}
                             onPress={() => setViewMode('my')}
@@ -424,19 +424,19 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
 
                 {/* Approvals Hub Shortcut for Managers */}
                 {isManagerOrAdmin && viewMode === 'team' && (
-                    <View style={styles.managerHubBanner}>
+                    <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] rounded-xl px-[14px] py-3 mb-[14px] gap-[10px]">
                         <View style={{ flex: 1 }}>
-                            <Text style={styles.managerHubTitle}>Manager Approvals Hub</Text>
-                            <Text style={styles.managerHubSub}>
+                            <Text className="text-[13px] font-bold text-[#0f172a]">Manager Approvals Hub</Text>
+                            <Text className="text-[11px] text-[#64748b] mt-[2px]">
                                 {pendingTeamCount} pending review · {approvedTeamCount} approved
                             </Text>
                         </View>
                         <TouchableOpacity
-                            style={styles.managerHubBtn}
+                            className="bg-[#0f172a] px-3 py-[7px] rounded-lg"
                             onPress={() => navigation?.navigate('ManagerDashboard')}
                             activeOpacity={0.8}
                         >
-                            <Text style={styles.managerHubBtnText}>Open Approvals Hub ›</Text>
+                            <Text className="text-[11px] font-bold text-[#ffffff]">Open Approvals Hub ›</Text>
                         </TouchableOpacity>
                     </View>
                 )}
@@ -464,18 +464,18 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                 </ScrollView>
 
                 {/* 4. LEAVE RECORDS LIST */}
-                <View style={styles.recordsSection}>
-                    <Text style={styles.sectionHeader}>
+                <View className="gap-[10px]">
+                    <Text className="text-[11px] font-extrabold tracking-[0.5px] mb-2" style={{ color: colors.textSecondary }}>
                         {viewMode === 'team' ? 'TEAM LEAVE RECORDS' : 'MY LEAVE RECORDS'} ({displayList.length})
                     </Text>
 
                     {loading && !refreshing ? (
                         <ActivityIndicator size="large" color="#09090b" style={{ marginVertical: 30 }} />
                     ) : displayList.length === 0 ? (
-                        <View style={styles.emptyCard}>
-                            <Text style={styles.emptyEmoji}>📋</Text>
-                            <Text style={styles.emptyTitle}>No {filter.toLowerCase()} leave records</Text>
-                            <Text style={styles.emptySub}>Apply for a leave using the button above.</Text>
+                        <View className="items-center justify-center py-10 rounded-xl border" style={{ backgroundColor: colors.surface, borderColor: colors.border, borderStyle: 'dashed' }}>
+                            <Text className="text-[32px] mb-[6px]">📋</Text>
+                            <Text className="text-[14px] font-bold" style={{ color: colors.textPrimary }}>No {filter.toLowerCase()} leave records</Text>
+                            <Text className="text-[12px] mt-[2px]" style={{ color: colors.textMuted }}>Apply for a leave using the button above.</Text>
                         </View>
                     ) : (
                         displayList.map((rec) => {
@@ -484,7 +484,7 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             return (
                                 <TouchableOpacity
                                     key={rec.id}
-                                    style={styles.recordCard}
+                                    className="rounded-xl p-[14px] border gap-[6px]" style={{ backgroundColor: colors.surface, borderColor: colors.border }}
                                     onPress={() => {
                                         if (navigation) {
                                             navigation.navigate('LeaveDetail', { leave: rec, user });
@@ -492,13 +492,13 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                     }}
                                     activeOpacity={0.8}
                                 >
-                                    <View style={styles.recordTopRow}>
+                                    <View className="flex-row justify-between items-start">
                                         <View>
-                                            <Text style={styles.recordType}>
+                                            <Text className="text-[15px] font-extrabold" style={{ color: colors.textPrimary }}>
                                                 {rec.leaveType?.name || rec.leaveTypeName || 'Leave Request'}
                                             </Text>
                                             {rec.user && rec.user.fullName !== user?.fullName && (
-                                                <Text style={styles.applicantName}>Applicant: {rec.user.fullName}</Text>
+                                                <Text className="text-[11px] font-semibold mt-[1px]" style={{ color: colors.textMuted }}>Applicant: {rec.user.fullName}</Text>
                                             )}
                                         </View>
                                         <View style={[styles.statusBadge, { backgroundColor: statusSt.bg }]}>
@@ -509,33 +509,33 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                     </View>
 
                                     {/* Dates & duration */}
-                                    <View style={styles.recordDateRow}>
-                                        <Text style={styles.recordDates}>
+                                    <View className="flex-row justify-between mt-[2px]">
+                                        <Text className="text-[12px] font-semibold" style={{ color: colors.textSecondary }}>
                                             {rec.startDate} to {rec.endDate}
                                         </Text>
-                                        <Text style={styles.recordDuration}>
+                                        <Text className="text-[12px] font-bold" style={{ color: colors.textPrimary }}>
                                             {rec.totalDays} {rec.totalDays === 1 ? 'day' : 'days'}
                                         </Text>
                                     </View>
 
                                     {/* Reason */}
                                     {rec.reason ? (
-                                        <Text style={styles.recordReason} numberOfLines={2}>
+                                        <Text className="text-[12px] mt-[2px]" style={{ color: colors.textMuted, fontStyle: 'italic' }} numberOfLines={2}>
                                             "{rec.reason}"
                                         </Text>
                                     ) : null}
 
                                     {/* Footer / Cancel option */}
-                                    <View style={styles.recordFooter}>
-                                        <Text style={styles.recordApplied}>
+                                    <View className="flex-row justify-between items-center pt-[6px] border-t mt-1" style={{ borderColor: colors.borderSubtle }}>
+                                        <Text className="text-[10px]" style={{ color: colors.textMuted }}>
                                             Applied on {rec.createdAt ? rec.createdAt.slice(0, 10) : 'Recently'}
                                         </Text>
                                         {isPending && viewMode === 'my' && (
                                             <TouchableOpacity
-                                                style={styles.cancelLinkBtn}
+                                                className="px-2 py-[2px]"
                                                 onPress={() => handleCancelRequest(rec.id)}
                                             >
-                                                <Text style={styles.cancelLinkText}>Cancel</Text>
+                                                <Text className="text-[#b91c1c] text-[11px] font-bold">Cancel</Text>
                                             </TouchableOpacity>
                                         )}
                                     </View>
@@ -553,42 +553,42 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                 animationType="fade"
                 onRequestClose={() => setApplyModalVisible(false)}
             >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalBox}>
-                        <View style={styles.modalHeaderRow}>
-                            <Text style={styles.modalTitle}>Apply For Leave</Text>
+                <View className="flex-1 justify-center items-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+                    <View className="max-w-110 rounded-[18px] p-5 border" style={{ width: '100%', backgroundColor: colors.surface, borderColor: colors.border }}>
+                        <View className="flex-row justify-between items-start">
+                            <Text className="text-[18px] font-extrabold" style={{ color: colors.textPrimary }}>Apply For Leave</Text>
                             <TouchableOpacity onPress={() => setApplyModalVisible(false)}>
-                                <Text style={styles.closeIcon}>✕</Text>
+                                <Text className="text-[18px] font-bold p-1" style={{ color: colors.textMuted }}>✕</Text>
                             </TouchableOpacity>
                         </View>
-                        <Text style={styles.modalSub}>Request time off with manager approval</Text>
+                        <Text className="text-[12px] mt-[2px] mb-[10px]" style={{ color: colors.textMuted }}>Request time off with manager approval</Text>
 
                         <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
                             {/* Leave Type Dropdown */}
-                            <Text style={styles.fieldLabel}>LEAVE TYPE *</Text>
-                            <View style={styles.dropdownContainer}>
+                            <Text className="text-[11px] font-bold mb-[6px] mt-[10px] tracking-[0.5px]" style={{ color: colors.textSecondary }}>LEAVE TYPE *</Text>
+                            <View className="mb-3">
                                 <TouchableOpacity
                                     style={[styles.dropdownTrigger, isLeaveTypeDropdownOpen && styles.dropdownTriggerActive]}
                                     onPress={() => setIsLeaveTypeDropdownOpen(!isLeaveTypeDropdownOpen)}
                                     activeOpacity={0.8}
                                 >
-                                    <View style={styles.dropdownLeft}>
-                                        <Text style={styles.dropdownSelectedText}>
+                                    <View className="flex-1 mr-2">
+                                        <Text className="text-[13px] font-bold" style={{ color: colors.textPrimary }}>
                                             {selectedType ? `${selectedType.name} (${selectedType.code})` : 'Select Leave Type...'}
                                         </Text>
                                         {selectedType && (
-                                            <Text style={styles.dropdownSubtext}>
+                                            <Text className="text-[10.5px] mt-[2px]" style={{ color: colors.textMuted }}>
                                                 {selectedType.isPaid !== false ? 'Paid Leave' : 'Unpaid'} · Quota: {selectedType.daysPerYear || selectedType.annualQuota || 12} days/yr
                                             </Text>
                                         )}
                                     </View>
-                                    <Text style={styles.dropdownChevron}>{isLeaveTypeDropdownOpen ? '▲' : '▼'}</Text>
+                                    <Text className="text-[12px] font-bold" style={{ color: colors.textSecondary }}>{isLeaveTypeDropdownOpen ? '▲' : '▼'}</Text>
                                 </TouchableOpacity>
 
                                 {isLeaveTypeDropdownOpen && (
-                                    <View style={styles.dropdownMenu}>
+                                    <View className="border border-t max-h-55 overflow-hidden" style={{ backgroundColor: colors.surface, borderColor: colors.border, borderBottomLeftRadius: 10, borderBottomRightRadius: 10 }}>
                                         <ScrollView
-                                            style={styles.dropdownMenu}
+                                            className="border border-t max-h-55 overflow-hidden" style={{ backgroundColor: colors.surface, borderColor: colors.border, borderBottomLeftRadius: 10, borderBottomRightRadius: 10 }}
                                             nestedScrollEnabled={true}
                                             showsVerticalScrollIndicator={true}
                                             keyboardShouldPersistTaps="handled"
@@ -613,12 +613,12 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                                             <Text style={[styles.dropdownItemTitle, isSelected && styles.dropdownItemTitleActive]}>
                                                                 {lt.name} ({lt.code})
                                                             </Text>
-                                                            <Text style={styles.dropdownItemDescription}>
+                                                            <Text className="text-[10.5px] mt-[2px]" style={{ color: colors.textMuted }}>
                                                                 {lt.isPaid !== false ? 'Paid' : 'Unpaid'} · {lt.description || `Annual quota: ${lt.entitlement || lt.quota || 12} days`}
                                                             </Text>
                                                         </View>
                                                         {isSelected && (
-                                                            <Text style={styles.dropdownItemCheck}>✓</Text>
+                                                            <Text className="text-[14px] font-extrabold ml-2" style={{ color: colors.textPrimary }}>✓</Text>
                                                         )}
                                                     </TouchableOpacity>
                                                 );
@@ -630,26 +630,26 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
 
                             {/* Policy Limits Summary Badges */}
                             {selectedType && (
-                                <View style={styles.policyBadgesRow}>
-                                    <View style={styles.policyBadge}>
-                                        <Text style={styles.policyBadgeLabel}>BACKDATE</Text>
-                                        <Text style={styles.policyBadgeVal}>
+                                <View className="flex-row gap-2 mt-[6px] mb-3">
+                                    <View className="flex-1 bg-[#f1f5f9] rounded-lg py-[6px] px-2 items-center border border-[#e2e8f0]">
+                                        <Text className="text-[9px] font-bold text-[#64748b] uppercase tracking-[0.5px]">BACKDATE</Text>
+                                        <Text className="text-[11px] font-bold text-[#0f172a] mt-[2px]">
                                             {selectedType.backdateDays != null && Number(selectedType.backdateDays) > 0
                                                 ? `Max ${selectedType.backdateDays}d`
                                                 : '0d (None)'}
                                         </Text>
                                     </View>
-                                    <View style={styles.policyBadge}>
-                                        <Text style={styles.policyBadgeLabel}>MAX / REQ</Text>
-                                        <Text style={styles.policyBadgeVal}>
+                                    <View className="flex-1 bg-[#f1f5f9] rounded-lg py-[6px] px-2 items-center border border-[#e2e8f0]">
+                                        <Text className="text-[9px] font-bold text-[#64748b] uppercase tracking-[0.5px]">MAX / REQ</Text>
+                                        <Text className="text-[11px] font-bold text-[#0f172a] mt-[2px]">
                                             {selectedType.maxDaysPerRequest != null && Number(selectedType.maxDaysPerRequest) > 0
                                                 ? `${selectedType.maxDaysPerRequest}d`
                                                 : 'No limit'}
                                         </Text>
                                     </View>
-                                    <View style={styles.policyBadge}>
-                                        <Text style={styles.policyBadgeLabel}>ADV. NOTICE</Text>
-                                        <Text style={styles.policyBadgeVal}>
+                                    <View className="flex-1 bg-[#f1f5f9] rounded-lg py-[6px] px-2 items-center border border-[#e2e8f0]">
+                                        <Text className="text-[9px] font-bold text-[#64748b] uppercase tracking-[0.5px]">ADV. NOTICE</Text>
+                                        <Text className="text-[11px] font-bold text-[#0f172a] mt-[2px]">
                                             {selectedType.noticeDays != null && Number(selectedType.noticeDays) > 0
                                                 ? `${selectedType.noticeDays}d`
                                                 : 'None'}
@@ -659,8 +659,8 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             )}
 
                             {/* Dates */}
-                            <View style={styles.row}>
-                                <View style={styles.flex1}>
+                            <View className="flex-row gap-2">
+                                <View className="flex-1">
                                     <DatePickerField
                                         label="START DATE"
                                         value={startDate}
@@ -677,7 +677,7 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                                         required={true}
                                     />
                                 </View>
-                                <View style={styles.flex1}>
+                                <View className="flex-1">
                                     <DatePickerField
                                         label="END DATE"
                                         value={endDate}
@@ -692,21 +692,21 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             </View>
 
                             {/* Total Days */}
-                            <Text style={styles.fieldLabel}>TOTAL WORKING DAYS</Text>
+                            <Text className="text-[11px] font-bold mb-[6px] mt-[10px] tracking-[0.5px]" style={{ color: colors.textSecondary }}>TOTAL WORKING DAYS</Text>
                             <TextInput
-                                style={styles.input}
+                                className="border rounded-lg px-3 py-[9px] text-[13px]" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border, color: colors.textPrimary }}
                                 value={totalDays}
                                 onChangeText={setTotalDays}
                                 keyboardType="numeric"
                             />
                             {selectedType?.maxDaysPerRequest != null && Number(selectedType.maxDaysPerRequest) > 0 && (
-                                <Text style={styles.fieldHint}>
+                                <Text className="text-[11px] text-[#64748b] mb-[10px]" style={{ marginTop: -6 }}>
                                     ℹ️ Policy limit: Max {selectedType.maxDaysPerRequest} day(s) per request
                                 </Text>
                             )}
 
                             {/* Reason */}
-                            <Text style={styles.fieldLabel}>REASON *</Text>
+                            <Text className="text-[11px] font-bold mb-[6px] mt-[10px] tracking-[0.5px]" style={{ color: colors.textSecondary }}>REASON *</Text>
                             <TextInput
                                 style={[styles.input, { height: 60 }]}
                                 value={reason}
@@ -716,8 +716,8 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             />
 
                             {/* Unpaid / Loss of Pay Toggle */}
-                            <View style={styles.switchRow}>
-                                <Text style={styles.switchLabel}>Apply as Loss of Pay (Unpaid Leave)</Text>
+                            <View className="flex-row justify-between items-center my-[10px] p-[10px] rounded-lg border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}>
+                                <Text className="text-[12px] font-semibold flex-1" style={{ color: colors.textPrimary }}>Apply as Loss of Pay (Unpaid Leave)</Text>
                                 <Switch
                                     value={isUnpaid}
                                     onValueChange={setIsUnpaid}
@@ -726,32 +726,32 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             </View>
 
                             {/* Attachment Document */}
-                            <Text style={styles.fieldLabel}>ATTACHMENT (OPTIONAL)</Text>
-                            <TouchableOpacity style={styles.attachBtn} onPress={handlePickDocument}>
-                                <Text style={styles.attachBtnText}>
+                            <Text className="text-[11px] font-bold mb-[6px] mt-[10px] tracking-[0.5px]" style={{ color: colors.textSecondary }}>ATTACHMENT (OPTIONAL)</Text>
+                            <TouchableOpacity className="border rounded-lg p-3 items-center mb-[10px]" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border, borderStyle: 'dashed' }} onPress={handlePickDocument}>
+                                <Text className="text-[12px] font-semibold" style={{ color: colors.textSecondary }}>
                                     {attachment ? `📎 ${attachment.name}` : '📁 Upload Certificate / Document'}
                                 </Text>
                             </TouchableOpacity>
                         </ScrollView>
 
-                        <View style={styles.modalActionRow}>
+                        <View className="flex-row justify-end gap-[10px] mt-[14px]">
                             <TouchableOpacity
-                                style={styles.modalCancelBtn}
+                                className="px-[14px] py-[10px] rounded-lg border" style={{ backgroundColor: colors.surfaceSubtle, borderColor: colors.border }}
                                 onPress={() => setApplyModalVisible(false)}
                                 disabled={submitting}
                             >
-                                <Text style={styles.modalCancelText}>Cancel</Text>
+                                <Text className="text-[13px] font-semibold" style={{ color: colors.textPrimary }}>Cancel</Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
-                                style={styles.modalSubmitBtn}
+                                className="px-[18px] py-[10px] rounded-lg min-w-[110px] items-center" style={{ backgroundColor: colors.primary }}
                                 onPress={handleApplyLeave}
                                 disabled={submitting}
                             >
                                 {submitting ? (
                                     <ActivityIndicator color="#ffffff" size="small" />
                                 ) : (
-                                    <Text style={styles.modalSubmitText}>Submit Request</Text>
+                                    <Text className="text-[13px] font-bold" style={{ color: colors.primaryText }}>Submit Request</Text>
                                 )}
                             </TouchableOpacity>
                         </View>
