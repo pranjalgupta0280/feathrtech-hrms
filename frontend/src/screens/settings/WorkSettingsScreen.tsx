@@ -99,11 +99,11 @@ export default function WorkSettingsScreen({ navigation }: { navigation: any }) 
     ];
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1 bg-[#f8fafc]">
             {/* Header */}
-            <View style={styles.header}>
+            <View className="flex-row items-center px-4 py-3 bg-[#ffffff] border-b" style={{ borderBottomColor: '#f1f5f9' }}>
                 <TouchableOpacity
-                    style={styles.backBtn}
+                    className="p-[6px]"
                     onPress={() => navigation.goBack()}
                     activeOpacity={0.7}
                 >
@@ -112,19 +112,19 @@ export default function WorkSettingsScreen({ navigation }: { navigation: any }) 
                     </Svg>
                 </TouchableOpacity>
                 <View style={{ flex: 1, marginLeft: 8 }}>
-                    <Text style={styles.headerTitle}>Timesheet & Work Settings</Text>
-                    <Text style={styles.headerSub}>Lock day cutoffs, reminders & notification alerts</Text>
+                    <Text className="text-[16px] font-extrabold text-[#09090b]">Timesheet & Work Settings</Text>
+                    <Text className="text-[11.5px] text-[#64748b] mt-[1px]">Lock day cutoffs, reminders & notification alerts</Text>
                 </View>
             </View>
 
             {loading ? (
-                <View style={styles.loadingContainer}>
+                <View className="flex-1 items-center justify-center gap-[10px]">
                     <ActivityIndicator size="large" color={colors.primary} />
-                    <Text style={styles.loadingText}>Loading configurations...</Text>
+                    <Text className="text-[13px] text-[#64748b]">Loading configurations...</Text>
                 </View>
             ) : (
                 <ScrollView
-                    style={styles.container}
+                    className="flex-1"
                     contentContainerStyle={styles.scrollContent}
                     refreshControl={
                         <RefreshControl
@@ -136,12 +136,12 @@ export default function WorkSettingsScreen({ navigation }: { navigation: any }) 
                     showsVerticalScrollIndicator={false}
                 >
                     {/* SECTION 1: TIMESHEET & CAPACITY WORK RULES */}
-                    <Text style={styles.sectionHeading}>ORGANIZATIONAL WORK SETTINGS</Text>
-                    <View style={styles.card}>
+                    <Text className="text-[11px] font-extrabold text-[#64748b] tracking-[0.8px] mt-2 mb-[10px]">ORGANIZATIONAL WORK SETTINGS</Text>
+                    <View className="bg-[#ffffff] rounded-xl p-4 border border-[#e2e8f0] mb-[14px]">
                         {/* Weekly Timesheet Lock */}
-                        <Text style={styles.fieldTitle}>Weekly Timesheet Auto-Lock</Text>
-                        <Text style={styles.fieldSub}>Prevents editing past time logs after the designated weekly cutoff</Text>
-                        <View style={styles.optionPillGroup}>
+                        <Text className="text-[13.5px] font-bold text-[#0f172a]">Weekly Timesheet Auto-Lock</Text>
+                        <Text className="text-[11.5px] text-[#64748b] mt-[2px] mb-[10px]">Prevents editing past time logs after the designated weekly cutoff</Text>
+                        <View className="flex-row flex-wrap gap-[6px] mb-4">
                             {lockDayOptions.map((opt) => {
                                 const isSelected = workSettings.timeLogLockDay === opt;
                                 return (
@@ -160,10 +160,10 @@ export default function WorkSettingsScreen({ navigation }: { navigation: any }) 
                         </View>
 
                         {/* Evening Reminder Toggle */}
-                        <View style={styles.toggleRow}>
+                        <View className="flex-row items-center justify-between pt-3 border-t" style={{ borderTopColor: '#f1f5f9' }}>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.toggleTitle}>Daily Timesheet Reminder (Evening)</Text>
-                                <Text style={styles.toggleSub}>Pushes 6:00 PM notification on working days to log daily hours</Text>
+                                <Text className="text-[13px] font-bold text-[#0f172a]">Daily Timesheet Reminder (Evening)</Text>
+                                <Text className="text-[11.5px] text-[#64748b] mt-[2px]">Pushes 6:00 PM notification on working days to log daily hours</Text>
                             </View>
                             <Switch
                                 value={workSettings.dailyTimesheetReminder !== false}
@@ -174,39 +174,39 @@ export default function WorkSettingsScreen({ navigation }: { navigation: any }) 
                         </View>
 
                         {/* Team Monitoring Warning Threshold */}
-                        <View style={styles.thresholdRow}>
+                        <View className="flex-row items-center justify-between pt-[14px] mt-3 border-t" style={{ borderTopColor: '#f1f5f9' }}>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.toggleTitle}>Team Monitoring Load Warning (%)</Text>
-                                <Text style={styles.toggleSub}>Highlights member card red when workload exceeds threshold</Text>
+                                <Text className="text-[13px] font-bold text-[#0f172a]">Team Monitoring Load Warning (%)</Text>
+                                <Text className="text-[11.5px] text-[#64748b] mt-[2px]">Highlights member card red when workload exceeds threshold</Text>
                             </View>
-                            <View style={styles.thresholdInputContainer}>
+                            <View className="flex-row items-center gap-[6px]">
                                 <TextInput
-                                    style={styles.thresholdInput}
+                                    className="w-[54px] h-9 border border-[#cbd5e1] rounded-lg text-center text-[13px] font-bold text-[#09090b] bg-[#f8fafc]"
                                     value={String(workSettings.workloadRedThreshold ?? 100)}
                                     onChangeText={(txt) => setWorkSettings({ ...workSettings, workloadRedThreshold: Number(txt) || 100 })}
                                     keyboardType="numeric"
                                     maxLength={3}
                                 />
-                                <TouchableOpacity style={styles.saveMiniBtn} onPress={handleSaveThreshold} activeOpacity={0.8}>
-                                    <Text style={styles.saveMiniBtnText}>Set</Text>
+                                <TouchableOpacity className="bg-[#09090b] px-[10px] py-2 rounded-lg" onPress={handleSaveThreshold} activeOpacity={0.8}>
+                                    <Text className="text-[11px] font-bold text-[#ffffff]">Set</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
                     </View>
 
                     {/* SECTION 2: NOTIFICATION TEMPLATES (TABLE 14) */}
-                    <Text style={styles.sectionHeading}>NOTIFICATION TEMPLATES (TABLE 14)</Text>
+                    <Text className="text-[11px] font-extrabold text-[#64748b] tracking-[0.8px] mt-2 mb-[10px]">NOTIFICATION TEMPLATES (TABLE 14)</Text>
                     {notificationTemplates.map((tpl) => (
-                        <View key={tpl.key} style={styles.card}>
-                            <View style={styles.cardHeaderRow}>
+                        <View key={tpl.key} className="bg-[#ffffff] rounded-xl p-4 border border-[#e2e8f0] mb-[14px]">
+                            <View className="flex-row items-start justify-between mb-2">
                                 <View style={{ flex: 1 }}>
-                                    <View style={styles.tplNameRow}>
-                                        <Text style={styles.cardTitle}>{tpl.name}</Text>
-                                        <View style={styles.recipientBadge}>
-                                            <Text style={styles.recipientBadgeText}>{tpl.recipient}</Text>
+                                    <View className="flex-row items-center gap-[6px] flex-wrap">
+                                        <Text className="text-[14px] font-bold text-[#09090b]">{tpl.name}</Text>
+                                        <View className="bg-[#f1f5f9] px-[6px] py-[2px] rounded">
+                                            <Text className="text-[9.5px] font-bold text-[#475569]">{tpl.recipient}</Text>
                                         </View>
                                     </View>
-                                    <Text style={styles.cardSub}>Trigger Key: {tpl.key}</Text>
+                                    <Text className="text-[11px] text-[#94a3b8] mt-[2px]">Trigger Key: {tpl.key}</Text>
                                 </View>
                                 <Switch
                                     value={tpl.isEnabled !== false}
@@ -215,9 +215,9 @@ export default function WorkSettingsScreen({ navigation }: { navigation: any }) 
                                     thumbColor={tpl.isEnabled ? '#2563eb' : '#f4f4f5'}
                                 />
                             </View>
-                            <View style={styles.templatePreview}>
-                                <Text style={styles.tplTitle}>📢 {tpl.title}</Text>
-                                <Text style={styles.tplBody}>{tpl.body}</Text>
+                            <View className="bg-[#f8fafc] rounded-lg p-[10px] mt-1" style={{ borderLeftWidth: 3, borderLeftColor: '#3b82f6' }}>
+                                <Text className="text-[12px] font-bold text-[#1e293b] mb-[2px]">📢 {tpl.title}</Text>
+                                <Text className="text-[11.5px] text-[#475569] leading-[16px]">{tpl.body}</Text>
                             </View>
                         </View>
                     ))}

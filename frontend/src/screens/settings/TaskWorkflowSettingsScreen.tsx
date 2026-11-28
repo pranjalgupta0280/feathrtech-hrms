@@ -205,11 +205,11 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
     const REMINDER_TIME_PRESETS = ['17:30', '18:00', '18:30', '19:00'];
 
     return (
-        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+        <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top', 'left', 'right']}>
             {/* Header */}
-                <View style={styles.header}>
+                <View className="flex-row items-center px-4 py-[14px] bg-[#ffffff] border-b" style={{ borderBottomColor: '#f1f5f9' }}>
                     <TouchableOpacity
-                        style={styles.headerBtn}
+                        className="w-9 h-9 rounded-[18px] items-center justify-center bg-[#f1f5f9]"
                         onPress={() => navigation.goBack()}
                         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
@@ -218,55 +218,55 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                         </Svg>
                     </TouchableOpacity>
                     <View style={{ flex: 1, marginLeft: 12 }}>
-                        <Text style={styles.headerTitle}>Task & Workflow Settings</Text>
-                        <Text style={styles.headerSub}>Assignee limits, WIP limits & task automation</Text>
+                        <Text className="text-[16px] font-bold text-[#09090b]">Task & Workflow Settings</Text>
+                        <Text className="text-[11px] text-[#64748b] mt-[1px]">Assignee limits, WIP limits & task automation</Text>
                     </View>
                 </View>
 
                 {loading ? (
-                    <View style={styles.loaderCenter}>
+                    <View className="flex-1 items-center justify-center p-5">
                         <ActivityIndicator size="large" color="#0284c7" />
-                        <Text style={styles.loaderText}>Loading task and workflow configurations...</Text>
+                        <Text className="text-[13px] text-[#64748b] mt-[10px]">Loading task and workflow configurations...</Text>
                     </View>
                 ) : (
                     <ScrollView
-                        style={styles.container}
+                        className="flex-1"
                         contentContainerStyle={styles.scrollContent}
                         showsVerticalScrollIndicator={false}
                     >
                         {/* TARGET SCOPE SELECTION DROPDOWN */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.inputLabel}>CONFIGURATION TARGET SCOPE</Text>
+                        <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                            <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">CONFIGURATION TARGET SCOPE</Text>
                             <TouchableOpacity
-                                style={styles.dropdownTrigger}
+                                className="flex-row items-center bg-[#f8fafc] border-[1.5px] border-[#e2e8f0] rounded-xl p-3 mt-1"
                                 onPress={() => setModalVisible(true)}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.scopeIconBox}>
-                                    <Text style={styles.scopeIcon}>{isAllEmployees ? '🏢' : '👥'}</Text>
+                                <View className="w-[38px] h-[38px] rounded-lg bg-[#e0e7ff] items-center justify-center">
+                                    <Text className="text-[18px]">{isAllEmployees ? '🏢' : '👥'}</Text>
                                 </View>
                                 <View style={{ flex: 1, marginHorizontal: 10 }}>
-                                    <Text style={styles.scopeTitle}>
+                                    <Text className="text-[13px] font-bold text-[#0f172a]">
                                         {isAllEmployees
                                             ? 'All Employees (Company Default)'
                                             : `${selectedEmployeeIds.length} Employee${selectedEmployeeIds.length === 1 ? '' : 's'} Selected`}
                                     </Text>
-                                    <Text style={styles.scopeSub}>
+                                    <Text className="text-[11px] text-[#64748b] mt-[2px]">
                                         {isAllEmployees
                                             ? `Standard task limits & workflows apply to all ${employees.length} members`
                                             : 'Custom WIP task limit override for selected team members'}
                                     </Text>
                                 </View>
-                                <View style={styles.chevronBox}>
-                                    <Text style={styles.chevronText}>▼</Text>
+                                <View className="px-2 py-1">
+                                    <Text className="text-[12px] text-[#64748b] font-bold">▼</Text>
                                 </View>
                             </TouchableOpacity>
 
                             {/* Selected employee badges when custom selection is active */}
                             {!isAllEmployees && (
-                                <View style={styles.selectedPillsContainer}>
-                                    <View style={styles.selectedPillsHeader}>
-                                        <Text style={styles.selectedCountText}>
+                                <View className="mt-3 pt-3 border-t" style={{ borderTopColor: '#f1f5f9' }}>
+                                    <View className="flex-row items-center justify-between mb-2">
+                                        <Text className="text-[11px] font-bold text-[#475569]">
                                             Selected Staff ({selectedEmployeeIds.length}):
                                         </Text>
                                         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -274,7 +274,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                                 onPress={() => setModalVisible(true)}
                                                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                             >
-                                                <Text style={styles.manageLinkText}>+ Add / Edit</Text>
+                                                <Text className="text-[11px] font-bold text-[#0284c7]">+ Add / Edit</Text>
                                             </TouchableOpacity>
                                             <TouchableOpacity
                                                 onPress={handleSelectAllScope}
@@ -287,7 +287,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                         </View>
                                     </View>
 
-                                    <View style={styles.pillsWrap}>
+                                    <View className="flex-row flex-wrap gap-[6px]">
                                         {selectedEmployeeIds.map((id) => {
                                             const emp = employees.find((e) => e.id === id);
                                             if (!emp) return null;
@@ -321,38 +321,38 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                             return (
                             <View style={[styles.sectionCard, isWipModified && styles.sectionCardModified]}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                                    <Text style={styles.subSectionTitle}>⚡ Workload & In-Progress Task Limits (WIP)</Text>
+                                    <Text className="text-[14px] font-bold text-[#09090b] mb-1">⚡ Workload & In-Progress Task Limits (WIP)</Text>
                                     {isWipModified ? (
-                                        <View style={styles.customHighlightBadge}>
-                                            <Text style={styles.customHighlightBadgeText}>
+                                        <View className="bg-[#4f46e5] px-2 py-[3px] rounded-md">
+                                            <Text className="text-[10px] font-bold text-[#ffffff]">
                                                 ⚡ Custom WIP for {singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'}
                                             </Text>
                                         </View>
                                     ) : (
                                         !isAllEmployees && (
-                                            <View style={styles.standardMatchBadge}>
-                                                <Text style={styles.standardMatchBadgeText}>✓ Matches Default</Text>
+                                            <View className="bg-[#f1f5f9] px-[7px] py-[2px] rounded-md">
+                                                <Text className="text-[10px] font-semibold text-[#64748b]">✓ Matches Default</Text>
                                             </View>
                                         )
                                     )}
                                 </View>
 
-                                <Text style={styles.savedDefaultCountText}>
-                                    Saved Initial Company WIP: <Text style={styles.savedCountStrong}>{defaultWipLimit} Tasks</Text>
+                                <Text className="text-[11px] text-[#64748b] mb-2">
+                                    Saved Initial Company WIP: <Text className="font-bold text-[#0f172a]">{defaultWipLimit} Tasks</Text>
                                 </Text>
 
                                 {/* Explanation banner if modified specifically for employee */}
                                 {isWipModified && (
-                                    <View style={styles.modifiedExplanationBox}>
-                                        <Text style={styles.modifiedExplanationText}>
+                                    <View className="bg-[#e0e7ff] border-[#c7d2fe] border rounded-lg p-2 mb-[10px] flex-row items-center justify-between flex-wrap gap-[6px]">
+                                        <Text className="text-[11px] text-[#3730a3] flex-1">
                                             ⚡ Changed specifically for <Text style={{ fontWeight: '700' }}>{empLabel}</Text>: <Text style={{ fontWeight: '800', color: '#4338ca' }}>{maxConcurrentTasks} Tasks</Text> (Default: {defaultWipLimit} Tasks)
                                         </Text>
                                         <TouchableOpacity
-                                            style={styles.revertActionBtn}
+                                            className="bg-[#4f46e5] px-2 py-1 rounded-md"
                                             onPress={() => setMaxConcurrentTasks(defaultWipLimit)}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={styles.revertActionBtnText}>↺ Revert to Default ({defaultWipLimit})</Text>
+                                            <Text className="text-[10px] font-bold text-[#ffffff]">↺ Revert to Default ({defaultWipLimit})</Text>
                                         </TouchableOpacity>
                                     </View>
                                 )}
@@ -362,7 +362,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                         ? 'MAX CONCURRENT TASKS PER USER (DEFAULT WIP LIMIT)'
                                         : 'MAX CONCURRENT TASKS (SELECTED EMPLOYEES)'}
                                 </Text>
-                                <View style={styles.quickChipsRow}>
+                                <View className="flex-row flex-wrap gap-[6px] mb-2">
                                     {WIP_PRESETS.map((limit) => (
                                         <TouchableOpacity
                                             key={limit}
@@ -398,11 +398,11 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                         })()}
 
                             {/* SECTION 2: TASK ASSIGNMENTS & WATCHERS LIMITS */}
-                            <View style={styles.sectionCard}>
-                                <Text style={styles.subSectionTitle}>👥 Task Assignment & Collaboration Limits</Text>
+                            <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] mb-1">👥 Task Assignment & Collaboration Limits</Text>
 
-                                <Text style={styles.inputLabel}>MAX ASSIGNEES PER TASK</Text>
-                                <View style={styles.quickChipsRow}>
+                                <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">MAX ASSIGNEES PER TASK</Text>
+                                <View className="flex-row flex-wrap gap-[6px] mb-2">
                                     {ASSIGNEE_PRESETS.map((num) => (
                                         <TouchableOpacity
                                             key={num}
@@ -416,7 +416,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                     ))}
                                 </View>
                                 <TextInput
-                                    style={styles.textInput}
+                                    className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                     value={String(maxAssignees)}
                                     onChangeText={(v) => setMaxAssignees(parseInt(v, 10) || 1)}
                                     keyboardType="numeric"
@@ -425,7 +425,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                 />
 
                                 <Text style={[styles.inputLabel, { marginTop: 8 }]}>MAX WATCHERS PER TASK</Text>
-                                <View style={styles.quickChipsRow}>
+                                <View className="flex-row flex-wrap gap-[6px] mb-2">
                                     {WATCHER_PRESETS.map((num) => (
                                         <TouchableOpacity
                                             key={num}
@@ -439,7 +439,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                     ))}
                                 </View>
                                 <TextInput
-                                    style={styles.textInput}
+                                    className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                     value={String(maxWatchers)}
                                     onChangeText={(v) => setMaxWatchers(parseInt(v, 10) || 1)}
                                     keyboardType="numeric"
@@ -449,11 +449,11 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                             </View>
 
                             {/* SECTION 3: SPRINT DURATION & SEQUENTIAL CODING */}
-                            <View style={styles.sectionCard}>
-                                <Text style={styles.subSectionTitle}>⏱️ Delivery Cycles & Sequential Coding</Text>
+                            <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] mb-1">⏱️ Delivery Cycles & Sequential Coding</Text>
 
-                                <Text style={styles.inputLabel}>DEFAULT TASK / SPRINT DURATION (DAYS)</Text>
-                                <View style={styles.quickChipsRow}>
+                                <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">DEFAULT TASK / SPRINT DURATION (DAYS)</Text>
+                                <View className="flex-row flex-wrap gap-[6px] mb-2">
                                     {SPRINT_DAYS_PRESETS.map((days) => (
                                         <TouchableOpacity
                                             key={days}
@@ -467,7 +467,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                     ))}
                                 </View>
                                 <TextInput
-                                    style={styles.textInput}
+                                    className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                     value={String(defaultSprintDurationDays)}
                                     onChangeText={(v) => setDefaultSprintDurationDays(parseInt(v, 10) || 1)}
                                     keyboardType="numeric"
@@ -476,7 +476,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                 />
 
                                 <Text style={[styles.inputLabel, { marginTop: 8 }]}>OVERDUE GRACE PERIOD (DAYS)</Text>
-                                <View style={styles.quickChipsRow}>
+                                <View className="flex-row flex-wrap gap-[6px] mb-2">
                                     {GRACE_DAYS_PRESETS.map((days) => (
                                         <TouchableOpacity
                                             key={days}
@@ -490,7 +490,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                     ))}
                                 </View>
                                 <TextInput
-                                    style={styles.textInput}
+                                    className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                     value={String(overdueGraceDays)}
                                     onChangeText={(v) => setOverdueGraceDays(parseInt(v, 10) || 0)}
                                     keyboardType="numeric"
@@ -500,27 +500,27 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
 
                                 <Text style={[styles.inputLabel, { marginTop: 8 }]}>TASK CODE IDENTIFIER PREFIX</Text>
                                 <TextInput
-                                    style={styles.textInput}
+                                    className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                     value={taskCodePrefix}
                                     onChangeText={setTaskCodePrefix}
                                     placeholder="e.g. TK- or PMS-"
                                     placeholderTextColor="#94a3b8"
                                     autoCapitalize="characters"
                                 />
-                                <Text style={styles.helperText}>
+                                <Text className="text-[11px] text-[#64748b] mb-[10px]" style={{ marginTop: -4 }}>
                                     Sequential tasks generated in projects will use this prefix (e.g. {taskCodePrefix}101).
                                 </Text>
                             </View>
 
                             {/* SECTION 4: AVAILABILITY & AUTOMATION SAFEGUARDS */}
-                            <View style={styles.sectionCard}>
-                                <Text style={styles.subSectionTitle}>🛡️ Safeguards & Workflow Automation</Text>
+                            <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] mb-1">🛡️ Safeguards & Workflow Automation</Text>
 
                                 {/* Warn on Leave / Holiday Overlap */}
-                                <View style={styles.toggleRow}>
+                                <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-3 mt-[6px] mb-[10px]">
                                     <View style={{ flex: 1, marginRight: 10 }}>
-                                        <Text style={styles.toggleTitle}>Warn on Leave / Holiday Overlap</Text>
-                                        <Text style={styles.toggleSub}>
+                                        <Text className="text-[13px] font-bold text-[#0f172a]">Warn on Leave / Holiday Overlap</Text>
+                                        <Text className="text-[11px] text-[#64748b] mt-[2px] leading-[15px]">
                                             Alerts managers if assigning a task with due date falling on an employee's approved leave or declared holiday.
                                         </Text>
                                     </View>
@@ -533,10 +533,10 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                 </View>
 
                                 {/* Auto-Complete Task on All Subtasks Done */}
-                                <View style={styles.toggleRow}>
+                                <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-3 mt-[6px] mb-[10px]">
                                     <View style={{ flex: 1, marginRight: 10 }}>
-                                        <Text style={styles.toggleTitle}>Auto-Complete on Subtasks Done</Text>
-                                        <Text style={styles.toggleSub}>
+                                        <Text className="text-[13px] font-bold text-[#0f172a]">Auto-Complete on Subtasks Done</Text>
+                                        <Text className="text-[11px] text-[#64748b] mt-[2px] leading-[15px]">
                                             Automatically moves parent task status to 'Done' when 100% of its subtasks are marked completed.
                                         </Text>
                                     </View>
@@ -550,11 +550,11 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                             </View>
 
                             {/* SECTION 5: TIMESHEET SUBMISSION RULES */}
-                            <View style={styles.sectionCard}>
-                                <Text style={styles.subSectionTitle}>⏰ Timesheet Submission & Reminders</Text>
+                            <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] mb-1">⏰ Timesheet Submission & Reminders</Text>
 
-                                <Text style={styles.inputLabel}>WEEKLY TIMESHEET LOCK CUTOFF</Text>
-                                <View style={styles.quickChipsRow}>
+                                <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">WEEKLY TIMESHEET LOCK CUTOFF</Text>
+                                <View className="flex-row flex-wrap gap-[6px] mb-2">
                                     {LOCK_DAY_PRESETS.map((preset) => (
                                         <TouchableOpacity
                                             key={preset}
@@ -568,7 +568,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                     ))}
                                 </View>
                                 <TextInput
-                                    style={styles.textInput}
+                                    className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                     value={timeLogLockDay}
                                     onChangeText={setTimeLogDay => setTimeLogLockDay(setTimeLogDay)}
                                     placeholder="e.g. Monday (11:59 PM)"
@@ -576,10 +576,10 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                 />
 
                                 {/* Daily Reminder Toggle */}
-                                <View style={styles.toggleRow}>
+                                <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-3 mt-[6px] mb-[10px]">
                                     <View style={{ flex: 1, marginRight: 10 }}>
-                                        <Text style={styles.toggleTitle}>Daily Timesheet Reminder</Text>
-                                        <Text style={styles.toggleSub}>
+                                        <Text className="text-[13px] font-bold text-[#0f172a]">Daily Timesheet Reminder</Text>
+                                        <Text className="text-[11px] text-[#64748b] mt-[2px] leading-[15px]">
                                             Send push notification reminders to employees with unlogged hours on working days.
                                         </Text>
                                     </View>
@@ -593,8 +593,8 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
 
                                 {dailyTimesheetReminder && (
                                     <View style={{ marginTop: 6 }}>
-                                        <Text style={styles.inputLabel}>REMINDER PUSH TIME (24H)</Text>
-                                        <View style={styles.quickChipsRow}>
+                                        <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">REMINDER PUSH TIME (24H)</Text>
+                                        <View className="flex-row flex-wrap gap-[6px] mb-2">
                                             {REMINDER_TIME_PRESETS.map((t) => (
                                                 <TouchableOpacity
                                                     key={t}
@@ -608,7 +608,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                             ))}
                                         </View>
                                         <TextInput
-                                            style={styles.textInput}
+                                            className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                             value={reminderTime}
                                             onChangeText={setReminderTime}
                                             placeholder="e.g. 18:00"
@@ -620,7 +620,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
 
                             {/* SAVE BUTTON */}
                             <TouchableOpacity
-                                style={styles.saveBtn}
+                                className="bg-[#4f46e5] rounded-lg py-[14px] items-center justify-center mt-[6px]"
                                 onPress={handleSaveSettings}
                                 disabled={saving}
                                 activeOpacity={0.8}
@@ -628,7 +628,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                 {saving ? (
                                     <ActivityIndicator size="small" color="#ffffff" />
                                 ) : (
-                                    <Text style={styles.saveBtnText}>
+                                    <Text className="text-[14px] font-bold text-[#ffffff]">
                                         {isAllEmployees
                                             ? 'Save Task & Workflow Settings (All Employees)'
                                             : `Save Workload Limits for ${selectedEmployeeIds.length} Selected Staff`}
@@ -645,20 +645,20 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                     transparent={true}
                     onRequestClose={() => setModalVisible(false)}
                 >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalContent}>
+                    <View className="flex-1 justify-end" style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}>
+                        <View className="bg-[#ffffff] px-4 pt-4 pb-6" style={{ borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' }}>
                             {/* Modal Header */}
-                            <View style={styles.modalHeader}>
+                            <View className="flex-row items-center justify-between pb-3 border-b" style={{ borderBottomColor: '#f1f5f9' }}>
                                 <View>
-                                    <Text style={styles.modalTitle}>Select Target Scope</Text>
-                                    <Text style={styles.modalSub}>Configure company-wide or specific employees</Text>
+                                    <Text className="text-[16px] font-bold text-[#09090b]">Select Target Scope</Text>
+                                    <Text className="text-[11px] text-[#64748b] mt-[1px]">Configure company-wide or specific employees</Text>
                                 </View>
                                 <TouchableOpacity
-                                    style={styles.modalCloseBtn}
+                                    className="w-8 h-8 rounded-2xl bg-[#f1f5f9] items-center justify-center"
                                     onPress={() => setModalVisible(false)}
                                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                 >
-                                    <Text style={styles.modalCloseText}>✕</Text>
+                                    <Text className="text-[13px] text-[#64748b] font-bold">✕</Text>
                                 </TouchableOpacity>
                             </View>
 
@@ -674,26 +674,26 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                         <Text style={[styles.allOptionTitle, isAllEmployees && styles.allOptionTitleActive]}>
                                             All Employees (Company Default)
                                         </Text>
-                                        <Text style={styles.allOptionSub}>
+                                        <Text className="text-[11px] text-[#64748b] mt-[2px]">
                                             Applies standard WIP limits & rules to all {employees.length} members
                                         </Text>
                                     </View>
                                 </View>
                                 <View style={[styles.radioCircle, isAllEmployees && styles.radioCircleActive]}>
-                                    {isAllEmployees && <View style={styles.radioInner} />}
+                                    {isAllEmployees && <View className="w-[10px] h-[10px] rounded-[5px] bg-[#4f46e5]" />}
                                 </View>
                             </TouchableOpacity>
 
-                            <View style={styles.dividerRow}>
-                                <View style={styles.dividerLine} />
-                                <Text style={styles.dividerText}>OR SELECT MULTIPLE EMPLOYEES</Text>
-                                <View style={styles.dividerLine} />
+                            <View className="flex-row items-center my-[14px]">
+                                <View className="flex-1 h-[1px] bg-[#e2e8f0]" />
+                                <Text className="text-[10px] font-bold text-[#94a3b8] mx-[10px] tracking-[0.5px]">OR SELECT MULTIPLE EMPLOYEES</Text>
+                                <View className="flex-1 h-[1px] bg-[#e2e8f0]" />
                             </View>
 
                             {/* Search and Action Bar */}
-                            <View style={styles.searchBarContainer}>
+                            <View className="relative mb-2">
                                 <TextInput
-                                    style={styles.searchBarInput}
+                                    className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-2 text-[13px] text-[#09090b] pr-8"
                                     placeholder="🔍 Search name, dept, or code..."
                                     placeholderTextColor="#94a3b8"
                                     value={searchQuery}
@@ -702,7 +702,7 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                 />
                                 {searchQuery.length > 0 && (
                                     <TouchableOpacity
-                                        style={styles.clearSearchBtn}
+                                        className="absolute" style={{ right: 10, top: 10 }}
                                         onPress={() => setSearchQuery('')}
                                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                     >
@@ -711,15 +711,15 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                 )}
                             </View>
 
-                            <View style={styles.multiActionRow}>
-                                <Text style={styles.multiActionCount}>
+                            <View className="flex-row items-center justify-between mb-2 px-[2px]">
+                                <Text className="text-[11px] font-semibold text-[#64748b]">
                                     {!isAllEmployees ? selectedEmployeeIds.length : 0} of {employees.length} selected
                                 </Text>
                                 <TouchableOpacity
-                                    style={styles.toggleSelectAllBtn}
+                                    className="px-2 py-[3px] rounded-md bg-[#f1f5f9]"
                                     onPress={handleToggleSelectAllInCustom}
                                 >
-                                    <Text style={styles.toggleSelectAllText}>
+                                    <Text className="text-[11px] font-bold text-[#4f46e5]">
                                         {!isAllEmployees &&
                                             selectedEmployeeIds.length === filteredEmployees.length &&
                                             filteredEmployees.length > 0
@@ -748,25 +748,25 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                             activeOpacity={0.7}
                                         >
                                             <View style={[styles.empCheckbox, isSelected && styles.empCheckboxSelected]}>
-                                                {isSelected && <Text style={styles.empCheckmark}>✓</Text>}
+                                                {isSelected && <Text className="text-[#ffffff] text-[12px] font-extrabold">✓</Text>}
                                             </View>
-                                            <View style={styles.empAvatar}>
-                                                <Text style={styles.empAvatarText}>
+                                            <View className="w-8 h-8 rounded-2xl bg-[#e2e8f0] items-center justify-center">
+                                                <Text className="text-[12px] font-bold text-[#334155]">
                                                     {item.name ? item.name.charAt(0).toUpperCase() : 'U'}
                                                 </Text>
                                             </View>
                                             <View style={{ flex: 1, marginHorizontal: 8 }}>
                                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                                    <Text style={styles.empListName} numberOfLines={1}>
+                                                    <Text className="text-[12px] font-bold text-[#0f172a]" numberOfLines={1}>
                                                         {item.name}
                                                     </Text>
                                                     {hasCustom && (
-                                                        <View style={styles.empCustomPill}>
-                                                            <Text style={styles.empCustomPillText}>⚡ Custom WIP</Text>
+                                                        <View className="bg-[#e0e7ff] px-[5px] py-[1px] rounded">
+                                                            <Text className="text-[9px] font-extrabold text-[#4f46e5]">⚡ Custom WIP</Text>
                                                         </View>
                                                     )}
                                                 </View>
-                                                <Text style={styles.empListSub} numberOfLines={1}>
+                                                <Text className="text-[10px] text-[#64748b] mt-[1px]" numberOfLines={1}>
                                                     {item.department || 'General'} • {item.designation || 'Staff'}
                                                     {item.employeeCode ? ` (${item.employeeCode})` : ''}
                                                 </Text>
@@ -780,19 +780,19 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                                 );
                                 }}
                                                 ListEmptyComponent={
-                                                    <View style={styles.emptyList}>
-                                                        <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
+                                                    <View className="p-5 items-center">
+                                                        <Text className="text-[12px] text-[#94a3b8]">No employees found matching "{searchQuery}"</Text>
                                                     </View>
                                                 }
                             />
 
                                                 {/* Modal Bottom Done Bar */}
-                                                <View style={styles.modalBottomBar}>
+                                                <View className="pt-3 border-t mt-[6px]" style={{ borderTopColor: '#f1f5f9' }}>
                                                     <TouchableOpacity
-                                                        style={styles.modalDoneBtn}
+                                                        className="bg-[#4f46e5] rounded-lg py-3 items-center"
                                                         onPress={() => setModalVisible(false)}
                                                     >
-                                                        <Text style={styles.modalDoneBtnText}>
+                                                        <Text className="text-[13px] font-bold text-[#ffffff]">
                                                             {isAllEmployees
                                                                 ? 'Apply Company-Wide (All Employees)'
                                                                 : `Apply Selection (${selectedEmployeeIds.length} Staff)`}

@@ -12,11 +12,11 @@ import Svg, { Path } from 'react-native-svg';
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
     return (
-        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+        <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top', 'left', 'right']}>
             {/* Header */}
-            <View style={styles.header}>
+            <View className="flex-row items-center px-4 py-[14px] bg-[#ffffff] border-b" style={{ borderBottomColor: '#f1f5f9' }}>
                 <TouchableOpacity
-                    style={styles.headerBtn}
+                    className="w-9 h-9 rounded-[18px] items-center justify-center bg-[#f1f5f9]"
                     onPress={() => navigation.goBack()}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
@@ -25,13 +25,13 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                     </Svg>
                 </TouchableOpacity>
                 <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.headerTitle}>Settings & Configurations</Text>
-                    <Text style={styles.headerSub}>Manage company rules, timings & parameters</Text>
+                    <Text className="text-[16px] font-bold text-[#09090b]">Settings & Configurations</Text>
+                    <Text className="text-[11px] text-[#64748b] mt-[1px]">Manage company rules, timings & parameters</Text>
                 </View>
             </View>
 
             <ScrollView
-                style={styles.container}
+                className="flex-1"
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
@@ -39,28 +39,28 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                     CARD 1: ATTENDANCE & SHIFTS (NAVIGATES TO DEDICATED SCREEN)
                     ======================================================== */}
                 <TouchableOpacity
-                    style={styles.card}
+                    className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] mb-[14px] overflow-hidden"
                     onPress={() => navigation.navigate('AttendanceSettings')}
                     activeOpacity={0.7}
                 >
-                    <View style={styles.cardHeader}>
-                        <View style={styles.cardIconBox}>
+                    <View className="flex-row items-center p-4">
+                        <View className="w-11 h-11 rounded-xl bg-[#e0f2fe] items-center justify-center">
                             <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#0284c7" strokeWidth={2}>
                                 <Path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </Svg>
                         </View>
                         <View style={{ flex: 1, marginLeft: 14 }}>
-                            <View style={styles.cardTitleRow}>
-                                <Text style={styles.cardTitle}>Attendance & Shift Rules</Text>
-                                <View style={styles.activeTag}>
-                                    <Text style={styles.activeTagText}>Configured</Text>
+                            <View className="flex-row items-center justify-between flex-wrap gap-[6px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] shrink">Attendance & Shift Rules</Text>
+                                <View className="bg-[#dcfce7] px-2 py-[2px] rounded-lg shrink-0">
+                                    <Text className="text-[10px] font-bold text-[#16a34a]">Configured</Text>
                                 </View>
                             </View>
-                            <Text style={styles.cardSub}>
+                            <Text className="text-[12px] text-[#64748b] mt-[3px] leading-[16px]">
                                 Office timings, geofencing coordinates, grace period & reminders
                             </Text>
                         </View>
-                        <Text style={styles.chevronIcon}>›</Text>
+                        <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
                     </View>
                 </TouchableOpacity>
 
@@ -68,26 +68,26 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                     CARD 2: LEAVE & QUOTA POLICIES
                     ======================================================== */}
                 <TouchableOpacity
-                    style={styles.card}
+                    className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] mb-[14px] overflow-hidden"
                     onPress={() => navigation.navigate('LeaveSettings')}
                     activeOpacity={0.7}
                 >
-                    <View style={styles.cardHeader}>
+                    <View className="flex-row items-center p-4">
                         <View style={[styles.cardIconBox, { backgroundColor: '#fef3c7' }]}>
                             <Text style={{ fontSize: 20 }}>🏖️</Text>
                         </View>
                         <View style={{ flex: 1, marginLeft: 14 }}>
-                            <View style={styles.cardTitleRow}>
-                                <Text style={styles.cardTitle}>Leave Policies & Quotas</Text>
-                                    <View style={styles.activeTag}>
-                                        <Text style={styles.activeTagText}>Configured</Text>
+                            <View className="flex-row items-center justify-between flex-wrap gap-[6px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] shrink">Leave Policies & Quotas</Text>
+                                    <View className="bg-[#dcfce7] px-2 py-[2px] rounded-lg shrink-0">
+                                        <Text className="text-[10px] font-bold text-[#16a34a]">Configured</Text>
                                     </View>
                                 </View>
-                                <Text style={styles.cardSub}>
+                                <Text className="text-[12px] text-[#64748b] mt-[3px] leading-[16px]">
                                     Annual allocations, carry-forward caps, sandwich rules & notice days
                                 </Text>
                             </View>
-                            <Text style={styles.chevronIcon}>›</Text>
+                            <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
                         </View>
                 </TouchableOpacity>
 
@@ -95,26 +95,26 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                     CARD 3: TASK ENGINE & ASSIGNEES
                     ======================================================== */}
                 <TouchableOpacity
-                    style={styles.card}
+                    className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] mb-[14px] overflow-hidden"
                     onPress={() => navigation.navigate('TaskWorkflowSettings')}
                     activeOpacity={0.7}
                 >
-                    <View style={styles.cardHeader}>
+                    <View className="flex-row items-center p-4">
                         <View style={[styles.cardIconBox, { backgroundColor: '#e0e7ff' }]}>
                             <Text style={{ fontSize: 20 }}>📋</Text>
                         </View>
                         <View style={{ flex: 1, marginLeft: 14 }}>
-                            <View style={styles.cardTitleRow}>
-                                <Text style={styles.cardTitle}>Task Engine & Max Assignees</Text>
-                                <View style={styles.activeTag}>
-                                    <Text style={styles.activeTagText}>Configured</Text>
+                            <View className="flex-row items-center justify-between flex-wrap gap-[6px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] shrink">Task Engine & Max Assignees</Text>
+                                <View className="bg-[#dcfce7] px-2 py-[2px] rounded-lg shrink-0">
+                                    <Text className="text-[10px] font-bold text-[#16a34a]">Configured</Text>
                                 </View>
                             </View>
-                            <Text style={styles.cardSub}>
+                            <Text className="text-[12px] text-[#64748b] mt-[3px] leading-[16px]">
                                 Max assignees, watchers, individual WIP task limits & sequential prefixes
                             </Text>
                         </View>
-                        <Text style={styles.chevronIcon}>›</Text>
+                        <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
                     </View>
                 </TouchableOpacity>
 
@@ -122,26 +122,26 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                     CARD 4: TIMESHEETS & WORKLOAD RULES
                     ======================================================== */}
                 <TouchableOpacity
-                    style={styles.card}
+                    className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] mb-[14px] overflow-hidden"
                     onPress={() => navigation.navigate('WorkSettings')}
                     activeOpacity={0.7}
                 >
-                    <View style={styles.cardHeader}>
+                    <View className="flex-row items-center p-4">
                         <View style={[styles.cardIconBox, { backgroundColor: '#f3e8ff' }]}>
                             <Text style={{ fontSize: 20 }}>📊</Text>
                         </View>
                         <View style={{ flex: 1, marginLeft: 14 }}>
-                            <View style={styles.cardTitleRow}>
-                                <Text style={styles.cardTitle}>Timesheet & Work Settings</Text>
-                                <View style={styles.activeTag}>
-                                    <Text style={styles.activeTagText}>Configured</Text>
+                            <View className="flex-row items-center justify-between flex-wrap gap-[6px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] shrink">Timesheet & Work Settings</Text>
+                                <View className="bg-[#dcfce7] px-2 py-[2px] rounded-lg shrink-0">
+                                    <Text className="text-[10px] font-bold text-[#16a34a]">Configured</Text>
                                 </View>
                             </View>
-                            <Text style={styles.cardSub}>
+                            <Text className="text-[12px] text-[#64748b] mt-[3px] leading-[16px]">
                                 Weekly auto-lock cutoffs, daily evening reminders & notification alert templates
                             </Text>
                         </View>
-                        <Text style={styles.chevronIcon}>›</Text>
+                        <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
                     </View>
                 </TouchableOpacity>
             </ScrollView>

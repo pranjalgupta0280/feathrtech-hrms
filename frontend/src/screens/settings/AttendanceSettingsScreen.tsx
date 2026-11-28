@@ -261,11 +261,11 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
     const SHIFT_START_PRESETS = ['08:30', '09:00', '09:30', '10:00'];
 
     return (
-        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+        <SafeAreaView className="flex-1 bg-[#f8fafc]" edges={['top', 'left', 'right']}>
             {/* Header */}
-                <View style={styles.header}>
+                <View className="flex-row items-center px-4 py-[14px] bg-[#ffffff] border-b" style={{ borderBottomColor: '#f1f5f9' }}>
                     <TouchableOpacity
-                        style={styles.headerBtn}
+                        className="w-9 h-9 rounded-[18px] items-center justify-center bg-[#f1f5f9]"
                         onPress={() => navigation.goBack()}
                         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
@@ -274,55 +274,55 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                         </Svg>
                     </TouchableOpacity>
                     <View style={{ flex: 1, marginLeft: 12 }}>
-                        <Text style={styles.headerTitle}>Attendance Settings</Text>
-                        <Text style={styles.headerSub}>Office timings, geofencing & reminders</Text>
+                        <Text className="text-[16px] font-bold text-[#09090b]">Attendance Settings</Text>
+                        <Text className="text-[11px] text-[#64748b] mt-[1px]">Office timings, geofencing & reminders</Text>
                     </View>
                 </View>
 
                 {loading ? (
-                    <View style={styles.loaderCenter}>
+                    <View className="flex-1 items-center justify-center p-5">
                         <ActivityIndicator size="large" color="#0284c7" />
-                        <Text style={styles.loaderText}>Loading attendance configurations...</Text>
+                        <Text className="text-[13px] text-[#64748b] mt-[10px]">Loading attendance configurations...</Text>
                     </View>
                 ) : (
                     <ScrollView
-                        style={styles.container}
+                        className="flex-1"
                         contentContainerStyle={styles.scrollContent}
                         showsVerticalScrollIndicator={false}
                     >
                         {/* SCOPE SELECTION DROPDOWN */}
-                        <View style={styles.sectionCard}>
-                            <Text style={styles.inputLabel}>CONFIGURATION TARGET SCOPE</Text>
+                        <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                            <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">CONFIGURATION TARGET SCOPE</Text>
                             <TouchableOpacity
-                                style={styles.dropdownTrigger}
+                                className="flex-row items-center bg-[#f8fafc] border-[1.5px] border-[#e2e8f0] rounded-xl p-3 mt-1"
                                 onPress={() => setModalVisible(true)}
                                 activeOpacity={0.7}
                             >
-                                <View style={styles.scopeIconBox}>
-                                    <Text style={styles.scopeIcon}>{isAllEmployees ? '🏢' : '👥'}</Text>
+                                <View className="w-[38px] h-[38px] rounded-lg bg-[#e0f2fe] items-center justify-center">
+                                    <Text className="text-[18px]">{isAllEmployees ? '🏢' : '👥'}</Text>
                                 </View>
                                 <View style={{ flex: 1, marginHorizontal: 10 }}>
-                                    <Text style={styles.scopeTitle}>
+                                    <Text className="text-[13px] font-bold text-[#0f172a]">
                                         {isAllEmployees
                                             ? 'All Employees (Company Default)'
                                             : `${selectedEmployeeIds.length} Employee${selectedEmployeeIds.length === 1 ? '' : 's'} Selected`}
                                     </Text>
-                                    <Text style={styles.scopeSub}>
+                                    <Text className="text-[11px] text-[#64748b] mt-[2px]">
                                         {isAllEmployees
                                             ? `Default shift & geofence rules apply to all ${employees.length} members`
                                             : 'Custom shift timing override for selected team members'}
                                     </Text>
                                 </View>
-                                <View style={styles.chevronBox}>
-                                    <Text style={styles.chevronText}>▼</Text>
+                                <View className="px-2 py-1">
+                                    <Text className="text-[12px] text-[#64748b] font-bold">▼</Text>
                                 </View>
                             </TouchableOpacity>
 
                             {/* Selected employee badges when custom selection is active */}
                             {!isAllEmployees && (
-                                <View style={styles.selectedPillsContainer}>
-                                    <View style={styles.selectedPillsHeader}>
-                                        <Text style={styles.selectedCountText}>
+                                <View className="mt-3 pt-3 border-t" style={{ borderTopColor: '#f1f5f9' }}>
+                                    <View className="flex-row items-center justify-between mb-2">
+                                        <Text className="text-[11px] font-bold text-[#475569]">
                                             Selected Staff ({selectedEmployeeIds.length}):
                                         </Text>
                                         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -330,7 +330,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                 onPress={() => setModalVisible(true)}
                                                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                             >
-                                                <Text style={styles.manageLinkText}>+ Add / Edit</Text>
+                                                <Text className="text-[11px] font-bold text-[#0284c7]">+ Add / Edit</Text>
                                             </TouchableOpacity>
                                             <TouchableOpacity
                                                 onPress={handleSelectAllScope}
@@ -343,7 +343,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                         </View>
                                     </View>
 
-                                    <View style={styles.pillsWrap}>
+                                    <View className="flex-row flex-wrap gap-[6px]">
                                         {selectedEmployeeIds.map((id) => {
                                             const emp = employees.find((e) => e.id === id);
                                             if (!emp) return null;
@@ -379,36 +379,36 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
                                         <Text style={[styles.subSectionTitle, { flexShrink: 1 }]}>⏰ Shift Timings & Grace Period</Text>
                                         {isShiftModified ? (
-                                            <View style={styles.customHighlightBadge}>
-                                                <Text style={styles.customHighlightBadgeText}>
+                                            <View className="bg-[#0284c7] px-2 py-[3px] rounded-md shrink-0">
+                                                <Text className="text-[10px] font-bold text-[#ffffff]">
                                                     ⚡ Custom Shift ({singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'})
                                                 </Text>
                                             </View>
                                         ) : (
                                             !isAllEmployees && (
-                                                <View style={styles.standardMatchBadge}>
-                                                    <Text style={styles.standardMatchBadgeText}>✓ Matches Default</Text>
+                                                <View className="bg-[#f1f5f9] px-[7px] py-[2px] rounded-md">
+                                                    <Text className="text-[10px] font-semibold text-[#64748b]">✓ Matches Default</Text>
                                                 </View>
                                             )
                                         )}
                                     </View>
 
-                                            <Text style={styles.savedDefaultCountText}>
-                                                Saved Initial Company Shift: <Text style={styles.savedCountStrong}>{defaultShiftStartTime} AM</Text>
+                                            <Text className="text-[11px] text-[#64748b] mb-2">
+                                                Saved Initial Company Shift: <Text className="font-bold text-[#0f172a]">{defaultShiftStartTime} AM</Text>
                                             </Text>
 
                                             {/* Explanation banner if modified specifically for employee */}
                                             {isShiftModified && (
-                                                <View style={styles.modifiedExplanationBox}>
-                                                    <Text style={styles.modifiedExplanationText}>
+                                                <View className="bg-[#e0f2fe] border-[#bae6fd] border rounded-lg p-2 mb-[10px] flex-row items-center justify-between flex-wrap gap-[6px]">
+                                                    <Text className="text-[11px] text-[#0369a1] flex-1">
                                                         ⚡ Changed specifically for <Text style={{ fontWeight: '700' }}>{empLabel}</Text>: <Text style={{ fontWeight: '800', color: '#0369a1' }}>{shiftStartTime} AM</Text> (Default: {defaultShiftStartTime} AM)
                                                     </Text>
                                                     <TouchableOpacity
-                                                        style={styles.revertActionBtn}
+                                                        className="bg-[#0284c7] px-2 py-1 rounded-md"
                                                         onPress={() => setShiftStartTime(defaultShiftStartTime)}
                                                         activeOpacity={0.7}
                                                     >
-                                                        <Text style={styles.revertActionBtnText}>↺ Revert to Default ({defaultShiftStartTime})</Text>
+                                                        <Text className="text-[10px] font-bold text-[#ffffff]">↺ Revert to Default ({defaultShiftStartTime})</Text>
                                                     </TouchableOpacity>
                                                 </View>
                                             )}
@@ -416,7 +416,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                             <Text style={[styles.inputLabel, { marginTop: 10 }]}>
                                                 {isAllEmployees ? 'DEFAULT SHIFT START TIME' : 'TARGET SHIFT START TIME (SELECTED STAFF)'}
                                             </Text>
-                                            <View style={styles.quickChipsRow}>
+                                            <View className="flex-row flex-wrap gap-[6px] mb-2">
                                                 {SHIFT_START_PRESETS.map((t) => (
                                                     <TouchableOpacity
                                                         key={t}
@@ -447,8 +447,8 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                 placeholderTextColor="#94a3b8"
                                             />
 
-                                            <Text style={styles.inputLabel}>LATE ARRIVAL GRACE WINDOW (MINUTES)</Text>
-                                            <View style={styles.quickChipsRow}>
+                                            <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">LATE ARRIVAL GRACE WINDOW (MINUTES)</Text>
+                                            <View className="flex-row flex-wrap gap-[6px] mb-2">
                                                 {LATE_PRESETS.map((mins) => (
                                                     <TouchableOpacity
                                                         key={mins}
@@ -462,7 +462,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                 ))}
                                             </View>
                                             <TextInput
-                                                style={styles.textInput}
+                                                className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                                 value={String(lateThreshold)}
                                                 onChangeText={(v) => setLateThreshold(parseInt(v, 10) || 0)}
                                                 keyboardType="numeric"
@@ -471,10 +471,10 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                             />
 
                                             {/* Allow Late Check-In */}
-                                            <View style={styles.toggleRow}>
+                                            <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-3 mt-[6px] mb-[10px]">
                                                 <View style={{ flex: 1, marginRight: 10 }}>
-                                                    <Text style={styles.toggleTitle}>Allow Late Check-In</Text>
-                                                    <Text style={styles.toggleSub}>
+                                                    <Text className="text-[13px] font-bold text-[#0f172a]">Allow Late Check-In</Text>
+                                                    <Text className="text-[11px] text-[#64748b] mt-[2px] leading-[15px]">
                                                         If enabled, employees can check in after grace period with a Late badge. If disabled, check-in button locks after cutoff.
                                                     </Text>
                                                 </View>
@@ -490,14 +490,14 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                 })()}
 
                                 {/* SECTION 2: GEOFENCING & GPS */}
-                                <View style={styles.sectionCard}>
-                                    <Text style={styles.subSectionTitle}>📍 Office Geofencing & Location</Text>
+                                <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                                    <Text className="text-[14px] font-bold text-[#09090b] mb-3">📍 Office Geofencing & Location</Text>
 
                                     {/* Enforce Geofence Toggle */}
-                                    <View style={styles.toggleRow}>
+                                    <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-3 mt-[6px] mb-[10px]">
                                         <View style={{ flex: 1, marginRight: 10 }}>
-                                            <Text style={styles.toggleTitle}>Enforce Office Geofence</Text>
-                                            <Text style={styles.toggleSub}>
+                                            <Text className="text-[13px] font-bold text-[#0f172a]">Enforce Office Geofence</Text>
+                                            <Text className="text-[11px] text-[#64748b] mt-[2px] leading-[15px]">
                                                 Strictly require employees to be within office radius to check in. (Turn off for remote/field staff).
                                             </Text>
                                         </View>
@@ -510,27 +510,27 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                     </View>
 
                                     {enforceGeofence && (
-                                        <View style={styles.geofenceConfigBox}>
-                                            <View style={styles.gpsAutoRow}>
+                                        <View className="bg-[#f0f9ff] rounded-lg border border-[#bae6fd] p-3 mb-[10px]">
+                                            <View className="flex-row items-center justify-between flex-wrap gap-[6px] mb-2">
                                                 <Text style={[styles.inputLabel, { flexShrink: 1, marginBottom: 0 }]}>OFFICE GPS COORDINATES</Text>
                                                 <TouchableOpacity
-                                                    style={styles.detectGpsBtn}
+                                                    className="px-[10px] py-1 rounded-lg bg-[#ffffff] border border-[#0284c7]"
                                                     onPress={handleAutoDetectGps}
                                                     disabled={detectingGps}
                                                 >
                                                     {detectingGps ? (
                                                         <ActivityIndicator size="small" color="#0284c7" />
                                                     ) : (
-                                                        <Text style={styles.detectGpsBtnText}>📍 Auto-Detect GPS</Text>
+                                                        <Text className="text-[11px] font-bold text-[#0284c7]">📍 Auto-Detect GPS</Text>
                                                     )}
                                                 </TouchableOpacity>
                                             </View>
 
-                                            <View style={styles.coordsInputRow}>
+                                            <View className="flex-row items-center">
                                                 <View style={{ flex: 1, marginRight: 8 }}>
-                                                    <Text style={styles.coordLabel}>Latitude</Text>
+                                                    <Text className="text-[10px] font-bold text-[#0369a1] mb-1">Latitude</Text>
                                                     <TextInput
-                                                        style={styles.textInput}
+                                                        className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                                         value={officeLat}
                                                         onChangeText={setOfficeLat}
                                                         keyboardType="numeric"
@@ -539,9 +539,9 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                     />
                                                 </View>
                                                 <View style={{ flex: 1 }}>
-                                                    <Text style={styles.coordLabel}>Longitude</Text>
+                                                    <Text className="text-[10px] font-bold text-[#0369a1] mb-1">Longitude</Text>
                                                     <TextInput
-                                                        style={styles.textInput}
+                                                        className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                                         value={officeLng}
                                                         onChangeText={setOfficeLng}
                                                         keyboardType="numeric"
@@ -552,7 +552,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                             </View>
 
                                             <Text style={[styles.inputLabel, { marginTop: 12 }]}>ALLOWED OFFICE RADIUS (METERS)</Text>
-                                            <View style={styles.quickChipsRow}>
+                                            <View className="flex-row flex-wrap gap-[6px] mb-2">
                                                 {RADIUS_PRESETS.map((r) => (
                                                     <TouchableOpacity
                                                         key={r}
@@ -566,7 +566,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                 ))}
                                             </View>
                                             <TextInput
-                                                style={styles.textInput}
+                                                className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                                 value={String(allowedRadiusMeters)}
                                                 onChangeText={(v) => setAllowedRadiusMeters(parseInt(v, 10) || 0)}
                                                 keyboardType="numeric"
@@ -578,11 +578,11 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                 </View>
 
                                 {/* SECTION 3: WORKING DAYS */}
-                                <View style={styles.sectionCard}>
-                                    <Text style={styles.subSectionTitle}>🗓️ Active Working Days</Text>
-                                    <Text style={styles.toggleSub}>Select standard days when attendance check-in is expected.</Text>
+                                <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                                    <Text className="text-[14px] font-bold text-[#09090b] mb-3">🗓️ Active Working Days</Text>
+                                    <Text className="text-[11px] text-[#64748b] mt-[2px] leading-[15px]">Select standard days when attendance check-in is expected.</Text>
 
-                                    <View style={styles.daysRow}>
+                                    <View className="flex-row justify-between mt-[6px] mb-[10px]">
                                         {DAYS_MAP.map((day) => {
                                             const isSelected = workingDays.includes(day.id);
                                             return (
@@ -601,14 +601,14 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                 </View>
 
                                 {/* SECTION 4: EVENING REMINDERS & AUTO-CHECKOUT */}
-                                <View style={styles.sectionCard}>
-                                    <Text style={styles.subSectionTitle}>🔔 Evening Reminders & Auto-Checkout</Text>
+                                <View className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] p-4 mb-[14px]">
+                                    <Text className="text-[14px] font-bold text-[#09090b] mb-3">🔔 Evening Reminders & Auto-Checkout</Text>
 
-                                    <View style={styles.coordsInputRow}>
+                                    <View className="flex-row items-center">
                                         <View style={{ flex: 1, marginRight: 8 }}>
-                                            <Text style={styles.inputLabel}>1ST REMINDER</Text>
+                                            <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">1ST REMINDER</Text>
                                             <TextInput
-                                                style={styles.textInput}
+                                                className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                                 value={checkoutReminder1}
                                                 onChangeText={setCheckoutReminder1}
                                                 placeholder="e.g. 17:00"
@@ -616,9 +616,9 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                             />
                                         </View>
                                         <View style={{ flex: 1 }}>
-                                            <Text style={styles.inputLabel}>2ND REMINDER</Text>
+                                            <Text className="text-[11px] font-bold text-[#475569] uppercase tracking-[0.3px] mb-[6px]">2ND REMINDER</Text>
                                             <TextInput
-                                                style={styles.textInput}
+                                                className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                                 value={checkoutReminder2}
                                                 onChangeText={setCheckoutReminder2}
                                                 placeholder="e.g. 18:30"
@@ -629,20 +629,20 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
 
                                     <Text style={[styles.inputLabel, { marginTop: 10 }]}>AUTO-CHECKOUT CUTOFF TIME (24H)</Text>
                                     <TextInput
-                                        style={styles.textInput}
+                                        className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-[9px] text-[13px] text-[#09090b] mb-[10px]"
                                         value={autoCheckoutTime}
                                         onChangeText={setAutoCheckoutTime}
                                         placeholder="e.g. 19:00"
                                         placeholderTextColor="#94a3b8"
                                     />
-                                    <Text style={styles.helperText}>
+                                    <Text className="text-[11px] text-[#64748b] mb-[14px]" style={{ marginTop: -4 }}>
                                         Unclosed shifts past this time will be automatically closed by the background scheduler.
                                     </Text>
                                 </View>
 
                                 {/* SAVE BUTTON */}
                                 <TouchableOpacity
-                                    style={styles.saveBtn}
+                                    className="bg-[#0284c7] rounded-lg py-[14px] items-center justify-center mt-[6px]"
                                     onPress={handleSaveAttendanceConfig}
                                     disabled={saving}
                                     activeOpacity={0.8}
@@ -650,7 +650,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                     {saving ? (
                                         <ActivityIndicator size="small" color="#ffffff" />
                                     ) : (
-                                        <Text style={styles.saveBtnText}>
+                                        <Text className="text-[14px] font-bold text-[#ffffff]">
                                             {isAllEmployees
                                                 ? 'Save Attendance Settings (All Employees)'
                                                 : `Save Shift Timings for ${selectedEmployeeIds.length} Selected Staff`}
@@ -667,20 +667,20 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                 transparent={true}
                                 onRequestClose={() => setModalVisible(false)}
                             >
-                                <View style={styles.modalOverlay}>
-                                    <View style={styles.modalContent}>
+                                <View className="flex-1 justify-end" style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}>
+                                    <View className="bg-[#ffffff] px-4 pt-4 pb-6" style={{ borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' }}>
                                         {/* Modal Header */}
-                                        <View style={styles.modalHeader}>
+                                        <View className="flex-row items-center justify-between pb-3 border-b" style={{ borderBottomColor: '#f1f5f9' }}>
                                             <View>
-                                                <Text style={styles.modalTitle}>Select Target Scope</Text>
-                                                <Text style={styles.modalSub}>Configure company-wide or specific employees</Text>
+                                                <Text className="text-[16px] font-bold text-[#09090b]">Select Target Scope</Text>
+                                                <Text className="text-[11px] text-[#64748b] mt-[1px]">Configure company-wide or specific employees</Text>
                                             </View>
                                             <TouchableOpacity
-                                                style={styles.modalCloseBtn}
+                                                className="w-8 h-8 rounded-2xl bg-[#f1f5f9] items-center justify-center"
                                                 onPress={() => setModalVisible(false)}
                                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                             >
-                                                <Text style={styles.modalCloseText}>✕</Text>
+                                                <Text className="text-[13px] text-[#64748b] font-bold">✕</Text>
                                             </TouchableOpacity>
                                         </View>
 
@@ -696,26 +696,26 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                     <Text style={[styles.allOptionTitle, isAllEmployees && styles.allOptionTitleActive]}>
                                                         All Employees (Company Default)
                                                     </Text>
-                                                    <Text style={styles.allOptionSub}>
+                                                    <Text className="text-[11px] text-[#64748b] mt-[2px]">
                                                         Applies standard timings & rules to all {employees.length} members
                                                     </Text>
                                                 </View>
                                             </View>
                                             <View style={[styles.radioCircle, isAllEmployees && styles.radioCircleActive]}>
-                                                {isAllEmployees && <View style={styles.radioInner} />}
+                                                {isAllEmployees && <View className="w-[10px] h-[10px] rounded-[5px] bg-[#0284c7]" />}
                                             </View>
                                         </TouchableOpacity>
 
-                                        <View style={styles.dividerRow}>
-                                            <View style={styles.dividerLine} />
-                                            <Text style={styles.dividerText}>OR SELECT MULTIPLE EMPLOYEES</Text>
-                                            <View style={styles.dividerLine} />
+                                        <View className="flex-row items-center my-[14px]">
+                                            <View className="flex-1 h-[1px] bg-[#e2e8f0]" />
+                                            <Text className="text-[10px] font-bold text-[#94a3b8] mx-[10px] tracking-[0.5px]">OR SELECT MULTIPLE EMPLOYEES</Text>
+                                            <View className="flex-1 h-[1px] bg-[#e2e8f0]" />
                                         </View>
 
                                         {/* Search and Action Bar */}
-                                        <View style={styles.searchBarContainer}>
+                                        <View className="relative mb-2">
                                             <TextInput
-                                                style={styles.searchBarInput}
+                                                className="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-2 text-[13px] text-[#09090b] pr-8"
                                                 placeholder="🔍 Search name, dept, or code..."
                                                 placeholderTextColor="#94a3b8"
                                                 value={searchQuery}
@@ -724,7 +724,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                             />
                                             {searchQuery.length > 0 && (
                                                 <TouchableOpacity
-                                                    style={styles.clearSearchBtn}
+                                                    className="absolute" style={{ right: 10, top: 10 }}
                                                     onPress={() => setSearchQuery('')}
                                                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                                                 >
@@ -733,15 +733,15 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                             )}
                                         </View>
 
-                                        <View style={styles.multiActionRow}>
-                                            <Text style={styles.multiActionCount}>
+                                        <View className="flex-row items-center justify-between mb-2 px-[2px]">
+                                            <Text className="text-[11px] font-semibold text-[#64748b]">
                                                 {!isAllEmployees ? selectedEmployeeIds.length : 0} of {employees.length} selected
                                             </Text>
                                             <TouchableOpacity
-                                                style={styles.toggleSelectAllBtn}
+                                                className="px-2 py-[3px] rounded-md bg-[#f1f5f9]"
                                                 onPress={handleToggleSelectAllInCustom}
                                             >
-                                                <Text style={styles.toggleSelectAllText}>
+                                                <Text className="text-[11px] font-bold text-[#0284c7]">
                                                     {!isAllEmployees &&
                                                         selectedEmployeeIds.length === filteredEmployees.length &&
                                                         filteredEmployees.length > 0
@@ -770,25 +770,25 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                         activeOpacity={0.7}
                                                     >
                                                         <View style={[styles.empCheckbox, isSelected && styles.empCheckboxSelected]}>
-                                                            {isSelected && <Text style={styles.empCheckmark}>✓</Text>}
+                                                            {isSelected && <Text className="text-[#ffffff] text-[12px] font-extrabold">✓</Text>}
                                                         </View>
-                                                        <View style={styles.empAvatar}>
-                                                            <Text style={styles.empAvatarText}>
+                                                        <View className="w-8 h-8 rounded-2xl bg-[#e2e8f0] items-center justify-center">
+                                                            <Text className="text-[12px] font-bold text-[#334155]">
                                                                 {item.name ? item.name.charAt(0).toUpperCase() : 'U'}
                                                             </Text>
                                                         </View>
                                                         <View style={{ flex: 1, marginHorizontal: 8 }}>
                                                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                                                <Text style={styles.empListName} numberOfLines={1}>
+                                                                <Text className="text-[12px] font-bold text-[#0f172a]" numberOfLines={1}>
                                                                     {item.name}
                                                                 </Text>
                                                                 {hasCustom && (
-                                                                    <View style={styles.empCustomPill}>
-                                                                        <Text style={styles.empCustomPillText}>⚡ Custom Shift</Text>
+                                                                    <View className="bg-[#e0f2fe] px-[5px] py-[1px] rounded">
+                                                                        <Text className="text-[9px] font-extrabold text-[#0284c7]">⚡ Custom Shift</Text>
                                                                     </View>
                                                                 )}
                                                             </View>
-                                                            <Text style={styles.empListSub} numberOfLines={1}>
+                                                            <Text className="text-[10px] text-[#64748b] mt-[1px]" numberOfLines={1}>
                                                                 {item.department || 'General'} • {item.designation || 'Staff'}
                                                                 {item.employeeCode ? ` (${item.employeeCode})` : ''}
                                                             </Text>
@@ -802,19 +802,19 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                 );
                                             }}
                                             ListEmptyComponent={
-                                                <View style={styles.emptyList}>
-                                                    <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
+                                                <View className="p-5 items-center">
+                                                    <Text className="text-[12px] text-[#94a3b8]">No employees found matching "{searchQuery}"</Text>
                                                 </View>
                                             }
                                         />
 
                                         {/* Modal Bottom Done Bar */}
-                                        <View style={styles.modalBottomBar}>
+                                        <View className="pt-3 border-t mt-[6px]" style={{ borderTopColor: '#f1f5f9' }}>
                                             <TouchableOpacity
-                                                style={styles.modalDoneBtn}
+                                                className="bg-[#0284c7] rounded-lg py-3 items-center"
                                                 onPress={() => setModalVisible(false)}
                                             >
-                                                <Text style={styles.modalDoneBtnText}>
+                                                <Text className="text-[13px] font-bold text-[#ffffff]">
                                                     {isAllEmployees
                                                         ? 'Apply Company-Wide (All Employees)'
                                                         : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
