@@ -793,7 +793,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             onPress={() => setActiveTab('directory')}
                             activeOpacity={0.7}
                         >
-                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'directory' ? "font-bold text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
+                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'directory' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
                                 HR Directory
                             </Text>
                         </TouchableOpacity>
@@ -805,7 +805,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             onPress={() => setActiveTab('roles')}
                             activeOpacity={0.7}
                         >
-                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'roles' ? "font-bold text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
+                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'roles' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
                                 Roles & RBAC
                             </Text>
                         </TouchableOpacity>
@@ -817,7 +817,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                             onPress={() => setActiveTab('operations')}
                             activeOpacity={0.7}
                         >
-                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'operations' ? "font-bold text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
+                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'operations' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
                                 Operations
                             </Text>
                         </TouchableOpacity>

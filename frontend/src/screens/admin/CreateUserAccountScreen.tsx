@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
+    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -10,7 +11,7 @@ import {
     Modal,
     KeyboardAvoidingView,
     Platform,
-    Keyboard
+    Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import apiClient from '../../api/client';
@@ -327,127 +328,130 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
     };
 
     return (
-        <SafeAreaView className="flex-1" style={inlineStyles.safeArea}>
+        <SafeAreaView style={styles.safeArea}>
             {/* Header */}
-            <View className="flex-row items-center justify-between px-[16px] py-[12px] border-b" style={inlineStyles.header}>
-                <View className="flex-row items-center">
+            <View style={styles.header}>
+                <View style={styles.headerLeft}>
                     <TouchableOpacity
-                        className="mr-[12px] py-[5px] px-[9px] rounded-[6px] bg-[#f4f4f5]"
+                        style={styles.backBtn}
                         onPress={() => navigation.goBack()}
                         activeOpacity={0.7}
                     >
-                        <Text className="text-[14px] font-semibold text-[#18181b]">‹ Back</Text>
+                        <Text style={styles.backBtnText}>‹ Back</Text>
                     </TouchableOpacity>
                     <View>
-                        <Text className="text-[18px] font-bold text-[#09090b]">Create Account</Text>
-                        <Text className="text-[12px] text-[#71717a] mt-[1px]">Super Admin Account Provisioning</Text>
+                        <Text style={styles.headerTitle}>Create Account</Text>
+                        <Text style={styles.headerSub}>Super Admin Account Provisioning</Text>
                     </View>
                 </View>
             </View>
 
             <KeyboardAvoidingView
-                className="flex-1"
+                style={{ flex: 1 }}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
             >
                 <ScrollView
                     ref={scrollViewRef}
-                    className="flex-1"
-                    contentContainerClassName={["px-[16px] py-[16px] pb-[50px]", ''].filter(Boolean).join(' ')} style={[undefined, { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 100 : 160 }].filter(Boolean)}
+                    style={styles.container}
+                    contentContainerStyle={[
+                        styles.scrollContent,
+                        { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 100 : 160 }
+                    ]}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
                     {/* SUCCESS CARD VIEW */}
                     {createdAccountResult ? (
-                        <View className="bg-[#ffffff] rounded-[16px] p-[20px] border border-[#bbf7d0] items-center mt-[10px]">
-                            <View className="w-[50px] h-[50px] rounded-[25px] bg-[#dcfce7] items-center justify-center mb-[12px]">
-                                <Text className="text-[24px] text-[#16a34a] font-extrabold">✓</Text>
+                        <View style={styles.successCard}>
+                            <View style={styles.successIconBox}>
+                                <Text style={styles.successEmoji}>✓</Text>
                             </View>
-                            <Text className="text-[18px] font-extrabold text-[#0f172a] mb-[4px]">Account Provisioned!</Text>
-                            <Text className="text-[13px] text-[#64748b] text-center leading-[18px] mb-[16px]">
+                            <Text style={styles.successTitle}>Account Provisioned!</Text>
+                            <Text style={styles.successSub}>
                                 The account has been created with temporary credentials. The user can change their password anytime after login.
                             </Text>
 
-                            <View className="w-[100%] bg-[#f8fafc] rounded-[10px] border border-[#e2e8f0] px-[14px] py-[8px] mb-[14px]">
-                                <View className="flex-row justify-between items-center py-[8px] border-b border-b-[#f1f5f9]">
-                                    <Text className="text-[11px] font-bold text-[#64748b]">EMPLOYEE ID</Text>
-                                    <Text className="text-[13px] font-semibold text-[#0f172a]">{createdAccountResult.user?.employeeCode}</Text>
+                            <View style={styles.credBox}>
+                                <View style={styles.credRow}>
+                                    <Text style={styles.credLabel}>EMPLOYEE ID</Text>
+                                    <Text style={styles.credValue}>{createdAccountResult.user?.employeeCode}</Text>
                                 </View>
 
-                                <View className="flex-row justify-between items-center py-[8px] border-b border-b-[#f1f5f9]">
-                                    <Text className="text-[11px] font-bold text-[#64748b]">FULL NAME</Text>
-                                    <Text className="text-[13px] font-semibold text-[#0f172a]">{createdAccountResult.user?.fullName}</Text>
+                                <View style={styles.credRow}>
+                                    <Text style={styles.credLabel}>FULL NAME</Text>
+                                    <Text style={styles.credValue}>{createdAccountResult.user?.fullName}</Text>
                                 </View>
 
-                                <View className={["flex-row justify-between items-center py-[8px] border-b border-b-[#f1f5f9]", "items-start"].filter(Boolean).join(' ')}>
-                                    <Text className={["text-[11px] font-bold text-[#64748b]", "mt-[4px]"].filter(Boolean).join(' ')}>ASSIGNED ROLES</Text>
-                                    <View className="flex-1 flex-row flex-wrap justify-end gap-[4px]">
+                                <View style={[styles.credRow, { alignItems: 'flex-start' }]}>
+                                    <Text style={[styles.credLabel, { marginTop: 4 }]}>ASSIGNED ROLES</Text>
+                                    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4 }}>
                                         {(createdAccountResult.user?.roles || [createdAccountResult.user?.role]).map((r: string) => (
-                                            <View key={r} className="bg-[#eff6ff] border border-[#bfdbfe] px-[8px] py-[2px] rounded-[4px]">
-                                                <Text className="text-[12px] font-bold text-[#1d4ed8]">{r}</Text>
+                                            <View key={r} style={styles.credRolePill}>
+                                                <Text style={styles.credRolePillText}>{r}</Text>
                                             </View>
                                         ))}
                                     </View>
                                 </View>
 
-                                <View className="flex-row justify-between items-center py-[8px] border-b border-b-[#f1f5f9]">
-                                    <Text className="text-[11px] font-bold text-[#64748b]">LOGIN EMAIL</Text>
-                                    <Text className="text-[13px] font-semibold text-[#0f172a]">{createdAccountResult.user?.email}</Text>
+                                <View style={styles.credRow}>
+                                    <Text style={styles.credLabel}>LOGIN EMAIL</Text>
+                                    <Text style={styles.credValue}>{createdAccountResult.user?.email}</Text>
                                 </View>
 
-                                <View className={["flex-row justify-between items-center py-[8px] border-b border-b-[#f1f5f9]", (!createdAccountResult.user?.dateOfBirth ? "border-b-0" : '')].filter(Boolean).join(' ')}>
-                                    <Text className="text-[11px] font-bold text-[#64748b]">TEMP PASSWORD</Text>
-                                    <Text className={["text-[13px] font-semibold text-[#0f172a]", "text-[#b91c1c] font-bold"].filter(Boolean).join(' ')} style={[undefined, inlineStyles.credPassword].filter(Boolean)}>
+                                <View style={[styles.credRow, !createdAccountResult.user?.dateOfBirth && { borderBottomWidth: 0 }]}>
+                                    <Text style={styles.credLabel}>TEMP PASSWORD</Text>
+                                    <Text style={[styles.credValue, styles.credPassword]}>
                                         {createdAccountResult.temporaryPassword}
                                     </Text>
                                 </View>
 
                                 {createdAccountResult.user?.dateOfBirth && (
-                                    <View className={["flex-row justify-between items-center py-[8px] border-b border-b-[#f1f5f9]", "border-b-0"].filter(Boolean).join(' ')}>
-                                        <Text className="text-[11px] font-bold text-[#64748b]">BIRTHDAY</Text>
-                                        <Text className="text-[13px] font-semibold text-[#0f172a]">🎂 {createdAccountResult.user.dateOfBirth}</Text>
+                                    <View style={[styles.credRow, { borderBottomWidth: 0 }]}>
+                                        <Text style={styles.credLabel}>BIRTHDAY</Text>
+                                        <Text style={styles.credValue}>🎂 {createdAccountResult.user.dateOfBirth}</Text>
                                     </View>
                                 )}
                             </View>
 
                             {
                                 createdAccountResult.user?.reportingManagerIds && createdAccountResult.user.reportingManagerIds.length > 0 ? (
-                                    <View className="bg-[#eff6ff] rounded-[8px] px-[12px] py-[8px] w-[100%] mb-[16px]">
-                                        <Text className="text-[12px] font-bold text-[#1e40af] mb-[4px]">
+                                    <View style={styles.approverTagBox}>
+                                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#1e40af', marginBottom: 4 }}>
                                             👥 Approval Hierarchy ({createdAccountResult.user.reportingManagerIds.length} Sequential Levels):
                                         </Text>
                                         {createdAccountResult.user.reportingManagerIds.map((rmId: string, idx: number) => {
                                             const m = approvers.find(a => a.id === rmId);
                                             return (
-                                                <Text key={rmId} className="text-[12px] text-[#1e40af] text-center">
-                                                    • Level {idx + 1}: <Text className="font-bold">{m ? m.fullName : rmId}</Text> {m ? `(${m.role})` : ''}
+                                                <Text key={rmId} style={styles.approverTagText}>
+                                                    • Level {idx + 1}: <Text style={{ fontWeight: '700' }}>{m ? m.fullName : rmId}</Text> {m ? `(${m.role})` : ''}
                                                 </Text>
                                             );
                                         })}
                                     </View>
                                 ) : isSuperAdminRole ? (
-                                    <View className={["bg-[#eff6ff] rounded-[8px] px-[12px] py-[8px] w-[100%] mb-[16px]", "bg-[#f0fdf4] border-[#bbf7d0]"].filter(Boolean).join(' ')}>
-                                        <Text className="text-[12px] font-bold text-[#166534]">
+                                    <View style={[styles.approverTagBox, { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' }]}>
+                                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#166534' }}>
                                             ⚡ Super Admin: Auto-Approved (0 Approval Levels Required)
                                         </Text>
                                     </View>
                                 ) : null}
 
-                            <View className="w-[100%] flex-row gap-[10px]">
+                            <View style={styles.successBtnRow}>
                                 <TouchableOpacity
-                                    className={["flex-1 py-[12px] rounded-[8px] items-center justify-center", "border border-[#2563eb] bg-[#ffffff]"].filter(Boolean).join(' ')}
+                                    style={[styles.btn, styles.btnOutline]}
                                     onPress={handleCreateAnother}
                                     activeOpacity={0.7}
                                 >
-                                    <Text className="text-[#2563eb] text-[13px] font-semibold">+ Create Another Account</Text>
+                                    <Text style={styles.btnOutlineText}>+ Create Another Account</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    className={["flex-1 py-[12px] rounded-[8px] items-center justify-center", "bg-[#18181b]"].filter(Boolean).join(' ')}
+                                    style={[styles.btn, styles.btnPrimary]}
                                     onPress={() => navigation.navigate('AdminHub', { initialTab: 'directory' })}
                                     activeOpacity={0.7}
                                 >
-                                    <Text className="text-[#ffffff] text-[13px] font-bold">View Directory</Text>
+                                    <Text style={styles.btnPrimaryText}>View Directory</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -455,10 +459,10 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                         /* FORM VIEW */
                         <View>
                             {/* 1. ROLE SELECTION WITH MULTI-SELECT DROPDOWN */}
-                            <View className="flex-row items-center justify-between mt-[14px] mb-[8px]">
-                                <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[14px] mb-[8px]">ACCOUNT ROLES (MULTI-SELECT) *</Text>
-                                <View className="bg-[#dbeafe] px-[8px] py-[2px] rounded-[12px]">
-                                    <Text className="text-[10px] font-extrabold text-[#1e40af] tracking-[0.5px]">
+                            <View style={styles.roleHeaderRow}>
+                                <Text style={styles.sectionHeading}>ACCOUNT ROLES (MULTI-SELECT) *</Text>
+                                <View style={styles.roleCountPill}>
+                                    <Text style={styles.roleCountPillText}>
                                         {selectedRoles.length} {selectedRoles.length === 1 ? 'ROLE' : 'ROLES'} SELECTED
                                     </Text>
                                 </View>
@@ -466,72 +470,72 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
 
                             {/* DROPDOWN TRIGGER BOX */}
                             <TouchableOpacity
-                                className={["flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#cbd5e1] rounded-[10px] px-[12px] py-[10px] mb-[8px]", (roleDropdownOpen ? "border-[#2563eb] bg-[#f8faff]" : '')].filter(Boolean).join(' ')}
+                                style={[styles.dropdownBox, roleDropdownOpen && styles.dropdownBoxOpen]}
                                 onPress={() => setRoleDropdownOpen(!roleDropdownOpen)}
                                 activeOpacity={0.8}
                             >
-                                <View className="flex-1">
-                                    <View className="flex-row flex-wrap gap-[6px] mb-[4px]">
+                                <View style={styles.dropdownTriggerLeft}>
+                                    <View style={styles.selectedPillsContainer}>
                                         {selectedRoles.map(r => (
-                                            <View key={r} className="flex-row items-center bg-[#eff6ff] border border-[#93c5fd] py-[4px] px-[8px] rounded-[6px]">
-                                                <Text className="text-[12px] font-bold text-[#1d4ed8] mr-[4px]">{r}</Text>
+                                            <View key={r} style={styles.activeRolePill}>
+                                                <Text style={styles.activeRolePillText}>{r}</Text>
                                                 {selectedRoles.length > 1 && (
                                                     <TouchableOpacity
                                                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                                         onPress={() => toggleRole(r)}
                                                     >
-                                                        <Text className="text-[11px] font-extrabold text-[#3b82f6] px-[2px]">✕</Text>
+                                                        <Text style={styles.activeRolePillRemove}>✕</Text>
                                                     </TouchableOpacity>
                                                 )}
                                             </View>
                                         ))}
                                     </View>
-                                    <Text className="text-[11px] text-[#64748b] mt-[2px]">
+                                    <Text style={styles.dropdownActionHint}>
                                         {roleDropdownOpen ? '▲ Tap to collapse role dropdown' : '▼ Tap to open dropdown & select multiple roles'}
                                     </Text>
                                 </View>
-                                <View className="ml-[10px] w-[28px] h-[28px] rounded-[14px] bg-[#f1f5f9] items-center justify-center">
-                                    <Text className="text-[12px] text-[#1e293b] font-extrabold">{roleDropdownOpen ? '▲' : '▼'}</Text>
+                                <View style={styles.chevronContainer}>
+                                    <Text style={styles.chevronIcon}>{roleDropdownOpen ? '▲' : '▼'}</Text>
                                 </View>
                             </TouchableOpacity>
 
                             {/* EXPANDABLE DROPDOWN MENU */}
                             {roleDropdownOpen && (
-                                <View className="bg-[#ffffff] border border-[#bfdbfe] rounded-[10px] mb-[12px] overflow-hidden">
-                                    <View className="flex-row justify-between items-center px-[14px] py-[8px] bg-[#eff6ff] border-b border-b-[#dbeafe]">
-                                        <Text className="text-[12px] font-bold text-[#1e40af]">Select One or More Roles</Text>
+                                <View style={styles.dropdownMenuBox}>
+                                    <View style={styles.dropdownMenuHeader}>
+                                        <Text style={styles.dropdownMenuTitle}>Select One or More Roles</Text>
                                         <TouchableOpacity
-                                            className="bg-[#2563eb] px-[10px] py-[4px] rounded-[6px]"
+                                            style={styles.dropdownDoneBtn}
                                             onPress={() => setRoleDropdownOpen(false)}
                                             activeOpacity={0.7}
                                         >
-                                            <Text className="text-[11px] font-bold text-[#ffffff]">Done ✓</Text>
+                                            <Text style={styles.dropdownDoneBtnText}>Done ✓</Text>
                                         </TouchableOpacity>
                                     </View>
-                                    <View className="p-[6px]">
+                                    <View style={styles.dropdownList}>
                                         {roles.map(role => {
                                             const isChecked = selectedRoles.includes(role);
                                             return (
                                                 <TouchableOpacity
                                                     key={role}
-                                                    className={["flex-row items-center py-[8px] px-[10px] rounded-[6px] mb-[4px]", (isChecked ? "bg-[#f0f7ff]" : '')].filter(Boolean).join(' ')}
+                                                    style={[styles.dropdownOptionRow, isChecked && styles.dropdownOptionRowChecked]}
                                                     onPress={() => toggleRole(role)}
                                                     activeOpacity={0.7}
                                                 >
-                                                    <View className={["w-[20px] h-[20px] rounded-[4px] border-[1.5px] border-[#94a3b8] items-center justify-center bg-[#ffffff]", (isChecked ? "bg-[#2563eb] border-[#2563eb]" : '')].filter(Boolean).join(' ')}>
-                                                        {isChecked && <Text className="text-[#ffffff] text-[12px] font-black">✓</Text>}
+                                                    <View style={[styles.checkboxBox, isChecked && styles.checkboxBoxChecked]}>
+                                                        {isChecked && <Text style={styles.checkboxCheckmark}>✓</Text>}
                                                     </View>
-                                                    <View className="flex-1 ml-[10px]">
-                                                        <Text className={["text-[13px] font-semibold text-[#1e293b]", (isChecked ? "text-[#1d4ed8] font-bold" : '')].filter(Boolean).join(' ')}>
+                                                    <View style={{ flex: 1, marginLeft: 10 }}>
+                                                        <Text style={[styles.dropdownOptionText, isChecked && styles.dropdownOptionTextChecked]}>
                                                             {role}
                                                         </Text>
-                                                        <Text className="text-[11px] text-[#64748b] mt-[1px]">
+                                                        <Text style={styles.dropdownOptionSub}>
                                                             {DEFAULT_ROLES.includes(role) ? 'System Default Role' : 'Granular Custom Role'}
                                                         </Text>
                                                     </View>
                                                     {isChecked && (
-                                                        <View className="bg-[#dbeafe] px-[6px] py-[2px] rounded-[4px]">
-                                                            <Text className="text-[9px] font-extrabold text-[#1e40af]">ASSIGNED</Text>
+                                                        <View style={styles.optionAssignedBadge}>
+                                                            <Text style={styles.optionAssignedBadgeText}>ASSIGNED</Text>
                                                         </View>
                                                     )}
                                                 </TouchableOpacity>
@@ -543,24 +547,24 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
 
                             {/* 2. MULTI-LEVEL REPORTING MANAGERS APPROVAL HIERARCHY */}
                             {isSuperAdminRole ? (
-                                <View className="flex-row items-center bg-[#fafafa] rounded-[8px] px-[12px] py-[10px] my-[8px] border border-[#e4e4e7]">
-                                    <Text className="text-[16px] mr-[8px]">⚡</Text>
-                                    <View className="flex-1">
-                                        <Text className="text-[13px] font-bold text-[#166534]">Super Admin: Zero Approvals Required</Text>
-                                        <Text className="text-[12px] text-[#52525b] flex-1">
+                                <View style={styles.noApproverNote}>
+                                    <Text style={styles.noApproverEmoji}>⚡</Text>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#166534' }}>Super Admin: Zero Approvals Required</Text>
+                                        <Text style={styles.noApproverText}>
                                             Super Admin leave requests are auto-approved directly. No reporting managers needed.
                                         </Text>
                                     </View>
                                 </View>
                             ) : (
-                                <View className="bg-[#f8faff] rounded-[12px] p-[12px] my-[10px] border border-[#bfdbfe]">
-                                    <View className="flex-row items-center justify-between mb-[4px]">
-                                        <Text className="text-[11px] font-bold text-[#1e40af] flex-1">APPROVAL WORKFLOW (1 TO 3 RMs) *</Text>
-                                        <View className="bg-[#dbeafe] px-[6px] py-[2px] rounded-[4px]">
-                                            <Text className="text-[9px] font-extrabold text-[#1e40af]">{selectedRmIds.length} OF 3 CONFIGURED</Text>
+                                <View style={styles.approverContainer}>
+                                    <View style={styles.approverHeaderRow}>
+                                        <Text style={styles.approverSectionTitle}>APPROVAL WORKFLOW (1 TO 3 RMs) *</Text>
+                                        <View style={styles.requiredBadge}>
+                                            <Text style={styles.requiredBadgeText}>{selectedRmIds.length} OF 3 CONFIGURED</Text>
                                         </View>
                                     </View>
-                                    <Text className="text-[12px] text-[#475569] mb-[10px] leading-[16px]">
+                                    <Text style={styles.approverHint}>
                                         Sequential approval: Level 1 must allow before advancing to Level 2, then Level 3 for final approval.
                                     </Text>
 
@@ -570,33 +574,33 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                         const levelLabel = `LEVEL ${idx + 1} APPROVER${isLevel1 ? ' (PRIMARY)' : idx === selectedRmIds.length - 1 ? ' (FINAL)' : ''}`;
 
                                         return (
-                                            <View key={idx} className="mb-[10px]">
-                                                <View className="flex-row justify-between items-center mb-[4px]">
-                                                    <Text className="text-[11px] font-bold text-[#0284c7]">{levelLabel}</Text>
+                                            <View key={idx} style={{ marginBottom: 10 }}>
+                                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#0284c7' }}>{levelLabel}</Text>
                                                     {!isLevel1 && (
                                                         <TouchableOpacity onPress={() => handleRemoveRmLevel(idx)}>
-                                                            <Text className="text-[11px] text-[#ef4444] font-semibold">✕ Remove Level</Text>
+                                                            <Text style={{ fontSize: 11, color: '#ef4444', fontWeight: '600' }}>✕ Remove Level</Text>
                                                         </TouchableOpacity>
                                                     )}
                                                 </View>
                                                 <TouchableOpacity
-                                                    className="flex-row items-center bg-[#ffffff] border border-[#93c5fd] rounded-[8px] px-[12px] py-[10px]"
+                                                    style={styles.approverSelectorBtn}
                                                     onPress={() => openRmPickerForLevel(idx)}
                                                     activeOpacity={0.8}
                                                 >
-                                                    <View className="flex-1">
+                                                    <View style={{ flex: 1 }}>
                                                         {approver ? (
                                                             <>
-                                                                <Text className="text-[14px] font-bold text-[#0f172a]">{approver.fullName}</Text>
-                                                                <Text className="text-[12px] text-[#64748b] mt-[2px]">
+                                                                <Text style={styles.selectedApproverName}>{approver.fullName}</Text>
+                                                                <Text style={styles.selectedApproverMeta}>
                                                                     {approver.employeeCode} · {approver.role} ({approver.department})
                                                                 </Text>
                                                             </>
                                                         ) : (
-                                                            <Text className="text-[13px] text-[#94a3b8]">Select approver for Level {idx + 1}...</Text>
+                                                            <Text style={styles.placeholderApproverText}>Select approver for Level {idx + 1}...</Text>
                                                         )}
                                                     </View>
-                                                    <Text className="text-[12px] text-[#2563eb] ml-[8px]">▼ Change</Text>
+                                                    <Text style={styles.chevronDown}>▼ Change</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         );
@@ -604,11 +608,21 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
 
                                     {selectedRmIds.length < 3 && (
                                         <TouchableOpacity
-                                            className="flex-row items-center justify-center bg-[#f0fdf4] border border-[#bbf7d0] rounded-[8px] py-[10px] mt-[4px]"
+                                            style={{
+                                                flexDirection: 'row',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                backgroundColor: '#f0fdf4',
+                                                borderWidth: 1,
+                                                borderColor: '#bbf7d0',
+                                                borderRadius: 8,
+                                                paddingVertical: 10,
+                                                marginTop: 4,
+                                            }}
                                             onPress={handleAddRmLevel}
                                             activeOpacity={0.8}
                                         >
-                                            <Text className="text-[#16a34a] text-[13px] font-bold">
+                                            <Text style={{ color: '#16a34a', fontSize: 13, fontWeight: '700' }}>
                                                 + Add Level {selectedRmIds.length + 1} Reporting Manager
                                             </Text>
                                         </TouchableOpacity>
@@ -617,20 +631,20 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                             )}
 
                             {/* 3. BASIC CREDENTIALS */}
-                            <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[14px] mb-[8px]">LOGIN CREDENTIALS & IDENTITY</Text>
+                            <Text style={styles.sectionHeading}>LOGIN CREDENTIALS & IDENTITY</Text>
 
-                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[10px]">FULL NAME *</Text>
+                            <Text style={styles.inputLabel}>FULL NAME *</Text>
                             <TextInput
-                                className="bg-[#ffffff] border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b]"
+                                style={styles.input}
                                 placeholder="e.g. Aarav Mehta, Ananya Sharma"
                                 placeholderTextColor="#9ca3af"
                                 value={fullName}
                                 onChangeText={setFullName}
                             />
 
-                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[10px]">WORK EMAIL (LOGIN ID) *</Text>
+                            <Text style={styles.inputLabel}>WORK EMAIL (LOGIN ID) *</Text>
                             <TextInput
-                                className="bg-[#ffffff] border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b]"
+                                style={styles.input}
                                 placeholder="e.g. name@feathrtech.internal"
                                 placeholderTextColor="#9ca3af"
                                 value={email}
@@ -639,27 +653,27 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                 keyboardType="email-address"
                             />
 
-                            <View className="flex-row">
-                                <View className="flex-1 mr-[8px]">
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[10px]">EMPLOYEE ID *</Text>
+                            <View style={styles.row}>
+                                <View style={{ flex: 1, marginRight: 8 }}>
+                                    <Text style={styles.inputLabel}>EMPLOYEE ID *</Text>
                                     <TextInput
-                                        className="bg-[#ffffff] border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b]"
+                                        style={styles.input}
                                         value={employeeCode}
                                         onChangeText={setEmployeeCode}
                                         autoCapitalize="characters"
                                     />
                                 </View>
 
-                                <View className="flex-1 ml-[8px]">
-                                    <View className="flex-row justify-between items-center mt-[10px] mb-[4px]">
-                                        <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[10px]">TEMP PASSWORD *</Text>
+                                <View style={{ flex: 1, marginLeft: 8 }}>
+                                    <View style={styles.passwordLabelRow}>
+                                        <Text style={styles.inputLabel}>TEMP PASSWORD *</Text>
                                         <TouchableOpacity onPress={handleGeneratePassword}>
-                                            <Text className="text-[11px] font-bold text-[#2563eb]">🎲 Generate</Text>
+                                            <Text style={styles.generateBtnText}>🎲 Generate</Text>
                                         </TouchableOpacity>
                                     </View>
-                                    <View className="flex-row items-center bg-[#ffffff] border border-[#e4e4e7] rounded-[8px]">
+                                    <View style={styles.passwordInputBox}>
                                         <TextInput
-                                            className="flex-1 px-[12px] py-[9px] text-[14px] text-[#09090b]"
+                                            style={styles.passwordInput}
                                             value={tempPassword}
                                             onChangeText={setTempPassword}
                                             secureTextEntry={!showPassword}
@@ -667,47 +681,47 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                             onFocus={() => scrollToInput(300)}
                                         />
                                         <TouchableOpacity
-                                            className="px-[10px]"
+                                            style={styles.eyeBtn}
                                             onPress={() => setShowPassword(!showPassword)}
                                         >
-                                            <Text className="text-[13px]">{showPassword ? '🙈' : '👁️'}</Text>
+                                            <Text style={{ fontSize: 13 }}>{showPassword ? '🙈' : '👁️'}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 </View>
                             </View>
-                            <Text className="text-[11px] text-[#71717a] mt-[5px] leading-[15px]">
+                            <Text style={styles.fieldNote}>
                                 Temporary password is sent to the user. They can change it in More → Profile after initial login.
                             </Text>
 
                             {/* 4. HR DETAILS */}
-                            <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[14px] mb-[8px]">ORGANIZATIONAL DETAILS</Text>
+                            <Text style={styles.sectionHeading}>ORGANIZATIONAL DETAILS</Text>
 
-                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[10px]">DEPARTMENT</Text>
-                            <View className="flex-row flex-wrap gap-[6px] mb-[4px]">
+                            <Text style={styles.inputLabel}>DEPARTMENT</Text>
+                            <View style={styles.deptChipRow}>
                                 {DEPARTMENTS.slice(0, 4).map(d => (
                                     <TouchableOpacity
                                         key={d}
-                                        className={["px-[10px] py-[6px] rounded-[6px] bg-[#f4f4f5] border border-[#e4e4e7]", (department === d ? "bg-[#eff6ff] border-[#93c5fd]" : '')].filter(Boolean).join(' ')}
+                                        style={[styles.deptChip, department === d && styles.deptChipActive]}
                                         onPress={() => setDepartment(d)}
                                     >
-                                        <Text className={["text-[12px] text-[#52525b]", (department === d ? "text-[#1d4ed8] font-bold" : '')].filter(Boolean).join(' ')}>
+                                        <Text style={[styles.deptChipText, department === d && styles.deptChipTextActive]}>
                                             {d}
                                         </Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
 
-                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[10px]">DESIGNATION</Text>
+                            <Text style={styles.inputLabel}>DESIGNATION</Text>
                             <TextInput
-                                className="bg-[#ffffff] border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b]"
+                                style={styles.input}
                                 value={designation}
                                 onChangeText={setDesignation}
                                 onFocus={() => scrollToInput(480)}
                             />
 
-                            <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[10px]">LOCATION</Text>
+                            <Text style={styles.inputLabel}>LOCATION</Text>
                             <TextInput
-                                className="bg-[#ffffff] border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b]"
+                                style={styles.input}
                                 placeholder="e.g. Noida, Gurgaon, Remote"
                                 placeholderTextColor="#9ca3af"
                                 value={location}
@@ -715,8 +729,8 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                 onFocus={() => scrollToInput()}
                             />
 
-                            <View className="flex-row">
-                                <View className="flex-1 mr-[8px]">
+                            <View style={styles.row}>
+                                <View style={{ flex: 1, marginRight: 8 }}>
                                     <DatePickerField
                                         label="JOINING DATE"
                                         value={joiningDate}
@@ -725,7 +739,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                     />
                                 </View>
 
-                                <View className="flex-1 ml-[8px]">
+                                <View style={{ flex: 1, marginLeft: 8 }}>
                                     <DatePickerField
                                         label="DATE OF BIRTH (OPTIONAL)"
                                         value={dateOfBirth}
@@ -736,7 +750,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
 
                             {/* SUBMIT BUTTON */}
                             <TouchableOpacity
-                                className={["bg-[#18181b] rounded-[10px] py-[14px] items-center justify-center mt-[24px]", (submitting ? "opacity-[0.7px]" : '')].filter(Boolean).join(' ')}
+                                style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
                                 onPress={handleCreateAccount}
                                 disabled={submitting}
                                 activeOpacity={0.8}
@@ -744,7 +758,7 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                 {submitting ? (
                                     <ActivityIndicator color="#ffffff" size="small" />
                                 ) : (
-                                    <Text className="text-[15px] font-bold text-[#ffffff]">
+                                    <Text style={styles.submitBtnText}>
                                         Create Account ({selectedRoles.join(' + ')})
                                     </Text>
                                 )}
@@ -761,19 +775,19 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                 animationType="fade"
                 onRequestClose={() => setApproverModalVisible(false)}
             >
-                <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
-                    <View className="w-[100%] max-w-[440px] bg-[#ffffff] rounded-[16px] p-[18px]">
-                        <Text className="text-[16px] font-bold text-[#09090b]">
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalBox}>
+                        <Text style={styles.modalTitle}>
                             Select Level {activePickingLevel !== null ? activePickingLevel + 1 : 1} Reporting Manager
                         </Text>
-                        <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[14px]">Choose from verified managers and management approvers</Text>
+                        <Text style={styles.modalSub}>Choose from verified managers and management approvers</Text>
 
                         {loadingApprovers ? (
-                            <ActivityIndicator size="large" color="#2563eb" className="my-[30px]" />
+                            <ActivityIndicator size="large" color="#2563eb" style={{ marginVertical: 30 }} />
                         ) : approvers.length === 0 ? (
-                            <Text className="text-[13px] text-[#71717a] text-center my-[20px]">No approvers found.</Text>
+                            <Text style={styles.emptyText}>No approvers found.</Text>
                         ) : (
-                            <ScrollView className="max-h-[340px]">
+                            <ScrollView style={{ maxHeight: 340 }}>
                                 {approvers.map(a => {
                                     const isSelectedAtThisLevel = activePickingLevel !== null && selectedRmIds[activePickingLevel] === a.id;
                                     const isSelectedAtOtherLevel = selectedRmIds.includes(a.id) && !isSelectedAtThisLevel;
@@ -782,25 +796,29 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                                     return (
                                         <TouchableOpacity
                                             key={a.id}
-                                            className={["flex-row items-center py-[10px] px-[12px] rounded-[8px] border border-[#e4e4e7] mb-[8px] bg-[#fafafa]", (isSelectedAtThisLevel ? "border-[#2563eb] bg-[#eff6ff]" : ''), (isSelectedAtOtherLevel ? "opacity-[0.5px]" : '')].filter(Boolean).join(' ')}
+                                            style={[
+                                                styles.approverOption,
+                                                isSelectedAtThisLevel && styles.approverOptionActive,
+                                                isSelectedAtOtherLevel && { opacity: 0.5 },
+                                            ]}
                                             disabled={isSelectedAtOtherLevel}
                                             onPress={() => handleSelectRm(a.id)}
                                             activeOpacity={0.7}
                                         >
-                                            <View className="flex-1">
-                                                <Text className={["text-[14px] font-bold text-[#09090b]", (isSelectedAtThisLevel ? "text-[#1d4ed8]" : '')].filter(Boolean).join(' ')}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={[styles.approverOptionName, isSelectedAtThisLevel && { color: '#1d4ed8' }]}>
                                                     {a.fullName}
                                                 </Text>
-                                                <Text className="text-[12px] text-[#71717a] mt-[2px]">
+                                                <Text style={styles.approverOptionRole}>
                                                     {a.employeeCode} · {a.role} ({a.department})
                                                 </Text>
                                                 {isSelectedAtOtherLevel && (
-                                                    <Text className="text-[11px] text-[#f59e0b] font-semibold mt-[2px]">
+                                                    <Text style={{ fontSize: 11, color: '#f59e0b', fontWeight: '600', marginTop: 2 }}>
                                                         Already selected for Level {existingLevelIndex + 1}
                                                     </Text>
                                                 )}
                                             </View>
-                                            {isSelectedAtThisLevel && <Text className="text-[16px] font-extrabold text-[#2563eb] ml-[8px]">✓</Text>}
+                                            {isSelectedAtThisLevel && <Text style={styles.checkMark}>✓</Text>}
                                         </TouchableOpacity>
                                     );
                                 })}
@@ -808,10 +826,10 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
                         )}
 
                         <TouchableOpacity
-                            className="mt-[10px] py-[10px] rounded-[8px] bg-[#f4f4f5] items-center"
+                            style={styles.modalCloseBtn}
                             onPress={() => setApproverModalVisible(false)}
                         >
-                            <Text className="text-[13px] font-semibold text-[#52525b]">Close</Text>
+                            <Text style={styles.modalCloseText}>Close</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -820,9 +838,648 @@ export default function CreateUserAccountScreen({ navigation }: { navigation: an
     );
 }
 
-const inlineStyles: Record<string, any> = {
-    "safeArea": { backgroundColor: colors.background },
-    "header": { backgroundColor: colors.surface, borderColor: colors.border },
-    "credPassword": { fontFamily: 'monospace' }
-};
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        backgroundColor: colors.surface,
+        borderBottomWidth: 1,
+        borderColor: colors.border,
+    },
+    headerLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    backBtn: {
+        marginRight: 12,
+        paddingVertical: 5,
+        paddingHorizontal: 9,
+        borderRadius: 6,
+        backgroundColor: '#f4f4f5',
+    },
+    backBtnText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#18181b',
+    },
+    headerTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: '#09090b',
+    },
+    headerSub: {
+        fontSize: 12,
+        color: '#71717a',
+        marginTop: 1,
+    },
+    container: {
+        flex: 1,
+    },
+    scrollContent: {
+        paddingHorizontal: 16,
+        paddingVertical: 16,
+        paddingBottom: 50,
+    },
+    sectionHeading: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#71717a',
+        letterSpacing: 0.8,
+        marginTop: 14,
+        marginBottom: 8,
+    },
+    roleHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginTop: 14,
+        marginBottom: 8,
+    },
+    roleCountPill: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 12,
+    },
+    roleCountPillText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#1e40af',
+        letterSpacing: 0.5,
+    },
+    dropdownBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#ffffff',
+        borderWidth: 1.5,
+        borderColor: '#cbd5e1',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginBottom: 8,
+    },
+    dropdownBoxOpen: {
+        borderColor: '#2563eb',
+        backgroundColor: '#f8faff',
+    },
+    dropdownTriggerLeft: {
+        flex: 1,
+    },
+    selectedPillsContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 4,
+    },
+    activeRolePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#93c5fd',
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+        borderRadius: 6,
+    },
+    activeRolePillText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1d4ed8',
+        marginRight: 4,
+    },
+    activeRolePillRemove: {
+        fontSize: 11,
+        fontWeight: '800',
+        color: '#3b82f6',
+        paddingHorizontal: 2,
+    },
+    dropdownActionHint: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    chevronContainer: {
+        marginLeft: 10,
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: '#f1f5f9',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    chevronIcon: {
+        fontSize: 12,
+        color: '#1e293b',
+        fontWeight: '800',
+    },
+    dropdownMenuBox: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        borderRadius: 10,
+        marginBottom: 12,
+        overflow: 'hidden',
+    },
+    dropdownMenuHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        backgroundColor: '#eff6ff',
+        borderBottomWidth: 1,
+        borderBottomColor: '#dbeafe',
+    },
+    dropdownMenuTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1e40af',
+    },
+    dropdownDoneBtn: {
+        backgroundColor: '#2563eb',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 6,
+    },
+    dropdownDoneBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    dropdownList: {
+        padding: 6,
+    },
+    dropdownOptionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        borderRadius: 6,
+        marginBottom: 4,
+    },
+    dropdownOptionRowChecked: {
+        backgroundColor: '#f0f7ff',
+    },
+    checkboxBox: {
+        width: 20,
+        height: 20,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        borderColor: '#94a3b8',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#ffffff',
+    },
+    checkboxBoxChecked: {
+        backgroundColor: '#2563eb',
+        borderColor: '#2563eb',
+    },
+    checkboxCheckmark: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '900',
+    },
+    dropdownOptionText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#1e293b',
+    },
+    dropdownOptionTextChecked: {
+        color: '#1d4ed8',
+        fontWeight: '700',
+    },
+    dropdownOptionSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 1,
+    },
+    optionAssignedBadge: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    optionAssignedBadgeText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#1e40af',
+    },
+    credRolePill: {
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    credRolePillText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    roleGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginBottom: 10,
+    },
+    roleChip: {
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        backgroundColor: '#f4f4f5',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+    },
+    roleChipActive: {
+        backgroundColor: '#eff6ff',
+        borderColor: '#2563eb',
+    },
+    roleChipText: {
+        fontSize: 13,
+        fontWeight: '500',
+        color: '#3f3f46',
+    },
+    roleChipTextActive: {
+        fontWeight: '700',
+        color: '#1d4ed8',
+    },
+    approverContainer: {
+        backgroundColor: '#f8faff',
+        borderRadius: 12,
+        padding: 12,
+        marginVertical: 10,
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+    },
+    approverHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 4,
+    },
+    approverSectionTitle: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#1e40af',
+        flex: 1,
+    },
+    requiredBadge: {
+        backgroundColor: '#dbeafe',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    requiredBadgeText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#1e40af',
+    },
+    approverHint: {
+        fontSize: 12,
+        color: '#475569',
+        marginBottom: 10,
+        lineHeight: 16,
+    },
+    approverSelectorBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#93c5fd',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    selectedApproverName: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    selectedApproverMeta: {
+        fontSize: 12,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    placeholderApproverText: {
+        fontSize: 13,
+        color: '#94a3b8',
+    },
+    chevronDown: {
+        fontSize: 12,
+        color: '#2563eb',
+        marginLeft: 8,
+    },
+    noApproverNote: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fafafa',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginVertical: 8,
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+    },
+    noApproverEmoji: {
+        fontSize: 16,
+        marginRight: 8,
+    },
+    noApproverText: {
+        fontSize: 12,
+        color: '#52525b',
+        flex: 1,
+    },
+    inputLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#52525b',
+        marginBottom: 4,
+        marginTop: 10,
+    },
+    input: {
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        fontSize: 14,
+        color: '#09090b',
+    },
+    row: {
+        flexDirection: 'row',
+    },
+    passwordLabelRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginTop: 10,
+        marginBottom: 4,
+    },
+    generateBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#2563eb',
+    },
+    passwordInputBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        borderRadius: 8,
+    },
+    passwordInput: {
+        flex: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        fontSize: 14,
+        color: '#09090b',
+    },
+    eyeBtn: {
+        paddingHorizontal: 10,
+    },
+    fieldNote: {
+        fontSize: 11,
+        color: '#71717a',
+        marginTop: 5,
+        lineHeight: 15,
+    },
+    deptChipRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 4,
+    },
+    deptChip: {
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 6,
+        backgroundColor: '#f4f4f5',
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+    },
+    deptChipActive: {
+        backgroundColor: '#eff6ff',
+        borderColor: '#93c5fd',
+    },
+    deptChipText: {
+        fontSize: 12,
+        color: '#52525b',
+    },
+    deptChipTextActive: {
+        color: '#1d4ed8',
+        fontWeight: '700',
+    },
+    submitBtn: {
+        backgroundColor: '#18181b',
+        borderRadius: 10,
+        paddingVertical: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 24,
+    },
+    submitBtnText: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    // Success View
+    successCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: '#bbf7d0',
+        alignItems: 'center',
+        marginTop: 10,
+    },
+    successIconBox: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        backgroundColor: '#dcfce7',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+    },
+    successEmoji: {
+        fontSize: 24,
+        color: '#16a34a',
+        fontWeight: '800',
+    },
+    successTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#0f172a',
+        marginBottom: 4,
+    },
+    successSub: {
+        fontSize: 13,
+        color: '#64748b',
+        textAlign: 'center',
+        lineHeight: 18,
+        marginBottom: 16,
+    },
+    credBox: {
+        width: '100%',
+        backgroundColor: '#f8fafc',
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        marginBottom: 14,
+    },
+    credRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f9',
+    },
+    credLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#64748b',
+    },
+    credValue: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#0f172a',
+    },
+    credPassword: {
+        color: '#b91c1c',
+        fontWeight: '700',
+        fontFamily: 'monospace',
+    },
+    approverTagBox: {
+        backgroundColor: '#eff6ff',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        width: '100%',
+        marginBottom: 16,
+    },
+    approverTagText: {
+        fontSize: 12,
+        color: '#1e40af',
+        textAlign: 'center',
+    },
+    successBtnRow: {
+        width: '100%',
+        flexDirection: 'row',
+        gap: 10,
+    },
+    btn: {
+        flex: 1,
+        paddingVertical: 12,
+        borderRadius: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    btnPrimary: {
+        backgroundColor: '#18181b',
+    },
+    btnPrimaryText: {
+        color: '#ffffff',
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    btnOutline: {
+        borderWidth: 1,
+        borderColor: '#2563eb',
+        backgroundColor: '#ffffff',
+    },
+    btnOutlineText: {
+        color: '#2563eb',
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    // Modal
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 16,
+    },
+    modalBox: {
+        width: '100%',
+        maxWidth: 440,
+        backgroundColor: '#ffffff',
+        borderRadius: 16,
+        padding: 18,
+    },
+    modalTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#09090b',
+    },
+    modalSub: {
+        fontSize: 12,
+        color: '#71717a',
+        marginTop: 2,
+        marginBottom: 14,
+    },
+    approverOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#e4e4e7',
+        marginBottom: 8,
+        backgroundColor: '#fafafa',
+    },
+    approverOptionActive: {
+        borderColor: '#2563eb',
+        backgroundColor: '#eff6ff',
+    },
+    approverOptionName: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#09090b',
+    },
+    approverOptionRole: {
+        fontSize: 12,
+        color: '#71717a',
+        marginTop: 2,
+    },
+    checkMark: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#2563eb',
+        marginLeft: 8,
+    },
+    modalCloseBtn: {
+        marginTop: 10,
+        paddingVertical: 10,
+        borderRadius: 8,
+        backgroundColor: '#f4f4f5',
+        alignItems: 'center',
+    },
+    modalCloseText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#52525b',
+    },
+    emptyText: {
+        fontSize: 13,
+        color: '#71717a',
+        textAlign: 'center',
+        marginVertical: 20,
+    },
+});
 
