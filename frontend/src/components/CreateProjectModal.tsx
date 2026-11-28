@@ -296,7 +296,7 @@ export default function CreateProjectModal({
                             ))}
                         </View>
 
-                        {/* 5. Department & Priority */}
+                        {/* 5. Department & Budget Hours */}
                         <View style={styles.row2}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.label}>DEPARTMENT *</Text>
@@ -308,22 +308,32 @@ export default function CreateProjectModal({
                                 />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>PRIORITY *</Text>
-                                <View style={styles.chipsRow}>
-                                    {(['Critical', 'High', 'Medium', 'Low'] as const).map((p) => (
-                                        <TouchableOpacity
-                                            key={p}
-                                            style={[styles.chip, priority === p && styles.chipActive, { flex: 1, paddingHorizontal: 4 }]}
-                                            onPress={() => setPriority(p)}
-                                        >
-                                            <Text style={[styles.chipText, priority === p && styles.chipTextActive]} numberOfLines={1}>{p}</Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
+                                <Text style={styles.label}>BUDGET HOURS</Text>
+                                <TextInput
+                                    style={styles.input}
+                                    value={budgetHours}
+                                    onChangeText={setBudgetHours}
+                                    keyboardType="numeric"
+                                    placeholder="e.g. 500"
+                                />
                             </View>
                         </View>
 
-                        {/* 6. Dates (Start & Target End) */}
+                        {/* 6. Priority */}
+                        <Text style={styles.label}>PRIORITY *</Text>
+                        <View style={styles.chipsRow}>
+                            {(['Critical', 'High', 'Medium', 'Low'] as const).map((p) => (
+                                <TouchableOpacity
+                                    key={p}
+                                    style={[styles.chip, priority === p && styles.chipActive, { flex: 1 }]}
+                                    onPress={() => setPriority(p)}
+                                >
+                                    <Text style={[styles.chipText, priority === p && styles.chipTextActive]} numberOfLines={1}>{p}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        {/* 7. Dates (Start & Target End) */}
                         <View style={styles.row2}>
                             <View style={{ flex: 1 }}>
                                 <DatePickerField
@@ -344,34 +354,20 @@ export default function CreateProjectModal({
                             </View>
                         </View>
 
-                        {/* 7. Budget Hours & Visibility */}
-                        <View style={styles.row2}>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>BUDGET HOURS</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    value={budgetHours}
-                                    onChangeText={setBudgetHours}
-                                    keyboardType="numeric"
-                                    placeholder="e.g. 500"
-                                />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.label}>VISIBILITY *</Text>
-                                <View style={styles.chipsRow}>
-                                    {(['Members only', 'Everyone'] as const).map((v) => (
-                                        <TouchableOpacity
-                                            key={v}
-                                            style={[styles.chip, visibility === v && styles.chipActive, { flex: 1 }]}
-                                            onPress={() => setVisibility(v)}
-                                        >
-                                            <Text style={[styles.chipText, visibility === v && styles.chipTextActive]}>
-                                                {v.split(' ')[0]}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
-                            </View>
+                        {/* 8. Visibility */}
+                        <Text style={styles.label}>VISIBILITY *</Text>
+                        <View style={styles.chipsRow}>
+                            {(['Members only', 'Everyone'] as const).map((v) => (
+                                <TouchableOpacity
+                                    key={v}
+                                    style={[styles.chip, visibility === v && styles.chipActive, { flex: 1 }]}
+                                    onPress={() => setVisibility(v)}
+                                >
+                                    <Text style={[styles.chipText, visibility === v && styles.chipTextActive]} numberOfLines={1}>
+                                        {v}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
                         </View>
 
                         {/* 8. Project Manager (current user) */}

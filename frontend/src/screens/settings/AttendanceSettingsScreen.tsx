@@ -6,17 +6,16 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     ScrollView,
-    SafeAreaView,
     TextInput,
     Switch,
     Alert,
     Modal,
     FlatList,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import * as Location from 'expo-location';
 import apiClient from '../../api/client';
-import KeyboardAwareScreen from '../../components/KeyboardAwareScreen';
 interface EmployeeItem {
     id: string;
     name: string;
@@ -262,10 +261,8 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
     const SHIFT_START_PRESETS = ['08:30', '09:00', '09:30', '10:00'];
 
     return (
-        <KeyboardAwareScreen>
-
-            <SafeAreaView style={styles.safeContainer}>
-                {/* Header */}
+        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+            {/* Header */}
                 <View style={styles.header}>
                     <TouchableOpacity
                         style={styles.headerBtn}
@@ -379,12 +376,12 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
 
                             return (
                                 <View style={[styles.sectionCard, isShiftModified && styles.sectionCardModified]}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                                        <Text style={styles.subSectionTitle}>⏰ Shift Timings & Grace Period</Text>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                                        <Text style={[styles.subSectionTitle, { flexShrink: 1 }]}>⏰ Shift Timings & Grace Period</Text>
                                         {isShiftModified ? (
                                             <View style={styles.customHighlightBadge}>
                                                 <Text style={styles.customHighlightBadgeText}>
-                                                    ⚡ Custom Shift for {singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'}
+                                                    ⚡ Custom Shift ({singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'})
                                                 </Text>
                                             </View>
                                         ) : (
@@ -515,7 +512,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                     {enforceGeofence && (
                                         <View style={styles.geofenceConfigBox}>
                                             <View style={styles.gpsAutoRow}>
-                                                <Text style={styles.inputLabel}>OFFICE GPS COORDINATES</Text>
+                                                <Text style={[styles.inputLabel, { flexShrink: 1, marginBottom: 0 }]}>OFFICE GPS COORDINATES</Text>
                                                 <TouchableOpacity
                                                     style={styles.detectGpsBtn}
                                                     onPress={handleAutoDetectGps}
@@ -524,7 +521,7 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                                     {detectingGps ? (
                                                         <ActivityIndicator size="small" color="#0284c7" />
                                                     ) : (
-                                                        <Text style={styles.detectGpsBtnText}>📍 Auto-Detect Current GPS</Text>
+                                                        <Text style={styles.detectGpsBtnText}>📍 Auto-Detect GPS</Text>
                                                     )}
                                                 </TouchableOpacity>
                                             </View>
@@ -828,7 +825,6 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
                                 </View>
                             </Modal>
                         </SafeAreaView>
-                    </KeyboardAwareScreen>
 
                 );
 }
@@ -978,16 +974,16 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
     },
                 employeeBadge: {
                     flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: '#e0f2fe',
-                borderColor: '#bae6fd',
-                borderWidth: 1,
-                borderRadius: 14,
-                paddingLeft: 10,
-                paddingRight: 6,
-                paddingVertical: 4,
-                maxWidth: 160,
-    },
+                    alignItems: 'center',
+                    backgroundColor: '#e0f2fe',
+                    borderColor: '#bae6fd',
+                    borderWidth: 1,
+                    borderRadius: 14,
+                    paddingLeft: 10,
+                    paddingRight: 6,
+                    paddingVertical: 4,
+                    maxWidth: '100%',
+                },
                 employeeBadgeText: {
                     fontSize: 11,
                 fontWeight: '600',
@@ -1081,10 +1077,12 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
     },
                 gpsAutoRow: {
                     flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 8,
-    },
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                    marginBottom: 8,
+                },
                 detectGpsBtn: {
                     paddingHorizontal: 10,
                 paddingVertical: 4,
@@ -1418,10 +1416,11 @@ export default function AttendanceSettingsScreen({ navigation }: { navigation: a
     },
                 customHighlightBadge: {
                     backgroundColor: '#0284c7',
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 6,
-    },
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 6,
+                    flexShrink: 0,
+                },
                 customHighlightBadgeText: {
                     fontSize: 10,
                 fontWeight: '700',

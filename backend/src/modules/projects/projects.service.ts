@@ -21,6 +21,72 @@ import { CreateProjectDto, UpdateProjectDto } from './dto/create-project.dto';
 import { UserRole } from '../../common/constants/roles.enum';
 import { userHasPermission, isSuperAdminUser } from '../../common/utils/rbac.util';
 
+export interface ProjectTaskMetrics {
+    actualProgress: number;
+    totalTasks: number;
+    completedTasks: number;
+    inProgressTasks: number;
+    todoTasks: number;
+    totalLoggedHours: number;
+    totalEstimatedHours: number;
+}
+
+/**
+ * Calculates project and task metrics per FRD:
+ * - If task has subtasks: decimal completion = completedSubtasks / totalSubtasks (percent = decimal * 100)
+ * - If task has no subtasks: decimal completion = 1.0 (100%) if status is done/completed, else 0.0 (0%)
+ * - Project % completion = (sum of decimal completion of all tasks) / (total number of tasks) * 100
+ * - Completed task count strictly requires taskDecimal === 1.0 (100%)
+ */
+export function calculateProjectTaskMetrics(tasks: any[]): ProjectTaskMetrics {
+    let totalTaskDecimalSum = 0;
+    let completedTasksCount = 0;
+    let inProgressTasksCount = 0;
+    let todoTasksCount = 0;
+    let totalLoggedHours = 0;
+    let totalEstimatedHours = 0;
+
+    for (const t of tasks) {
+        totalLoggedHours += Number(t.loggedHours) || 0;
+        totalEstimatedHours += Number(t.estimatedHours) || 0;
+
+        const totalSt = t.subtasks?.length || 0;
+        const compSt = t.subtasks?.filter((s: any) => s.isCompleted).length || 0;
+        const isTaskDoneStatus = ['done', 'completed'].includes((t.status || '').trim().toLowerCase());
+
+        let taskDecimal = 0;
+        if (totalSt > 0) {
+            taskDecimal = compSt / totalSt;
+        } else {
+            taskDecimal = isTaskDoneStatus ? 1.0 : 0.0;
+        }
+
+        totalTaskDecimalSum += taskDecimal;
+
+        if (taskDecimal === 1.0) {
+            completedTasksCount++;
+        } else if (taskDecimal > 0 || (t.status && t.status.trim().toLowerCase() === 'in progress')) {
+            inProgressTasksCount++;
+        } else {
+            todoTasksCount++;
+        }
+    }
+
+    const actualProgress = tasks.length > 0
+        ? Math.round((totalTaskDecimalSum / tasks.length) * 100)
+        : 0;
+
+    return {
+        actualProgress,
+        totalTasks: tasks.length,
+        completedTasks: completedTasksCount,
+        inProgressTasks: inProgressTasksCount,
+        todoTasks: todoTasksCount,
+        totalLoggedHours,
+        totalEstimatedHours,
+    };
+}
+
 @Injectable()
 export class ProjectsService implements OnModuleInit {
     private readonly logger = new Logger(ProjectsService.name);
@@ -516,18 +582,18 @@ export class ProjectsService implements OnModuleInit {
                     order: { dueDate: 'ASC' },
                 });
 
-                // Compute actual progress from tasks
-                const tasks = await this.taskRepo.find({ where: { projectId: p.id } });
-                let actualProgress = 0;
+                // Compute actual progress from tasks with subtask relations
+                const tasks = await this.taskRepo.find({
+                    where: { projectId: p.id },
+                    relations: ['subtasks'],
+                });
+                const metrics = calculateProjectTaskMetrics(tasks);
+                const actualProgress = metrics.actualProgress;
+                const completedTasks = metrics.completedTasks;
+                const inProgressTasks = metrics.inProgressTasks;
+                const totalLoggedHours = metrics.totalLoggedHours;
+                const totalEstimatedHours = metrics.totalEstimatedHours;
                 let plannedProgress = 0;
-
-                // Compute actual progress strictly from tasks
-                const completedTasks = tasks.filter((t) => t.status === 'Done').length;
-                const inProgressTasks = tasks.filter((t) => t.status === 'In Progress').length;
-                const totalLoggedHours = tasks.reduce((sum, t) => sum + (Number(t.loggedHours) || 0), 0);
-                const totalEstimatedHours = tasks.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
-
-                actualProgress = tasks.length > 0 ? Math.round((completedTasks / tasks.length) * 100) : 0;
 
                 // Compute planned progress dynamically from start and target end date
                 if (p.startDate && p.targetEndDate) {
@@ -636,23 +702,15 @@ export class ProjectsService implements OnModuleInit {
             order: { createdAt: 'DESC' },
         });
 
-        const completedTasksCount = tasks.filter((t) => ['done', 'completed'].includes((t.status || '').trim().toLowerCase())).length;
-        const inProgressTasksCount = tasks.filter((t) => t.status === 'In Progress').length;
-        const todoTasksCount = tasks.filter((t) => t.status === 'To Do').length;
-        const totalLogged = tasks.reduce((sum, t) => sum + (Number(t.loggedHours) || 0), 0);
-        const totalEstimated = tasks.reduce((sum, t) => sum + (Number(t.estimatedHours) || 0), 0);
+        const metrics = calculateProjectTaskMetrics(tasks);
+        const completedTasksCount = metrics.completedTasks;
+        const inProgressTasksCount = metrics.inProgressTasks;
+        const todoTasksCount = metrics.todoTasks;
+        const totalLogged = metrics.totalLoggedHours;
+        const totalEstimated = metrics.totalEstimatedHours;
         const budgetHours = project.budgetHours || totalEstimated || 100;
         const effortBurnPercentage = Math.min(100, Math.round((totalLogged / budgetHours) * 100));
-
-        // Real actual completion based on task completion percent (subtasks % or 100%/0%)
-        const totalTaskPercents = tasks.reduce((sum, t) => {
-            const isTaskDone = ['done', 'completed'].includes((t.status || '').trim().toLowerCase());
-            const totalSt = t.subtasks?.length || 0;
-            const compSt = t.subtasks?.filter((s) => s.isCompleted).length || 0;
-            const p = totalSt > 0 ? Math.round((compSt / totalSt) * 100) : (isTaskDone ? 100 : 0);
-            return sum + p;
-        }, 0);
-        const actual = tasks.length > 0 ? Math.round(totalTaskPercents / tasks.length) : 0;
+        const actual = metrics.actualProgress;
 
         // Dynamic planned target based on start date and target end date
         let planned = 0;
@@ -683,27 +741,27 @@ export class ProjectsService implements OnModuleInit {
         // Format Gantt tasks with color-coding
         const todayStr = new Date().toISOString().slice(0, 10);
         const ganttTasks = tasks.map((t) => {
-            const isDone = ['done', 'completed'].includes((t.status || '').trim().toLowerCase());
+            const totalSubtasks = t.subtasks?.length || 0;
+            const completedSubtasks = t.subtasks?.filter((s) => s.isCompleted).length || 0;
+            const isTaskDoneStatus = ['done', 'completed'].includes((t.status || '').trim().toLowerCase());
+
+            let percent = 0;
+            if (totalSubtasks > 0) {
+                percent = Math.round((completedSubtasks / totalSubtasks) * 100);
+            } else {
+                percent = isTaskDoneStatus ? 100 : 0;
+            }
+
+            const isDone = percent === 100;
             const isBehind = t.dueDate && t.dueDate < todayStr && !isDone;
-            const inProgress = t.status === 'In Progress';
+            const inProgress = (percent > 0 && percent < 100) || t.status === 'In Progress';
 
             let color = '#94a3b8'; // Not started / grey
             if (isDone) color = '#16a34a'; // Green
             else if (isBehind) color = '#b91c1c'; // Red
             else if (inProgress) color = '#2563eb'; // Blue
 
-            // Subtask-based completion percentage:
-            // If task has subtasks: checked subtasks / total subtasks * 100
-            // If no subtasks: 100% if status is completed/done, else 0%
-            const totalSubtasks = t.subtasks?.length || 0;
-            const completedSubtasks = t.subtasks?.filter((s) => s.isCompleted).length || 0;
-
-            let percent = 0;
-            if (totalSubtasks > 0) {
-                percent = Math.round((completedSubtasks / totalSubtasks) * 100);
-            } else {
-                percent = isDone ? 100 : 0;
-            }
+            const effectiveStatus = isDone ? 'Done' : (inProgress ? 'In Progress' : (t.status || 'To Do'));
 
             return {
                 id: t.id,
@@ -711,7 +769,7 @@ export class ProjectsService implements OnModuleInit {
                 title: t.title,
                 startDate: t.startDate || todayStr,
                 dueDate: t.dueDate || todayStr,
-                status: t.status,
+                status: effectiveStatus,
                 priority: t.priority,
                 percent,
                 color,
@@ -833,6 +891,12 @@ export class ProjectsService implements OnModuleInit {
         const project = await this.projectRepo.findOne({ where: { id: projectId } });
         if (!project) throw new NotFoundException('Project not found');
 
+        let actualProgress = dto.actualProgress;
+        if (actualProgress === undefined) {
+            const tasks = await this.taskRepo.find({ where: { projectId }, relations: ['subtasks'] });
+            actualProgress = calculateProjectTaskMetrics(tasks).actualProgress;
+        }
+
         const update = this.statusUpdateRepo.create({
             projectId,
             authorId: currentUser.id,
@@ -841,7 +905,7 @@ export class ProjectsService implements OnModuleInit {
             achievements: dto.achievements || null,
             nextSteps: dto.nextSteps || null,
             risks: dto.risks || null,
-            actualProgress: dto.actualProgress !== undefined ? dto.actualProgress : project.health === 'Red' ? 38 : 50,
+            actualProgress,
         });
         return this.statusUpdateRepo.save(update);
     }
@@ -858,278 +922,278 @@ export class ProjectsService implements OnModuleInit {
             UserRole.HR_ADMIN,
             UserRole.SUPER_ADMIN,
         ];
-            const canCreate = allowedRoles.includes(currentUser.role) || userHasPermission(currentUser, 'project.create');
-            if (!canCreate) {
-                throw new ForbiddenException('Only Project Managers, Management, or users with project.create permission can create projects.');
-            }
-
-            // Validate unique name among active projects
-            const existing = await this.projectRepo.findOne({
-                where: { name: dto.name.trim(), status: 'Active' },
-            });
-            if (existing) {
-                throw new BadRequestException(`An active project with name '${dto.name}' already exists.`);
-            }
-
-            // Validate targetEndDate >= startDate
-            if (dto.targetEndDate < dto.startDate) {
-                throw new BadRequestException('Target end date must be on or after start date.');
-            }
-
-            // Generate sequential project code (e.g. PRJ-022)
-            const allProjects = await this.projectRepo.find({ order: { createdAt: 'DESC' }, take: 1 });
-            let nextNum = 22;
-            if (allProjects.length > 0 && allProjects[0].code) {
-                const match = allProjects[0].code.match(/PRJ-(\d+)/);
-                if (match) nextNum = parseInt(match[1], 10) + 1;
-            }
-            const code = `PRJ-${String(nextNum).padStart(3, '0')}`;
-
-            const project = this.projectRepo.create({
-                name: dto.name.trim(),
-                code,
-                template: dto.template || null,
-                type: dto.type,
-                clientName: dto.clientName?.trim() || null,
-                pmId: dto.pmId || currentUser.id,
-                createdById: currentUser.id,
-                companyId: currentUser.companyId || null,
-                sponsorId: dto.sponsorId || null,
-                department: dto.department,
-                startDate: dto.startDate,
-                targetEndDate: dto.targetEndDate,
-                priority: dto.priority,
-                budgetHours: dto.budgetHours || null,
-                visibility: dto.visibility || 'Members only',
-                description: dto.description?.trim() || null,
-                status: 'Active',
-                health: 'Green',
-            });
-
-            const saved = await this.projectRepo.save(project);
-
-            // Seed members if provided
-            const memberIdSet = new Set<string>();
-            if (dto.memberIds && Array.isArray(dto.memberIds)) {
-                dto.memberIds.forEach((id) => {
-                    if (id && typeof id === 'string') memberIdSet.add(id);
-                });
-            }
-            // Ensure assigned PM is recorded as a member
-            const assignedPmId = dto.pmId || currentUser.id;
-            if (assignedPmId) {
-                memberIdSet.add(assignedPmId);
-            }
-
-            if (memberIdSet.size > 0) {
-                const memberEntities = Array.from(memberIdSet).map((userId) =>
-                    this.memberRepo.create({
-                        projectId: saved.id,
-                        userId,
-                        projectRole: userId === assignedPmId ? 'Project Manager' : 'Contributor',
-                        allocationPercentage: 100,
-                    })
-                );
-                await this.memberRepo.save(memberEntities);
-            }
-
-            const savedMembers = await this.memberRepo.find({
-                where: { projectId: saved.id },
-                relations: ['user'],
-            });
-
-            return {
-                ...saved,
-                members: savedMembers.map((m) => ({
-                    id: m.id,
-                    userId: m.userId,
-                    fullName: m.user?.fullName || 'Contributor',
-                    email: m.user?.email,
-                    projectRole: m.projectRole,
-                    allocationPercentage: m.allocationPercentage,
-                })),
-            };
+        const canCreate = allowedRoles.includes(currentUser.role) || userHasPermission(currentUser, 'project.create');
+        if (!canCreate) {
+            throw new ForbiddenException('Only Project Managers, Management, or users with project.create permission can create projects.');
         }
+
+        // Validate unique name among active projects
+        const existing = await this.projectRepo.findOne({
+            where: { name: dto.name.trim(), status: 'Active' },
+        });
+        if (existing) {
+            throw new BadRequestException(`An active project with name '${dto.name}' already exists.`);
+        }
+
+        // Validate targetEndDate >= startDate
+        if (dto.targetEndDate < dto.startDate) {
+            throw new BadRequestException('Target end date must be on or after start date.');
+        }
+
+        // Generate sequential project code (e.g. PRJ-022)
+        const allProjects = await this.projectRepo.find({ order: { createdAt: 'DESC' }, take: 1 });
+        let nextNum = 22;
+        if (allProjects.length > 0 && allProjects[0].code) {
+            const match = allProjects[0].code.match(/PRJ-(\d+)/);
+            if (match) nextNum = parseInt(match[1], 10) + 1;
+        }
+        const code = `PRJ-${String(nextNum).padStart(3, '0')}`;
+
+        const project = this.projectRepo.create({
+            name: dto.name.trim(),
+            code,
+            template: dto.template || null,
+            type: dto.type,
+            clientName: dto.clientName?.trim() || null,
+            pmId: dto.pmId || currentUser.id,
+            createdById: currentUser.id,
+            companyId: currentUser.companyId || null,
+            sponsorId: dto.sponsorId || null,
+            department: dto.department,
+            startDate: dto.startDate,
+            targetEndDate: dto.targetEndDate,
+            priority: dto.priority,
+            budgetHours: dto.budgetHours || null,
+            visibility: dto.visibility || 'Members only',
+            description: dto.description?.trim() || null,
+            status: 'Active',
+            health: 'Green',
+        });
+
+        const saved = await this.projectRepo.save(project);
+
+        // Seed members if provided
+        const memberIdSet = new Set<string>();
+        if (dto.memberIds && Array.isArray(dto.memberIds)) {
+            dto.memberIds.forEach((id) => {
+                if (id && typeof id === 'string') memberIdSet.add(id);
+            });
+        }
+        // Ensure assigned PM is recorded as a member
+        const assignedPmId = dto.pmId || currentUser.id;
+        if (assignedPmId) {
+            memberIdSet.add(assignedPmId);
+        }
+
+        if (memberIdSet.size > 0) {
+            const memberEntities = Array.from(memberIdSet).map((userId) =>
+                this.memberRepo.create({
+                    projectId: saved.id,
+                    userId,
+                    projectRole: userId === assignedPmId ? 'Project Manager' : 'Contributor',
+                    allocationPercentage: 100,
+                })
+            );
+            await this.memberRepo.save(memberEntities);
+        }
+
+        const savedMembers = await this.memberRepo.find({
+            where: { projectId: saved.id },
+            relations: ['user'],
+        });
+
+        return {
+            ...saved,
+            members: savedMembers.map((m) => ({
+                id: m.id,
+                userId: m.userId,
+                fullName: m.user?.fullName || 'Contributor',
+                email: m.user?.email,
+                projectRole: m.projectRole,
+                allocationPercentage: m.allocationPercentage,
+            })),
+        };
+    }
 
     /**
      * Get list of project members
      */
     async getProjectMembers(currentUser: User, projectId: string) {
-            const project = await this.projectRepo.findOne({ where: { id: projectId } });
-            if (!project) throw new NotFoundException('Project not found');
+        const project = await this.projectRepo.findOne({ where: { id: projectId } });
+        if (!project) throw new NotFoundException('Project not found');
 
-            const memberEntities = await this.memberRepo.find({
-                where: { projectId },
-                relations: ['user'],
-                order: { createdAt: 'ASC' },
-            });
+        const memberEntities = await this.memberRepo.find({
+            where: { projectId },
+            relations: ['user'],
+            order: { createdAt: 'ASC' },
+        });
 
-            const list = memberEntities.map((m) => ({
-                id: m.id,
-                userId: m.userId,
-                fullName: m.user?.fullName || 'Contributor',
-                email: m.user?.email,
-                department: m.user?.department,
-                role: m.projectRole,
-                allocationPercentage: m.allocationPercentage,
-            }));
+        const list = memberEntities.map((m) => ({
+            id: m.id,
+            userId: m.userId,
+            fullName: m.user?.fullName || 'Contributor',
+            email: m.user?.email,
+            department: m.user?.department,
+            role: m.projectRole,
+            allocationPercentage: m.allocationPercentage,
+        }));
 
-            if (project.pmId && !memberEntities.some((m) => m.userId === project.pmId)) {
-                const pmUser = await this.userRepo.findOne({ where: { id: project.pmId } });
-                if (pmUser) {
-                    list.unshift({
-                        id: `pm-${pmUser.id}`,
-                        userId: pmUser.id,
-                        fullName: pmUser.fullName,
-                        email: pmUser.email,
-                        department: pmUser.department,
-                        role: 'Project Manager',
-                        allocationPercentage: 100,
-                    });
-                }
+        if (project.pmId && !memberEntities.some((m) => m.userId === project.pmId)) {
+            const pmUser = await this.userRepo.findOne({ where: { id: project.pmId } });
+            if (pmUser) {
+                list.unshift({
+                    id: `pm-${pmUser.id}`,
+                    userId: pmUser.id,
+                    fullName: pmUser.fullName,
+                    email: pmUser.email,
+                    department: pmUser.department,
+                    role: 'Project Manager',
+                    allocationPercentage: 100,
+                });
             }
-
-            return list;
         }
+
+        return list;
+    }
 
     /**
      * Edit an existing project
      */
     async updateProject(currentUser: User, id: string, dto: UpdateProjectDto) {
-            const project = await this.projectRepo.findOne({ where: { id } });
-            if (!project) throw new NotFoundException('Project not found');
+        const project = await this.projectRepo.findOne({ where: { id } });
+        if (!project) throw new NotFoundException('Project not found');
 
-            if (dto.name && dto.name !== project.name) {
-                const exists = await this.projectRepo.findOne({ where: { name: dto.name.trim(), status: 'Active' } });
-                if (exists && exists.id !== id) {
-                    throw new BadRequestException(`An active project with name '${dto.name}' already exists.`);
-                }
-                project.name = dto.name.trim();
+        if (dto.name && dto.name !== project.name) {
+            const exists = await this.projectRepo.findOne({ where: { name: dto.name.trim(), status: 'Active' } });
+            if (exists && exists.id !== id) {
+                throw new BadRequestException(`An active project with name '${dto.name}' already exists.`);
             }
-
-            if (dto.type) project.type = dto.type;
-            if (dto.template !== undefined) project.template = dto.template;
-            if (dto.clientName !== undefined) project.clientName = dto.clientName;
-            if (dto.pmId) project.pmId = dto.pmId;
-            if (dto.sponsorId !== undefined) project.sponsorId = dto.sponsorId;
-            if (dto.department) project.department = dto.department;
-            if (dto.startDate) project.startDate = dto.startDate;
-            if (dto.targetEndDate) project.targetEndDate = dto.targetEndDate;
-            if (dto.priority) project.priority = dto.priority;
-            if (dto.budgetHours !== undefined) project.budgetHours = dto.budgetHours;
-            if (dto.visibility) project.visibility = dto.visibility;
-            if (dto.description !== undefined) project.description = dto.description;
-            if (dto.status) project.status = dto.status;
-            if (dto.health) project.health = dto.health;
-            if (dto.healthOverrideReason !== undefined) project.healthOverrideReason = dto.healthOverrideReason;
-
-            if (dto.memberIds && Array.isArray(dto.memberIds)) {
-                const existingMembers = await this.memberRepo.find({ where: { projectId: id } });
-                const existingUserIds = new Set(existingMembers.map((m) => m.userId));
-                const targetUserIds = new Set(dto.memberIds.filter(Boolean));
-
-                const toAdd = dto.memberIds.filter((uid) => uid && !existingUserIds.has(uid));
-                if (toAdd.length > 0) {
-                    const newEntities = toAdd.map((userId) =>
-                        this.memberRepo.create({
-                            projectId: id,
-                            userId,
-                            projectRole: 'Contributor',
-                            allocationPercentage: 100,
-                        })
-                    );
-                    await this.memberRepo.save(newEntities);
-                }
-
-                const toRemove = existingMembers.filter((m) => !targetUserIds.has(m.userId));
-                if (toRemove.length > 0) {
-                    await this.memberRepo.remove(toRemove);
-                }
-            }
-
-            return this.projectRepo.save(project);
+            project.name = dto.name.trim();
         }
+
+        if (dto.type) project.type = dto.type;
+        if (dto.template !== undefined) project.template = dto.template;
+        if (dto.clientName !== undefined) project.clientName = dto.clientName;
+        if (dto.pmId) project.pmId = dto.pmId;
+        if (dto.sponsorId !== undefined) project.sponsorId = dto.sponsorId;
+        if (dto.department) project.department = dto.department;
+        if (dto.startDate) project.startDate = dto.startDate;
+        if (dto.targetEndDate) project.targetEndDate = dto.targetEndDate;
+        if (dto.priority) project.priority = dto.priority;
+        if (dto.budgetHours !== undefined) project.budgetHours = dto.budgetHours;
+        if (dto.visibility) project.visibility = dto.visibility;
+        if (dto.description !== undefined) project.description = dto.description;
+        if (dto.status) project.status = dto.status;
+        if (dto.health) project.health = dto.health;
+        if (dto.healthOverrideReason !== undefined) project.healthOverrideReason = dto.healthOverrideReason;
+
+        if (dto.memberIds && Array.isArray(dto.memberIds)) {
+            const existingMembers = await this.memberRepo.find({ where: { projectId: id } });
+            const existingUserIds = new Set(existingMembers.map((m) => m.userId));
+            const targetUserIds = new Set(dto.memberIds.filter(Boolean));
+
+            const toAdd = dto.memberIds.filter((uid) => uid && !existingUserIds.has(uid));
+            if (toAdd.length > 0) {
+                const newEntities = toAdd.map((userId) =>
+                    this.memberRepo.create({
+                        projectId: id,
+                        userId,
+                        projectRole: 'Contributor',
+                        allocationPercentage: 100,
+                    })
+                );
+                await this.memberRepo.save(newEntities);
+            }
+
+            const toRemove = existingMembers.filter((m) => !targetUserIds.has(m.userId));
+            if (toRemove.length > 0) {
+                await this.memberRepo.remove(toRemove);
+            }
+        }
+
+        return this.projectRepo.save(project);
+    }
 
     /**
      * Save plan baseline
      */
     async saveBaseline(projectId: string, label = 'Updated Plan Baseline') {
-            const project = await this.projectRepo.findOne({ where: { id: projectId } });
-            if (!project) throw new NotFoundException('Project not found');
+        const project = await this.projectRepo.findOne({ where: { id: projectId } });
+        if (!project) throw new NotFoundException('Project not found');
 
-            const tasks = await this.taskRepo.find({ where: { projectId } });
-            const milestones = await this.milestoneRepo.find({ where: { projectId } });
+        const tasks = await this.taskRepo.find({ where: { projectId } });
+        const milestones = await this.milestoneRepo.find({ where: { projectId } });
 
-            const snapshot = {
-                savedAt: new Date().toISOString(),
-                tasks: tasks.map((t) => ({ id: t.id, code: t.taskCode, start: t.startDate, due: t.dueDate, est: t.estimatedHours })),
-                milestones: milestones.map((m) => ({ id: m.id, code: m.code, due: m.dueDate })),
-            };
+        const snapshot = {
+            savedAt: new Date().toISOString(),
+            tasks: tasks.map((t) => ({ id: t.id, code: t.taskCode, start: t.startDate, due: t.dueDate, est: t.estimatedHours })),
+            milestones: milestones.map((m) => ({ id: m.id, code: m.code, due: m.dueDate })),
+        };
 
-            const todayStr = new Date().toISOString().slice(0, 10);
-            const baseline = await this.baselineRepo.save({
-                projectId,
-                baselineDate: todayStr,
-                label,
-                snapshotData: snapshot,
-            });
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const baseline = await this.baselineRepo.save({
+            projectId,
+            baselineDate: todayStr,
+            label,
+            snapshotData: snapshot,
+        });
 
-            project.baselineSavedAt = new Date();
-            await this.projectRepo.save(project);
+        project.baselineSavedAt = new Date();
+        await this.projectRepo.save(project);
 
-            return baseline;
-        }
+        return baseline;
+    }
 
     /**
      * Close a project (FRD 8.5)
      */
     async closeProject(currentUser: User, id: string, closingNotes: string) {
-            const project = await this.projectRepo.findOne({ where: { id } });
-            if (!project) throw new NotFoundException('Project not found');
+        const project = await this.projectRepo.findOne({ where: { id } });
+        if (!project) throw new NotFoundException('Project not found');
 
-            // Check if open tasks exist
-            const openTasks = await this.taskRepo.find({
-                where: { projectId: id, status: In(['To Do', 'In Progress', 'In Review']) },
-            });
+        // Check if open tasks exist
+        const openTasks = await this.taskRepo.find({
+            where: { projectId: id, status: In(['To Do', 'In Progress', 'In Review']) },
+        });
 
-            if (openTasks.length > 0) {
-                throw new BadRequestException(
-                    `Cannot close project: ${openTasks.length} task(s) are still open. Complete or cancel all open tasks first.`
-                );
-            }
-
-            project.status = 'Completed';
-            project.actualEndDate = new Date().toISOString().slice(0, 10);
-            project.closingNotes = closingNotes;
-
-            return this.projectRepo.save(project);
+        if (openTasks.length > 0) {
+            throw new BadRequestException(
+                `Cannot close project: ${openTasks.length} task(s) are still open. Complete or cancel all open tasks first.`
+            );
         }
+
+        project.status = 'Completed';
+        project.actualEndDate = new Date().toISOString().slice(0, 10);
+        project.closingNotes = closingNotes;
+
+        return this.projectRepo.save(project);
+    }
     /**
      * Delete a project (Only Creator/PM or Super Admin)
      */
     async deleteProject(currentUser: User, id: string) {
-            const project = await this.projectRepo.findOne({ where: { id } });
-            if (!project) throw new NotFoundException('Project not found');
+        const project = await this.projectRepo.findOne({ where: { id } });
+        if (!project) throw new NotFoundException('Project not found');
 
-            const isSuperAdmin = isSuperAdminUser(currentUser);
-            const isCreator = (project.createdById && project.createdById === currentUser.id) || project.pmId === currentUser.id;
-            const canDelete = isCreator || isSuperAdmin || userHasPermission(currentUser, 'project.delete');
+        const isSuperAdmin = isSuperAdminUser(currentUser);
+        const isCreator = (project.createdById && project.createdById === currentUser.id) || project.pmId === currentUser.id;
+        const canDelete = isCreator || isSuperAdmin || userHasPermission(currentUser, 'project.delete');
 
-                if (!canDelete) {
-                    throw new ForbiddenException('Only the creator of this project or users with project.delete permission can delete it.');
-                }
-
-                // Clean up project's tasks, milestones, members, baselines
-                await this.taskRepo.delete({ projectId: id });
-                await this.milestoneRepo.delete({ projectId: id });
-                await this.memberRepo.delete({ projectId: id });
-                await this.baselineRepo.delete({ projectId: id });
-                await this.statusUpdateRepo.delete({ projectId: id });
-                await this.projectRepo.delete(id);
-
-                return {
-                    message: `Project '${project.name}' deleted successfully`,
-                    projectId: id,
-                };
-            }
+        if (!canDelete) {
+            throw new ForbiddenException('Only the creator of this project or users with project.delete permission can delete it.');
         }
+
+        // Clean up project's tasks, milestones, members, baselines
+        await this.taskRepo.delete({ projectId: id });
+        await this.milestoneRepo.delete({ projectId: id });
+        await this.memberRepo.delete({ projectId: id });
+        await this.baselineRepo.delete({ projectId: id });
+        await this.statusUpdateRepo.delete({ projectId: id });
+        await this.projectRepo.delete(id);
+
+        return {
+            message: `Project '${project.name}' deleted successfully`,
+            projectId: id,
+        };
+    }
+}

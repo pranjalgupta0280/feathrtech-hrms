@@ -35,6 +35,9 @@ interface GanttTaskItem {
     assigneeInitials: string;
     baselineDates: string;
     varianceDays: string;
+    totalSubtasks?: number;
+    completedSubtasks?: number;
+    subtaskProgress?: string | null;
 }
 
 export default function ProjectDetailScreen({
@@ -404,10 +407,10 @@ export default function ProjectDetailScreen({
                                 <View style={styles.kpiItem}>
                                     <Text style={styles.kpiLabel}>TASKS DONE</Text>
                                     <Text style={styles.kpiValue}>
-                                        {progressReport?.completedTasks ?? tasks.filter(t => t.status === 'Done').length} / {tasks.length}
+                                        {progressReport?.completedTasks ?? tasks.filter(t => t.status === 'Done').length} / {progressReport?.totalTasks ?? tasks.length}
                                     </Text>
                                     <Text style={styles.kpiSub}>
-                                        {tasks.filter(t => t.status === 'In Progress').length} in progress
+                                        {progressReport?.inProgressTasks ?? tasks.filter(t => t.status === 'In Progress').length} in progress
                                     </Text>
                                 </View>
 
@@ -596,6 +599,9 @@ export default function ProjectDetailScreen({
                                         <Text style={styles.taskItemTitle}>[{t.taskCode}] {t.title}</Text>
                                         <Text style={styles.taskItemSub}>
                                             Due {t.dueDate}  ·  Assignee: {t.assigneeName}  ·  {t.varianceDays}
+                                            {t.totalSubtasks !== undefined && t.totalSubtasks > 0
+                                                ? `  ·  ${t.completedSubtasks || 0}/${t.totalSubtasks} subtasks (${t.percent}%)`
+                                                : ''}
                                         </Text>
                                     </View>
                                     <View style={[

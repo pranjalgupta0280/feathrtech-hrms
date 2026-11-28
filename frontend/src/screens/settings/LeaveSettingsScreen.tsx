@@ -6,13 +6,13 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     ScrollView,
-    SafeAreaView,
     TextInput,
     Switch,
     Alert,
     Modal,
     FlatList,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import apiClient from '../../api/client';
 
@@ -259,7 +259,7 @@ export default function LeaveSettingsScreen({ navigation }: { navigation: any })
     const BACKDATE_PRESETS = [0, 1, 2, 3, 5];
 
     return (
-        <SafeAreaView style={styles.safeContainer}>
+        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity

@@ -315,31 +315,21 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             {/* Top Bar */}
             <View style={styles.topBar}>
-                <View>
-                    <Text style={styles.topTitle}>Leave Management</Text>
-                    <Text style={styles.topSub}>Balances, Quotas & History</Text>
+                <View style={{ flex: 1, marginRight: 12 }}>
+                    <Text style={styles.topTitle} numberOfLines={1}>Leave Management</Text>
+                    <Text style={styles.topSub} numberOfLines={1}>Balances, Quotas & History</Text>
                 </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    {/* <TouchableOpacity
-                        style={styles.policyBtn}
-                        onPress={() => navigation?.navigate('LeavePolicy')}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.policyBtnText}>📋 Policy</Text>
-                    </TouchableOpacity> */}
-
-                    <TouchableOpacity
-                        style={styles.applyBtn}
-                        onPress={handleOpenApplyModal}
-                        activeOpacity={0.8}
-                    >
-                        <Text style={styles.applyBtnText}>+ Apply Leave</Text>
-                    </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                    style={styles.applyBtn}
+                    onPress={handleOpenApplyModal}
+                    activeOpacity={0.8}
+                >
+                    <Text style={styles.applyBtnText}>+ Apply Leave</Text>
+                </TouchableOpacity>
             </View>
 
             <ScrollView
@@ -416,7 +406,7 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             style={[styles.toggleBtn, viewMode === 'my' && styles.toggleBtnActive]}
                             onPress={() => setViewMode('my')}
                         >
-                            <Text style={[styles.toggleBtnText, viewMode === 'my' && styles.toggleBtnTextActive]}>
+                            <Text style={[styles.toggleBtnText, viewMode === 'my' && styles.toggleBtnTextActive]} numberOfLines={1}>
                                 My Leaves ({requests.length})
                             </Text>
                         </TouchableOpacity>
@@ -425,8 +415,8 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             style={[styles.toggleBtn, viewMode === 'team' && styles.toggleBtnActive]}
                             onPress={() => setViewMode('team')}
                         >
-                            <Text style={[styles.toggleBtnText, viewMode === 'team' && styles.toggleBtnTextActive]}>
-                                Team Leaves & Approvals ({teamRequests.length})
+                            <Text style={[styles.toggleBtnText, viewMode === 'team' && styles.toggleBtnTextActive]} numberOfLines={1}>
+                                Team Approvals ({teamRequests.length})
                             </Text>
                         </TouchableOpacity>
                     </View>
@@ -452,7 +442,7 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                 )}
 
                 {/* 3. FILTER TABS */}
-                <View style={styles.filterRow}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
                     {(['All', 'Pending', 'Approved', 'Rejected'] as LeaveFilter[]).map((f) => {
                         const isSelected = filter === f;
                         const count = viewMode === 'team'
@@ -471,7 +461,7 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
                             </TouchableOpacity>
                         );
                     })}
-                </View>
+                </ScrollView>
 
                 {/* 4. LEAVE RECORDS LIST */}
                 <View style={styles.recordsSection}>
@@ -908,11 +898,14 @@ const styles = StyleSheet.create({
         padding: 4,
         borderWidth: 1,
         borderColor: colors.border,
+        alignItems: 'stretch',
     },
     toggleBtn: {
         flex: 1,
-        paddingVertical: 8,
+        paddingVertical: 9,
+        paddingHorizontal: 8,
         alignItems: 'center',
+        justifyContent: 'center',
         borderRadius: 8,
     },
     toggleBtnActive: {

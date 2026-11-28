@@ -6,16 +6,15 @@ import {
     TouchableOpacity,
     ActivityIndicator,
     ScrollView,
-    SafeAreaView,
     TextInput,
     Switch,
     Alert,
     Modal,
     FlatList,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import apiClient from '../../api/client';
-import KeyboardAwareScreen from '../../components/KeyboardAwareScreen';
 
 interface EmployeeItem {
     id: string;
@@ -206,9 +205,8 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
     const REMINDER_TIME_PRESETS = ['17:30', '18:00', '18:30', '19:00'];
 
     return (
-        <KeyboardAwareScreen>
-            <SafeAreaView style={styles.safeContainer}>
-                {/* Header */}
+        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
+            {/* Header */}
                 <View style={styles.header}>
                     <TouchableOpacity
                         style={styles.headerBtn}
@@ -805,7 +803,6 @@ export default function TaskWorkflowSettingsScreen({ navigation }: { navigation:
                                         </View>
                 </Modal>
                     </SafeAreaView>
-                </KeyboardAwareScreen>
                 );
 }
 

@@ -757,6 +757,19 @@ export class TasksService implements OnModuleInit {
         task.status = targetStatus;
         await this.taskRepo.save(task);
 
+        // Auto-reconcile subtasks if status changed to 'Done' or 'To Do'
+        if (targetStatus === 'Done') {
+            await this.subtaskRepo.update(
+                { taskId: task.id },
+                { isCompleted: true, completedAt: new Date() },
+            );
+        } else if (targetStatus === 'To Do') {
+            await this.subtaskRepo.update(
+                { taskId: task.id },
+                { isCompleted: false, completedAt: null as any },
+            );
+        }
+
         return {
             message: `Task status updated to '${targetStatus}'`,
             task: await this.getTaskDetail(task.id, currentUser),
@@ -795,6 +808,13 @@ export class TasksService implements OnModuleInit {
         });
 
         const saved = await this.subtaskRepo.save(subtask);
+
+        // If parent task was 'Done', demote to 'In Progress' since a new pending subtask was added
+        if (task.status === 'Done') {
+            task.status = 'In Progress';
+            await this.taskRepo.save(task);
+        }
+
         return {
             message: 'Subtask added successfully',
             subtask: saved,
@@ -832,6 +852,30 @@ export class TasksService implements OnModuleInit {
 
         const saved = await this.subtaskRepo.save(subtask);
 
+        // Auto-reconcile parent task status based on subtasks
+        if (task) {
+            const siblingSubtasks = await this.subtaskRepo.find({ where: { taskId: task.id } });
+            const totalCount = siblingSubtasks.length;
+            const compCount = siblingSubtasks.filter((s) => s.isCompleted).length;
+
+            let reconciledStatus = task.status;
+            if (totalCount > 0) {
+                if (compCount === totalCount) {
+                    reconciledStatus = 'Done';
+                } else if (compCount > 0) {
+                    reconciledStatus = 'In Progress';
+                } else {
+                    if (task.status === 'Done') {
+                        reconciledStatus = 'In Progress';
+                    }
+                }
+            }
+            if (reconciledStatus !== task.status) {
+                task.status = reconciledStatus;
+                await this.taskRepo.save(task);
+            }
+        }
+
         return {
             message: saved.isCompleted ? 'Subtask marked completed' : 'Subtask marked pending',
             subtask: saved,
@@ -857,6 +901,23 @@ export class TasksService implements OnModuleInit {
         }
 
         await this.subtaskRepo.delete(subtaskId);
+
+        // Auto-reconcile parent task status
+        if (subtask.taskId) {
+            const remaining = await this.subtaskRepo.find({ where: { taskId: subtask.taskId } });
+            const parentTask = await this.taskRepo.findOne({ where: { id: subtask.taskId } });
+            if (parentTask && remaining.length > 0) {
+                const compCount = remaining.filter((s) => s.isCompleted).length;
+                if (compCount === remaining.length && parentTask.status !== 'Done') {
+                    parentTask.status = 'Done';
+                    await this.taskRepo.save(parentTask);
+                } else if (compCount < remaining.length && parentTask.status === 'Done') {
+                    parentTask.status = compCount > 0 ? 'In Progress' : 'To Do';
+                    await this.taskRepo.save(parentTask);
+                }
+            }
+        }
+
         return { message: 'Subtask removed successfully' };
     }
 

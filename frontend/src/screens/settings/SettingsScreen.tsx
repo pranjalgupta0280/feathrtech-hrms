@@ -5,14 +5,14 @@ import {
     Text,
     TouchableOpacity,
     ScrollView,
-    SafeAreaView,
     Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 export default function SettingsScreen({ navigation }: { navigation: any }) {
     return (
-        <SafeAreaView style={styles.safeContainer}>
+        <SafeAreaView style={styles.safeContainer} edges={['top', 'left', 'right']}>
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity
@@ -213,17 +213,21 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: 6,
     },
     cardTitle: {
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '700',
         color: '#09090b',
+        flexShrink: 1,
     },
     activeTag: {
         backgroundColor: '#dcfce7',
         paddingHorizontal: 8,
         paddingVertical: 2,
         borderRadius: 10,
+        flexShrink: 0,
     },
     activeTagText: {
         fontSize: 10,
