@@ -1,7 +1,6 @@
 // frontend/src/screens/TeamMonitoringScreen.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -212,10 +211,10 @@ ${employees
     const scopeLabel = scope === 'direct_reports' ? 'Direct reports' : 'All reports';
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1 bg-slate-50">
             <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1"
+                contentContainerClassName="px-4 pt-3 pb-6"
                 refreshControl={
                     <RefreshControl
                         refreshing={refreshing}
@@ -229,11 +228,11 @@ ${employees
                 showsVerticalScrollIndicator={false}
             >
                 {/* 1. TOP HEADER: Screen Title + Manager Info + Export Button */}
-                <View style={styles.headerRow}>
-                    <View style={styles.headerLeft}>
+                <View className="flex-row items-center justify-between mb-3.5">
+                    <View className="flex-row items-center gap-3">
                         {navigation?.canGoBack() && (
                             <TouchableOpacity
-                                style={styles.backButton}
+                                className="w-9 h-9 rounded-lg bg-slate-100 items-center justify-center"
                                 onPress={() => navigation.goBack()}
                                 activeOpacity={0.7}
                             >
@@ -243,8 +242,8 @@ ${employees
                             </TouchableOpacity>
                         )}
                         <View>
-                            <Text style={styles.headerTitle}>Team monitoring</Text>
-                            <Text style={styles.headerSub}>
+                            <Text className="text-[22px] font-extrabold text-zinc-950 tracking-tight">Team monitoring</Text>
+                            <Text className="text-xs font-medium text-slate-500 mt-0.5">
                                 {managerName} · {reportsCount} reports
                             </Text>
                         </View>
@@ -252,7 +251,7 @@ ${employees
 
                     {/* Export Action Button */}
                     <TouchableOpacity
-                        style={styles.exportButton}
+                        className="w-[38px] h-[38px] rounded-full bg-slate-100 items-center justify-center"
                         onPress={handleExport}
                         activeOpacity={0.8}
                     >
@@ -265,7 +264,7 @@ ${employees
                 </View>
 
                 {/* 2. FILTER PILLS ROW: [Period ▼] [All projects ▼] [Scope ▼] */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsRow}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row gap-2 mb-3.5">
                     {/* Period Pills */}
                     {(['this_week', 'next_7_days', 'this_month'] as const).map((p) => {
                         const label = p === 'this_week' ? 'This week' : p === 'next_7_days' ? 'Next 7 days' : 'This month';
@@ -273,33 +272,33 @@ ${employees
                         return (
                             <TouchableOpacity
                                 key={p}
-                                style={[styles.filterPill, isActive && styles.filterPillActive]}
+                                className={`py-[7px] px-3.5 rounded-full border items-center justify-center ${isActive ? 'bg-slate-900 border-slate-900' : 'bg-white border-slate-200'}`}
                                 onPress={() => setPeriod(p)}
                                 activeOpacity={0.7}
                             >
-                                <Text style={[styles.filterPillText, isActive && styles.filterPillTextActive]}>{label}</Text>
+                                <Text className={`text-xs font-semibold ${isActive ? 'text-white' : 'text-slate-600'}`}>{label}</Text>
                             </TouchableOpacity>
                         );
                     })}
 
                     {/* Scope Filter Pill */}
                     <TouchableOpacity
-                        style={styles.filterDropdownPill}
+                        className="flex-row items-center gap-1 py-[7px] px-3 rounded-full bg-white border border-slate-200"
                         onPress={() => setIsScopeModalVisible(true)}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.filterDropdownText} numberOfLines={1}>{scopeLabel}</Text>
-                        <Text style={styles.dropdownArrow}>▼</Text>
+                        <Text className="text-xs font-semibold text-slate-600 max-w-[110px]" numberOfLines={1}>{scopeLabel}</Text>
+                        <Text className="text-[9px] text-slate-500">▼</Text>
                     </TouchableOpacity>
 
                     {/* Project Filter Pill */}
                     <TouchableOpacity
-                        style={styles.filterDropdownPill}
+                        className="flex-row items-center gap-1 py-[7px] px-3 rounded-full bg-white border border-slate-200"
                         onPress={() => setIsProjectModalVisible(true)}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.filterDropdownText} numberOfLines={1}>{selectedProjectName}</Text>
-                        <Text style={styles.dropdownArrow}>▼</Text>
+                        <Text className="text-xs font-semibold text-slate-600 max-w-[110px]" numberOfLines={1}>{selectedProjectName}</Text>
+                        <Text className="text-[9px] text-slate-500">▼</Text>
                     </TouchableOpacity>
                 </ScrollView>
 
@@ -311,26 +310,23 @@ ${employees
                     onRequestClose={() => setIsProjectModalVisible(false)}
                 >
                     <TouchableOpacity
-                        style={styles.modalOverlay}
+                        className="flex-1 bg-black/40 justify-center items-center p-6"
                         activeOpacity={1}
                         onPress={() => setIsProjectModalVisible(false)}
                     >
-                        <View style={styles.pickerModalContent}>
-                            <Text style={styles.modalHeading}>Select Project Filter</Text>
+                        <View className="w-full bg-white rounded-2xl p-4 shadow-lg">
+                            <Text className="text-[15px] font-extrabold text-zinc-950 mb-3">Select Project Filter</Text>
                             {projects.map((proj) => (
                                 <TouchableOpacity
                                     key={proj.id}
-                                    style={[styles.modalOptionRow, selectedProjectId === proj.id && styles.modalOptionActive]}
+                                    className={`py-2.5 px-3 rounded-lg ${selectedProjectId === proj.id ? 'bg-slate-100' : ''}`}
                                     onPress={() => {
                                         setSelectedProjectId(proj.id);
                                         setIsProjectModalVisible(false);
                                     }}
                                 >
                                     <Text
-                                        style={[
-                                            styles.modalOptionText,
-                                            selectedProjectId === proj.id && styles.modalOptionTextActive,
-                                        ]}
+                                        className={`text-[13px] ${selectedProjectId === proj.id ? 'text-sky-600 font-bold' : 'font-semibold text-slate-700'}`}
                                     >
                                         {proj.name}
                                     </Text>
@@ -342,47 +338,47 @@ ${employees
 
 
                 {/* 3. 3-CARD ROW: Open, Overdue, On-time */}
-                <View style={styles.metricsRow}>
+                <View className="flex-row gap-2 mb-4">
                     {/* Card 1: Open */}
-                    <View style={styles.metricCard}>
-                        <Text style={styles.metricLabel}>Open</Text>
-                        <Text style={styles.metricValue}>{totalOpen}</Text>
+                    <View className="flex-1 bg-white rounded-[14px] py-3 px-3 border border-slate-200 shadow-sm">
+                        <Text className="text-[11px] font-semibold text-slate-500 mb-1">Open</Text>
+                        <Text className="text-xl font-extrabold text-zinc-950">{totalOpen}</Text>
                     </View>
 
                     {/* Card 2: Overdue (Red) */}
-                    <View style={styles.metricCard}>
-                        <Text style={styles.metricLabel}>Overdue</Text>
-                        <Text style={[styles.metricValue, { color: '#dc2626' }]}>{totalOverdue}</Text>
+                    <View className="flex-1 bg-white rounded-[14px] py-3 px-3 border border-slate-200 shadow-sm">
+                        <Text className="text-[11px] font-semibold text-slate-500 mb-1">Overdue</Text>
+                        <Text className="text-xl font-extrabold text-red-600">{totalOverdue}</Text>
                     </View>
 
                     {/* Card 3: On-time */}
-                    <View style={styles.metricCard}>
-                        <Text style={styles.metricLabel}>On-time</Text>
-                        <Text style={styles.metricValue}>{onTimeRate}%</Text>
+                    <View className="flex-1 bg-white rounded-[14px] py-3 px-3 border border-slate-200 shadow-sm">
+                        <Text className="text-[11px] font-semibold text-slate-500 mb-1">On-time</Text>
+                        <Text className="text-xl font-extrabold text-zinc-950">{onTimeRate}%</Text>
                     </View>
                 </View>
 
                 {/* 4. SECTION HEADING: By employee + Sort dropdown */}
-                <View style={styles.byEmployeeHeaderRow}>
-                    <Text style={styles.byEmployeeHeading}>By employee</Text>
+                <View className="flex-row items-center justify-between mb-2.5">
+                    <Text className="text-[15px] font-bold text-zinc-950">By employee</Text>
                     <TouchableOpacity
-                        style={styles.sortButton}
+                        className="flex-row items-center gap-1"
                         onPress={() => setIsSortModalVisible(true)}
                         activeOpacity={0.7}
                     >
-                        <Text style={styles.sortButtonText}>Sort: {sortLabel}</Text>
-                        <Text style={styles.sortButtonArrow}>▼</Text>
+                        <Text className="text-xs font-semibold text-blue-600">Sort: {sortLabel}</Text>
+                        <Text className="text-[9px] text-blue-600">▼</Text>
                     </TouchableOpacity>
                 </View>
 
                 {/* 5. EMPLOYEE LIST CARDS */}
-                <View style={styles.employeeCardList}>
+                <View className="gap-2.5">
                         {
                             employees.length === 0 ? (
-                                <View style={styles.emptyCard}>
-                                    <Text style={styles.emptyCardEmoji}>👥</Text>
-                                    <Text style={styles.emptyCardTitle}>No team members found</Text>
-                                    <Text style={styles.emptyCardSub}>
+                                <View className="bg-white rounded-xl p-6 items-center border border-slate-200 mt-2">
+                                    <Text className="text-[32px] mb-2">👥</Text>
+                                    <Text className="text-[15px] font-bold text-slate-900 mb-1.5">No team members found</Text>
+                                    <Text className="text-xs text-slate-500 text-center leading-[18px]">
                                         No direct reports or assigned employee tasks match the selected filters.
                                     </Text>
                                 </View>
@@ -394,26 +390,23 @@ ${employees
                                 return (
                                     <TouchableOpacity
                                         key={emp.id}
-                                        style={styles.employeeCard}
+                                        className="bg-white rounded-[14px] border border-slate-200 p-3.5 shadow-sm"
                                         onPress={() => handleEmployeePress(emp)}
                                         activeOpacity={0.75}
                                     >
-                                        <View style={styles.employeeTopRow}>
+                                        <View className="flex-row items-center mb-3">
                                             {/* Avatar initials */}
-                                            <View style={styles.avatar}>
-                                                <Text style={styles.avatarText}>{emp.initials}</Text>
+                                            <View className="w-9 h-9 rounded-full bg-sky-100 items-center justify-center mr-2.5">
+                                                <Text className="text-xs font-extrabold text-sky-600">{emp.initials}</Text>
                                             </View>
 
                                             {/* Name and open/overdue subtitle */}
-                                            <View style={styles.employeeInfoCol}>
-                                                <Text style={styles.employeeName}>{emp.fullName}</Text>
-                                                <Text style={styles.taskStatusSub}>
+                                            <View className="flex-1">
+                                                <Text className="text-sm font-bold text-slate-900">{emp.fullName}</Text>
+                                                <Text className="text-[11.5px] font-medium text-slate-500 mt-0.5">
                                                     {emp.openTasksCount} open ·{' '}
                                                     <Text
-                                                        style={[
-                                                            styles.overdueHighlight,
-                                                            emp.overdueTasksCount > 0 && styles.overdueHighlightRed,
-                                                        ]}
+                                                        className={`font-bold ${emp.overdueTasksCount > 0 ? 'text-red-600' : ''}`}
                                                     >
                                                         {emp.overdueTasksCount} overdue
                                                     </Text>
@@ -422,8 +415,8 @@ ${employees
 
                                             {/* Upcoming Leave Tag if present */}
                                             {emp.upcomingLeaveBadge ? (
-                                                <View style={styles.leaveBadge}>
-                                                    <Text style={styles.leaveBadgeText}>
+                                                <View className="bg-amber-100 py-[3px] px-2 rounded-lg">
+                                                    <Text className="text-[10.5px] font-bold text-amber-700">
                                                         {emp.upcomingLeaveBadge}
                                                     </Text>
                                                 </View>
@@ -431,50 +424,40 @@ ${employees
                                         </View>
 
                                         {/* Progress Bars */}
-                                        <View style={styles.barsContainer}>
+                                        <View className="gap-1.5 pl-[46px]">
                                             {/* Bar 1: Utilisation */}
-                                            <View style={styles.barRow}>
-                                                <Text style={styles.barLabel}>Util</Text>
-                                                <View style={styles.barTrack}>
+                                            <View className="flex-row items-center">
+                                                <Text className="w-[34px] text-[11px] font-semibold text-slate-500">Util</Text>
+                                                <View className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden mr-2.5">
                                                     <View
-                                                        style={[
-                                                            styles.barFill,
-                                                            {
-                                                                width: `${utilWidth}%`,
-                                                                backgroundColor: emp.isUtilRed ? '#b91c1c' : '#1d4ed8',
-                                                            },
-                                                        ]}
+                                                        className="h-full rounded-full"
+                                                        style={{
+                                                            width: `${utilWidth}%`,
+                                                            backgroundColor: emp.isUtilRed ? '#b91c1c' : '#1d4ed8',
+                                                        }}
                                                     />
                                                 </View>
                                                 <Text
-                                                    style={[
-                                                        styles.barValueText,
-                                                        emp.isUtilRed && styles.barValueTextRed,
-                                                    ]}
+                                                    className={`w-[38px] text-[11px] font-bold text-right ${emp.isUtilRed ? 'text-red-600' : 'text-slate-900'}`}
                                                 >
                                                     {emp.utilisationPercentage}%
                                                 </Text>
                                             </View>
 
                                             {/* Bar 2: Load (Workload) */}
-                                            <View style={styles.barRow}>
-                                                <Text style={styles.barLabel}>Load</Text>
-                                                <View style={styles.barTrack}>
+                                            <View className="flex-row items-center">
+                                                <Text className="w-[34px] text-[11px] font-semibold text-slate-500">Load</Text>
+                                                <View className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden mr-2.5">
                                                     <View
-                                                        style={[
-                                                            styles.barFill,
-                                                            {
-                                                                width: `${loadWidth}%`,
-                                                                backgroundColor: emp.isLoadRed ? '#b91c1c' : '#1d4ed8',
-                                                            },
-                                                        ]}
+                                                        className="h-full rounded-full"
+                                                        style={{
+                                                            width: `${loadWidth}%`,
+                                                            backgroundColor: emp.isLoadRed ? '#b91c1c' : '#1d4ed8',
+                                                        }}
                                                     />
                                                 </View>
                                                 <Text
-                                                    style={[
-                                                        styles.barValueText,
-                                                        emp.isLoadRed && styles.barValueTextRed,
-                                                    ]}
+                                                    className={`w-[38px] text-[11px] font-bold text-right ${emp.isLoadRed ? 'text-red-600' : 'text-slate-900'}`}
                                                 >
                                                     {emp.workloadPercentage}%
                                                 </Text>
@@ -496,12 +479,12 @@ ${employees
                 onRequestClose={() => setIsSortModalVisible(false)}
             >
                 <TouchableOpacity
-                    style={styles.modalOverlay}
+                    className="flex-1 bg-black/40 justify-center items-center p-6"
                     activeOpacity={1}
                     onPress={() => setIsSortModalVisible(false)}
                 >
-                    <View style={styles.pickerModalContent}>
-                        <Text style={styles.modalHeading}>Sort Employees By</Text>
+                    <View className="w-full bg-white rounded-2xl p-4 shadow-lg">
+                        <Text className="text-[15px] font-extrabold text-zinc-950 mb-3">Sort Employees By</Text>
                         {[
                             { key: 'overdue', label: 'Overdue Tasks (Highest first)' },
                             { key: 'utilisation', label: 'Utilisation % (Highest first)' },
@@ -510,17 +493,14 @@ ${employees
                         ].map((opt) => (
                             <TouchableOpacity
                                 key={opt.key}
-                                style={[styles.modalOptionRow, sortBy === opt.key && styles.modalOptionActive]}
+                                className={`py-2.5 px-3 rounded-lg ${sortBy === opt.key ? 'bg-slate-100' : ''}`}
                                 onPress={() => {
                                     setSortBy(opt.key as any);
                                     setIsSortModalVisible(false);
                                 }}
                             >
                                 <Text
-                                    style={[
-                                        styles.modalOptionText,
-                                        sortBy === opt.key && styles.modalOptionTextActive,
-                                    ]}
+                                    className={`text-[13px] ${sortBy === opt.key ? 'text-sky-600 font-bold' : 'font-semibold text-slate-700'}`}
                                 >
                                     {opt.label}
                                 </Text>
@@ -538,26 +518,23 @@ ${employees
                 onRequestClose={() => setIsProjectModalVisible(false)}
             >
                 <TouchableOpacity
-                    style={styles.modalOverlay}
+                    className="flex-1 bg-black/40 justify-center items-center p-6"
                     activeOpacity={1}
                     onPress={() => setIsProjectModalVisible(!isProjectModalVisible)}
                 >
-                    <View style={styles.pickerModalContent}>
-                        <Text style={styles.modalHeading}>Select Project Filter</Text>
+                    <View className="w-full bg-white rounded-2xl p-4 shadow-lg">
+                        <Text className="text-[15px] font-extrabold text-zinc-950 mb-3">Select Project Filter</Text>
                         {projects.map((proj) => (
                             <TouchableOpacity
                                 key={proj.id}
-                                style={[styles.modalOptionRow, selectedProjectId === proj.id && styles.modalOptionActive]}
+                                className={`py-2.5 px-3 rounded-lg ${selectedProjectId === proj.id ? 'bg-slate-100' : ''}`}
                                 onPress={() => {
                                     setSelectedProjectId(proj.id);
                                     // setIsProjectModalVisible(false);
                                 }}
                             >
                                 <Text
-                                    style={[
-                                        styles.modalOptionText,
-                                        selectedProjectId === proj.id && styles.modalOptionTextActive,
-                                    ]}
+                                    className={`text-[13px] ${selectedProjectId === proj.id ? 'text-sky-600 font-bold' : 'font-semibold text-slate-700'}`}
                                 >
                                     {proj.name}
                                 </Text>
@@ -575,29 +552,26 @@ ${employees
                 onRequestClose={() => setIsScopeModalVisible(false)}
             >
                 <TouchableOpacity
-                    style={styles.modalOverlay}
+                    className="flex-1 bg-black/40 justify-center items-center p-6"
                     activeOpacity={1}
                     onPress={() => setIsScopeModalVisible(false)}
                 >
-                    <View style={styles.pickerModalContent}>
-                        <Text style={styles.modalHeading}>Select Scope</Text>
+                    <View className="w-full bg-white rounded-2xl p-4 shadow-lg">
+                        <Text className="text-[15px] font-extrabold text-zinc-950 mb-3">Select Scope</Text>
                         {[
                             { key: 'direct_reports', label: 'Direct reports' },
                             { key: 'all_reports', label: 'All reports across organization' },
                         ].map((sc) => (
                             <TouchableOpacity
                                 key={sc.key}
-                                style={[styles.modalOptionRow, scope === sc.key && styles.modalOptionActive]}
+                                className={`py-2.5 px-3 rounded-lg ${scope === sc.key ? 'bg-slate-100' : ''}`}
                                 onPress={() => {
                                     setScope(sc.key as any);
                                     setIsScopeModalVisible(false);
                                 }}
                             >
                                 <Text
-                                    style={[
-                                        styles.modalOptionText,
-                                        scope === sc.key && styles.modalOptionTextActive,
-                                    ]}
+                                    className={`text-[13px] ${scope === sc.key ? 'text-sky-600 font-bold' : 'font-semibold text-slate-700'}`}
                                 >
                                     {sc.label}
                                 </Text>
@@ -614,49 +588,46 @@ ${employees
                 transparent
                 onRequestClose={() => setSelectedEmployee(null)}
             >
-                <View style={styles.bottomSheetBackdrop}>
-                    <View style={styles.bottomSheetCard}>
-                        <View style={styles.sheetHeader}>
+                <View className="flex-1 bg-black/50 justify-end">
+                    <View className="bg-white rounded-t-[20px] px-5 pt-4.5 pb-5 max-h-[85%]">
+                        <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
                             <View>
-                                <Text style={styles.sheetTitle}>{selectedEmployee?.fullName}</Text>
-                                <Text style={styles.sheetSub}>
+                                <Text className="text-[17px] font-extrabold text-zinc-950">{selectedEmployee?.fullName}</Text>
+                                <Text className="text-xs font-medium text-slate-500 mt-0.5">
                                     {selectedEmployee?.designation} · {selectedEmployee?.department}
                                 </Text>
                             </View>
                             <TouchableOpacity
-                                style={styles.sheetCloseBtn}
+                                className="p-1.5"
                                 onPress={() => setSelectedEmployee(null)}
                             >
-                                <Text style={styles.sheetCloseText}>✕</Text>
+                                <Text className="text-base font-bold text-slate-500">✕</Text>
                             </TouchableOpacity>
                         </View>
 
                         <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 10 }}>
                             {/* Stats Summary Tiles */}
-                            <View style={styles.sheetMetricsRow}>
-                                <View style={styles.sheetMetricTile}>
-                                    <Text style={styles.sheetMetricLabel}>Available</Text>
-                                    <Text style={styles.sheetMetricVal}>{selectedEmployee?.availableHours}h</Text>
+                            <View className="flex-row gap-2 my-3">
+                                <View className="flex-1 bg-slate-50 rounded-[10px] p-2.5 items-center">
+                                    <Text className="text-[10px] font-bold text-slate-500">Available</Text>
+                                    <Text className="text-sm font-extrabold text-zinc-950 mt-0.5">{selectedEmployee?.availableHours}h</Text>
                                 </View>
-                                <View style={styles.sheetMetricTile}>
-                                    <Text style={styles.sheetMetricLabel}>Logged</Text>
-                                    <Text style={styles.sheetMetricVal}>{selectedEmployee?.loggedHours}h</Text>
+                                <View className="flex-1 bg-slate-50 rounded-[10px] p-2.5 items-center">
+                                    <Text className="text-[10px] font-bold text-slate-500">Logged</Text>
+                                    <Text className="text-sm font-extrabold text-zinc-950 mt-0.5">{selectedEmployee?.loggedHours}h</Text>
                                 </View>
-                                <View style={styles.sheetMetricTile}>
-                                    <Text style={styles.sheetMetricLabel}>Capacity</Text>
+                                <View className="flex-1 bg-slate-50 rounded-[10px] p-2.5 items-center">
+                                    <Text className="text-[10px] font-bold text-slate-500">Capacity</Text>
                                     <Text
-                                        style={[
-                                            styles.sheetMetricVal,
-                                            (selectedEmployee?.remainingCapacityHours || 0) < 0 && { color: '#dc2626' },
-                                        ]}
+                                        className={`text-sm font-extrabold mt-0.5 ${(selectedEmployee?.remainingCapacityHours || 0) < 0 ? 'text-red-600' : 'text-zinc-950'}`}
                                     >
                                         {selectedEmployee?.remainingCapacityHours}h
                                     </Text>
                                 </View>
                                 {selectedEmployee?.noEstimateCount ? (
-                                    <View style={styles.sheetMetricTile}>
-                                        <Text style={styles.sheetMetricLabel}>No Est.</Text>
-                                        <Text style={[styles.sheetMetricVal, { color: '#d97706' }]}>
+                                    <View className="flex-1 bg-slate-50 rounded-[10px] p-2.5 items-center">
+                                        <Text className="text-[10px] font-bold text-slate-500">No Est.</Text>
+                                        <Text className="text-sm font-extrabold text-amber-600 mt-0.5">
                                             {selectedEmployee?.noEstimateCount}
                                         </Text>
                                     </View>
@@ -664,51 +635,47 @@ ${employees
                             </View>
 
                             {/* Section: Assigned Tasks */}
-                            <Text style={styles.sheetSectionTitle}>ASSIGNED TASKS ({employeeTasks.length})</Text>
+                            <Text className="text-[11px] font-extrabold text-slate-500 tracking-wider mb-2">ASSIGNED TASKS ({employeeTasks.length})</Text>
                             {loadingEmployeeDetail ? (
                                 <ActivityIndicator color="#09090b" style={{ marginVertical: 20 }} />
                             ) : employeeTasks.length === 0 ? (
-                                <Text style={styles.emptyNote}>No tasks assigned for this period.</Text>
+                                <Text className="text-xs italic text-slate-400 my-1.5">No tasks assigned for this period.</Text>
                             ) : (
                                 employeeTasks.map((t, idx) => (
-                                    <View key={t.id || idx} style={styles.taskDetailRow}>
+                                    <View key={t.id || idx} className="flex-row items-center py-2 border-b border-slate-100">
                                         <View style={{ flex: 1 }}>
-                                            <Text style={styles.taskDetailTitle}>
+                                            <Text className="text-xs font-bold text-slate-900">
                                                 {t.taskCode ? `[${t.taskCode}] ` : ''}{t.title}
                                             </Text>
-                                            <Text style={styles.taskDetailSub}>
+                                            <Text className="text-[10.5px] font-medium text-slate-500 mt-0.5">
                                                 Due: {t.dueDate || 'Flexible'} · Est: {t.estimatedHours ? `${t.estimatedHours}h` : 'No estimate'} · Logged: {t.loggedHours || 0}h
                                             </Text>
                                         </View>
                                         <View
-                                            style={[
-                                                styles.taskStatusTag,
-                                                t.status === 'In Progress' && { backgroundColor: '#dbeafe' },
-                                                t.status === 'To Do' && { backgroundColor: '#f1f5f9' },
-                                            ]}
+                                            className={`px-1.5 py-0.5 rounded-[6px] ml-2 ${t.status === 'In Progress' ? 'bg-blue-100' : t.status === 'To Do' ? 'bg-slate-100' : 'bg-slate-100'}`}
                                         >
-                                            <Text style={styles.taskStatusTagText}>{t.status}</Text>
+                                            <Text className="text-[10px] font-bold text-slate-700">{t.status}</Text>
                                         </View>
                                     </View>
                                 ))
                             )}
 
                             {/* Section: Time Logs in Period */}
-                            <Text style={[styles.sheetSectionTitle, { marginTop: 16 }]}>TIME LOGS IN PERIOD</Text>
+                            <Text className="text-[11px] font-extrabold text-slate-500 tracking-wider mb-2 mt-4">TIME LOGS IN PERIOD</Text>
                             {loadingEmployeeDetail ? null : employeeTimeLogs.length === 0 ? (
-                                <Text style={styles.emptyNote}>No time logged in this period.</Text>
+                                <Text className="text-xs italic text-slate-400 my-1.5">No time logged in this period.</Text>
                             ) : (
                                 employeeTimeLogs.map((log, idx) => (
-                                    <View key={log.id || idx} style={styles.logDetailRow}>
+                                    <View key={log.id || idx} className="flex-row items-center py-1.5 border-b border-slate-100">
                                         <View style={{ flex: 1 }}>
-                                            <Text style={styles.logCategoryText}>
+                                            <Text className="text-xs font-semibold text-slate-800">
                                                 {log.category === 'Task' && log.task ? log.task.title : log.category}
                                             </Text>
-                                            <Text style={styles.logSubText}>
+                                            <Text className="text-[10.5px] text-slate-500 mt-0.5">
                                                 {log.date} {log.notes ? `· ${log.notes}` : ''}
                                             </Text>
                                         </View>
-                                        <Text style={styles.logHoursVal}>{log.hours}h</Text>
+                                        <Text className="text-xs font-extrabold text-sky-600 ml-2">{log.hours}h</Text>
                                     </View>
                                 ))
                             )}
@@ -720,458 +687,3 @@ ${employees
         </SafeAreaView>
     );
 }
-
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 24,
-    },
-
-    // 1. Header
-    headerRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 14,
-    },
-    headerLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    backButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 8,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerTitle: {
-        fontSize: 22,
-        fontWeight: '800',
-        color: '#09090b',
-        letterSpacing: -0.5,
-    },
-    headerSub: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 1,
-    },
-    exportButton: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-
-    // 2. Filter Pills
-    filterPillsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 14,
-    },
-    filterPill: {
-        paddingVertical: 7,
-        paddingHorizontal: 14,
-        borderRadius: 20,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    filterPillActive: {
-        backgroundColor: '#0f172a',
-        borderColor: '#0f172a',
-    },
-    filterPillText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    filterPillTextActive: {
-        color: '#ffffff',
-    },
-    filterDropdownPill: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingVertical: 7,
-        paddingHorizontal: 12,
-        borderRadius: 20,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    filterDropdownText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#475569',
-        maxWidth: 110,
-    },
-    dropdownArrow: {
-        fontSize: 9,
-        color: '#64748b',
-    },
-
-    // 3. 3-Card Metrics Row
-    metricsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 16,
-    },
-    metricCard: {
-        flex: 1,
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        paddingVertical: 12,
-        paddingHorizontal: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    metricLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-        marginBottom: 4,
-    },
-    metricValue: {
-        fontSize: 20,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-
-    // 4. By Employee Header
-    byEmployeeHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 10,
-    },
-    byEmployeeHeading: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    sortButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-    },
-    sortButtonText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#2563eb',
-    },
-    sortButtonArrow: {
-        fontSize: 9,
-        color: '#2563eb',
-    },
-
-    // 5. Employee Cards
-    employeeCardList: {
-        gap: 10,
-    },
-    employeeCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        padding: 14,
-    },
-    employeeTopRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 12,
-    },
-    avatar: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: '#e0f2fe',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 10,
-    },
-    avatarText: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#0284c7',
-    },
-    employeeInfoCol: {
-        flex: 1,
-    },
-    employeeName: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    taskStatusSub: {
-        fontSize: 11.5,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 1,
-    },
-    overdueHighlight: {
-        fontWeight: '700',
-    },
-    overdueHighlightRed: {
-        color: '#dc2626',
-    },
-    leaveBadge: {
-        backgroundColor: '#fef3c7',
-        paddingVertical: 3,
-        paddingHorizontal: 8,
-        borderRadius: 8,
-    },
-    leaveBadgeText: {
-        fontSize: 10.5,
-        fontWeight: '700',
-        color: '#b45309',
-    },
-
-    // Bars
-    barsContainer: {
-        gap: 6,
-        paddingLeft: 46,
-    },
-    barRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    barLabel: {
-        width: 34,
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    barTrack: {
-        flex: 1,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: '#e2e8f0',
-        overflow: 'hidden',
-        marginRight: 10,
-    },
-    barFill: {
-        height: '100%',
-        borderRadius: 3,
-    },
-    barValueText: {
-        width: 38,
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0f172a',
-        textAlign: 'right',
-    },
-    barValueTextRed: {
-        color: '#dc2626',
-    },
-
-    // Modal styles
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.4)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 24,
-    },
-    pickerModalContent: {
-        width: '100%',
-        backgroundColor: '#ffffff',
-        borderRadius: 16,
-        padding: 16,
-        elevation: 5,
-    },
-    modalHeading: {
-        fontSize: 15,
-        fontWeight: '800',
-        color: '#09090b',
-        marginBottom: 12,
-    },
-    modalOptionRow: {
-        paddingVertical: 11,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-    },
-    modalOptionActive: {
-        backgroundColor: '#f1f5f9',
-    },
-    modalOptionText: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#334155',
-    },
-    modalOptionTextActive: {
-        color: '#0284c7',
-        fontWeight: '700',
-    },
-
-    // Bottom sheet
-    bottomSheetBackdrop: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'flex-end',
-    },
-    bottomSheetCard: {
-        backgroundColor: '#ffffff',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        paddingHorizontal: 20,
-        paddingTop: 18,
-        paddingBottom: Platform.OS === 'ios' ? 40 : 20,
-        maxHeight: '85%',
-    },
-    sheetHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingBottom: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    sheetTitle: {
-        fontSize: 17,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    sheetSub: {
-        fontSize: 12,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 2,
-    },
-    sheetCloseBtn: {
-        padding: 6,
-    },
-    sheetCloseText: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    sheetMetricsRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginVertical: 12,
-    },
-    sheetMetricTile: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        padding: 10,
-        alignItems: 'center',
-    },
-    sheetMetricLabel: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    sheetMetricVal: {
-        fontSize: 14,
-        fontWeight: '800',
-        color: '#09090b',
-        marginTop: 2,
-    },
-    sheetSectionTitle: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#64748b',
-        letterSpacing: 0.5,
-        marginBottom: 8,
-    },
-    taskDetailRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 8,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: '#f1f5f9',
-    },
-    taskDetailTitle: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    taskDetailSub: {
-        fontSize: 10.5,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 2,
-    },
-    taskStatusTag: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 6,
-        marginLeft: 8,
-    },
-    taskStatusTagText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#334155',
-    },
-    logDetailRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 7,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: '#f1f5f9',
-    },
-    logCategoryText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#1e293b',
-    },
-    logSubText: {
-        fontSize: 10.5,
-        color: '#64748b',
-        marginTop: 1,
-    },
-    logHoursVal: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#0284c7',
-        marginLeft: 8,
-    },
-    emptyNote: {
-        fontSize: 12,
-        fontStyle: 'italic',
-        color: '#94a3b8',
-        marginVertical: 6,
-    },
-    emptyCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 12,
-        padding: 24,
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginTop: 8,
-    },
-    emptyCardEmoji: {
-        fontSize: 32,
-        marginBottom: 8,
-    },
-    emptyCardTitle: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#0f172a',
-        marginBottom: 6,
-    },
-    emptyCardSub: {
-        fontSize: 12,
-        color: '#64748b',
-        textAlign: 'center',
-        lineHeight: 18,
-    },
-});

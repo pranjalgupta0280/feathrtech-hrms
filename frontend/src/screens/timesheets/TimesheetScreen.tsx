@@ -1,7 +1,6 @@
 // frontend/src/screens/TimesheetScreen.tsx
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-    StyleSheet,
     Text,
     View,
     ScrollView,
@@ -320,10 +319,10 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
+        <SafeAreaView className="flex-1 bg-slate-50">
             <ScrollView
-                style={styles.container}
-                contentContainerStyle={styles.scrollContent}
+                className="flex-1"
+                contentContainerClassName="px-4 pt-3 pb-6"
                 refreshControl={
                     <RefreshControl
                         refreshing={refreshing}
@@ -337,10 +336,10 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                 showsVerticalScrollIndicator={false}
             >
                 {/* 1. TOP HEADER: Screen Title + Back Button */}
-                <View style={styles.header}>
+                <View className="flex-row items-center gap-3 mb-3">
                     {navigation?.canGoBack() && (
                         <TouchableOpacity
-                            style={styles.backButton}
+                            className="w-9 h-9 rounded-lg bg-slate-100 items-center justify-center"
                             onPress={() => navigation.goBack()}
                             activeOpacity={0.7}
                         >
@@ -349,13 +348,13 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                             </Svg>
                         </TouchableOpacity>
                     )}
-                    <Text style={styles.headerTitle}>Timesheet</Text>
+                    <Text className="text-2xl font-extrabold text-zinc-950 tracking-tight">Timesheet</Text>
                 </View>
 
                 {/* 2. WEEK SELECTOR: < 05 - 11 Oct 2026 > */}
-                <View style={styles.weekSelectorCard}>
+                <View className="flex-row items-center justify-between bg-white rounded-[14px] py-2.5 px-3 border border-slate-200 mb-3 shadow-sm">
                     <TouchableOpacity
-                        style={styles.arrowButton}
+                        className="w-[34px] h-[34px] rounded-lg items-center justify-center bg-slate-100"
                         onPress={handlePrevWeek}
                         activeOpacity={0.7}
                     >
@@ -364,13 +363,13 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                         </Svg>
                     </TouchableOpacity>
 
-                    <View style={styles.weekLabelBox}>
-                        <Text style={styles.weekLabelMain}>{weekLabel}</Text>
-                        <Text style={styles.weekLabelSub}>{isCurrentWeek ? 'This week' : 'Selected week'}</Text>
+                    <View className="items-center">
+                        <Text className="text-sm font-bold text-slate-900">{weekLabel}</Text>
+                        <Text className="text-[11px] font-medium text-slate-500 mt-0.5">{isCurrentWeek ? 'This week' : 'Selected week'}</Text>
                     </View>
 
                     <TouchableOpacity
-                        style={styles.arrowButton}
+                        className="w-[34px] h-[34px] rounded-lg items-center justify-center bg-slate-100"
                         onPress={handleNextWeek}
                         activeOpacity={0.7}
                     >
@@ -381,60 +380,60 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                 </View>
 
                 {/* 3. ROW OF 3 SUMMARY CARDS */}
-                <View style={styles.summaryRow}>
+                <View className="flex-row gap-2 mb-3.5">
                     {/* Card 1: Logged */}
-                    <View style={styles.summaryCard}>
-                        <Text style={styles.summaryLabel}>Logged</Text>
-                        <Text style={styles.summaryValue}>{totalLogged} h</Text>
+                    <View className="flex-1 bg-white rounded-[14px] py-3 px-2.5 border border-slate-200 shadow-sm">
+                        <Text className="text-[11px] font-semibold text-slate-500 mb-1">Logged</Text>
+                        <Text className="text-base font-extrabold text-zinc-950">{totalLogged} h</Text>
                     </View>
 
                     {/* Card 2: Attended */}
-                    <View style={styles.summaryCard}>
-                        <Text style={styles.summaryLabel}>Attended</Text>
-                        <Text style={styles.summaryValue}>{totalAttended} h</Text>
+                    <View className="flex-1 bg-white rounded-[14px] py-3 px-2.5 border border-slate-200 shadow-sm">
+                        <Text className="text-[11px] font-semibold text-slate-500 mb-1">Attended</Text>
+                        <Text className="text-base font-extrabold text-zinc-950">{totalAttended} h</Text>
                     </View>
 
                     {/* Card 3: Week locks */}
-                    <View style={styles.summaryCard}>
-                        <Text style={styles.summaryLabel}>Week locks</Text>
-                        <Text style={styles.summaryValue}>{weekLocksLabel}</Text>
+                    <View className="flex-1 bg-white rounded-[14px] py-3 px-2.5 border border-slate-200 shadow-sm">
+                        <Text className="text-[11px] font-semibold text-slate-500 mb-1">Week locks</Text>
+                        <Text className="text-base font-extrabold text-zinc-950">{weekLocksLabel}</Text>
                     </View>
                 </View>
 
                 {/* 4. TIMESHEET MATRIX TABLE (SCR-TK-06) */}
-                <View style={styles.tableCard}>
+                <View className="bg-white rounded-[14px] border border-slate-200 py-2.5 px-2.5 mb-3 shadow-sm">
                     {/* Table Header Row */}
-                    <View style={styles.tableHeaderRow}>
-                        <View style={styles.taskColHeader}>
-                            <Text style={styles.tableHeaderLabel}>Task</Text>
+                    <View className="flex-row items-center pb-2 border-b border-slate-100">
+                        <View className="flex-[2.4] pr-1.5">
+                            <Text className="text-xs font-bold text-slate-500">Task</Text>
                         </View>
                         {days.map((d, idx) => (
-                            <View key={d.date || idx} style={styles.dayColHeader}>
-                                <Text style={styles.dayInitialText}>{d.dayShort}</Text>
-                                <Text style={styles.dayNumText}>{d.dayNumber}</Text>
+                            <View key={d.date || idx} className="flex-1 items-center justify-center">
+                                <Text className="text-[10px] font-bold text-slate-500">{d.dayShort}</Text>
+                                <Text className="text-[11px] font-semibold text-slate-400 mt-0.5">{d.dayNumber}</Text>
                             </View>
                         ))}
                     </View>
 
                     {/* Task Rows */}
                     {taskRows.length === 0 ? (
-                        <View style={styles.emptyTaskRowsBox}>
-                            <Text style={styles.emptyTaskRowsText}>
+                        <View className="py-4 items-center justify-center">
+                            <Text className="text-xs text-slate-400 italic">
                                 No task hours logged for this week
                             </Text>
                         </View>
                     ) : (
                         taskRows.map((row, rIdx) => (
-                            <View key={row.id || rIdx} style={styles.tableDataRow}>
-                                <View style={styles.taskColData}>
-                                    <Text style={styles.taskRowTitle} numberOfLines={2}>
+                            <View key={row.id || rIdx} className="flex-row items-center py-2 border-b border-slate-100">
+                                <View className="flex-[2.4] pr-1.5">
+                                    <Text className="text-[11px] font-semibold text-slate-800 leading-[14px]" numberOfLines={2}>
                                         {row.code ? `${row.code} ` : ''}
                                         {row.title}
                                     </Text>
                                 </View>
                                 {row.hours.map((val, hIdx) => (
-                                    <View key={hIdx} style={styles.dayColData}>
-                                        <Text style={styles.cellHourText}>{formatCell(val)}</Text>
+                                    <View key={hIdx} className="flex-1 items-center justify-center">
+                                        <Text className="text-[11px] font-semibold text-slate-900">{formatCell(val)}</Text>
                                     </View>
                                 ))}
                             </View>
@@ -443,36 +442,36 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
 
                     {/* Non-Task Category Rows (Meetings, Training) */}
                     {categoryRows.map((cat, cIdx) => (
-                        <View key={`cat-${cIdx}`} style={styles.tableDataRow}>
-                            <View style={styles.taskColData}>
-                                <Text style={styles.categoryRowTitle}>{cat.title}</Text>
+                        <View key={`cat-${cIdx}`} className="flex-row items-center py-2 border-b border-slate-100">
+                            <View className="flex-[2.4] pr-1.5">
+                                <Text className="text-[11px] font-semibold text-slate-600">{cat.title}</Text>
                             </View>
                             {cat.hours.map((val, hIdx) => (
-                                <View key={hIdx} style={styles.dayColData}>
-                                    <Text style={styles.cellHourText}>{formatCell(val)}</Text>
+                                <View key={hIdx} className="flex-1 items-center justify-center">
+                                    <Text className="text-[11px] font-semibold text-slate-900">{formatCell(val)}</Text>
                                 </View>
                             ))}
                         </View>
                     ))}
 
                     {/* Divider before Totals */}
-                    <View style={styles.tableDivider} />
+                    <View className="h-[1px] bg-slate-200 my-1" />
 
                     {/* Summary Row 1: Logged */}
-                    <View style={styles.totalDataRow}>
-                        <View style={styles.taskColData}>
-                            <Text style={styles.totalRowLabel}>Logged</Text>
+                    <View className="flex-row items-center py-1.5">
+                        <View className="flex-[2.4] pr-1.5">
+                            <Text className="text-xs font-extrabold text-zinc-950">Logged</Text>
                         </View>
                         {dailyLoggedTotals.map((tot, idx) => {
                             const isOver = days[idx]?.isOverAttended;
                             return (
-                                <View key={idx} style={styles.dayColData}>
+                                <View key={idx} className="flex-1 items-center justify-center">
                                     {isOver ? (
-                                        <View style={styles.overAttendedCapsule}>
-                                            <Text style={styles.overAttendedText}>{tot}</Text>
+                                        <View className="bg-red-100 px-1.5 py-0.5 rounded-[5px]">
+                                            <Text className="text-xs font-extrabold text-red-600">{tot}</Text>
                                         </View>
                                     ) : (
-                                        <Text style={styles.loggedTotalText}>{tot > 0 ? tot : ''}</Text>
+                                        <Text className="text-xs font-extrabold text-zinc-950">{tot > 0 ? tot : ''}</Text>
                                     )}
                                 </View>
                             );
@@ -480,13 +479,13 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                     </View>
 
                     {/* Summary Row 2: Attended */}
-                    <View style={styles.attendedDataRow}>
-                        <View style={styles.taskColData}>
-                            <Text style={styles.attendedRowLabel}>Attended</Text>
+                    <View className="flex-row items-center py-1">
+                        <View className="flex-[2.4] pr-1.5">
+                            <Text className="text-[11px] font-medium text-slate-500">Attended</Text>
                         </View>
                         {dailyAttendedTotals.map((att, idx) => (
-                            <View key={idx} style={styles.dayColData}>
-                                <Text style={styles.attendedTotalText}>{att > 0 ? att : 0}</Text>
+                            <View key={idx} className="flex-1 items-center justify-center">
+                                <Text className="text-[11px] font-medium text-slate-500">{att > 0 ? att : 0}</Text>
                             </View>
                         ))}
                     </View>
@@ -494,9 +493,9 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
 
                 {/* 5. WARNING BANNER (SCR-TK-06 Peach Highlight Box) */}
                 {warnings.length > 0 && (
-                    <View style={styles.warningContainer}>
+                    <View className="bg-amber-50 border border-amber-200 rounded-[10px] py-2 px-3 mb-4">
                         {warnings.map((msg, wIdx) => (
-                            <Text key={wIdx} style={styles.warningText}>
+                            <Text key={wIdx} className="text-[11.5px] font-semibold text-amber-700 leading-4">
                                 {msg}
                             </Text>
                         ))}
@@ -507,16 +506,16 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
             </ScrollView>
 
             {/* 6. BOTTOM FLOATING ACTION BUTTON (+ Log time) */}
-            <View style={styles.bottomBarContainer}>
+            <View className="absolute bottom-5 right-5">
                 <TouchableOpacity
-                    style={[styles.logTimeFab, isLocked && { backgroundColor: '#94a3b8' }]}
+                    className={`flex-row items-center gap-1.5 py-3 px-5 rounded-full shadow-lg ${isLocked ? 'bg-slate-400' : 'bg-sky-600 shadow-sky-600'}`}
                     activeOpacity={0.85}
                     onPress={handleOpenLogModal}
                 >
                     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
                         <Path d="M12 5v14M5 12h14" />
                     </Svg>
-                    <Text style={styles.logTimeFabText}>{isLocked ? 'Week Locked' : 'Log time'}</Text>
+                    <Text className="text-sm font-bold text-white">{isLocked ? 'Week Locked' : 'Log time'}</Text>
                 </TouchableOpacity>
             </View>
 
@@ -527,13 +526,13 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                 transparent
                 onRequestClose={() => setIsLogModalVisible(false)}
             >
-                <View style={styles.modalBackdrop}>
-                    <View style={styles.modalCard}>
+                <View className="flex-1 bg-black/50 justify-end">
+                    <View className="bg-white rounded-t-[20px] px-5 pt-4.5 pb-6 max-h-[88%]">
                         {/* Modal Header */}
-                        <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Log Time</Text>
+                        <View className="flex-row items-center justify-between pb-3.5 border-b border-slate-100">
+                            <Text className="text-lg font-extrabold text-zinc-950">Log Time</Text>
                             <TouchableOpacity
-                                style={styles.modalCloseBtn}
+                                className="p-1"
                                 onPress={() => setIsLogModalVisible(false)}
                             >
                                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#71717a" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -544,22 +543,16 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
 
                         <ScrollView showsVerticalScrollIndicator={false}>
                             {/* Type Selector (Task vs Non-task) */}
-                            <Text style={styles.inputLabel}>CATEGORY</Text>
-                            <View style={styles.categoryToggleRow}>
+                            <Text className="text-[11px] font-bold text-slate-500 tracking-wider mb-1.5">CATEGORY</Text>
+                            <View className="flex-row gap-2">
                                 {(['Task', 'Meetings', 'Training'] as const).map((cat) => (
                                     <TouchableOpacity
                                         key={cat}
-                                        style={[
-                                            styles.categoryChip,
-                                            logCategory === cat && styles.categoryChipActive,
-                                        ]}
+                                        className={`flex-1 py-2 items-center justify-center rounded-lg border ${logCategory === cat ? 'bg-slate-900 border-slate-900' : 'bg-slate-100 border-slate-200'}`}
                                         onPress={() => setLogCategory(cat)}
                                     >
                                         <Text
-                                            style={[
-                                                styles.categoryChipText,
-                                                logCategory === cat && styles.categoryChipTextActive,
-                                            ]}
+                                            className={`text-xs font-semibold ${logCategory === cat ? 'text-white' : 'text-slate-600'}`}
                                         >
                                             {cat}
                                         </Text>
@@ -571,50 +564,50 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                             {logCategory === 'Task' && (
                                 <View style={{ marginTop: 14 }}>
                                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <Text style={styles.inputLabel}>ASSIGNED TASK</Text>
+                                        <Text className="text-[11px] font-bold text-slate-500 tracking-wider mb-1.5">ASSIGNED TASK</Text>
                                         <Text style={{ fontSize: 11, color: '#64748b' }}>
                                             {activeTasks.length} {activeTasks.length === 1 ? 'task' : 'tasks'} assigned
                                         </Text>
                                     </View>
 
                                     {activeTasks.length === 0 ? (
-                                        <View style={styles.noTasksBox}>
-                                            <Text style={styles.noTasksIcon}>📋</Text>
-                                            <Text style={styles.noTasksTitle}>No tasks assigned to you</Text>
-                                            <Text style={styles.noTasksDesc}>
+                                        <View className="bg-slate-50 rounded-xl p-3.5 items-center border border-slate-200 mt-1.5">
+                                            <Text className="text-[22px] mb-1">📋</Text>
+                                            <Text className="text-xs font-bold text-slate-900 mb-0.5">No tasks assigned to you</Text>
+                                            <Text className="text-[11px] text-slate-500 text-center leading-4">
                                                 You can only log time for tasks assigned to you. Contact your PM to assign tasks, or switch to Meetings / Training above.
                                             </Text>
                                         </View>
                                     ) : (
-                                        <View style={styles.taskList}>
+                                        <View className="gap-1.5">
                                             {activeTasks.map((t) => {
                                                 const isSel = selectedTaskId === t.id;
                                                 return (
                                                     <TouchableOpacity
                                                         key={t.id}
-                                                        style={[styles.taskOptionCard, isSel && styles.taskOptionCardActive]}
+                                                        className={`flex-row items-center justify-between py-2 px-3 rounded-[10px] border ${isSel ? 'bg-sky-50 border-sky-600' : 'bg-slate-50 border-slate-200'}`}
                                                         onPress={() => setSelectedTaskId(t.id)}
                                                         activeOpacity={0.7}
                                                     >
-                                                        <View style={styles.taskOptionLeft}>
+                                                        <View className="flex-1 mr-2">
                                                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                                                <Text style={[styles.taskOptionCode, isSel && styles.taskOptionCodeActive]}>
+                                                                <Text className={`text-[11px] font-extrabold ${isSel ? 'text-sky-600' : 'text-slate-500'}`}>
                                                                     {t.taskCode}
                                                                 </Text>
                                                                 {t.project && (
-                                                                    <View style={styles.taskProjectTag}>
-                                                                        <Text style={styles.taskProjectTagText} numberOfLines={1}>
+                                                                    <View className="bg-slate-100 px-1.5 py-0.5 rounded">
+                                                                        <Text className="text-[10px] font-semibold text-slate-600" numberOfLines={1}>
                                                                             {t.project.name}
                                                                         </Text>
                                                                     </View>
                                                                 )}
                                                             </View>
-                                                            <Text style={styles.taskOptionTitle} numberOfLines={2}>
+                                                            <Text className="text-xs font-semibold text-slate-900 mt-0.5" numberOfLines={2}>
                                                                 {t.title}
                                                             </Text>
                                                         </View>
-                                                        <View style={[styles.statusBadgeSmall, { backgroundColor: isSel ? '#0284c7' : '#f1f5f9' }]}>
-                                                            <Text style={[styles.statusBadgeSmallText, { color: isSel ? '#ffffff' : '#475569' }]}>
+                                                        <View className={`px-1.5 py-0.5 rounded-[6px] ${isSel ? 'bg-sky-600' : 'bg-slate-100'}`}>
+                                                            <Text className={`text-[10px] font-bold ${isSel ? 'text-white' : 'text-slate-600'}`}>
                                                                 {t.status}
                                                             </Text>
                                                         </View>
@@ -628,33 +621,29 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
 
                             {/* Target Date in Week */}
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
-                                <Text style={styles.inputLabel}>DATE</Text>
-                                <Text style={styles.todayHintText}>
+                                <Text className="text-[11px] font-bold text-slate-500 tracking-wider mb-1.5">DATE</Text>
+                                <Text className="text-[11px] font-bold text-sky-600">
                                     {selectedDate === getTodayDateString() ? 'Today (13 Nov 2026)' : selectedDate}
                                 </Text>
                             </View>
-                            <View style={styles.dayPillsRow}>
+                            <View className="flex-row gap-1.5">
                                 {days.map((d) => {
                                     const isSel = selectedDate === d.date;
                                     const isToday = d.date === getTodayDateString();
                                     return (
                                         <TouchableOpacity
                                             key={d.date}
-                                            style={[
-                                                styles.dayPill,
-                                                isSel && styles.dayPillActive,
-                                                isToday && !isSel && styles.dayPillToday,
-                                            ]}
+                                            className={`flex-1 items-center justify-center py-2 rounded-lg border ${isSel ? 'bg-sky-600 border-sky-600' : isToday ? 'border-sky-400 bg-sky-50' : 'bg-slate-50 border-slate-200'}`}
                                             onPress={() => setSelectedDate(d.date)}
                                         >
-                                            <Text style={[styles.dayPillDay, isSel && styles.dayPillTextActive, isToday && !isSel && styles.dayPillDayToday]}>
+                                            <Text className={`text-[10px] font-bold ${isSel ? 'text-white' : isToday ? 'text-sky-600' : 'text-slate-500'}`}>
                                                 {d.dayShort}
                                             </Text>
-                                            <Text style={[styles.dayPillNum, isSel && styles.dayPillTextActive, isToday && !isSel && styles.dayPillNumToday]}>
+                                            <Text className={`text-xs font-bold mt-0.5 ${isSel ? 'text-white' : isToday ? 'text-sky-600 font-extrabold' : 'text-slate-900'}`}>
                                                 {d.dayNumber}
                                             </Text>
                                             {isToday && (
-                                                <Text style={[styles.todayTinyBadge, isSel && { color: '#ffffff' }]}>
+                                                <Text className={`text-[8px] font-extrabold mt-0.5 ${isSel ? 'text-white' : 'text-sky-600'}`}>
                                                     Today
                                                 </Text>
                                             )}
@@ -664,38 +653,38 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                             </View>
 
                             {/* Hours Input (Quarter Hours) */}
-                            <Text style={[styles.inputLabel, { marginTop: 14 }]}>
+                            <Text className="text-[11px] font-bold text-slate-500 tracking-wider mb-1.5 mt-3.5">
                                 DURATION (IN QUARTER HOURS)
                             </Text>
-                            <View style={styles.hoursRow}>
+                            <View className="flex-row items-center gap-2.5">
                                 <TextInput
-                                    style={styles.hoursInput}
+                                    className="w-[100px] bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-[15px] font-bold text-zinc-950"
                                     keyboardType="decimal-pad"
                                     value={hoursInput}
                                     onChangeText={setHoursInput}
                                     placeholder="e.g. 1.5"
                                     placeholderTextColor="#94a3b8"
                                 />
-                                <Text style={styles.hoursSuffix}>hours</Text>
+                                <Text className="text-xs font-semibold text-slate-500">hours</Text>
                             </View>
 
                             {/* Quick Increment Chips */}
-                            <View style={styles.quickHoursRow}>
+                            <View className="flex-row flex-wrap gap-1.5 mt-2">
                                 {[0.5, 1.0, 1.5, 2.0, 3.0, 4.0].map((h) => (
                                     <TouchableOpacity
                                         key={h}
-                                        style={styles.quickHourChip}
+                                        className="px-2.5 py-1 bg-slate-100 rounded-md border border-slate-200"
                                         onPress={() => setHoursInput(String(h))}
                                     >
-                                        <Text style={styles.quickHourText}>+{h}h</Text>
+                                        <Text className="text-[11px] font-semibold text-slate-700">+{h}h</Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
 
                             {/* Optional Notes */}
-                            <Text style={[styles.inputLabel, { marginTop: 14 }]}>NOTE (OPTIONAL)</Text>
+                            <Text className="text-[11px] font-bold text-slate-500 tracking-wider mb-1.5 mt-3.5">NOTE (OPTIONAL)</Text>
                             <TextInput
-                                style={styles.notesInput}
+                                className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-zinc-950 min-h-[50px]"
                                 placeholder="Summary of work completed..."
                                 placeholderTextColor="#94a3b8"
                                 multiline
@@ -706,10 +695,7 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
 
                             {/* Submit Button */}
                             <TouchableOpacity
-                                style={[
-                                    styles.submitBtn,
-                                    (submitting || (logCategory === 'Task' && activeTasks.length === 0)) && { opacity: 0.5 },
-                                ]}
+                                className={`bg-zinc-950 rounded-[10px] py-3.5 items-center justify-center mt-5 ${(submitting || (logCategory === 'Task' && activeTasks.length === 0)) ? 'opacity-50' : ''}`}
                                 onPress={handleSubmitTime}
                                 disabled={submitting || (logCategory === 'Task' && activeTasks.length === 0)}
                                 activeOpacity={0.8}
@@ -717,7 +703,7 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
                                 {submitting ? (
                                     <ActivityIndicator color="#ffffff" />
                                 ) : (
-                                    <Text style={styles.submitBtnText}>
+                                    <Text className="text-sm font-bold text-white">
                                         {logCategory === 'Task' && activeTasks.length === 0
                                             ? 'No Task Assigned'
                                             : 'Save Time Entry'}
@@ -731,561 +717,3 @@ export default function TimesheetScreen({ navigation }: { navigation?: any }) {
         </SafeAreaView>
     );
 }
-
-const styles = StyleSheet.create({
-    safeArea: {
-        flex: 1,
-        backgroundColor: '#f8fafc',
-    },
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 24,
-    },
-
-    // 1. Header
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        marginBottom: 12,
-    },
-    backButton: {
-        width: 36,
-        height: 36,
-        borderRadius: 8,
-        backgroundColor: '#f1f5f9',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    headerTitle: {
-        fontSize: 24,
-        fontWeight: '800',
-        color: '#09090b',
-        letterSpacing: -0.5,
-    },
-
-    // 2. Week Selector
-    weekSelectorCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginBottom: 12,
-    },
-    arrowButton: {
-        width: 34,
-        height: 34,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#f1f5f9',
-    },
-    weekLabelBox: {
-        alignItems: 'center',
-    },
-    weekLabelMain: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#0f172a',
-    },
-    weekLabelSub: {
-        fontSize: 11,
-        fontWeight: '500',
-        color: '#64748b',
-        marginTop: 1,
-    },
-
-    // 3. Summary 3-Card Row
-    summaryRow: {
-        flexDirection: 'row',
-        gap: 8,
-        marginBottom: 14,
-    },
-    summaryCard: {
-        flex: 1,
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        paddingVertical: 12,
-        paddingHorizontal: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    summaryLabel: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#64748b',
-        marginBottom: 4,
-    },
-    summaryValue: {
-        fontSize: 16,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-
-    // 4. Matrix Table
-    tableCard: {
-        backgroundColor: '#ffffff',
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        paddingVertical: 10,
-        paddingHorizontal: 10,
-        marginBottom: 12,
-    },
-    tableHeaderRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingBottom: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    taskColHeader: {
-        flex: 2.4,
-        paddingRight: 6,
-    },
-    tableHeaderLabel: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    dayColHeader: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    dayInitialText: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    dayNumText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#94a3b8',
-        marginTop: 1,
-    },
-
-    // Data rows
-    tableDataRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 8,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: '#f1f5f9',
-    },
-    taskColData: {
-        flex: 2.4,
-        paddingRight: 6,
-    },
-    taskRowTitle: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#1e293b',
-        lineHeight: 14,
-    },
-    categoryRowTitle: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    dayColData: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    cellHourText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#0f172a',
-    },
-
-    tableDivider: {
-        height: 1,
-        backgroundColor: '#e2e8f0',
-        marginVertical: 4,
-    },
-
-    // Summary totals rows
-    totalDataRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 7,
-    },
-    totalRowLabel: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    loggedTotalText: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    overAttendedCapsule: {
-        backgroundColor: '#fee2e2',
-        paddingHorizontal: 5,
-        paddingVertical: 2,
-        borderRadius: 5,
-    },
-    overAttendedText: {
-        fontSize: 12,
-        fontWeight: '800',
-        color: '#dc2626',
-    },
-
-    attendedDataRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 4,
-    },
-    attendedRowLabel: {
-        fontSize: 11,
-        fontWeight: '500',
-        color: '#64748b',
-    },
-    attendedTotalText: {
-        fontSize: 11,
-        fontWeight: '500',
-        color: '#64748b',
-    },
-
-    // 5. Warning container
-    warningContainer: {
-        backgroundColor: '#fff7ed',
-        borderWidth: 1,
-        borderColor: '#fed7aa',
-        borderRadius: 10,
-        paddingVertical: 9,
-        paddingHorizontal: 12,
-        marginBottom: 16,
-    },
-    warningText: {
-        fontSize: 11.5,
-        fontWeight: '600',
-        color: '#c2410c',
-        lineHeight: 16,
-    },
-
-    // 6. Bottom Floating Button
-    bottomBarContainer: {
-        position: 'absolute',
-        bottom: 20,
-        right: 20,
-    },
-    logTimeFab: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: '#0284c7',
-        paddingVertical: 12,
-        paddingHorizontal: 20,
-        borderRadius: 24,
-        shadowColor: '#0284c7',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 6,
-    },
-    logTimeFabText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-
-    // 7. Modal Styles
-    modalBackdrop: {
-        flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'flex-end',
-    },
-    modalCard: {
-        backgroundColor: '#ffffff',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        paddingHorizontal: 20,
-        paddingTop: 18,
-        paddingBottom: Platform.OS === 'ios' ? 40 : 24,
-        maxHeight: '88%',
-    },
-    modalHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingBottom: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f5f9',
-    },
-    modalTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#09090b',
-    },
-    modalCloseBtn: {
-        padding: 4,
-    },
-    inputLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#64748b',
-        letterSpacing: 0.5,
-        marginBottom: 6,
-    },
-    categoryToggleRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    categoryChip: {
-        flex: 1,
-        paddingVertical: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#f1f5f9',
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    categoryChipActive: {
-        backgroundColor: '#0f172a',
-        borderColor: '#0f172a',
-    },
-    categoryChipText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    categoryChipTextActive: {
-        color: '#ffffff',
-    },
-
-    // Task list options
-    taskList: {
-        gap: 6,
-    },
-    taskOptionCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 9,
-        paddingHorizontal: 12,
-        backgroundColor: '#f8fafc',
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    taskOptionCardActive: {
-        backgroundColor: '#f0f9ff',
-        borderColor: '#0284c7',
-    },
-    taskOptionLeft: {
-        flex: 1,
-        marginRight: 8,
-    },
-    taskOptionCode: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#64748b',
-    },
-    taskOptionCodeActive: {
-        color: '#0284c7',
-    },
-    taskOptionTitle: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#0f172a',
-        marginTop: 1,
-    },
-    statusBadgeSmall: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 6,
-    },
-    statusBadgeSmallText: {
-        fontSize: 10,
-        fontWeight: '700',
-    },
-
-    // Day pills
-    dayPillsRow: {
-        flexDirection: 'row',
-        gap: 6,
-    },
-    dayPill: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 8,
-        backgroundColor: '#f8fafc',
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    dayPillActive: {
-        backgroundColor: '#0284c7',
-        borderColor: '#0284c7',
-    },
-    dayPillDay: {
-        fontSize: 10,
-        fontWeight: '700',
-        color: '#64748b',
-    },
-    dayPillNum: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#0f172a',
-        marginTop: 2,
-    },
-    dayPillTextActive: {
-        color: '#ffffff',
-    },
-
-    // Hours
-    hoursRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-    },
-    hoursInput: {
-        width: 100,
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#09090b',
-    },
-    hoursSuffix: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#64748b',
-    },
-    quickHoursRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginTop: 8,
-    },
-    quickHourChip: {
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        backgroundColor: '#f1f5f9',
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-    },
-    quickHourText: {
-        fontSize: 11,
-        fontWeight: '600',
-        color: '#334155',
-    },
-
-    // Notes
-    notesInput: {
-        backgroundColor: '#f8fafc',
-        borderWidth: 1,
-        borderColor: '#cbd5e1',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        fontSize: 13,
-        color: '#09090b',
-        minHeight: 50,
-        textAlignVertical: 'top',
-    },
-
-    // Submit
-    submitBtn: {
-        backgroundColor: '#09090b',
-        borderRadius: 10,
-        paddingVertical: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 20,
-    },
-    submitBtnText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: '#ffffff',
-    },
-    todayHintText: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#0284c7',
-    },
-    dayPillToday: {
-        borderColor: '#38bdf8',
-        backgroundColor: '#f0f9ff',
-    },
-    dayPillDayToday: {
-        color: '#0284c7',
-        fontWeight: '700',
-    },
-    dayPillNumToday: {
-        color: '#0284c7',
-        fontWeight: '800',
-    },
-    todayTinyBadge: {
-        fontSize: 8,
-        fontWeight: '800',
-        color: '#0284c7',
-        marginTop: 1,
-    },
-    noTasksBox: {
-        backgroundColor: '#f8fafc',
-        borderRadius: 12,
-        padding: 14,
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        marginTop: 6,
-    },
-    noTasksIcon: {
-        fontSize: 22,
-        marginBottom: 4,
-    },
-    noTasksTitle: {
-        fontSize: 13,
-        fontWeight: '700',
-        color: '#0f172a',
-        marginBottom: 2,
-    },
-    noTasksDesc: {
-        fontSize: 11,
-        color: '#64748b',
-        textAlign: 'center',
-        lineHeight: 16,
-    },
-    taskProjectTag: {
-        backgroundColor: '#f1f5f9',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    taskProjectTagText: {
-        fontSize: 10,
-        fontWeight: '600',
-        color: '#475569',
-    },
-    emptyTaskRowsBox: {
-        paddingVertical: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    emptyTaskRowsText: {
-        fontSize: 12,
-        color: '#94a3b8',
-        fontStyle: 'italic',
-    },
-});
-
