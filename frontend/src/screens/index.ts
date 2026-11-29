@@ -28,6 +28,7 @@ export { default as CreateUserAccountScreen } from './admin/CreateUserAccountScr
 export { default as ManageCalendarEventsScreen } from './admin/ManageCalendarEventsScreen';
 export { default as EmployeeDashboard } from './admin/EmployeeDashboard';
 export { default as ManagerDashboard } from './admin/ManagerDashboard';
+export { default as AuditLogScreen } from './admin/AuditLogScreen';
 
 // 5. Timesheets & Team Monitoring
 export { default as TimesheetScreen } from './timesheets/TimesheetScreen';
@@ -53,3 +54,4 @@ export { default as AttendanceSettingsScreen } from './settings/AttendanceSettin
 export { default as TaskWorkflowSettingsScreen } from './settings/TaskWorkflowSettingsScreen';
 export { default as LeaveSettingsScreen } from './settings/LeaveSettingsScreen';
 export { default as WorkSettingsScreen } from './settings/WorkSettingsScreen';
+export { default as AuditSettingsScreen } from './settings/AuditSettingsScreen';

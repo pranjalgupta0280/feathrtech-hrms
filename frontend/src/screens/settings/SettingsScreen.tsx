@@ -144,6 +144,60 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                         <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
                     </View>
                 </TouchableOpacity>
+
+                {/* ========================================================
+                    CARD 5: AUDIT TRAIL & ACTIVITY LOGS
+                    ======================================================== */}
+                <TouchableOpacity
+                    className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] mb-[14px] overflow-hidden"
+                    onPress={() => navigation.navigate('AuditLog')}
+                    activeOpacity={0.7}
+                >
+                    <View className="flex-row items-center p-4">
+                        <View style={[styles.cardIconBox, { backgroundColor: '#eff6ff' }]}>
+                            <Text style={{ fontSize: 20 }}>📋</Text>
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 14 }}>
+                            <View className="flex-row items-center justify-between flex-wrap gap-[6px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] shrink">Audit Trail & Activity Logs</Text>
+                                <View className="bg-[#dcfce7] px-2 py-[2px] rounded-lg shrink-0">
+                                    <Text className="text-[10px] font-bold text-[#16a34a]">Live</Text>
+                                </View>
+                            </View>
+                            <Text className="text-[12px] text-[#64748b] mt-[3px] leading-[16px]">
+                                Category-segregated activity logs for tasks, attendance, settings, projects & balance edits
+                            </Text>
+                        </View>
+                        <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
+                    </View>
+                </TouchableOpacity>
+
+                {/* ========================================================
+                    CARD 6: AUDIT SETTINGS & RETENTION
+                    ======================================================== */}
+                <TouchableOpacity
+                    className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] mb-[14px] overflow-hidden"
+                    onPress={() => navigation.navigate('AuditSettings')}
+                    activeOpacity={0.7}
+                >
+                    <View className="flex-row items-center p-4">
+                        <View style={[styles.cardIconBox, { backgroundColor: '#fef2f2' }]}>
+                            <Text style={{ fontSize: 20 }}>🛡️</Text>
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 14 }}>
+                            <View className="flex-row items-center justify-between flex-wrap gap-[6px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] shrink">Audit Settings & Retention</Text>
+                                <View className="bg-[#dcfce7] px-2 py-[2px] rounded-lg shrink-0">
+                                    <Text className="text-[10px] font-bold text-[#16a34a]">Active</Text>
+                                </View>
+                            </View>
+                            <Text className="text-[12px] text-[#64748b] mt-[3px] leading-[16px]">
+                                Configure retention duration, domain tracking toggles & legal compliance export
+                            </Text>
+                        </View>
+                        <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
+                    </View>
+                </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
     );

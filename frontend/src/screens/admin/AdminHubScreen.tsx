@@ -878,6 +878,21 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     </TouchableOpacity>
                                 )}
 
+                                <TouchableOpacity
+                                    className="flex-row items-center justify-between bg-[#ffffff] rounded-[12px] p-[14px] mb-[16px] border border-[#e2e8f0]"
+                                    onPress={() => navigation.navigate('AuditLog')}
+                                    activeOpacity={0.8}
+                                >
+                                    <View className="flex-row items-center flex-1">
+                                        <Text className="text-[22px] mr-[12px]">📋</Text>
+                                        <View className="flex-1">
+                                            <Text className="text-[14px] font-bold text-[#09090b]">Enterprise Audit Trail & Logs</Text>
+                                            <Text className="text-[12px] text-[#64748b] mt-[2px]">Review category-segregated activity across tasks, attendance, settings & projects</Text>
+                                        </View>
+                                    </View>
+                                    <Text className="text-[20px] font-semibold text-[#71717a] ml-[8px]">›</Text>
+                                </TouchableOpacity>
+
                                 <Text className="text-[11px] font-bold text-[#71717a] tracking-[0.8px] mt-[12px] mb-[8px]">EMPLOYEE HR PROFILES & GOVERNANCE</Text>
                                 <TextInput
                                     className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[8px] text-[13px] text-[#09090b] bg-[#ffffff] mb-[10px]"

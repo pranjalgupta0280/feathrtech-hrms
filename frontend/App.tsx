@@ -37,6 +37,8 @@ import {
     TaskWorkflowSettingsScreen,
     LeaveSettingsScreen,
     WorkSettingsScreen,
+    AuditLogScreen,
+    AuditSettingsScreen,
 } from './src/screens';
 const Stack = createNativeStackNavigator();
 
@@ -194,6 +196,16 @@ export default function App() {
                 <Stack.Screen
                     name="WorkSettings"
                     component={WorkSettingsScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="AuditLog"
+                    component={AuditLogScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="AuditSettings"
+                    component={AuditSettingsScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
             </Stack.Navigator>
