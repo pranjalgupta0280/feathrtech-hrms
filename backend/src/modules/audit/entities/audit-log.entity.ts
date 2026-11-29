@@ -37,13 +37,13 @@ export class AuditLog {
     @Column({ name: 'user_id', type: 'uuid', nullable: true })
     userId: string | null;
 
-    @Column({ name: 'user_name', length: 160 })
+    @Column({ name: 'user_name', length: 160, nullable: true, default: 'System' })
     userName: string;
 
     @Column({ name: 'user_email', length: 160, nullable: true })
     userEmail: string | null;
 
-    @Column({ name: 'user_role', length: 80, nullable: true })
+    @Column({ name: 'user_role', length: 80, nullable: true, default: 'Staff' })
     userRole: string | null;
 
     @Index()
@@ -51,19 +51,20 @@ export class AuditLog {
         type: 'varchar',
         length: 40,
         default: AuditCategory.SETTINGS,
+        nullable: true,
     })
     category: AuditCategory;
 
-    @Column({ length: 80 })
+    @Column({ length: 80, nullable: true, default: 'ACTION' })
     action: string; // e.g. 'CREATED', 'UPDATED', 'COMPLETED', 'SETTINGS_CHANGED', 'BALANCE_ADJUSTED'
 
-    @Column({ name: 'entity_type', length: 80 })
+    @Column({ name: 'entity_type', length: 80, nullable: true, default: 'General' })
     entityType: string; // e.g. 'Task', 'Project', 'AttendanceSetting', 'LeaveBalance'
 
     @Column({ name: 'entity_id', length: 120, nullable: true })
     entityId: string | null;
 
-    @Column({ length: 500 })
+    @Column({ length: 500, nullable: true, default: 'Action logged' })
     summary: string;
 
     @Column({ type: 'jsonb', nullable: true })
@@ -73,6 +74,7 @@ export class AuditLog {
         type: 'varchar',
         length: 20,
         default: AuditSeverity.INFO,
+        nullable: true,
     })
     severity: AuditSeverity;
 
