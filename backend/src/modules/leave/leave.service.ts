@@ -18,6 +18,8 @@ import { CreateLeaveTypeDto } from '../leave/dto/create-leave-type.dto';
 import { CompanyLeavePolicy } from './entities/company-leave-policy.entity';
 import { SaveLeavePolicyDto } from './dto/save-leave-policy.dto';
 import { Attendance } from '../attendance/attendance.entity';
+import { AuditService } from '../audit/audit.service';
+import { AuditCategory, AuditSeverity } from '../audit/entities/audit-log.entity';
 import * as fs from 'fs';
 const pdf = require('pdf-parse');
 
@@ -32,6 +34,7 @@ export class LeaveService implements OnModuleInit {
         @InjectRepository(Attendance) private attendanceRepo: Repository<Attendance>,
         @InjectRepository(LeaveLedger) private ledgerRepo: Repository<LeaveLedger>,
         private readonly notificationsService: NotificationsService,
+        private readonly auditService: AuditService,
     ) { }
 
     /**
@@ -883,6 +886,30 @@ export class LeaveService implements OnModuleInit {
             days: adjDays,
             runningBalance: runningBal,
             description: reason,
+        });
+
+        const adminUser = await this.userRepo.findOne({ where: { id: adminId } });
+
+        this.auditService.log({
+            companyId: user.companyId || adminUser?.companyId,
+            user: adminUser,
+            category: AuditCategory.LEAVE,
+            action: 'BALANCE_ADJUSTED',
+            entityType: 'LeaveBalance',
+            entityId: balance.id,
+            summary: `Balance adjustment: ${adjDays > 0 ? '+' : ''}${adjDays} days ${leaveType.name} (${adjDays > 0 ? 'CREDIT' : 'DEBIT'}) for ${user.fullName}`,
+            details: {
+                targetEmployee: user.fullName,
+                employeeId: user.id,
+                leaveType: leaveType.name,
+                leaveTypeCode: leaveType.code,
+                deltaDays: adjDays,
+                action: adjDays > 0 ? 'CREDIT' : 'DEBIT',
+                reason,
+                previousAllocated: prevAllocated,
+                newAllocated: balance.allocated,
+            },
+            severity: adjDays < 0 ? AuditSeverity.WARNING : AuditSeverity.INFO,
         });
 
         return {

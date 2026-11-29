@@ -18,6 +18,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { AdminModule } from './modules/admin/admin.module';
 import { PlatformAdminModule } from './modules/platform-admin/platform-admin.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
+import { AuditModule } from './modules/audit/audit.module';
 
 @Module({
     imports: [
@@ -50,6 +51,7 @@ import { AttendanceModule } from './modules/attendance/attendance.module';
         ProjectsModule,
         NotificationsModule,
         AdminModule,
+        AuditModule,
     ],
     controllers: [HealthController],
 })

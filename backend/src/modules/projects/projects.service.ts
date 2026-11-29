@@ -20,6 +20,8 @@ import { LeaveRequest } from '../leave/entities/leave-request.entity';
 import { CreateProjectDto, UpdateProjectDto } from './dto/create-project.dto';
 import { UserRole } from '../../common/constants/roles.enum';
 import { userHasPermission, isSuperAdminUser } from '../../common/utils/rbac.util';
+import { AuditService } from '../audit/audit.service';
+import { AuditCategory, AuditSeverity } from '../audit/entities/audit-log.entity';
 
 export interface ProjectTaskMetrics {
     actualProgress: number;
@@ -108,6 +110,7 @@ export class ProjectsService implements OnModuleInit {
         private readonly userRepo: Repository<User>,
         @InjectRepository(LeaveRequest)
         private readonly leaveRepo: Repository<LeaveRequest>,
+        private readonly auditService: AuditService,
     ) { }
 
     async onModuleInit() {
@@ -1000,6 +1003,27 @@ export class ProjectsService implements OnModuleInit {
         const savedMembers = await this.memberRepo.find({
             where: { projectId: saved.id },
             relations: ['user'],
+        });
+
+        this.auditService.log({
+            companyId: currentUser.companyId,
+            user: currentUser,
+            category: AuditCategory.PROJECT,
+            action: 'PROJECT_CREATED',
+            entityType: 'Project',
+            entityId: saved.code || saved.id,
+            summary: `New Project created: "${saved.name}" [${saved.code}] (Budget: ${saved.budgetHours || 0} hrs)`,
+            details: {
+                projectCode: saved.code,
+                name: saved.name,
+                clientName: saved.clientName,
+                department: saved.department,
+                priority: saved.priority,
+                budgetHours: saved.budgetHours,
+                startDate: saved.startDate,
+                targetEndDate: saved.targetEndDate,
+            },
+            severity: AuditSeverity.INFO,
         });
 
         return {

@@ -5,6 +5,8 @@ import { Repository } from 'typeorm';
 import { AttendanceConfig } from './attendance-config.entity';
 import { Role } from '../auth-rbac/entities/role.entity';
 import { User } from '../auth-rbac/entities/user.entity';
+import { AuditService } from '../audit/audit.service';
+import { AuditCategory, AuditSeverity } from '../audit/entities/audit-log.entity';
 
 @Injectable()
 export class AttendanceConfigService {
@@ -17,6 +19,8 @@ export class AttendanceConfigService {
 
         @InjectRepository(User)
         private userRepo: Repository<User>,
+
+        private readonly auditService: AuditService,
     ) { }
 
     /*
@@ -189,19 +193,7 @@ export class AttendanceConfigService {
     }
 
     private async saveSingleRoleConfig(
-        data: {
-            roleId: string;
-            allowOutsideRadius?: boolean;
-            lateThreshold?: number;
-            allowLateCheckIn?: boolean;
-            checkoutReminder1?: string | null;
-            checkoutReminder2?: string | null;
-            autoCheckoutTime?: string | null;
-            workingDays?: number[];
-            officeLat?: number | null;
-            officeLng?: number | null;
-            allowedRadiusMeters?: number;
-        },
+        data: any,
         currentUser: User,
     ) {
         const role = await this.roleRepo.findOne({
@@ -237,7 +229,27 @@ export class AttendanceConfigService {
         if (data.officeLng !== undefined) config.officeLng = data.officeLng;
         if (data.allowedRadiusMeters !== undefined) config.allowedRadiusMeters = data.allowedRadiusMeters;
 
-        return await this.repo.save(config);
+        const savedConfig = await this.repo.save(config);
+
+        this.auditService.log({
+            companyId: currentUser.companyId,
+            user: currentUser,
+            category: AuditCategory.SETTINGS,
+            action: 'SETTINGS_CHANGED',
+            entityType: 'AttendanceSettings',
+            entityId: savedConfig.id,
+            summary: `Attendance & shift configuration updated by ${currentUser.fullName || 'Admin'}`,
+            details: {
+                shiftStartTime: data.shiftStartTime,
+                allowedRadiusMeters: data.allowedRadiusMeters,
+                officeLat: data.officeLat,
+                officeLng: data.officeLng,
+                targetScope: data.targetScope,
+            },
+            severity: AuditSeverity.WARNING,
+        });
+
+        return savedConfig;
     }
 
     /*

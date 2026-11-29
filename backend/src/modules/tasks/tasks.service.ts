@@ -21,6 +21,8 @@ import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { CreateSubtaskDto } from './dto/create-subtask.dto';
 import { UserRole } from '../../common/constants/roles.enum';
 import { userHasPermission, isSuperAdminUser } from '../../common/utils/rbac.util';
+import { AuditService } from '../audit/audit.service';
+import { AuditCategory, AuditSeverity } from '../audit/entities/audit-log.entity';
 
 @Injectable()
 export class TasksService implements OnModuleInit {
@@ -32,6 +34,7 @@ export class TasksService implements OnModuleInit {
         @InjectRepository(User) private userRepo: Repository<User>,
         @InjectRepository(LeaveRequest) private leaveRepo: Repository<LeaveRequest>,
         @InjectRepository(Holiday) private holidayRepo: Repository<Holiday>,
+        private readonly auditService: AuditService,
     ) { }
     private isProjectManager(task: Task, userId: string): boolean {
         return task.project?.pmId === userId;
@@ -386,6 +389,25 @@ export class TasksService implements OnModuleInit {
         }
 
         const fullTask = await this.getTaskDetail(savedTask.id);
+
+        this.auditService.log({
+            companyId: currentUser.companyId,
+            user: currentUser,
+            category: AuditCategory.TASK,
+            action: 'TASK_CREATED',
+            entityType: 'Task',
+            entityId: savedTask.taskCode || savedTask.id,
+            summary: `Task created: [${savedTask.taskCode}] "${savedTask.title}" (${savedTask.priority} priority, ${savedTask.estimatedHours || 0}h est)`,
+            details: {
+                taskCode: savedTask.taskCode,
+                title: savedTask.title,
+                priority: savedTask.priority,
+                estimatedHours: savedTask.estimatedHours,
+                dueDate: savedTask.dueDate,
+                projectId: savedTask.projectId,
+            },
+            severity: AuditSeverity.INFO,
+        });
 
         return {
             message: 'Task created successfully',
@@ -756,6 +778,27 @@ export class TasksService implements OnModuleInit {
 
         task.status = targetStatus;
         await this.taskRepo.save(task);
+
+        const isCompleted = targetStatus === 'Done';
+        this.auditService.log({
+            companyId: currentUser.companyId,
+            user: currentUser,
+            category: AuditCategory.TASK,
+            action: isCompleted ? 'TASK_COMPLETED' : 'STATUS_CHANGED',
+            entityType: 'Task',
+            entityId: task.taskCode || task.id,
+            summary: isCompleted
+                ? `Task completed: [${task.taskCode}] "${task.title}" (Status: Done)`
+                : `Task [${task.taskCode}] status changed from '${currentStatus}' to '${targetStatus}'`,
+            details: {
+                taskCode: task.taskCode,
+                title: task.title,
+                previousStatus: currentStatus,
+                newStatus: targetStatus,
+                blockedReason: task.blockedReason,
+            },
+            severity: isCompleted ? AuditSeverity.INFO : (targetStatus === 'Blocked' ? AuditSeverity.WARNING : AuditSeverity.INFO),
+        });
 
         // Auto-reconcile subtasks if status changed to 'Done' or 'To Do'
         if (targetStatus === 'Done') {

@@ -8,6 +8,8 @@ import { Permission } from '../auth-rbac/entities/permission.entity';
 import { LeaveBalance } from '../leave/entities/leave-balance.entity';
 import { LeaveType } from '../leave/entities/leave-type.entity';
 import { UserRole } from '../../common/constants/roles.enum';
+import { AuditService } from '../audit/audit.service';
+import { AuditCategory, AuditSeverity } from '../audit/entities/audit-log.entity';
 
 @Injectable()
 export class AdminService implements OnModuleInit {
@@ -24,6 +26,7 @@ export class AdminService implements OnModuleInit {
         private readonly balanceRepo: Repository<LeaveBalance>,
         @InjectRepository(LeaveType)
         private readonly leaveTypeRepo: Repository<LeaveType>,
+        private readonly auditService: AuditService,
     ) { }
 
     async onModuleInit() {
@@ -180,6 +183,18 @@ export class AdminService implements OnModuleInit {
         }
 
         await this.configRepo.save({ key, data: list });
+
+        this.auditService.log({
+            companyId: actor?.companyId,
+            user: actor,
+            category: AuditCategory.SETTINGS,
+            action: 'SETTINGS_CHANGED',
+            entityType: 'LeavePolicy',
+            entityId: policy.id,
+            summary: `Leave policy "${policy.name || policy.id}" saved/updated by ${actor.fullName || 'Admin'}`,
+            details: policy,
+            severity: AuditSeverity.WARNING,
+        });
 
         return { message: 'Leave policy saved successfully', policies: list };
     }
@@ -624,6 +639,18 @@ export class AdminService implements OnModuleInit {
         };
 
         await this.configRepo.save({ key: 'WORK_SETTINGS', data: updated });
+
+        this.auditService.log({
+            companyId: actor?.companyId,
+            user: actor,
+            category: AuditCategory.SETTINGS,
+            action: 'SETTINGS_CHANGED',
+            entityType: 'WorkSettings',
+            entityId: 'WORK_SETTINGS',
+            summary: `Task Engine & Timesheet work settings updated by ${actor.fullName || 'Admin'}`,
+            details: updated,
+            severity: AuditSeverity.WARNING,
+        });
 
         return { message: 'Work settings saved successfully', settings: updated };
     }
