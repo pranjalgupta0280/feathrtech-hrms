@@ -461,6 +461,25 @@ export class LeaveService implements OnModuleInit {
         // 6. Save in PostgreSQL
         const savedLeaveType = await this.leaveTypeRepo.save(leaveType);
 
+        this.auditService.log({
+            companyId: currentUser.companyId || null,
+            user: currentUser,
+            category: AuditCategory.LEAVE,
+            action: 'LEAVE_TYPE_CREATED',
+            entityType: 'LeaveType',
+            entityId: savedLeaveType.id,
+            summary: `Created new leave policy type: "${savedLeaveType.name}" (${savedLeaveType.code}) with ${savedLeaveType.defaultQuota ?? savedLeaveType.entitlement}d quota`,
+            details: {
+                name: savedLeaveType.name,
+                code: savedLeaveType.code,
+                quota: savedLeaveType.defaultQuota ?? savedLeaveType.entitlement,
+                isPaid: savedLeaveType.isPaid,
+                requiresAttachment: savedLeaveType.requiresAttachment,
+                carryForward: savedLeaveType.carryForward,
+            },
+            severity: AuditSeverity.INFO,
+        });
+
         // 7. Return the created record
         return {
             message: 'Leave type created successfully.',
@@ -627,6 +646,27 @@ export class LeaveService implements OnModuleInit {
                 );
             }
 
+            this.auditService.log({
+                companyId: user.companyId || null,
+                user,
+                category: AuditCategory.LEAVE,
+                action: 'LEAVE_AUTO_APPROVED',
+                entityType: 'LeaveRequest',
+                entityId: savedRequest.id,
+                summary: `Super Admin auto-approved ${dto.totalDays}d ${leaveType.name} (${dto.startDate} to ${dto.endDate})`,
+                details: {
+                    applicant: user.fullName,
+                    leaveType: leaveType.name,
+                    startDate: dto.startDate,
+                    endDate: dto.endDate,
+                    totalDays: dto.totalDays,
+                    sessionType: dto.sessionType,
+                    isUnpaid,
+                    reason: dto.reason,
+                },
+                severity: AuditSeverity.INFO,
+            });
+
             return {
                 message: 'Leave application auto-approved for Super Admin (no approval needed)',
                 requestId: savedRequest.id,
@@ -705,6 +745,27 @@ export class LeaveService implements OnModuleInit {
             );
         }
 
+        this.auditService.log({
+            companyId: user.companyId || null,
+            user,
+            category: AuditCategory.LEAVE,
+            action: 'LEAVE_APPLIED',
+            entityType: 'LeaveRequest',
+            entityId: savedRequest.id,
+            summary: `Applied for ${dto.totalDays}d ${leaveType.name} (${dto.startDate} to ${dto.endDate})`,
+            details: {
+                applicant: user.fullName,
+                leaveType: leaveType.name,
+                startDate: dto.startDate,
+                endDate: dto.endDate,
+                totalDays: dto.totalDays,
+                sessionType: dto.sessionType,
+                isUnpaid,
+                reason: dto.reason,
+            },
+            severity: AuditSeverity.INFO,
+        });
+
         return {
             message: hasManagers
                 ? `Leave application submitted for Level 1 approval (${totalLevels} total levels)`
@@ -754,6 +815,25 @@ export class LeaveService implements OnModuleInit {
                 );
             }
         }
+
+        const applicantUser = await this.userRepo.findOne({ where: { id: userId } });
+        this.auditService.log({
+            companyId: req.companyId || applicantUser?.companyId || null,
+            user: applicantUser,
+            category: AuditCategory.LEAVE,
+            action: 'LEAVE_CANCELLED',
+            entityType: 'LeaveRequest',
+            entityId: req.id,
+            summary: `Cancelled leave request (${req.totalDays}d) from ${req.startDate} to ${req.endDate}`,
+            details: {
+                applicant: applicantUser?.fullName,
+                totalDays: req.totalDays,
+                startDate: req.startDate,
+                endDate: req.endDate,
+                previousStatus: prevStatus,
+            },
+            severity: AuditSeverity.INFO,
+        });
 
         return { message: 'Leave request cancelled successfully', status: 'Cancelled' };
     }
@@ -1270,6 +1350,26 @@ export class LeaveService implements OnModuleInit {
             targetParams: { leaveId: req.id },
         }).catch(() => { });
 
+        this.auditService.log({
+            companyId: req.companyId || hrUser?.companyId || null,
+            user: hrUser,
+            category: AuditCategory.LEAVE,
+            action: action === 'Approved' ? 'LEAVE_APPROVED' : 'LEAVE_REJECTED',
+            entityType: 'LeaveRequest',
+            entityId: req.id,
+            summary: `HR ${action} leave request (${req.totalDays}d ${req.leaveType?.name || 'Leave'}) for ${req.user?.fullName || 'Employee'}`,
+            details: {
+                applicant: req.user?.fullName,
+                leaveType: req.leaveType?.name,
+                totalDays: req.totalDays,
+                startDate: req.startDate,
+                endDate: req.endDate,
+                action,
+                comments,
+            },
+            severity: action === 'Rejected' ? AuditSeverity.WARNING : AuditSeverity.INFO,
+        });
+
         return {
             message: `Leave request ${action.toLowerCase()} by HR successfully`,
             requestId: req.id,
@@ -1384,6 +1484,18 @@ export class LeaveService implements OnModuleInit {
                     targetParams: { leaveId: req.id },
                 }).catch(() => { });
 
+                this.auditService.log({
+                    companyId: req.companyId || reviewer.companyId || null,
+                    user: reviewer,
+                    category: AuditCategory.LEAVE,
+                    action: 'LEAVE_ALLOWED',
+                    entityType: 'LeaveRequest',
+                    entityId: req.id,
+                    summary: `Allowed leave request at Level ${currentLevel} for ${applicant?.fullName || 'Employee'} (forwarded to Level ${nextLevel})`,
+                    details: { applicant: applicant?.fullName, leaveType: req.leaveType?.name, currentLevel, nextLevel, comments },
+                    severity: AuditSeverity.INFO,
+                });
+
                 return {
                     message: `Leave request allowed by ${reviewer.fullName} and forwarded to Level ${nextLevel} reviewer`,
                     requestId: req.id,
@@ -1436,6 +1548,18 @@ export class LeaveService implements OnModuleInit {
                     targetParams: { leaveId: req.id },
                 }).catch(() => { });
 
+                this.auditService.log({
+                    companyId: req.companyId || reviewer.companyId || null,
+                    user: reviewer,
+                    category: AuditCategory.LEAVE,
+                    action: 'LEAVE_APPROVED',
+                    entityType: 'LeaveRequest',
+                    entityId: req.id,
+                    summary: `Final approval granted for ${req.totalDays}d ${req.leaveType?.name || 'Leave'} (${req.startDate} to ${req.endDate}) for ${req.user?.fullName || 'Employee'}`,
+                    details: { applicant: req.user?.fullName, leaveType: req.leaveType?.name, totalDays: req.totalDays, startDate: req.startDate, endDate: req.endDate, comments },
+                    severity: AuditSeverity.INFO,
+                });
+
                 return {
                     message: 'Leave request fully approved',
                     requestId: req.id,
@@ -1482,6 +1606,18 @@ export class LeaveService implements OnModuleInit {
                 targetParams: { leaveId: req.id },
             }).catch(() => { });
 
+            this.auditService.log({
+                companyId: req.companyId || reviewer.companyId || null,
+                user: reviewer,
+                category: AuditCategory.LEAVE,
+                action: 'LEAVE_RETURNED',
+                entityType: 'LeaveRequest',
+                entityId: req.id,
+                summary: `Returned leave request for ${req.totalDays}d ${req.leaveType?.name || 'Leave'} to employee for clarification`,
+                details: { applicant: req.user?.fullName, leaveType: req.leaveType?.name, comments },
+                severity: AuditSeverity.INFO,
+            });
+
             return {
                 message: `Leave request returned to employee for review by ${reviewer.fullName}`,
                 requestId: req.id,
@@ -1521,6 +1657,18 @@ export class LeaveService implements OnModuleInit {
                 targetScreen: 'LeaveDetail',
                 targetParams: { leaveId: req.id },
             }).catch(() => { });
+
+            this.auditService.log({
+                companyId: req.companyId || reviewer.companyId || null,
+                user: reviewer,
+                category: AuditCategory.LEAVE,
+                action: 'LEAVE_REJECTED',
+                entityType: 'LeaveRequest',
+                entityId: req.id,
+                summary: `Rejected leave request for ${req.totalDays}d ${req.leaveType?.name || 'Leave'} for ${req.user?.fullName || 'Employee'}`,
+                details: { applicant: req.user?.fullName, leaveType: req.leaveType?.name, reason: comments || 'Rejected by manager' },
+                severity: AuditSeverity.WARNING,
+            });
 
             return {
                 message: `Leave request rejected by ${reviewer.fullName}`,

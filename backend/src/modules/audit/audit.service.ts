@@ -41,10 +41,10 @@ export class AuditService implements OnModuleInit {
     ) { }
 
     async onModuleInit() {
-        // Automatically check if any audit logs exist, if not seed realistic initial sample logs
+        // Automatically check if multi-category audit logs exist, if not seed realistic initial sample logs
         try {
-            const count = await this.auditLogRepo.count();
-            if (count === 0) {
+            const leaveCount = await this.auditLogRepo.count({ where: { category: AuditCategory.LEAVE } });
+            if (leaveCount === 0) {
                 await this.seedSampleLogs();
             }
         } catch (e: any) {
@@ -150,7 +150,7 @@ export class AuditService implements OnModuleInit {
         const rawCounts = await countQb.getRawMany();
 
         const categoryCounts: Record<string, number> = {
-            ALL: total,
+            ALL: 0,
             TASK: 0,
             ATTENDANCE: 0,
             TIMESHEET: 0,
@@ -160,11 +160,15 @@ export class AuditService implements OnModuleInit {
             USER: 0,
         };
 
+        let grandTotal = 0;
         for (const item of rawCounts) {
+            const count = parseInt(item.count, 10);
+            grandTotal += count;
             if (categoryCounts[item.category] !== undefined) {
-                categoryCounts[item.category] = parseInt(item.count, 10);
+                categoryCounts[item.category] = count;
             }
         }
+        categoryCounts.ALL = grandTotal;
 
         return {
             logs,
@@ -304,8 +308,73 @@ export class AuditService implements OnModuleInit {
                 userEmail: 'ananya.hr@feathrtech.com',
                 userRole: 'HR Admin',
                 summary: 'Credited +2.0 days Casual Leave (CL) to Rohan Verma (Compensatory off weekend deployment)',
-                details: { targetEmployee: 'Rohan Verma', leaveType: 'CL', delta: '+2.0', adjustmentType: 'Credit', reason: 'Weekend production deployment support' },
+                details: { targetEmployee: 'Rohan Verma', leaveType: 'Casual Leave (CL)', delta: '+2.0', adjustmentType: 'Credit', reason: 'Weekend production deployment support' },
                 createdAt: hoursAgo(2),
+            },
+            {
+                category: AuditCategory.LEAVE,
+                severity: AuditSeverity.INFO,
+                action: 'LEAVE_APPLIED',
+                entityType: 'LeaveRequest',
+                entityId: 'req-lv-104',
+                userName: 'Rohan Verma',
+                userEmail: 'rohan.verma@feathrtech.com',
+                userRole: 'Software Engineer',
+                summary: 'Applied for 3.0 days Casual Leave (2026-12-02 to 2026-12-04)',
+                details: { applicant: 'Rohan Verma', leaveType: 'Casual Leave', startDate: '2026-12-02', endDate: '2026-12-04', totalDays: 3.0, reason: 'Family gathering in hometown' },
+                createdAt: hoursAgo(5),
+            },
+            {
+                category: AuditCategory.LEAVE,
+                severity: AuditSeverity.INFO,
+                action: 'LEAVE_APPROVED',
+                entityType: 'LeaveRequest',
+                entityId: 'req-lv-098',
+                userName: 'Neha Sharma',
+                userEmail: 'neha.sharma@feathrtech.com',
+                userRole: 'Reporting Manager',
+                summary: 'Manager Approved 2.0 days Sick Leave for Priya Nair',
+                details: { applicant: 'Priya Nair', approver: 'Neha Sharma', leaveType: 'Sick Leave', totalDays: 2.0, comments: 'Medical certificate reviewed & verified' },
+                createdAt: hoursAgo(9),
+            },
+            {
+                category: AuditCategory.LEAVE,
+                severity: AuditSeverity.WARNING,
+                action: 'LEAVE_REJECTED',
+                entityType: 'LeaveRequest',
+                entityId: 'req-lv-091',
+                userName: 'Neha Sharma',
+                userEmail: 'neha.sharma@feathrtech.com',
+                userRole: 'Reporting Manager',
+                summary: 'Manager Rejected 4.0 days Paid Leave request for Amit Saxena',
+                details: { applicant: 'Amit Saxena', leaveType: 'Paid Leave', totalDays: 4.0, reason: 'Critical sprint delivery milestone overlapping with requested period' },
+                createdAt: daysAgo(1),
+            },
+            {
+                category: AuditCategory.LEAVE,
+                severity: AuditSeverity.INFO,
+                action: 'LEAVE_CANCELLED',
+                entityType: 'LeaveRequest',
+                entityId: 'req-lv-087',
+                userName: 'Kavita Joshi',
+                userEmail: 'kavita.joshi@feathrtech.com',
+                userRole: 'Frontend Engineer',
+                summary: 'Employee cancelled approved 1.0 day Casual Leave; balance restored to quota',
+                details: { applicant: 'Kavita Joshi', leaveType: 'Casual Leave', totalDays: 1.0, refundedDays: 1.0 },
+                createdAt: daysAgo(2),
+            },
+            {
+                category: AuditCategory.LEAVE,
+                severity: AuditSeverity.INFO,
+                action: 'LEAVE_TYPE_CREATED',
+                entityType: 'LeaveType',
+                entityId: 'lt-pcl-01',
+                userName: 'Vikram Rathore',
+                userEmail: 'vikram.superadmin@feathrtech.com',
+                userRole: 'Super Admin',
+                summary: 'Created new leave policy type: "Parental Care Leave" (PCL - 5 days/year)',
+                details: { code: 'PCL', name: 'Parental Care Leave', daysPerYear: 5.0, isPaid: true, carryForwardLimit: 2 },
+                createdAt: daysAgo(3),
             },
             {
                 category: AuditCategory.PROJECT,
