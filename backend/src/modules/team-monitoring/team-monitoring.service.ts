@@ -89,7 +89,7 @@ export class TeamMonitoringService implements OnModuleInit {
                     employeeCode: 'FT-MGR-07',
                     fullName: 'Neha Sharma',
                     email: 'neha.sharma@feathrtech.internal',
-                    passwordHash: 'password123',
+                    passwordHash: '12345678',
                     role: UserRole.REPORTING_MANAGER,
                     department: 'Engineering',
                     designation: 'Engineering Lead',
@@ -121,7 +121,7 @@ export class TeamMonitoringService implements OnModuleInit {
                         employeeCode: `FT-DEV-0${i + 1}`,
                         fullName: item.name,
                         email: item.email,
-                        passwordHash: 'password123',
+                        passwordHash: '12345678',
                         role: item.role,
                         department: 'Engineering',
                         designation: 'Software Engineer',
@@ -278,258 +278,258 @@ export class TeamMonitoringService implements OnModuleInit {
             UserRole.HR_ADMIN,
             UserRole.SUPER_ADMIN,
         ];
-            const hasMonitoringPerm = userHasPermission(currentUser, ['timesheet.view_team', 'attendance.view_team', 'task.view_all']);
-            if (!allowedRoles.includes(currentUser.role) && !hasMonitoringPerm) {
-                throw new ForbiddenException('Access restricted to Managers, Management, or users with team monitoring permissions');
+        const hasMonitoringPerm = userHasPermission(currentUser, ['timesheet.view_team', 'attendance.view_team', 'task.view_all']);
+        if (!allowedRoles.includes(currentUser.role) && !hasMonitoringPerm) {
+            throw new ForbiddenException('Access restricted to Managers, Management, or users with team monitoring permissions');
+        }
+
+        // Determine date range for period
+        const now = new Date();
+        let startDate: Date;
+        let endDate: Date;
+
+        const period = query.period || 'this_week';
+        if (period === 'next_7_days') {
+            startDate = new Date(now);
+            endDate = new Date(now);
+            endDate.setDate(now.getDate() + 7);
+        } else if (period === 'this_month') {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        } else {
+            // this_week (Monday to Sunday)
+            const day = now.getDay();
+            const diff = now.getDate() - day + (day === 0 ? -6 : 1);
+            startDate = new Date(now.setDate(diff));
+            endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + 6);
+        }
+
+        const startStr = startDate.toISOString().slice(0, 10);
+        const endStr = endDate.toISOString().slice(0, 10);
+
+        // Next 7 days window for forward-looking Load (next 7 days)
+        const next7Start = new Date();
+        const next7End = new Date();
+        next7End.setDate(next7Start.getDate() + 7);
+        const next7StartStr = next7Start.toISOString().slice(0, 10);
+        const next7EndStr = next7End.toISOString().slice(0, 10);
+
+        // 1. Resolve employees under this manager's scope
+        let employees: User[] = [];
+        const isExecutive = [UserRole.MANAGEMENT, UserRole.SUPER_ADMIN, UserRole.HR_ADMIN].includes(currentUser.role);
+        const showAll = query.scope === 'all_reports' && isExecutive;
+
+        if (showAll) {
+            const qb = this.userRepo.createQueryBuilder('u')
+                .where('u.role IN (:...roles)', {
+                    roles: [UserRole.EMPLOYEE, UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER],
+                });
+            if (currentUser.companyId) {
+                qb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
             }
-
-            // Determine date range for period
-            const now = new Date();
-            let startDate: Date;
-            let endDate: Date;
-
-            const period = query.period || 'this_week';
-            if (period === 'next_7_days') {
-                startDate = new Date(now);
-                endDate = new Date(now);
-                endDate.setDate(now.getDate() + 7);
-            } else if (period === 'this_month') {
-                startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-                endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-            } else {
-                // this_week (Monday to Sunday)
-                const day = now.getDay();
-                const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-                startDate = new Date(now.setDate(diff));
-                endDate = new Date(startDate);
-                endDate.setDate(startDate.getDate() + 6);
+            employees = await qb.getMany();
+        } else {
+            // Direct reports: check both legacy reportingManagerId and reportingManagerIds array (RM1, RM2, RM3)
+            const qb = this.userRepo.createQueryBuilder('u')
+                .where(
+                    '(u.reportingManagerId = :mgrId OR CAST(u.reportingManagerIds AS text) LIKE :mgrIdPattern)',
+                    { mgrId: currentUser.id, mgrIdPattern: `%"${currentUser.id}"%` }
+                );
+            if (currentUser.companyId) {
+                qb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
             }
+            employees = await qb.getMany();
 
-            const startStr = startDate.toISOString().slice(0, 10);
-            const endStr = endDate.toISOString().slice(0, 10);
-
-            // Next 7 days window for forward-looking Load (next 7 days)
-            const next7Start = new Date();
-            const next7End = new Date();
-            next7End.setDate(next7Start.getDate() + 7);
-            const next7StartStr = next7Start.toISOString().slice(0, 10);
-            const next7EndStr = next7End.toISOString().slice(0, 10);
-
-            // 1. Resolve employees under this manager's scope
-            let employees: User[] = [];
-            const isExecutive = [UserRole.MANAGEMENT, UserRole.SUPER_ADMIN, UserRole.HR_ADMIN].includes(currentUser.role);
-            const showAll = query.scope === 'all_reports' && isExecutive;
-
-            if (showAll) {
-                const qb = this.userRepo.createQueryBuilder('u')
+            // If executive has 0 direct reports and scope wasn't explicitly forced to 'direct_reports', fallback to all company reports
+            if (employees.length === 0 && isExecutive && !query.scope) {
+                const fallbackQb = this.userRepo.createQueryBuilder('u')
                     .where('u.role IN (:...roles)', {
                         roles: [UserRole.EMPLOYEE, UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER],
                     });
                 if (currentUser.companyId) {
-                    qb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
+                    fallbackQb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
                 }
-                employees = await qb.getMany();
-            } else {
-                // Direct reports: check both legacy reportingManagerId and reportingManagerIds array (RM1, RM2, RM3)
-                const qb = this.userRepo.createQueryBuilder('u')
-                    .where(
-                        '(u.reportingManagerId = :mgrId OR CAST(u.reportingManagerIds AS text) LIKE :mgrIdPattern)',
-                        { mgrId: currentUser.id, mgrIdPattern: `%"${currentUser.id}"%` }
-                    );
-                if (currentUser.companyId) {
-                    qb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
-                }
-                employees = await qb.getMany();
-
-                // If executive has 0 direct reports and scope wasn't explicitly forced to 'direct_reports', fallback to all company reports
-                if (employees.length === 0 && isExecutive && !query.scope) {
-                    const fallbackQb = this.userRepo.createQueryBuilder('u')
-                        .where('u.role IN (:...roles)', {
-                            roles: [UserRole.EMPLOYEE, UserRole.REPORTING_MANAGER, UserRole.PROJECT_MANAGER],
-                        });
-                    if (currentUser.companyId) {
-                        fallbackQb.andWhere('u.companyId = :companyId', { companyId: currentUser.companyId });
-                    }
-                    employees = await fallbackQb.getMany();
-                }
+                employees = await fallbackQb.getMany();
             }
+        }
 
-            // Fetch all active projects for the dropdown
-            const projWhere: any = { status: 'Active' };
-            if (currentUser.companyId) {
-                projWhere.companyId = currentUser.companyId;
-            }
-            const projects = await this.projectRepo.find({
-                where: projWhere,
-                select: ['id', 'name', 'code'],
-            });
+        // Fetch all active projects for the dropdown
+        const projWhere: any = { status: 'Active' };
+        if (currentUser.companyId) {
+            projWhere.companyId = currentUser.companyId;
+        }
+        const projects = await this.projectRepo.find({
+            where: projWhere,
+            select: ['id', 'name', 'code'],
+        });
 
-            if (employees.length === 0) {
-                return {
-                    managerName: currentUser.fullName || 'Manager',
-                    reportsCount: 0,
-                    totalOpen: 0,
-                    totalOverdue: 0,
-                    onTimeRate: 100,
-                    period,
-                    periodStartDate: startStr,
-                    periodEndDate: endStr,
-                    employees: [],
-                    projects,
-                };
-            }
-
-            const employeeMetrics: EmployeeMonitoringMetric[] = [];
-            let totalOpenSum = 0;
-            let totalOverdueSum = 0;
-
-            const todayStr = new Date().toISOString().slice(0, 10);
-
-            // 2. Compute metrics for each employee
-            for (const emp of employees) {
-                // Compute available hours & upcoming leave
-                const { availableHours, upcomingLeaveBadge } = await this.computeAvailableHours(
-                    emp.id,
-                    startStr,
-                    endStr,
-                );
-
-                // Fetch tasks assigned to employee
-                const taskQuery = this.taskRepo
-                    .createQueryBuilder('task')
-                    .leftJoin('task.assignees', 'assignees')
-                    .where('(task.assigneeId = :userId OR assignees.id = :userId)', { userId: emp.id })
-                    .andWhere('task.status NOT IN (:...doneStatuses)', { doneStatuses: ['Done', 'Cancelled'] });
-
-                if (query.projectId) {
-                    taskQuery.andWhere('task.projectId = :projectId', { projectId: query.projectId });
-                }
-
-                const openTasks = await taskQuery.getMany();
-
-                const openCount = openTasks.length;
-                let overdueCount = 0;
-                let remainingWorkloadHours = 0;
-                let next7WorkloadHours = 0;
-                let noEstimateCount = 0;
-
-                for (const t of openTasks) {
-                    const isOverdue = t.dueDate && t.dueDate < todayStr;
-                    if (isOverdue) overdueCount++;
-
-                    // Workload calculation: Remaining estimate of open tasks due in selected period
-                    if (t.estimatedHours == null) {
-                        noEstimateCount++;
-                    } else {
-                        const est = Number(t.estimatedHours) || 0;
-                        const logged = Number(t.loggedHours) || 0;
-                        const remainingEst = Math.max(0, est - logged);
-
-                        // Check if due in selected period
-                        if (!t.dueDate || (t.dueDate >= startStr && t.dueDate <= endStr)) {
-                            remainingWorkloadHours += remainingEst;
-                        }
-
-                        // Forward-looking next 7 days
-                        if (!t.dueDate || (t.dueDate >= next7StartStr && t.dueDate <= next7EndStr)) {
-                            next7WorkloadHours += remainingEst;
-                        }
-                    }
-                }
-
-                // Utilisation calculation: Count all logged time (task + non-task like Meetings & Training)
-                // from time logs for the period
-                const timeLogs = await this.timeLogRepo.find({
-                    where: {
-                        userId: emp.id,
-                        date: Between(startStr, endStr),
-                    },
-                });
-
-                const totalLoggedHours = timeLogs.reduce((acc, tl) => acc + (Number(tl.hours) || 0), 0);
-
-                // Utilisation %
-                const utilPercent = availableHours > 0
-                    ? Math.round((totalLoggedHours / availableHours) * 100)
-                    : (totalLoggedHours > 0 ? 100 : 0);
-
-                // Workload %
-                const loadPercent = availableHours > 0
-                    ? Math.round((remainingWorkloadHours / availableHours) * 100)
-                    : (remainingWorkloadHours > 0 ? 100 : 0);
-
-                // Next 7 days workload %
-                const loadNext7Percent = availableHours > 0
-                    ? Math.round((next7WorkloadHours / availableHours) * 100)
-                    : 0;
-
-                const overdueRate = openCount > 0 ? Math.round((overdueCount / openCount) * 100) : 0;
-                const onTimeRate = openCount > 0 ? Math.round(((openCount - overdueCount) / openCount) * 100) : 100;
-                const remainingCapacity = Math.round((availableHours - remainingWorkloadHours) * 10) / 10;
-
-                const initials = emp.fullName
-                    .split(' ')
-                    .map((n) => n[0])
-                    .slice(0, 2)
-                    .join('')
-                    .toUpperCase();
-
-                totalOpenSum += openCount;
-                totalOverdueSum += overdueCount;
-
-                employeeMetrics.push({
-                    id: emp.id,
-                    fullName: emp.fullName,
-                    initials,
-                    department: emp.department,
-                    designation: emp.designation,
-                    openTasksCount: openCount,
-                    overdueTasksCount: overdueCount,
-                    onTimeRate,
-                    overdueRate,
-                    availableHours,
-                    loggedHours: totalLoggedHours,
-                    workloadHours: remainingWorkloadHours,
-                    remainingCapacityHours: remainingCapacity,
-                    utilisationPercentage: utilPercent,
-                    workloadPercentage: loadPercent,
-                    loadNext7DaysPercentage: loadNext7Percent,
-                    noEstimateCount,
-                    upcomingLeaveBadge,
-                    isUtilRed: utilPercent > 100,
-                    isLoadRed: loadPercent > 100,
-                });
-            }
-
-            // 3. Sort employees
-            const sortBy = query.sortBy || 'overdue';
-            if (sortBy === 'overdue') {
-                employeeMetrics.sort((a, b) => b.overdueTasksCount - a.overdueTasksCount || b.workloadPercentage - a.workloadPercentage);
-            } else if (sortBy === 'utilisation') {
-                employeeMetrics.sort((a, b) => b.utilisationPercentage - a.utilisationPercentage);
-            } else if (sortBy === 'load') {
-                employeeMetrics.sort((a, b) => b.workloadPercentage - a.workloadPercentage);
-            } else if (sortBy === 'name') {
-                employeeMetrics.sort((a, b) => a.fullName.localeCompare(b.fullName));
-            }
-
-            const overallOnTimeRate = totalOpenSum > 0
-                ? Math.round(((totalOpenSum - totalOverdueSum) / totalOpenSum) * 100)
-                : 100;
-
+        if (employees.length === 0) {
             return {
                 managerName: currentUser.fullName || 'Manager',
-                reportsCount: employees.length,
-                totalOpen: totalOpenSum,
-                totalOverdue: totalOverdueSum,
-                onTimeRate: overallOnTimeRate,
+                reportsCount: 0,
+                totalOpen: 0,
+                totalOverdue: 0,
+                onTimeRate: 100,
                 period,
                 periodStartDate: startStr,
                 periodEndDate: endStr,
-                employees: employeeMetrics,
+                employees: [],
                 projects,
             };
         }
+
+        const employeeMetrics: EmployeeMonitoringMetric[] = [];
+        let totalOpenSum = 0;
+        let totalOverdueSum = 0;
+
+        const todayStr = new Date().toISOString().slice(0, 10);
+
+        // 2. Compute metrics for each employee
+        for (const emp of employees) {
+            // Compute available hours & upcoming leave
+            const { availableHours, upcomingLeaveBadge } = await this.computeAvailableHours(
+                emp.id,
+                startStr,
+                endStr,
+            );
+
+            // Fetch tasks assigned to employee
+            const taskQuery = this.taskRepo
+                .createQueryBuilder('task')
+                .leftJoin('task.assignees', 'assignees')
+                .where('(task.assigneeId = :userId OR assignees.id = :userId)', { userId: emp.id })
+                .andWhere('task.status NOT IN (:...doneStatuses)', { doneStatuses: ['Done', 'Cancelled'] });
+
+            if (query.projectId) {
+                taskQuery.andWhere('task.projectId = :projectId', { projectId: query.projectId });
+            }
+
+            const openTasks = await taskQuery.getMany();
+
+            const openCount = openTasks.length;
+            let overdueCount = 0;
+            let remainingWorkloadHours = 0;
+            let next7WorkloadHours = 0;
+            let noEstimateCount = 0;
+
+            for (const t of openTasks) {
+                const isOverdue = t.dueDate && t.dueDate < todayStr;
+                if (isOverdue) overdueCount++;
+
+                // Workload calculation: Remaining estimate of open tasks due in selected period
+                if (t.estimatedHours == null) {
+                    noEstimateCount++;
+                } else {
+                    const est = Number(t.estimatedHours) || 0;
+                    const logged = Number(t.loggedHours) || 0;
+                    const remainingEst = Math.max(0, est - logged);
+
+                    // Check if due in selected period
+                    if (!t.dueDate || (t.dueDate >= startStr && t.dueDate <= endStr)) {
+                        remainingWorkloadHours += remainingEst;
+                    }
+
+                    // Forward-looking next 7 days
+                    if (!t.dueDate || (t.dueDate >= next7StartStr && t.dueDate <= next7EndStr)) {
+                        next7WorkloadHours += remainingEst;
+                    }
+                }
+            }
+
+            // Utilisation calculation: Count all logged time (task + non-task like Meetings & Training)
+            // from time logs for the period
+            const timeLogs = await this.timeLogRepo.find({
+                where: {
+                    userId: emp.id,
+                    date: Between(startStr, endStr),
+                },
+            });
+
+            const totalLoggedHours = timeLogs.reduce((acc, tl) => acc + (Number(tl.hours) || 0), 0);
+
+            // Utilisation %
+            const utilPercent = availableHours > 0
+                ? Math.round((totalLoggedHours / availableHours) * 100)
+                : (totalLoggedHours > 0 ? 100 : 0);
+
+            // Workload %
+            const loadPercent = availableHours > 0
+                ? Math.round((remainingWorkloadHours / availableHours) * 100)
+                : (remainingWorkloadHours > 0 ? 100 : 0);
+
+            // Next 7 days workload %
+            const loadNext7Percent = availableHours > 0
+                ? Math.round((next7WorkloadHours / availableHours) * 100)
+                : 0;
+
+            const overdueRate = openCount > 0 ? Math.round((overdueCount / openCount) * 100) : 0;
+            const onTimeRate = openCount > 0 ? Math.round(((openCount - overdueCount) / openCount) * 100) : 100;
+            const remainingCapacity = Math.round((availableHours - remainingWorkloadHours) * 10) / 10;
+
+            const initials = emp.fullName
+                .split(' ')
+                .map((n) => n[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase();
+
+            totalOpenSum += openCount;
+            totalOverdueSum += overdueCount;
+
+            employeeMetrics.push({
+                id: emp.id,
+                fullName: emp.fullName,
+                initials,
+                department: emp.department,
+                designation: emp.designation,
+                openTasksCount: openCount,
+                overdueTasksCount: overdueCount,
+                onTimeRate,
+                overdueRate,
+                availableHours,
+                loggedHours: totalLoggedHours,
+                workloadHours: remainingWorkloadHours,
+                remainingCapacityHours: remainingCapacity,
+                utilisationPercentage: utilPercent,
+                workloadPercentage: loadPercent,
+                loadNext7DaysPercentage: loadNext7Percent,
+                noEstimateCount,
+                upcomingLeaveBadge,
+                isUtilRed: utilPercent > 100,
+                isLoadRed: loadPercent > 100,
+            });
+        }
+
+        // 3. Sort employees
+        const sortBy = query.sortBy || 'overdue';
+        if (sortBy === 'overdue') {
+            employeeMetrics.sort((a, b) => b.overdueTasksCount - a.overdueTasksCount || b.workloadPercentage - a.workloadPercentage);
+        } else if (sortBy === 'utilisation') {
+            employeeMetrics.sort((a, b) => b.utilisationPercentage - a.utilisationPercentage);
+        } else if (sortBy === 'load') {
+            employeeMetrics.sort((a, b) => b.workloadPercentage - a.workloadPercentage);
+        } else if (sortBy === 'name') {
+            employeeMetrics.sort((a, b) => a.fullName.localeCompare(b.fullName));
+        }
+
+        const overallOnTimeRate = totalOpenSum > 0
+            ? Math.round(((totalOpenSum - totalOverdueSum) / totalOpenSum) * 100)
+            : 100;
+
+        return {
+            managerName: currentUser.fullName || 'Manager',
+            reportsCount: employees.length,
+            totalOpen: totalOpenSum,
+            totalOverdue: totalOverdueSum,
+            onTimeRate: overallOnTimeRate,
+            period,
+            periodStartDate: startStr,
+            periodEndDate: endStr,
+            employees: employeeMetrics,
+            projects,
+        };
+    }
 
     /**
      * Fallback that matches SCR-TK-07 Figure 12 mock screen pixel-perfect

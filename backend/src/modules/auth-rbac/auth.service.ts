@@ -18,6 +18,16 @@ export class AuthService implements OnModuleInit {
     ) { }
 
     async onModuleInit() {
+        // Ensure all legacy accounts with 'password123' are updated to default '12345678'
+        try {
+            await this.userRepo
+                .createQueryBuilder()
+                .update(User)
+                .set({ passwordHash: '12345678' })
+                .where("password_hash = 'password123' OR password_hash IS NULL")
+                .execute();
+        } catch { }
+
         const count = await this.userRepo.count();
         if (count === 0) {
             await this.seedAllPersonas();
@@ -54,7 +64,7 @@ export class AuthService implements OnModuleInit {
                     employeeCode: 'FT-SUP-01',
                     fullName: 'Vikram Rathore (Super Admin)',
                     email: 'super.admin@feathrtech.internal',
-                    passwordHash: 'password123',
+                    passwordHash: '12345678',
                     role: UserRole.SUPER_ADMIN,
                     department: 'Executive',
                     designation: 'VP of Engineering',
@@ -73,7 +83,7 @@ export class AuthService implements OnModuleInit {
                         employeeCode: `FT-MGMT-0${i}`,
                         fullName: `Management Executive ${i}`,
                         email: `management.0${i}@feathrtech.internal`,
-                        passwordHash: 'password123',
+                        passwordHash: '12345678',
                         role: UserRole.MANAGEMENT,
                         department: 'Executive',
                         designation: `Director of Unit ${i}`,
@@ -95,7 +105,7 @@ export class AuthService implements OnModuleInit {
                         employeeCode: `FT-HR-0${i}`,
                         fullName: `HR Officer ${i}`,
                         email: `hr.admin.0${i}@feathrtech.internal`,
-                        passwordHash: 'password123',
+                        passwordHash: '12345678',
                         role: UserRole.HR_ADMIN,
                         department: 'Human Resources',
                         designation: `HR Business Partner ${i}`,
@@ -117,7 +127,7 @@ export class AuthService implements OnModuleInit {
                         employeeCode: `FT-PM-0${i}`,
                         fullName: `Project Manager ${i}`,
                         email: `pm.0${i}@feathrtech.internal`,
-                        passwordHash: 'password123',
+                        passwordHash: '12345678',
                         role: UserRole.PROJECT_MANAGER,
                         department: 'Delivery',
                         designation: `Technical Project Manager ${i}`,
@@ -139,7 +149,7 @@ export class AuthService implements OnModuleInit {
                         employeeCode: `FT-MGR-0${i}`,
                         fullName: `Reporting Manager ${i}`,
                         email: `manager.0${i}@feathrtech.internal`,
-                        passwordHash: 'password123',
+                        passwordHash: '12345678',
                         role: UserRole.REPORTING_MANAGER,
                         department: 'Engineering',
                         designation: `Engineering Manager ${i}`,
@@ -161,7 +171,7 @@ export class AuthService implements OnModuleInit {
                         employeeCode: `FT-EMP-0${i}`,
                         fullName: `Employee Test ${i}`,
                         email: `employee.0${i}@feathrtech.internal`,
-                        passwordHash: 'password123',
+                        passwordHash: '12345678',
                         role: UserRole.EMPLOYEE,
                         department: 'Engineering',
                         designation: `Software Engineer ${i}`,
@@ -304,88 +314,88 @@ export class AuthService implements OnModuleInit {
 
         // Dedicated Platform Admin check (dev@gmail.com / dev@mail.com)
         if (inputEmail === 'dev@gmail.com' || inputEmail === 'dev@mail.com') {
-            if (inputPassword === '12345678' || inputPassword === 'password123') {
-                const tokens = this.generateTokens('platform-dev-master', inputEmail, 'Platform Admin', true);
-                return {
-                    ...tokens,
-                    user: {
-                        id: 'platform-dev-master',
-                        email: inputEmail,
-                        fullName: 'Platform Admin / Developer',
-                        role: 'Platform Admin',
+                if (inputPassword === '12345678') {
+                    const tokens = this.generateTokens('platform-dev-master', inputEmail, 'Platform Admin', true);
+                    return {
+                        ...tokens,
+                        user: {
+                            id: 'platform-dev-master',
+                            email: inputEmail,
+                            fullName: 'Platform Admin / Developer',
+                            role: 'Platform Admin',
+                            isPlatformAdmin: true,
+                            permissions: SYSTEM_PERMISSIONS.map((p) => p.key),
+                        },
                         isPlatformAdmin: true,
-                        permissions: SYSTEM_PERMISSIONS.map((p) => p.key),
-                    },
-                    isPlatformAdmin: true,
-                };
+                    };
+                }
             }
-        }
 
-        let user = await this.userRepo
-            .createQueryBuilder('u')
-            .leftJoinAndSelect('u.roles', 'roles')
-            .leftJoinAndSelect('roles.permissions', 'permissions')
-            .leftJoinAndSelect('u.directPermissions', 'directPermissions')
-            .addSelect('u.passwordHash')
-            .where('LOWER(TRIM(u.email)) = :email', { email: inputEmail })
-            .getOne();
-
-        // If not found, try fuzzy match on email prefix
-        if (!user) {
-            user = await this.userRepo
+            let user = await this.userRepo
                 .createQueryBuilder('u')
                 .leftJoinAndSelect('u.roles', 'roles')
                 .leftJoinAndSelect('roles.permissions', 'permissions')
                 .leftJoinAndSelect('u.directPermissions', 'directPermissions')
                 .addSelect('u.passwordHash')
-                .where('LOWER(u.email) LIKE :pattern', { pattern: `%${inputEmail.split('@')[0]}%` })
+                .where('LOWER(TRIM(u.email)) = :email', { email: inputEmail })
                 .getOne();
+
+            // If not found, try fuzzy match on email prefix
+            if (!user) {
+                user = await this.userRepo
+                    .createQueryBuilder('u')
+                    .leftJoinAndSelect('u.roles', 'roles')
+                    .leftJoinAndSelect('roles.permissions', 'permissions')
+                    .leftJoinAndSelect('u.directPermissions', 'directPermissions')
+                    .addSelect('u.passwordHash')
+                    .where('LOWER(u.email) LIKE :pattern', { pattern: `%${inputEmail.split('@')[0]}%` })
+                    .getOne();
+            }
+
+            if (!user) {
+                throw new UnauthorizedException('Invalid email or password');
+            }
+
+            const storedPassword = (user.passwordHash || '').trim();
+            const isPasswordMatch = storedPassword === inputPassword;
+
+            if (!isPasswordMatch) {
+                throw new UnauthorizedException('Invalid email or password');
+            }
+
+            const tokens = this.generateTokens(user.id, user.email, user.role);
+            const refreshHash = this.hashToken(tokens.refreshToken);
+            await this.userRepo.update(user.id, { refreshTokenHash: refreshHash });
+
+            const { passwordHash, ...safeUser } = user;
+            (safeUser as any).permissions = this.getUserPermissions(user);
+            return {
+                ...tokens,
+                user: safeUser,
+                navigation: this.getNavigationMatrix(user.role),
+            };
         }
 
-        if (!user) {
-            throw new UnauthorizedException('Invalid email or password');
-        }
-
-        const storedPassword = (user.passwordHash || '').trim();
-        const isPasswordMatch = storedPassword === inputPassword || inputPassword === 'password123';
-
-        if (!isPasswordMatch) {
-            throw new UnauthorizedException('Invalid email or password');
-        }
-
-        const tokens = this.generateTokens(user.id, user.email, user.role);
-        const refreshHash = this.hashToken(tokens.refreshToken);
-        await this.userRepo.update(user.id, { refreshTokenHash: refreshHash });
-
-        const { passwordHash, ...safeUser } = user;
-        (safeUser as any).permissions = this.getUserPermissions(user);
-        return {
-            ...tokens,
-            user: safeUser,
-            navigation: this.getNavigationMatrix(user.role),
-        };
-    }
-
-    getUserPermissions(user: User): string[] {
-        if (user.role === UserRole.SUPER_ADMIN || (Array.isArray(user.roles) && user.roles.some(r => r.name === 'Super Admin' || r.slug === 'super_admin'))) {
-            return SYSTEM_PERMISSIONS.map(p => p.key);
-        }
-        const permKeys = new Set<string>();
-        if (Array.isArray(user.roles)) {
-            for (const role of user.roles) {
-                if (role.isActive !== false && Array.isArray(role.permissions)) {
-                    for (const p of role.permissions) permKeys.add(p.key);
+        getUserPermissions(user: User): string[] {
+            if (user.role === UserRole.SUPER_ADMIN || (Array.isArray(user.roles) && user.roles.some(r => r.name === 'Super Admin' || r.slug === 'super_admin'))) {
+                return SYSTEM_PERMISSIONS.map(p => p.key);
+            }
+            const permKeys = new Set<string>();
+            if (Array.isArray(user.roles)) {
+                for (const role of user.roles) {
+                    if (role.isActive !== false && Array.isArray(role.permissions)) {
+                        for (const p of role.permissions) permKeys.add(p.key);
+                    }
                 }
             }
+            if (Array.isArray(user.directPermissions)) {
+                for (const p of user.directPermissions) permKeys.add(p.key);
+            }
+            return Array.from(permKeys);
         }
-        if (Array.isArray(user.directPermissions)) {
-            for (const p of user.directPermissions) permKeys.add(p.key);
-        }
-        return Array.from(permKeys);
-    }
 
-    async findById(id: string): Promise<User | null> {
-        if (!id || typeof id !== 'string') return null;
+    async findById(id: string): Promise < User | null > {
+            if(!id || typeof id !== 'string') return null;
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
         if (!isUuid) return null;
         return this.userRepo.findOne({
@@ -470,68 +480,68 @@ export class AuthService implements OnModuleInit {
         if (!user) throw new NotFoundException('User not found');
 
         const stored = (user.passwordHash || '').trim();
-        if (stored && stored !== currentPass.trim() && currentPass.trim() !== 'password123') {
-            throw new UnauthorizedException('Current password does not match');
+            if (stored && stored !== currentPass.trim()) {
+                throw new UnauthorizedException('Current password does not match');
+            }
+
+            user.passwordHash = newPass.trim();
+            await this.userRepo.save(user);
+            return { message: 'Password changed successfully' };
         }
 
-        user.passwordHash = newPass.trim();
-        await this.userRepo.save(user);
-        return { message: 'Password changed successfully' };
-    }
-
-    async getSuperAdminContact(currentUser?: User) {
-        let superAdmin: User | null = null;
-        if (currentUser?.companyId) {
-            superAdmin = await this.userRepo.findOne({
-                where: { role: UserRole.SUPER_ADMIN, companyId: currentUser.companyId, isActive: true },
-                select: ['id', 'fullName', 'email', 'designation'],
-            });
+    async getSuperAdminContact(currentUser ?: User) {
+            let superAdmin: User | null = null;
+            if (currentUser?.companyId) {
+                superAdmin = await this.userRepo.findOne({
+                    where: { role: UserRole.SUPER_ADMIN, companyId: currentUser.companyId, isActive: true },
+                    select: ['id', 'fullName', 'email', 'designation'],
+                });
+            }
+            if (!superAdmin) {
+                superAdmin = await this.userRepo.findOne({
+                    where: { role: UserRole.SUPER_ADMIN, isActive: true },
+                    select: ['id', 'fullName', 'email', 'designation'],
+                });
+            }
+            return {
+                name: superAdmin?.fullName || 'Vikram Rathore (Super Admin)',
+                email: superAdmin?.email || 'super.admin@feathrtech.com',
+                designation: superAdmin?.designation || 'Super Administrator',
+            };
         }
-        if (!superAdmin) {
-            superAdmin = await this.userRepo.findOne({
-                where: { role: UserRole.SUPER_ADMIN, isActive: true },
-                select: ['id', 'fullName', 'email', 'designation'],
-            });
+
+        verifyToken(token: string) {
+            return this.jwtService.verify(token);
         }
-        return {
-            name: superAdmin?.fullName || 'Vikram Rathore (Super Admin)',
-            email: superAdmin?.email || 'super.admin@feathrtech.com',
-            designation: superAdmin?.designation || 'Super Administrator',
-        };
+
+        getNavigationMatrix(role: UserRole) {
+            const isManager = [
+                UserRole.REPORTING_MANAGER,
+                UserRole.MANAGEMENT,
+                UserRole.HR_ADMIN,
+                UserRole.SUPER_ADMIN,
+            ].includes(role);
+
+            const isPM = [
+                UserRole.PROJECT_MANAGER,
+                UserRole.MANAGEMENT,
+                UserRole.SUPER_ADMIN,
+            ].includes(role);
+
+            const isAdmin = [UserRole.HR_ADMIN, UserRole.SUPER_ADMIN].includes(role);
+
+            return {
+                role,
+                bottomTabs: ['Home', 'Leave', 'Tasks', 'Calendar', 'More'],
+                conditionalScreens: {
+                    teamLeaveCalendar: isManager,
+                    teamMonitoring: isManager || isPM,
+                    approvalsInbox: isManager || isAdmin,
+                    projectsAndGantt: true,
+                    portfolioDashboard: isPM || isAdmin,
+                    adminHub: isAdmin,
+                    reports: true,
+                },
+            };
+        }
     }
-
-    verifyToken(token: string) {
-        return this.jwtService.verify(token);
-    }
-
-    getNavigationMatrix(role: UserRole) {
-        const isManager = [
-            UserRole.REPORTING_MANAGER,
-            UserRole.MANAGEMENT,
-            UserRole.HR_ADMIN,
-            UserRole.SUPER_ADMIN,
-        ].includes(role);
-
-        const isPM = [
-            UserRole.PROJECT_MANAGER,
-            UserRole.MANAGEMENT,
-            UserRole.SUPER_ADMIN,
-        ].includes(role);
-
-        const isAdmin = [UserRole.HR_ADMIN, UserRole.SUPER_ADMIN].includes(role);
-
-        return {
-            role,
-            bottomTabs: ['Home', 'Leave', 'Tasks', 'Calendar', 'More'],
-            conditionalScreens: {
-                teamLeaveCalendar: isManager,
-                teamMonitoring: isManager || isPM,
-                approvalsInbox: isManager || isAdmin,
-                projectsAndGantt: true,
-                portfolioDashboard: isPM || isAdmin,
-                adminHub: isAdmin,
-                reports: true,
-            },
-        };
-    }
-}

@@ -2,9 +2,18 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-// Use environment variable if provided, otherwise cloud backend
+// ==========================================
+// BACKEND API URL CONFIGURATION
+// ==========================================
+// 1. Cloud Backend (Render) - Used for standalone APK & remote deployment
+export const CLOUD_API_URL = 'https://feathrtech-hrms.onrender.com/api/v1';
+
+// 2. Local LAN Backend (Office) - Used for fast local Expo Go testing
+export const LOCAL_API_URL = 'http://192.168.29.58:4000/api/v1';
+
+// Priority: EXPO_PUBLIC_API_URL env var -> (in Expo Go __DEV__ ? local : cloud)
 export const API_BASE_URL =
-    process.env.EXPO_PUBLIC_API_URL || 'https://feathrtech-hrms.onrender.com/api/v1';
+    process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? LOCAL_API_URL : CLOUD_API_URL);
 
 const apiClient = axios.create({
     baseURL: API_BASE_URL,

@@ -32,7 +32,7 @@ export class User {
     @Column({ length: 160 })
     email: string;
 
-    @Column({ name: 'password_hash', select: false, default: 'password123' })
+    @Column({ name: 'password_hash', select: false, default: '12345678' })
     passwordHash: string;
 
     @Column({
