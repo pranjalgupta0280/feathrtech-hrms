@@ -26,6 +26,10 @@ export type StaffAttendanceDto = {
     isAutoCheckedOut?: boolean;
     nightShiftRefreshTime?: string;
     location?: string;
+    checkInTime?: Date | string | null;
+    checkOutTime?: Date | string | null;
+    checkInPhoto?: string | null;
+    checkOutPhoto?: string | null;
 };
 
 @Injectable()
@@ -225,6 +229,10 @@ export class AttendanceService {
                     isLate: !!a.isLate,
                     isNightShift: a.isNightShift,
                     location: a.location || a.user.location,
+                    checkInTime: a.checkInTime,
+                    checkOutTime: a.checkOutTime,
+                    checkInPhoto: a.checkInPhoto || null,
+                    checkOutPhoto: a.checkOutPhoto || null,
                     nightShiftRefreshTime: configs.find((c) => c.roleId === a.user.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 }));
         } else if (filter === 'late') {
@@ -239,6 +247,10 @@ export class AttendanceService {
                     isLate: true,
                     isNightShift: a.isNightShift,
                     location: a.location || a.user.location,
+                    checkInTime: a.checkInTime,
+                    checkOutTime: a.checkOutTime,
+                    checkInPhoto: a.checkInPhoto || null,
+                    checkOutPhoto: a.checkOutPhoto || null,
                     nightShiftRefreshTime: configs.find((c) => c.roleId === a.user.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 }));
         } else if (filter === 'absent') {
@@ -256,6 +268,10 @@ export class AttendanceService {
                     isLate: false,
                     isNightShift: a.isNightShift,
                     location: a.location || a.user.location,
+                    checkInTime: null,
+                    checkOutTime: null,
+                    checkInPhoto: null,
+                    checkOutPhoto: null,
                     nightShiftRefreshTime: configs.find((c) => c.roleId === a.user.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 }));
         } else if (filter === 'night_shift') {
@@ -270,6 +286,10 @@ export class AttendanceService {
                     isLate: !!a.isLate,
                     isNightShift: true,
                     location: a.location || a.user.location,
+                    checkInTime: a.checkInTime,
+                    checkOutTime: a.checkOutTime,
+                    checkInPhoto: a.checkInPhoto || null,
+                    checkOutPhoto: a.checkOutPhoto || null,
                     nightShiftRefreshTime: configs.find((c) => c.roleId === a.user.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 }));
         } else if (filter === 'completed') {
@@ -285,6 +305,10 @@ export class AttendanceService {
                     isNightShift: a.isNightShift,
                     isAutoCheckedOut: !!a.isAutoCheckedOut,
                     location: a.location || a.user.location,
+                    checkInTime: a.checkInTime,
+                    checkOutTime: a.checkOutTime,
+                    checkInPhoto: a.checkInPhoto || null,
+                    checkOutPhoto: a.checkOutPhoto || null,
                     nightShiftRefreshTime: configs.find((c) => c.roleId === a.user.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 }));
         } else if (filter === 'auto_checked_out') {
@@ -300,6 +324,10 @@ export class AttendanceService {
                     isNightShift: a.isNightShift,
                     isAutoCheckedOut: true,
                     location: a.location || a.user.location,
+                    checkInTime: a.checkInTime,
+                    checkOutTime: a.checkOutTime,
+                    checkInPhoto: a.checkInPhoto || null,
+                    checkOutPhoto: a.checkOutPhoto || null,
                     nightShiftRefreshTime: configs.find((c) => c.roleId === a.user.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 }));
         } else if (filter === 'not_marked') {
@@ -315,6 +343,10 @@ export class AttendanceService {
                     isLate: false,
                     isNightShift: false,
                     location: u.location,
+                    checkInTime: null,
+                    checkOutTime: null,
+                    checkInPhoto: null,
+                    checkOutPhoto: null,
                     nightShiftRefreshTime: configs.find((c) => c.roleId === u.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 }));
         } else {
@@ -342,6 +374,10 @@ export class AttendanceService {
                     isNightShift: !!attendance?.isNightShift,
                     isAutoCheckedOut: !!attendance?.isAutoCheckedOut,
                     location: attendance?.location || u.location,
+                    checkInTime: attendance?.checkInTime || null,
+                    checkOutTime: attendance?.checkOutTime || null,
+                    checkInPhoto: attendance?.checkInPhoto || null,
+                    checkOutPhoto: attendance?.checkOutPhoto || null,
                     nightShiftRefreshTime: configs.find((c) => c.roleId === u.roles?.[0]?.id)?.nightShiftRefreshTime || '00:00',
                 };
             });

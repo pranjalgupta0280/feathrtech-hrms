@@ -10,7 +10,7 @@ import {
     Modal,
 } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
-import apiClient from '../../api/client';
+import apiClient, { getFileUrl } from '../../api/client';
 
 interface AttendanceDayRecord {
     date: string;
@@ -405,18 +405,18 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
                                 {selectedDay.checkInPhoto && (
                                     <TouchableOpacity
                                         className="items-center"
-                                        onPress={() => setPreviewPhoto(selectedDay.checkInPhoto)}
+                                        onPress={() => setPreviewPhoto(getFileUrl(selectedDay.checkInPhoto))}
                                     >
-                                        <Image source={{ uri: selectedDay.checkInPhoto }} className="h-[60px] w-[60px] rounded-lg bg-slate-200" />
+                                        <Image source={{ uri: getFileUrl(selectedDay.checkInPhoto) || '' }} className="h-[60px] w-[60px] rounded-lg bg-slate-200" />
                                         <Text className="mt-1 text-[10px] text-slate-500">In Selfie</Text>
                                     </TouchableOpacity>
                                 )}
                                 {selectedDay.checkOutPhoto && (
                                     <TouchableOpacity
                                         className="items-center"
-                                        onPress={() => setPreviewPhoto(selectedDay.checkOutPhoto)}
+                                        onPress={() => setPreviewPhoto(getFileUrl(selectedDay.checkOutPhoto))}
                                     >
-                                        <Image source={{ uri: selectedDay.checkOutPhoto }} className="h-[60px] w-[60px] rounded-lg bg-slate-200" />
+                                        <Image source={{ uri: getFileUrl(selectedDay.checkOutPhoto) || '' }} className="h-[60px] w-[60px] rounded-lg bg-slate-200" />
                                         <Text className="mt-1 text-[10px] text-slate-500">Out Selfie</Text>
                                     </TouchableOpacity>
                                 )}

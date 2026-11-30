@@ -9,9 +9,10 @@ import {
     TextInput,
     Alert,
     Modal,
+    Image,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import apiClient from '../../api/client';
+import apiClient, { getFileUrl } from '../../api/client';
 
 export default function AttendanceDashboardScreen({ navigation }: { navigation: any }) {
     const [loading, setLoading] = useState<boolean>(true);
@@ -47,6 +48,7 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
     // Action sheet state
     const [selectedStaff, setSelectedStaff] = useState<any | null>(null);
     const [actionLoading, setActionLoading] = useState<boolean>(false);
+    const [previewPhotoStaff, setPreviewPhotoStaff] = useState<any | null>(null);
 
     // Calendar Picker Modal state
     const [calendarModalVisible, setCalendarModalVisible] = useState<boolean>(false);
@@ -343,14 +345,39 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                             return (
                                 <View key={item.id} className="mb-2 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white p-3.5">
                                     <View className="flex-1 flex-row items-center">
-                                        <View className="h-[38px] w-[38px] items-center justify-center rounded-full bg-sky-100">
-                                            <Text className="text-[13px] font-bold text-sky-600">
-                                                {item.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
-                                            </Text>
-                                        </View>
+                                        <TouchableOpacity
+                                            activeOpacity={item.checkInPhoto ? 0.7 : 1}
+                                            onPress={() => item.checkInPhoto && setPreviewPhotoStaff(item)}
+                                            className="relative"
+                                        >
+                                            {item.checkInPhoto ? (
+                                                <Image
+                                                    source={{ uri: getFileUrl(item.checkInPhoto) || '' }}
+                                                    className="h-[38px] w-[38px] rounded-full border border-sky-300 bg-slate-100"
+                                                />
+                                            ) : (
+                                                <View className="h-[38px] w-[38px] items-center justify-center rounded-full bg-sky-100">
+                                                    <Text className="text-[13px] font-bold text-sky-600">
+                                                        {item.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
+                                                    </Text>
+                                                </View>
+                                            )}
+                                            {item.checkInPhoto && (
+                                                <View className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 items-center justify-center rounded-full border border-white bg-sky-600">
+                                                    <Text className="text-[8px] text-white">📷</Text>
+                                                </View>
+                                            )}
+                                        </TouchableOpacity>
                                         <View className="ml-3 flex-1">
                                             <Text className="text-sm font-bold text-zinc-950">{item.name}</Text>
-                                            <Text className="mt-px text-[11px] text-slate-500">{roleName}</Text>
+                                            <View className="flex-row items-center gap-1.5 mt-px">
+                                                <Text className="text-[11px] text-slate-500">{roleName}</Text>
+                                                {item.checkInTime && (
+                                                    <Text className="text-[10px] text-slate-400">
+                                                        • In: {typeof item.checkInTime === 'string' && item.checkInTime.includes('T') ? new Date(item.checkInTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : item.checkInTime}
+                                                    </Text>
+                                                )}
+                                            </View>
                                         </View>
                                     </View>
 
@@ -399,6 +426,20 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                             </View>
                         ) : (
                             <View className="overflow-hidden rounded-xl border border-slate-200">
+                                {selectedStaff?.checkInPhoto && (
+                                    <TouchableOpacity
+                                        className="border-b border-slate-100 bg-sky-50/50 px-4 py-3.5 flex-row items-center justify-between"
+                                        onPress={() => {
+                                            const staffToPreview = selectedStaff;
+                                            setSelectedStaff(null);
+                                            setPreviewPhotoStaff(staffToPreview);
+                                        }}
+                                    >
+                                        <Text className="text-sm font-semibold text-sky-700">📷 View Verification Selfie</Text>
+                                        <Text className="text-xs font-semibold text-sky-600">Inspect</Text>
+                                    </TouchableOpacity>
+                                )}
+
                                 {selectedStaff?.isLate && (
                                     <TouchableOpacity className="border-b border-slate-100 px-4 py-3.5" onPress={() => handleAction('override_late')}>
                                         <Text className="text-sm font-semibold text-slate-800">Override Late Status</Text>
@@ -556,6 +597,48 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                             onPress={() => setCalendarModalVisible(false)}
                         >
                             <Text className="text-[13px] font-bold text-slate-500">Cancel</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* 7. FULLSCREEN SELFIE PREVIEW MODAL */}
+            <Modal visible={!!previewPhotoStaff} transparent animationType="fade">
+                <View className="flex-1 items-center justify-center bg-black/85 p-5">
+                    <View className="w-full max-w-[360px] rounded-2xl bg-white p-4 shadow-2xl">
+                        <View className="mb-3 flex-row items-center justify-between border-b border-slate-100 pb-2">
+                            <View>
+                                <Text className="text-base font-bold text-zinc-950">{previewPhotoStaff?.name}</Text>
+                                <Text className="text-xs text-slate-500">
+                                    {dateStr} • {previewPhotoStaff?.status}
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                className="h-8 w-8 items-center justify-center rounded-full bg-slate-100"
+                                onPress={() => setPreviewPhotoStaff(null)}
+                            >
+                                <Text className="text-sm font-bold text-slate-700">✕</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {previewPhotoStaff?.checkInPhoto && (
+                            <View className="items-center">
+                                <Image
+                                    source={{ uri: getFileUrl(previewPhotoStaff.checkInPhoto) || '' }}
+                                    className="h-[280px] w-full rounded-xl bg-slate-100"
+                                    resizeMode="cover"
+                                />
+                                <View className="mt-2.5 flex-row items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 border border-emerald-200">
+                                    <Text className="text-[11px] font-bold text-emerald-700">✓ Verified Check-In Selfie</Text>
+                                </View>
+                            </View>
+                        )}
+
+                        <TouchableOpacity
+                            className="mt-4 items-center rounded-xl bg-slate-900 py-3"
+                            onPress={() => setPreviewPhotoStaff(null)}
+                        >
+                            <Text className="text-sm font-bold text-white">Done</Text>
                         </TouchableOpacity>
                     </View>
                 </View>

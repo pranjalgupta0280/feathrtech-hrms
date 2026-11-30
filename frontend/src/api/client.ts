@@ -4,9 +4,9 @@ import { Platform } from 'react-native';
 
 // Use local LAN IP so physical phone on same Wi-Fi can connect to laptop's NestJS server
 //office
-// const API_ BASE_URL = 'http://192.168.29.57:4000/api/v1';
+const API_BASE_URL = 'http://192.168.29.58:4000/api/v1';
 //pg
-const API_BASE_URL = 'http://10.5.50.44:4000/api/v1';
+// const API_BASE_URL = 'http://10.5.50.44:4000/api/v1';
 //home
 // const API_BASE_URL = 'http://192.168.31.207:4000/api/v1';
 
@@ -37,6 +37,15 @@ export const uploadLeaveAttachment = async (file: any) => {
         headers: { 'Content-Type': 'multipart/form-data' },
     });
     return res.data.attachmentUrl; // e.g. /uploads/attachments/173053...pdf
+};
+
+export const getFileUrl = (path: string | null | undefined): string | null => {
+    if (!path) return null;
+    if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('file://')) {
+        return path;
+    }
+    const origin = API_BASE_URL.replace('/api/v1', '');
+    return `${origin}${path.startsWith('/') ? '' : '/'}${path}`;
 };
 
 export default apiClient;
