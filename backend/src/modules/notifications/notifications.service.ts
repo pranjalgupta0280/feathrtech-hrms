@@ -26,7 +26,7 @@ export class NotificationsService implements OnModuleInit {
         private readonly settingRepo: Repository<NotificationSetting>,
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
-    ) {}
+    ) { }
 
     async onModuleInit() {
         // Seed role-isolated initial notifications for testing if none exist

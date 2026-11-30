@@ -11,7 +11,7 @@ import { UpdateNotificationSettingDto } from './dto/update-notification-setting.
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth('jwt-auth')
 export class NotificationsController {
-    constructor(private readonly notificationsService: NotificationsService) {}
+    constructor(private readonly notificationsService: NotificationsService) { }
 
     @Get()
     @ApiOperation({ summary: 'Get current user notifications (Strictly isolated by account)' })
