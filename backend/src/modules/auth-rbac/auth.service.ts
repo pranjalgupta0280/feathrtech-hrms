@@ -3,6 +3,7 @@ import { Injectable, OnModuleInit, UnauthorizedException, NotFoundException, Bad
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
+import * as crypto from 'crypto';
 import { User } from './entities/user.entity';
 import { UserRole } from '../../common/constants/roles.enum';
 import { LoginDto, SwitchRoleDto, BiometricStepUpDto } from './dto/auth.dto';
@@ -180,6 +181,70 @@ export class AuthService implements OnModuleInit {
         }
     }
 
+    public generateTokens(userId: string, email: string, role: string, isPlatformAdmin?: boolean) {
+        const accessPayload = { sub: userId, email, role, isPlatformAdmin: !!isPlatformAdmin };
+        const refreshPayload = { sub: userId, email, type: 'refresh' };
+
+        // Short-lived access token (15 minutes) and long-lived refresh token (30 days)
+        const accessToken = this.jwtService.sign(accessPayload, { expiresIn: '15m' });
+        const refreshToken = this.jwtService.sign(refreshPayload, { expiresIn: '90d' });
+
+        return { accessToken, refreshToken, expiresIn: 900 };
+    }
+
+    private hashToken(token: string): string {
+        return crypto.createHash('sha256').update(token).digest('hex');
+    }
+
+    async refreshTokens(refreshToken: string) {
+        if (!refreshToken) {
+            throw new UnauthorizedException('Refresh token is required');
+        }
+
+        try {
+            const payload = this.jwtService.verify(refreshToken);
+            if (payload.type !== 'refresh') {
+                throw new UnauthorizedException('Invalid token type');
+            }
+
+            const userId = payload.sub;
+            if (userId === 'platform-dev-master') {
+                return this.generateTokens('platform-dev-master', payload.email, 'Platform Admin', true);
+            }
+
+            const user = await this.userRepo
+                .createQueryBuilder('u')
+                .addSelect('u.refreshTokenHash')
+                .where('u.id = :id', { id: userId })
+                .getOne();
+
+            if (!user || !user.refreshTokenHash) {
+                throw new UnauthorizedException('Access denied or session terminated');
+            }
+
+            const hash = this.hashToken(refreshToken);
+            if (user.refreshTokenHash !== hash) {
+                throw new UnauthorizedException('Invalid refresh token');
+            }
+
+            // Issue rotated tokens
+            const tokens = this.generateTokens(user.id, user.email, user.role);
+            const newHash = this.hashToken(tokens.refreshToken);
+            await this.userRepo.update(user.id, { refreshTokenHash: newHash });
+
+            return tokens;
+        } catch (err: any) {
+            throw new UnauthorizedException(err.message || 'Invalid or expired refresh token');
+        }
+    }
+
+    async logout(userId: string) {
+        if (userId && userId !== 'platform-dev-master') {
+            await this.userRepo.update(userId, { refreshTokenHash: null });
+        }
+        return { success: true, message: 'Logged out successfully' };
+    }
+
     async login(dto: LoginDto) {
         const count = await this.userRepo.count();
         if (count === 0) {
@@ -240,10 +305,9 @@ export class AuthService implements OnModuleInit {
         // Dedicated Platform Admin check (dev@gmail.com / dev@mail.com)
         if (inputEmail === 'dev@gmail.com' || inputEmail === 'dev@mail.com') {
             if (inputPassword === '12345678' || inputPassword === 'password123') {
-                const payload = { sub: 'platform-dev-master', email: inputEmail, role: 'Platform Admin', isPlatformAdmin: true };
-                const accessToken = this.jwtService.sign(payload);
+                const tokens = this.generateTokens('platform-dev-master', inputEmail, 'Platform Admin', true);
                 return {
-                    accessToken,
+                    ...tokens,
                     user: {
                         id: 'platform-dev-master',
                         email: inputEmail,
@@ -289,13 +353,14 @@ export class AuthService implements OnModuleInit {
             throw new UnauthorizedException('Invalid email or password');
         }
 
-        const payload = { sub: user.id, email: user.email, role: user.role };
-        const accessToken = this.jwtService.sign(payload);
+        const tokens = this.generateTokens(user.id, user.email, user.role);
+        const refreshHash = this.hashToken(tokens.refreshToken);
+        await this.userRepo.update(user.id, { refreshTokenHash: refreshHash });
 
         const { passwordHash, ...safeUser } = user;
         (safeUser as any).permissions = this.getUserPermissions(user);
         return {
-            accessToken,
+            ...tokens,
             user: safeUser,
             navigation: this.getNavigationMatrix(user.role),
         };
@@ -356,15 +421,13 @@ export class AuthService implements OnModuleInit {
         user.role = role;
         await this.userRepo.save(user);
 
-        const accessToken = this.jwtService.sign({
-            sub: user.id,
-            email: user.email,
-            role: user.role,
-        });
+        const tokens = this.generateTokens(user.id, user.email, user.role);
+        const refreshHash = this.hashToken(tokens.refreshToken);
+        await this.userRepo.update(user.id, { refreshTokenHash: refreshHash });
 
         const { passwordHash, ...safeUser } = user;
         return {
-            accessToken,
+            ...tokens,
             user: safeUser,
             navigation: this.getNavigationMatrix(user.role),
         };

@@ -215,8 +215,10 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                 text: 'Sign Out',
                 style: 'destructive',
                 onPress: async () => {
-                    await AsyncStorage.removeItem('token');
-                    await AsyncStorage.removeItem('user');
+                    try {
+                        await apiClient.post('/auth/logout');
+                    } catch {}
+                    await AsyncStorage.multiRemove(['token', 'refresh_token', 'user']);
                     if (navigation) navigation.replace('Login');
                 },
             },

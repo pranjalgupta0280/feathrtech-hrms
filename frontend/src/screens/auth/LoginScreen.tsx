@@ -55,6 +55,7 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
             console.log("Login Response Data:", response.data);
 
             const token = response.data?.accessToken || response.data?.access_token;
+            const refreshToken = response.data?.refreshToken || response.data?.refresh_token;
             const user = response.data?.user;
 
             const cleanEmail = targetEmail.toLowerCase();
@@ -67,6 +68,9 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
 
             if (token && user) {
                 await AsyncStorage.setItem('token', token);
+                if (refreshToken) {
+                    await AsyncStorage.setItem('refresh_token', refreshToken);
+                }
                 await AsyncStorage.setItem('user', JSON.stringify(user));
 
                 if (isPlatformAdmin) {

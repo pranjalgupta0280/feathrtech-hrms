@@ -4,12 +4,21 @@ import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 
 export const getDatabaseConfig = (configService: ConfigService): TypeOrmModuleOptions => {
     const databaseUrl = configService.get<string>('DATABASE_URL');
+    const isSsl =
+        databaseUrl?.includes('render.com') ||
+        databaseUrl?.includes('sslmode=require') ||
+        configService.get<string>('DB_SSL') === 'true';
+    const isSync =
+        configService.get<string>('DB_SYNC') === 'true' ||
+        configService.get<string>('NODE_ENV', 'development') !== 'production';
+
     if (databaseUrl) {
         return {
             type: 'postgres',
             url: databaseUrl,
+            ssl: isSsl ? { rejectUnauthorized: false } : undefined,
             autoLoadEntities: true,
-            synchronize: configService.get<string>('NODE_ENV', 'development') !== 'production',
+            synchronize: isSync,
             logging: false,
         };
     }

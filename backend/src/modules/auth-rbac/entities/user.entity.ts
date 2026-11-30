@@ -107,6 +107,9 @@ export class User {
     @Column({ name: 'is_active', default: true })
     isActive: boolean;
 
+    @Column({ name: 'refresh_token_hash', type: 'text', nullable: true, select: false })
+    refreshTokenHash: string | null;
+
     get name(): string {
         return this.fullName;
     }

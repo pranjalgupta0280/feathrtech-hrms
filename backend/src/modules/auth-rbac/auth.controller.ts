@@ -18,6 +18,20 @@ export class AuthController {
         return this.authService.login(loginDto);
     }
 
+    @Post('refresh')
+    @ApiOperation({ summary: 'Refresh access token using long-lived refresh token' })
+    async refresh(@Body() body: { refreshToken: string }) {
+        return this.authService.refreshTokens(body.refreshToken);
+    }
+
+    @Post('logout')
+    @UseGuards(JwtAuthGuard)
+    @ApiBearerAuth('jwt-auth')
+    @ApiOperation({ summary: 'Revoke refresh token and sign out' })
+    async logout(@CurrentUser('id') userId: string) {
+        return this.authService.logout(userId);
+    }
+
     @Get('me')
     @UseGuards(JwtAuthGuard)
     @ApiBearerAuth('jwt-auth')

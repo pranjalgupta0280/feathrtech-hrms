@@ -2,13 +2,9 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-// Use local LAN IP so physical phone on same Wi-Fi can connect to laptop's NestJS server
-//office
-const API_BASE_URL = 'http://192.168.29.58:4000/api/v1';
-//pg
-// const API_BASE_URL = 'http://10.5.50.44:4000/api/v1';
-//home
-// const API_BASE_URL = 'http://192.168.31.207:4000/api/v1';
+// Use environment variable if provided, otherwise LAN IP
+export const API_BASE_URL =
+    process.env.EXPO_PUBLIC_API_URL || 'http://192.168.29.58:4000/api/v1';
 
 const apiClient = axios.create({
     baseURL: API_BASE_URL,
@@ -17,6 +13,7 @@ const apiClient = axios.create({
     },
 });
 
+// Request Interceptor: Attach current short-lived Access Token
 apiClient.interceptors.request.use(async (config) => {
     const token = await AsyncStorage.getItem('token');
     if (token) {
@@ -24,6 +21,91 @@ apiClient.interceptors.request.use(async (config) => {
     }
     return config;
 });
+
+// Response Interceptor: Silent auto-refresh on 401 using long-lived Refresh Token
+let isRefreshing = false;
+let failedQueue: Array<{
+    resolve: (token: string) => void;
+    reject: (error: any) => void;
+}> = [];
+
+const processQueue = (error: any, token: string | null = null) => {
+    failedQueue.forEach((prom) => {
+        if (error) {
+            prom.reject(error);
+        } else {
+            prom.resolve(token!);
+        }
+    });
+    failedQueue = [];
+};
+
+apiClient.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+        const originalRequest = error.config;
+
+        if (
+            error.response?.status === 401 &&
+            originalRequest &&
+            !originalRequest._retry &&
+            !originalRequest.url?.includes('/auth/login') &&
+            !originalRequest.url?.includes('/auth/refresh')
+        ) {
+            if (isRefreshing) {
+                return new Promise<string>((resolve, reject) => {
+                    failedQueue.push({ resolve, reject });
+                })
+                    .then((newToken) => {
+                        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+                        return apiClient(originalRequest);
+                    })
+                    .catch((err) => Promise.reject(err));
+            }
+
+            originalRequest._retry = true;
+            isRefreshing = true;
+
+            try {
+                const refreshToken = await AsyncStorage.getItem('refresh_token');
+                if (!refreshToken) {
+                    throw new Error('No refresh token available');
+                }
+
+                // Call refresh endpoint with raw axios instance
+                const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+                    refreshToken,
+                });
+
+                const newAccessToken = res.data?.accessToken;
+                const newRefreshToken = res.data?.refreshToken;
+
+                if (!newAccessToken) {
+                    throw new Error('No access token returned from refresh endpoint');
+                }
+
+                await AsyncStorage.setItem('token', newAccessToken);
+                if (newRefreshToken) {
+                    await AsyncStorage.setItem('refresh_token', newRefreshToken);
+                }
+
+                apiClient.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
+                originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+
+                processQueue(null, newAccessToken);
+                return apiClient(originalRequest);
+            } catch (refreshErr) {
+                processQueue(refreshErr, null);
+                await AsyncStorage.multiRemove(['token', 'refresh_token', 'user']);
+                return Promise.reject(refreshErr);
+            } finally {
+                isRefreshing = false;
+            }
+        }
+
+        return Promise.reject(error);
+    }
+);
 
 export const uploadLeaveAttachment = async (file: any) => {
     const formData = new FormData();
