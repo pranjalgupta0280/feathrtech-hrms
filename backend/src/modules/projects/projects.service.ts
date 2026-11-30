@@ -114,7 +114,11 @@ export class ProjectsService implements OnModuleInit {
     ) { }
 
     async onModuleInit() {
-        await this.seedPortfolioAndTimelineData();
+        try {
+            await this.seedPortfolioAndTimelineData();
+        } catch (err: any) {
+            this.logger.warn(`Could not seed mock portfolio data: ${err.message}`);
+        }
     }
 
     /**
@@ -271,11 +275,20 @@ export class ProjectsService implements OnModuleInit {
         // Members for Client Portal Revamp
         const memCount = await this.memberRepo.count({ where: { projectId: clientPortal.id } });
         if (memCount === 0) {
-            await this.memberRepo.save([
+            const rawMembers = [
                 { projectId: clientPortal.id, userId: neha.id, projectRole: 'Project Manager', allocationPercentage: 50 },
                 { projectId: clientPortal.id, userId: aarav.id, projectRole: 'Full Stack Engineer', allocationPercentage: 100 },
                 { projectId: clientPortal.id, userId: priya.id, projectRole: 'UI/UX Developer', allocationPercentage: 100 },
-            ]);
+            ];
+            const seenUserIds = new Set<string>();
+            const uniqueMembers = rawMembers.filter((m) => {
+                if (!m.userId || seenUserIds.has(m.userId)) return false;
+                seenUserIds.add(m.userId);
+                return true;
+            });
+            if (uniqueMembers.length > 0) {
+                await this.memberRepo.save(uniqueMembers);
+            }
         }
 
         // Status Update for Client Portal Revamp
