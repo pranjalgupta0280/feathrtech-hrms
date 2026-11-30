@@ -10,7 +10,7 @@ export const colors = {
     surfaceSubtle: '#F9FAFB',
     surfaceMuted: '#F4F4F5',
     surfaceHover: '#F1F3F5',
-    
+
     // Borders & Dividers
     border: '#E4E4E7',
     borderSubtle: '#F4F4F5',

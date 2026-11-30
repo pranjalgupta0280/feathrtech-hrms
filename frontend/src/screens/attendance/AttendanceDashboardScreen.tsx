@@ -496,9 +496,9 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
 
                             <TouchableOpacity
                                 className={`h-8 w-8 items-center justify-center rounded-full bg-slate-100 ${calendarYear > new Date().getFullYear() ||
-                                        (calendarYear === new Date().getFullYear() && calendarMonth >= new Date().getMonth())
-                                        ? 'opacity-30'
-                                        : ''
+                                    (calendarYear === new Date().getFullYear() && calendarMonth >= new Date().getMonth())
+                                    ? 'opacity-30'
+                                    : ''
                                     }`}
                                 onPress={handleCalendarNextMonth}
                                 disabled={
@@ -517,15 +517,15 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                         <View className="mb-3 flex-row gap-2">
                             <TouchableOpacity
                                 className={`rounded-[14px] border border-[#e2e8f0] bg-[#f1f5f9] px-3 py-[5px] ${dateStr === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-                                        ? 'border-sky-600 bg-sky-100'
-                                        : ''
+                                    ? 'border-sky-600 bg-sky-100'
+                                    : ''
                                     }`}
                                 onPress={() => handleQuickDateSelect('today')}
                             >
                                 <Text
                                     className={`text-xs font-semibold ${dateStr === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
-                                            ? 'font-bold text-sky-600'
-                                            : 'text-slate-600'
+                                        ? 'font-bold text-sky-600'
+                                        : 'text-slate-600'
                                         }`}
                                 >
                                     Today
@@ -560,22 +560,22 @@ export default function AttendanceDashboardScreen({ navigation }: { navigation: 
                                     <TouchableOpacity
                                         key={`day-${item.dateString}`}
                                         className={`mb-1 h-[38px] w-[38px] items-center justify-center rounded-full ${item.isSelected
-                                                ? 'bg-sky-600'
-                                                : item.isToday
-                                                    ? 'border-[1.5px] border-sky-600'
-                                                    : ''
+                                            ? 'bg-sky-600'
+                                            : item.isToday
+                                                ? 'border-[1.5px] border-sky-600'
+                                                : ''
                                             } ${item.isFuture ? 'opacity-30' : ''}`}
                                         disabled={item.isFuture}
                                         onPress={() => item.dateString && handleSelectDateFromCalendar(item.dateString)}
                                     >
                                         <Text
                                             className={`text-[13px] font-semibold ${item.isSelected
-                                                    ? 'font-extrabold text-white'
-                                                    : item.isToday
-                                                        ? 'font-extrabold text-sky-600'
-                                                        : item.isFuture
-                                                            ? 'text-slate-300'
-                                                            : 'text-slate-800'
+                                                ? 'font-extrabold text-white'
+                                                : item.isToday
+                                                    ? 'font-extrabold text-sky-600'
+                                                    : item.isFuture
+                                                        ? 'text-slate-300'
+                                                        : 'text-slate-800'
                                                 }`}
                                         >
                                             {item.day}

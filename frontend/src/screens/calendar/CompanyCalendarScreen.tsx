@@ -472,22 +472,32 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                             return (
                                 <TouchableOpacity
                                     key={item.dateStr}
-                                    className={`w-[14.28%] h-[48px] items-center justify-center py-[4px] rounded-[8px] ${(isToday) ? "border-[1.5px]" : ''}`} style={[(isWeekend) ? { backgroundColor: colors.surfaceSubtle } : undefined, (isToday) ? { borderColor: colors.borderDark } : undefined, (isSelected) ? { backgroundColor: colors.primary, borderColor: colors.primary } : undefined]}
+                                    className={`w-[14.28%] h-[48px] items-center justify-center py-[4px] rounded-[8px] ${(isToday) ? "border-[1.5px]" : ''}`}
+                                    style={[
+                                        (!isWeekend && !isSelected && !isToday) ? undefined : undefined,
+                                        (isWeekend && !isSelected && !isToday) ? { backgroundColor: colors.surfaceSubtle } : undefined,
+                                        (isToday) ? { borderColor: colors.borderDark } : undefined,
+                                        (isSelected || isToday) ? { backgroundColor: '#000000', borderColor: '#000000' } : undefined
+                                    ]}
                                     onPress={() => setSelectedDateStr(item.dateStr!)}
                                     activeOpacity={0.7}
                                 >
                                     <Text
-                                        className={`text-[13px] font-bold ${(isToday) ? "font-extrabold" : ''} ${(isSelected) ? "text-[#ffffff] font-extrabold" : ''}`} style={[{ color: colors.textPrimary }, (isWeekend) ? { color: colors.textMuted } : undefined, (isToday) ? { color: colors.textPrimary } : undefined]}
+                                        style={[
+                                            { color: colors.textPrimary },
+                                            (isWeekend && !isSelected && !isToday) ? { color: colors.textMuted } : undefined,
+                                            (isSelected || isToday) ? { color: '#ffffff' } : undefined
+                                        ]}
+                                        className={`text-[13px] font-bold ${(isToday) ? "font-extrabold" : ''} ${(isSelected || isToday) ? "text-white font-extrabold" : ''}`}
                                     >
                                         {item.day}
                                     </Text>
 
-                                    {/* Minimalist dot indicator */}
                                     <View className="flex-row gap-[3px] mt-[3px] items-center justify-center min-h-[5px]">
-                                        {hasHoliday && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: isSelected ? '#ffffff' : '#18181b' }} />}
-                                        {hasOptional && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: isSelected ? '#ffffff' : '#71717a' }} />}
-                                        {hasEvent && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: isSelected ? '#ffffff' : '#a1a1aa' }} />}
-                                        {hasCeleb && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: isSelected ? '#ffffff' : '#09090b' }} />}
+                                        {hasHoliday && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: (isSelected || isToday) ? '#ffffff' : '#18181b' }} />}
+                                        {hasOptional && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: (isSelected || isToday) ? '#ffffff' : '#71717a' }} />}
+                                        {hasEvent && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: (isSelected || isToday) ? '#ffffff' : '#a1a1aa' }} />}
+                                        {hasCeleb && <View className="w-[4px] h-[4px] rounded-[2px]" style={{ backgroundColor: (isSelected || isToday) ? '#ffffff' : '#09090b' }} />}
                                     </View>
                                 </TouchableOpacity>
                             );

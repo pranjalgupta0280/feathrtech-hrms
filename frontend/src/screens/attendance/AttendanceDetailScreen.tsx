@@ -248,10 +248,10 @@ export default function AttendanceDetailScreen({ navigation }: { navigation: any
                     {/* Action Button */}
                     <TouchableOpacity
                         className={`items-center justify-center rounded-xl py-[13px] ${isTodayCompleted
-                                ? 'bg-slate-100'
-                                : isTodayCheckedIn
-                                    ? 'bg-slate-900'
-                                    : 'bg-sky-600'
+                            ? 'bg-slate-100'
+                            : isTodayCheckedIn
+                                ? 'bg-slate-900'
+                                : 'bg-sky-600'
                             }`}
                         disabled={isTodayCompleted}
                         activeOpacity={0.8}
