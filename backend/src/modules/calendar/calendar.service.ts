@@ -229,43 +229,54 @@ export class CalendarService implements OnModuleInit {
         });
 
         const celebrations: any[] = [];
-        const [startYear, startMonthStr] = startDate.split('-');
-        const monthNum = parseInt(startMonthStr, 10); // 1-12
+        const startYr = parseInt(startDate.slice(0, 4), 10) || new Date().getFullYear();
+        const endYr = parseInt(endDate.slice(0, 4), 10) || startYr;
 
         allUsers.forEach((u) => {
             if (u.dateOfBirth && u.showBirthday !== false) {
-                const parts = u.dateOfBirth.split('-');
-                if (parts.length === 3 && parseInt(parts[1], 10) === monthNum) {
-                    const dayStr = parts[2].padStart(2, '0');
-                    celebrations.push({
-                        id: `bday-${u.id}-${dayStr}`,
-                        userId: u.id,
-                        title: `🎂 ${u.fullName}'s Birthday`,
-                        employeeName: u.fullName,
-                        department: u.department,
-                        date: `${startYear}-${startMonthStr}-${dayStr}`,
-                        type: 'Birthday',
-                    });
+                const rawDob = (u.dateOfBirth as any) instanceof Date ? (u.dateOfBirth as any).toISOString().slice(0, 10) : String(u.dateOfBirth).slice(0, 10);
+                const parts = rawDob.split('-');
+                if (parts.length === 3) {
+                    const bMonth = parts[1].padStart(2, '0');
+                    const bDay = parts[2].padStart(2, '0');
+                    for (let yr = startYr; yr <= endYr; yr++) {
+                        const targetDate = `${yr}-${bMonth}-${bDay}`;
+                        if (targetDate >= startDate && targetDate <= endDate) {
+                            celebrations.push({
+                                id: `bday-${u.id}-${targetDate}`,
+                                userId: u.id,
+                                title: `🎂 ${u.fullName}'s Birthday`,
+                                employeeName: u.fullName,
+                                department: u.department,
+                                date: targetDate,
+                                type: 'Birthday',
+                            });
+                        }
+                    }
                 }
             }
 
             if (u.joiningDate && u.showAnniversary !== false) {
-                const parts = u.joiningDate.split('-');
-                if (parts.length === 3 && parseInt(parts[1], 10) === monthNum) {
+                const rawJoin = (u.joiningDate as any) instanceof Date ? (u.joiningDate as any).toISOString().slice(0, 10) : String(u.joiningDate).slice(0, 10);
+                const parts = rawJoin.split('-');
+                if (parts.length === 3) {
                     const joinYear = parseInt(parts[0], 10);
-                    const currentYr = parseInt(startYear, 10);
-                    const yearsAtCompany = currentYr - joinYear;
-                    if (yearsAtCompany > 0) {
-                        const dayStr = parts[2].padStart(2, '0');
-                        celebrations.push({
-                            id: `anniv-${u.id}-${dayStr}`,
-                            userId: u.id,
-                            title: `🎉 ${u.fullName}'s ${yearsAtCompany} Year Work Anniversary`,
-                            employeeName: u.fullName,
-                            department: u.department,
-                            date: `${startYear}-${startMonthStr}-${dayStr}`,
-                            type: 'Anniversary',
-                        });
+                    const jMonth = parts[1].padStart(2, '0');
+                    const jDay = parts[2].padStart(2, '0');
+                    for (let yr = startYr; yr <= endYr; yr++) {
+                        const targetDate = `${yr}-${jMonth}-${jDay}`;
+                        const yearsAtCompany = yr - joinYear;
+                        if (yearsAtCompany > 0 && targetDate >= startDate && targetDate <= endDate) {
+                            celebrations.push({
+                                id: `anniv-${u.id}-${targetDate}`,
+                                userId: u.id,
+                                title: `🎉 ${u.fullName}'s ${yearsAtCompany} Year Work Anniversary`,
+                                employeeName: u.fullName,
+                                department: u.department,
+                                date: targetDate,
+                                type: 'Anniversary',
+                            });
+                        }
                     }
                 }
             }

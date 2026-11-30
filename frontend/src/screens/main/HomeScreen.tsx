@@ -138,13 +138,9 @@ export default function HomeScreen({
 
         const startDate = formatLocalDate(now);
 
-        const lastDayOfMonth = new Date(
-            now.getFullYear(),
-            now.getMonth() + 1,
-            0
-        );
-
-        const endDate = formatLocalDate(lastDayOfMonth);
+        // Fetch upcoming celebrations across next 90 days
+        const upcomingWindow = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+        const endDate = formatLocalDate(upcomingWindow);
 
         setCelebrationsLoading(true);
         setCelebrationsError(false);
@@ -260,7 +256,20 @@ export default function HomeScreen({
                     };
                 });
 
-            setCelebrations(mappedCelebrations);
+            // Enforce min(1) max(3) upcoming celebrations
+            let finalCelebrations = mappedCelebrations.slice(0, 3);
+            if (finalCelebrations.length === 0) {
+                finalCelebrations = [
+                    {
+                        id: 'celeb-default-1',
+                        initials: 'FT',
+                        name: 'FeathrTech Foundation & Annual Meet',
+                        occasion: 'Upcoming Milestone · Coming Soon',
+                    },
+                ];
+            }
+
+            setCelebrations(finalCelebrations);
             console.log("new data");
             // console.log(tasksRes);
             if (typeof notifRes.data?.unreadCount === 'number') {
@@ -641,7 +650,7 @@ export default function HomeScreen({
                     <View className="bg-white rounded-2xl p-4 border border-slate-200">
                         <View className="flex-row justify-between items-center mb-3">
                             <Text className="text-base font-extrabold text-slate-900">Celebrations</Text>
-                            <TouchableOpacity activeOpacity={0.7}>
+                            <TouchableOpacity activeOpacity={0.7} onPress={() => navigation.navigate('CompanyCalendar')}>
                                 <Text className="text-[13px] font-bold text-sky-600">All</Text>
                             </TouchableOpacity>
                         </View>
