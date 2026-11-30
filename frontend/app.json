@@ -35,7 +35,8 @@
           "icon": "./assets/icon.png",
           "color": "#0284c7"
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
