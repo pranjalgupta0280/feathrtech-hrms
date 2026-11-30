@@ -55,3 +55,4 @@ export { default as TaskWorkflowSettingsScreen } from './settings/TaskWorkflowSe
 export { default as LeaveSettingsScreen } from './settings/LeaveSettingsScreen';
 export { default as WorkSettingsScreen } from './settings/WorkSettingsScreen';
 export { default as AuditSettingsScreen } from './settings/AuditSettingsScreen';
+export { default as NotificationSettingsScreen } from './settings/NotificationSettingsScreen';

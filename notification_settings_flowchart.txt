@@ -1,0 +1,89 @@
+================================================================================
+           NOTIFICATION SETTINGS & PREFERENCES ENGINE - FLOWCHART
+================================================================================
+
+1. NOTIFICATION SETTINGS CATEGORIES & TOGGLES
+--------------------------------------------------------------------------------
+
++------------------------------------------------------------------------------+
+|                        NOTIFICATION PREFERENCES MATRIX                       |
++------------------------------------------------------------------------------+
+| 1. TASKS & PROJECTS          | 2. LEAVES & QUOTAS       | 3. ATTENDANCE & SHIFTS |
+| • Task Assigned              | • New Leave Request (RM) | • Check-in Reminder    |
+| • Status Changed             | • Decision (Approve/Rej) | • Check-out Reminder   |
+| • Approaching Due Date       | • Leave Escalations (HR) | • Late Arrival Alerts  |
+|------------------------------+--------------------------+------------------------|
+| 4. TIMESHEETS & LOGS         | 5. HOLIDAYS & EVENTS     | 6. CHANNELS            |
+| • Daily Evening Reminder     | • Upcoming Holidays      | • In-App Center Alerts |
+| • Weekly Auto-Lock Cutoff    | • Team Birthdays         | • Mobile Push Banners  |
+| • Approval / Review Notes    | • Work Anniversaries     | • Daily Email Digest   |
++------------------------------------------------------------------------------+
+
+
+2. END-TO-END NOTIFICATION DISPATCH FLOWCHART
+--------------------------------------------------------------------------------
+
+   [ System Domain Event ]
+   (e.g., Task Assigned, Leave Approved, Holiday Tomorrow, Shift Reminder)
+              |
+              v
+   [ NotificationsService.createNotification(dto) ]
+              |
+              v
+   [ Check Recipient's NotificationSetting in DB ]
+              |
+              +-----------------------+-----------------------+
+              |                                               |
+     (Toggle is ENABLED)                             (Toggle is DISABLED)
+              |                                               |
+              v                                               v
+   +----------------------+                       +-----------------------+
+   | INSERT INTO          |                       | Log & Drop Event      |
+   | "notifications"      |                       | (No clutter created   |
+   |                      |                       |  for the user)        |
+   | • isRead: false      |                       +-----------------------+
+   | • badge count +1     |
+   +----------------------+
+              |
+              v
+   [ Render in NotificationCenterScreen & Push Notification Banner ]
+
+
+3. REST API CONTRACTS
+--------------------------------------------------------------------------------
+1. GET /api/v1/notifications/settings
+   - Returns recipient user's active toggles. Auto-creates defaults on first access.
+
+2. PATCH /api/v1/notifications/settings
+   - Updates user preferences with immediate effect on future notification triggers.
+   - Payload:
+     {
+       "notifyTaskAssigned": true,
+       "notifyTaskStatusChanged": true,
+       "notifyTaskDueDate": true,
+       "notifyLeaveRequests": true,
+       "notifyLeaveDecisions": true,
+       "notifyLeaveEscalations": false,
+       "notifyCheckInReminder": true,
+       "notifyCheckOutReminder": false,
+       "notifyLateArrival": false,
+       "notifyTimesheetDailyReminder": true,
+       "notifyTimesheetWeeklyLock": true,
+       "notifyUpcomingHolidays": true,
+       "notifyBirthdaysAnniversaries": true,
+       "inAppAlerts": true,
+       "pushNotifications": true
+     }
+
+
+4. FRONTEND ARCHITECTURE
+--------------------------------------------------------------------------------
+[ SettingsScreen / NotificationCenter ]
+               |
+               v (Tap "Notification Preferences")
+[ NotificationSettingsScreen.tsx ]
+   • Categorized Cards with NativeWind styling
+   • Fast, smooth React Native Switch toggles
+   • Quick Actions: "Enable All", "Essential Only", "Quiet Mode"
+   • Live auto-save with optimistic UI updates
+================================================================================

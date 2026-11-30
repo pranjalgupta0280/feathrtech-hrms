@@ -2,8 +2,10 @@ import { Injectable, OnModuleInit, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
+import { NotificationSetting } from './entities/notification-setting.entity';
 import { User } from '../auth-rbac/entities/user.entity';
 import { UserRole } from '../../common/constants/roles.enum';
+import { UpdateNotificationSettingDto } from './dto/update-notification-setting.dto';
 
 export interface CreateNotificationDto {
     userId: string;
@@ -20,6 +22,8 @@ export class NotificationsService implements OnModuleInit {
     constructor(
         @InjectRepository(Notification)
         private readonly notificationRepo: Repository<Notification>,
+        @InjectRepository(NotificationSetting)
+        private readonly settingRepo: Repository<NotificationSetting>,
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
     ) {}
@@ -215,8 +219,59 @@ export class NotificationsService implements OnModuleInit {
         return { message: 'All notifications marked as read' };
     }
 
-    // Dispatch a targeted notification (Strictly routes to recipient userId)
+    // Get notification settings for user
+    async getSettings(userId: string, companyId?: string | null): Promise<NotificationSetting> {
+        let setting = await this.settingRepo.findOne({ where: { userId } });
+        if (!setting) {
+            setting = this.settingRepo.create({
+                userId,
+                companyId: companyId || null,
+            });
+            setting = await this.settingRepo.save(setting);
+        }
+        return setting;
+    }
+
+    // Update notification settings for user
+    async updateSettings(userId: string, dto: UpdateNotificationSettingDto, companyId?: string | null): Promise<NotificationSetting> {
+        let setting = await this.settingRepo.findOne({ where: { userId } });
+        if (!setting) {
+            setting = this.settingRepo.create({
+                userId,
+                companyId: companyId || null,
+            });
+        }
+        Object.assign(setting, dto);
+        return this.settingRepo.save(setting);
+    }
+
+    // Dispatch a targeted notification (Strictly routes to recipient userId if enabled)
     async createNotification(dto: CreateNotificationDto) {
+        // Check recipient's notification preferences
+        const setting = await this.settingRepo.findOne({ where: { userId: dto.userId } });
+        if (setting) {
+            if (setting.inAppAlerts === false) {
+                return null; // In-app alerts turned off globally
+            }
+
+            // Check category specific toggle
+            const type = dto.type.toUpperCase();
+            if (type.includes('TASK_ASSIGNED') && !setting.notifyTaskAssigned) return null;
+            if ((type.includes('TASK_STATUS') || type.includes('TASK_BLOCKED')) && !setting.notifyTaskStatusChanged) return null;
+            if ((type.includes('TASK_DUE') || type.includes('TASK_OVERDUE')) && !setting.notifyTaskDueDate) return null;
+            if (type.includes('NEW_LEAVE_REQUEST') && !setting.notifyLeaveRequests) return null;
+            if (type.includes('LEAVE_DECIDED') && !setting.notifyLeaveDecisions) return null;
+            if (type.includes('APPROVAL_ESCALATED') && !setting.notifyLeaveEscalations) return null;
+            if (type.includes('CHECK_IN_REMINDER') && !setting.notifyCheckInReminder) return null;
+            if (type.includes('CHECK_OUT_REMINDER') && !setting.notifyCheckOutReminder) return null;
+            if ((type.includes('UNAPPROVED_ABSENCE') || type.includes('LATE_ARRIVAL')) && !setting.notifyLateArrival) return null;
+            if ((type.includes('TIME_LOG_REMINDER') || type.includes('TIMESHEET_REMINDER')) && !setting.notifyTimesheetDailyReminder) return null;
+            if ((type.includes('TIMESHEET_LOCK') || type.includes('WEEKLY_TEAM_SUMMARY')) && !setting.notifyTimesheetWeeklyLock) return null;
+            if (type.includes('TIMESHEET_APPROVED') && !setting.notifyTimesheetApprovals) return null;
+            if (type.includes('UPCOMING_HOLIDAY') && !setting.notifyUpcomingHolidays) return null;
+            if ((type.includes('BIRTHDAY') || type.includes('ANNIVERSARY')) && !setting.notifyBirthdaysAnniversaries) return null;
+        }
+
         const notif = this.notificationRepo.create({
             userId: dto.userId,
             actorId: dto.actorId || null,

@@ -199,15 +199,25 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
                     </View>
                 </View>
 
-                {unreadCount > 0 && (
+                <View className="flex-row items-center gap-2">
+                    {unreadCount > 0 && (
+                        <TouchableOpacity
+                            className="py-[6px] px-[10px] rounded-md bg-[#eff6ff]"
+                            onPress={handleMarkAllAsRead}
+                            activeOpacity={0.7}
+                        >
+                            <Text className="text-[12px] font-bold text-[#2563eb]">Mark all read</Text>
+                        </TouchableOpacity>
+                    )}
                     <TouchableOpacity
-                        className="py-[6px] px-[10px] rounded-md bg-[#eff6ff]"
-                        onPress={handleMarkAllAsRead}
+                        className="py-[6px] px-[9px] rounded-md bg-[#f4f4f5] items-center justify-center"
+                        onPress={() => navigation.navigate('NotificationSettings')}
                         activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                        <Text className="text-[12px] font-bold text-[#2563eb]">Mark all read</Text>
+                        <Text className="text-[14px]">⚙️</Text>
                     </TouchableOpacity>
-                )}
+                </View>
             </View>
 
             {/* Filter Tabs */}

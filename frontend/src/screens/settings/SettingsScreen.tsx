@@ -198,6 +198,32 @@ export default function SettingsScreen({ navigation }: { navigation: any }) {
                         <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
                     </View>
                 </TouchableOpacity>
+                {/* ========================================================
+                    CARD 7: NOTIFICATION PREFERENCES
+                    ======================================================== */}
+                <TouchableOpacity
+                    className="bg-[#ffffff] rounded-xl border border-[#e2e8f0] mb-[14px] overflow-hidden"
+                    onPress={() => navigation.navigate('NotificationSettings')}
+                    activeOpacity={0.7}
+                >
+                    <View className="flex-row items-center p-4">
+                        <View style={[styles.cardIconBox, { backgroundColor: '#fef3c7' }]}>
+                            <Text style={{ fontSize: 20 }}>🔔</Text>
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 14 }}>
+                            <View className="flex-row items-center justify-between flex-wrap gap-[6px]">
+                                <Text className="text-[14px] font-bold text-[#09090b] shrink">Notification Preferences</Text>
+                                <View className="bg-[#e0f2fe] px-2 py-[2px] rounded-lg shrink-0">
+                                    <Text className="text-[10px] font-bold text-[#0284c7]">Configurable</Text>
+                                </View>
+                            </View>
+                            <Text className="text-[12px] text-[#64748b] mt-[3px] leading-[16px]">
+                                Choose which alerts are needed (tasks, leaves, shift check-ins, reminders & holidays)
+                            </Text>
+                        </View>
+                        <Text className="text-[20px] font-semibold text-[#94a3b8] ml-2">›</Text>
+                    </View>
+                </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
     );

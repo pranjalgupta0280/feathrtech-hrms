@@ -1,9 +1,10 @@
-import { Controller, Get, Patch, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth-rbac/entities/user.entity';
+import { UpdateNotificationSettingDto } from './dto/update-notification-setting.dto';
 
 @ApiTags('09. Notifications')
 @Controller('api/v1/notifications')
@@ -16,6 +17,21 @@ export class NotificationsController {
     @ApiOperation({ summary: 'Get current user notifications (Strictly isolated by account)' })
     async getMyNotifications(@CurrentUser() user: User) {
         return this.notificationsService.getUserNotifications(user.id);
+    }
+
+    @Get('settings')
+    @ApiOperation({ summary: 'Get current user notification preferences' })
+    async getSettings(@CurrentUser() user: User) {
+        return this.notificationsService.getSettings(user.id, user.companyId);
+    }
+
+    @Patch('settings')
+    @ApiOperation({ summary: 'Update current user notification preferences' })
+    async updateSettings(
+        @CurrentUser() user: User,
+        @Body() dto: UpdateNotificationSettingDto,
+    ) {
+        return this.notificationsService.updateSettings(user.id, dto, user.companyId);
     }
 
     @Get('unread-count')
