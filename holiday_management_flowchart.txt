@@ -1,0 +1,66 @@
+================================================================================
+           HOLIDAY EXTRACTION & CALENDAR ENGINE - ARCHITECTURAL FLOWCHART
+================================================================================
+
+1. HOW HOLIDAYS ARE DEFINED & EXTRACTED
+--------------------------------------------------------------------------------
+
+  [ System Boot / OnModuleInit ]          [ Super Admin / HR Console ]
+               |                                       |
+               | (If table empty)                      | (Add / Edit / Delete)
+               v                                       v
+  +------------------------------------------------------------------------+
+  |                   POSTGRESQL "holidays" TABLE                          |
+  | Columns:                                                               |
+  | • name:        "Republic Day", "Christmas Day", "Diwali"               |
+  | • date:        "2026-01-26", "2026-12-25" (YYYY-MM-DD)                |
+  | • type:        'Holiday' | 'Optional Holiday' | 'Celebration'          |
+  | • isMandatory: true (Gazetted) | false (Restricted / Optional)         |
+  | • companyId:   UUID (Tenant isolation)                                |
+  +------------------------------------------------------------------------+
+               |                                       |
+               |                                       |
+       (1) Query / Extraction                  (2) Policy Integration
+               |                                       |
+               v                                       v
+  [ CalendarService.getCompanyCalendar ]      [ Leave & Attendance Services ]
+  • GET /api/v1/calendar/holidays             • Exclude holidays from leave days
+  • GET /api/v1/calendar/company              • Avoid marking absentees on offs
+               |                              • Enforce sandwich rules
+               v
+  +------------------------------------------------------------------------+
+  |              FRONTEND UI (CompanyCalendarScreen.tsx)                   |
+  | • Monthly calendar day grid with colored status indicators             |
+  | • Dark dot: National / Mandatory Holiday (Republic Day, Christmas)    |
+  | • Gray dot: Optional Holiday (Bhai Dooj, Govardhan Puja)              |
+  | • Day card showing holiday title & gazetted badge                      |
+  +------------------------------------------------------------------------+
+
+
+2. ENDPOINT & QUERY EXTRACTION FLOW
+--------------------------------------------------------------------------------
+
+Client Request:
+GET /api/v1/calendar/company?startDate=2026-12-01&endDate=2026-12-31
+
+Backend Execution:
+1. SELECT * FROM holidays WHERE date BETWEEN '2026-12-01' AND '2026-12-31'
+2. Filter:
+   - Mandatory: type = 'Holiday' (e.g. Christmas Day Dec 25)
+   - Optional:  type = 'Optional Holiday'
+3. Combine with:
+   - Dynamically computed employee Birthdays & Anniversaries from users table
+   - Approved team leaves from leave_requests table
+4. Return unified JSON to frontend.
+
+
+3. ANNUAL COPY ENGINE (copyLastYearOffs)
+--------------------------------------------------------------------------------
+Super Admin can copy previous year's holidays into the new year with one click:
+[ Source Year: 2025 ] ---> [ Date parser: preserve MM-DD ] ---> [ Target Year: 2026 ]
+                                     |
+                       (Skip duplicates & leap days)
+                                     |
+                                     v
+                       [ Insert new holidays for 2026 ]
+================================================================================
