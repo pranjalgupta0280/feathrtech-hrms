@@ -2,9 +2,9 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-// Use environment variable if provided, otherwise LAN IP
+// Use environment variable if provided, otherwise cloud backend
 export const API_BASE_URL =
-    process.env.EXPO_PUBLIC_API_URL || 'http://192.168.29.58:4000/api/v1';
+    process.env.EXPO_PUBLIC_API_URL || 'https://feathrtech-hrms.onrender.com/api/v1';
 
 const apiClient = axios.create({
     baseURL: API_BASE_URL,
