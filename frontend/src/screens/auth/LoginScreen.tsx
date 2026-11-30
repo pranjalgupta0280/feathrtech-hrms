@@ -106,7 +106,7 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
                         <View className="w-[44px] h-[44px] rounded-[12px] items-center justify-center mb-[12px]" style={{ backgroundColor: colors.primary }}>
                             <Text className="text-[22px] font-extrabold text-[#ffffff]">F</Text>
                         </View>
-                        <Text className="text-[24px] font-extrabold" style={{ color: colors.textPrimary, letterSpacing: -0.5 }}>FeathrTech PMS</Text>
+                        <Text className="text-[24px] font-extrabold" style={{ color: colors.textPrimary, letterSpacing: -0.5 }}>FeathrTech HRMS</Text>
                         <Text className="text-[13px] mt-[4px]" style={{ color: colors.textSecondary }}>HRMS, Leaves & Workflow Platform</Text>
                     </View>
 

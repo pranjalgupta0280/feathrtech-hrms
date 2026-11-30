@@ -298,6 +298,13 @@ export default function LeaveScreen({ navigation, onTabSelect }: { navigation?: 
     }, [minDateForStart]);
 
     const handleOpenApplyModal = () => {
+        if (navigation?.navigate) {
+            navigation.navigate('ApplyLeave', {
+                initialTypeId: selectedTypeId,
+                onSuccess: () => fetchLeaveData(),
+            });
+            return;
+        }
         const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const backDays = selectedType?.backdateDays != null ? Number(selectedType.backdateDays) : 0;
         const minD = new Date();

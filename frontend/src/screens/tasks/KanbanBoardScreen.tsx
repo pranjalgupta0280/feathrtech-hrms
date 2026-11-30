@@ -993,7 +993,7 @@ export default function KanbanBoardScreen({ navigation, onTabSelect }: { navigat
                                 {['Low', 'Medium', 'High', 'Critical'].map((p) => (
                                     <TouchableOpacity
                                         key={p}
-                                        className={`px-[10px] py-[7px] bg-[#F9FAFB] rounded-[8px] border border-[#E4E4E7] ${priority === p ? 'bg-[#09090B] border-[#09090B]' : ''}`}
+                                        className={`px-[10px] py-[7px] bg-[#F9FAFB] rounded-[8px] border border-[#E4E4E7] ${priority === p ? 'bg-[#52525B] border-[#09090B]' : ''}`}
                                         onPress={() => setPriority(p)}
                                     >
                                         <Text className={`text-[11px] font-semibold text-[#52525B] ${priority === p ? 'font-bold text-[#ffffff]' : ''}`}>{p}</Text>
@@ -1023,7 +1023,7 @@ export default function KanbanBoardScreen({ navigation, onTabSelect }: { navigat
                                         return (
                                             <TouchableOpacity
                                                 key={btn.label}
-                                                className={`px-[8px] py-[4px] bg-[#FFFFFF] rounded-[6px] border border-[#E4E4E7] ${isSelected ? 'bg-[#09090B] border-[#09090B]' : ''}`}
+                                                className={`px-[8px] py-[4px] bg-[#FFFFFF] rounded-[6px] border border-[#E4E4E7] ${isSelected ? 'bg-[#52525B] border-[#09090B]' : ''}`}
                                                 onPress={() => setDueDate(calculated)}
                                             >
                                                 <Text className={`text-[11px] font-semibold text-[#52525B] ${isSelected ? 'font-bold text-[#ffffff]' : ''}`}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
     Text,
     View,
@@ -153,6 +153,23 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
 
     const selectedType = leaveTypes.find((t) => t.id === selectedTypeId) || leaveTypes[0];
 
+    const minDateForStart = useMemo(() => {
+        const today = new Date();
+        const backDays = selectedType?.backdateDays != null ? Number(selectedType.backdateDays) : 0;
+        const minD = new Date(today);
+        minD.setDate(minD.getDate() - backDays);
+        return minD.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    }, [selectedType?.backdateDays]);
+
+    useEffect(() => {
+        if (minDateForStart && startDate < minDateForStart) {
+            setStartDate(minDateForStart);
+            if (endDate < minDateForStart) {
+                setEndDate(minDateForStart);
+            }
+        }
+    }, [minDateForStart, startDate, endDate]);
+
     return (
         <SafeAreaView className="flex-1" style={inlineStyles.safeArea}>
             {/* CLEAN UNCLUTTERED HEADER */}
@@ -295,6 +312,7 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                                 label="FROM DATE"
                                 value={startDate}
                                 onChange={setStartDate}
+                                minDate={minDateForStart}
                                 required={true}
                             />
                         </View>
@@ -303,7 +321,7 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
                                 label="TO DATE"
                                 value={endDate}
                                 onChange={setEndDate}
-                                minDate={startDate}
+                                minDate={startDate || minDateForStart}
                                 required={true}
                             />
                         </View>

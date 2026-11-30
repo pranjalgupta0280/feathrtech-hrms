@@ -791,6 +791,54 @@ export class LeaveService implements OnModuleInit {
         const req = await this.leaveRequestRepo.findOne({ where: { id: requestId, userId } });
         if (!req) throw new NotFoundException('Leave request not found');
 
+        // Prevent requestees from cancelling approved leaves
+        if (req.status === 'Approved') {
+            throw new BadRequestException('Approved leaves cannot be cancelled by the employee. Please contact your manager or HR administrator.');
+        }
+
+        if (!['Pending', 'Pending HR'].includes(req.status)) {
+            throw new BadRequestException('Only pending leave requests can be cancelled.');
+        }
+
+        const prevStatus = req.status;
+        const isUnpaid = req.reason?.startsWith('[Unpaid/LOP]');
+        req.status = 'Cancelled';
+        await this.leaveRequestRepo.save(req);
+
+        if (!isUnpaid) {
+            await this.leaveBalanceRepo.decrement(
+                { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                'pending',
+                Number(req.totalDays),
+            );
+        }
+
+        const applicantUser = await this.userRepo.findOne({ where: { id: userId } });
+        this.auditService.log({
+            companyId: req.companyId || applicantUser?.companyId || null,
+            user: applicantUser,
+            category: AuditCategory.LEAVE,
+            action: 'LEAVE_CANCELLED',
+            entityType: 'LeaveRequest',
+            entityId: req.id,
+            summary: `Cancelled pending leave request (${req.totalDays}d) from ${req.startDate} to ${req.endDate}`,
+            details: {
+                applicant: applicantUser?.fullName,
+                totalDays: req.totalDays,
+                startDate: req.startDate,
+                endDate: req.endDate,
+                previousStatus: prevStatus,
+            },
+            severity: AuditSeverity.INFO,
+        });
+
+        return { message: 'Leave request cancelled successfully', status: 'Cancelled' };
+    }
+
+    async adminCancelRequest(adminUserId: string, requestId: string) {
+        const req = await this.leaveRequestRepo.findOne({ where: { id: requestId } });
+        if (!req) throw new NotFoundException('Leave request not found');
+
         if (!['Pending', 'Pending HR', 'Approved'].includes(req.status)) {
             throw new BadRequestException('Only pending or approved leave requests can be cancelled.');
         }
@@ -803,39 +851,41 @@ export class LeaveService implements OnModuleInit {
         if (!isUnpaid) {
             if (prevStatus === 'Pending' || prevStatus === 'Pending HR') {
                 await this.leaveBalanceRepo.decrement(
-                    { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
                     'pending',
                     Number(req.totalDays),
                 );
             } else if (prevStatus === 'Approved') {
                 await this.leaveBalanceRepo.decrement(
-                    { userId, leaveTypeId: req.leaveTypeId, year: 2026 },
+                    { userId: req.userId, leaveTypeId: req.leaveTypeId, year: 2026 },
                     'consumed',
                     Number(req.totalDays),
                 );
             }
         }
 
-        const applicantUser = await this.userRepo.findOne({ where: { id: userId } });
+        const adminUser = await this.userRepo.findOne({ where: { id: adminUserId } });
+        const applicantUser = await this.userRepo.findOne({ where: { id: req.userId } });
         this.auditService.log({
-            companyId: req.companyId || applicantUser?.companyId || null,
-            user: applicantUser,
+            companyId: req.companyId || adminUser?.companyId || null,
+            user: adminUser,
             category: AuditCategory.LEAVE,
-            action: 'LEAVE_CANCELLED',
+            action: 'LEAVE_CANCELLED_BY_ADMIN',
             entityType: 'LeaveRequest',
             entityId: req.id,
-            summary: `Cancelled leave request (${req.totalDays}d) from ${req.startDate} to ${req.endDate}`,
+            summary: `Admin cancelled ${prevStatus.toLowerCase()} leave request for ${applicantUser?.fullName || 'employee'}`,
             details: {
+                admin: adminUser?.fullName,
                 applicant: applicantUser?.fullName,
                 totalDays: req.totalDays,
                 startDate: req.startDate,
                 endDate: req.endDate,
                 previousStatus: prevStatus,
             },
-            severity: AuditSeverity.INFO,
+            severity: AuditSeverity.WARNING,
         });
 
-        return { message: 'Leave request cancelled successfully', status: 'Cancelled' };
+        return { message: 'Leave request cancelled by admin successfully', status: 'Cancelled' };
     }
 
     async getLeaveDetail(requestId: string) {

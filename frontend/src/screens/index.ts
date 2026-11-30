@@ -14,6 +14,7 @@ export { default as GanttChartScreen } from './tasks/GanttChartScreen';
 
 // 3. Leave Management & Policy
 export { default as LeaveScreen } from './leaves/LeaveScreen';
+export { default as ApplyLeaveScreen } from './leaves/ApplyLeaveScreen';
 export { default as LeaveDetailScreen } from './leaves/LeaveDetailScreen';
 export { default as EditLeaveRequestScreen } from './leaves/EditLeaveRequestScreen';
 export { default as TeamLeaveCalendarScreen } from './leaves/TeamLeaveCalendarScreen';

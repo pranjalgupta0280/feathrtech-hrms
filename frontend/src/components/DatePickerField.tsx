@@ -70,7 +70,16 @@ export default function DatePickerField({
         setModalVisible(true);
     };
 
+    const canPrevMonth = useMemo(() => {
+        if (!minDate) return true;
+        const [minY, minM] = minDate.split('-').map(Number);
+        if (currentYear < minY) return false;
+        if (currentYear === minY && currentMonth <= minM - 1) return false;
+        return true;
+    }, [currentYear, currentMonth, minDate]);
+
     const handlePrevMonth = () => {
+        if (!canPrevMonth) return;
         if (currentMonth === 0) {
             setCurrentYear(y => y - 1);
             setCurrentMonth(11);
@@ -227,8 +236,9 @@ export default function DatePickerField({
                         {/* Month / Year Navigator Bar */}
                         <View style={styles.navBar}>
                             <TouchableOpacity
-                                style={styles.navArrowBtn}
+                                style={[styles.navArrowBtn, !canPrevMonth && { opacity: 0.25 }]}
                                 onPress={handlePrevMonth}
+                                disabled={!canPrevMonth}
                                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                             >
                                 <Text style={styles.navArrowText}>‹</Text>

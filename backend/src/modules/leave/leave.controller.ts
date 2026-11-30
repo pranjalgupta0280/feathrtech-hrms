@@ -110,6 +110,13 @@ export class LeaveController {
         return this.leaveService.cancelRequest(user.id, id);
     }
 
+    @Post('admin/:id/cancel')
+    @Roles(UserRole.HR_ADMIN, UserRole.SUPER_ADMIN)
+    @ApiOperation({ summary: 'Admin/HR revoke or cancel an approved or pending leave request' })
+    adminCancelRequest(@CurrentUser() user: User, @Param('id') id: string) {
+        return this.leaveService.adminCancelRequest(user.id, id);
+    }
+
     @Get('team-requests')
     @ApiOperation({ summary: 'Get leave requests for direct reports (Managers) or all company leaves (HR/Admin)' })
     getTeamRequests(@CurrentUser() user: User) {

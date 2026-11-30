@@ -10,6 +10,7 @@ import {
     EmployeeDashboard,
     ManagerDashboard,
     AdminDashboard,
+    ApplyLeaveScreen,
     TeamLeaveCalendarScreen,
     CompanyCalendarScreen,
     LeaveDetailScreen,
@@ -75,6 +76,11 @@ export default function App() {
                 <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
                 <Stack.Screen name="TeamLeaveCalendar" component={TeamLeaveCalendarScreen} />
                 <Stack.Screen name="CompanyCalendar" component={CompanyCalendarScreen} />
+                <Stack.Screen
+                    name="ApplyLeave"
+                    component={ApplyLeaveScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
                 <Stack.Screen
                     name="LeaveDetail"
                     component={LeaveDetailScreen}
