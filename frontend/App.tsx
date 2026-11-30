@@ -1,8 +1,13 @@
 import './global.css';
-import React from 'react';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import React, { useEffect } from 'react';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
+import { registerForPushNotificationsAsync } from './src/utils/notifications';
+
+export const navigationRef = createNavigationContainerRef<any>();
 
 import {
     LoginScreen,
@@ -58,8 +63,34 @@ const appTheme = {
 };
 
 export default function App() {
+    useEffect(() => {
+        // 1. Auto-register push notification token if user is already authenticated
+        AsyncStorage.getItem('token').then((token) => {
+            if (token) {
+                registerForPushNotificationsAsync();
+            }
+        });
+
+        // 2. Deep link handler when user taps a notification from the OS notification tray
+        const responseSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
+            const data = response?.notification?.request?.content?.data as Record<string, any> | undefined;
+            if (data?.targetScreen && navigationRef.isReady()) {
+                try {
+                    const screen = String(data.targetScreen);
+                    navigationRef.navigate(screen as any, (data.targetParams as any) || {});
+                } catch (navErr) {
+                    console.warn('Notification navigation error:', navErr);
+                }
+            }
+        });
+
+        return () => {
+            responseSubscription.remove();
+        };
+    }, []);
+
     return (
-        <NavigationContainer theme={appTheme}>
+        <NavigationContainer ref={navigationRef} theme={appTheme}>
             <StatusBar style="dark" />
             <Stack.Navigator
                 initialRouteName="Login"

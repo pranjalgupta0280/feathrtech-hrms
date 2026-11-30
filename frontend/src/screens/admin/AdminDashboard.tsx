@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
+import { unregisterPushNotificationsAsync } from '../../utils/notifications';
 
 type AdminTab = 'records' | 'approvals' | 'escalations' | 'calendar';
 
@@ -92,6 +93,7 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
     };
 
     const handleLogout = async () => {
+        await unregisterPushNotificationsAsync();
         await AsyncStorage.multiRemove(['token', 'user']);
         navigation.replace('Login');
     };

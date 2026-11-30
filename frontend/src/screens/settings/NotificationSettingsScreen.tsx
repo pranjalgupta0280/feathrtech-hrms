@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import * as Notifications from 'expo-notifications';
+import { registerForPushNotificationsAsync } from '../../utils/notifications';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
 
@@ -68,7 +70,46 @@ export default function NotificationSettingsScreen({ navigation }: { navigation:
     const [settings, setSettings] = useState<NotificationSettingsState>(DEFAULT_SETTINGS);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [testingPush, setTestingPush] = useState(false);
     const [saveStatus, setSaveStatus] = useState<string | null>(null);
+
+    const handleTestPush = async () => {
+        try {
+            setTestingPush(true);
+            await registerForPushNotificationsAsync();
+
+            // Schedule a notification 2s from now so device displays it in system notification tray
+            try {
+                await Notifications.scheduleNotificationAsync({
+                    content: {
+                        title: '🔔 Test Notification (Feathr HRMS)',
+                        body: 'Background notifications are working! Tap to open.',
+                        data: { targetScreen: 'MainTabs' },
+                    },
+                    trigger: {
+                        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+                        seconds: 2,
+                    },
+                });
+            } catch (schedErr: any) {
+                console.warn('Could not schedule local test notification:', schedErr?.message);
+            }
+
+            const res = await apiClient.post('/notifications/test-push');
+            if (res.data?.success) {
+                Alert.alert(
+                    'Push Dispatched 🔔',
+                    'Notification will pop up in 2 seconds! Press your phone Home button now to view it in your notification tray.',
+                );
+            } else {
+                Alert.alert('Notice', res.data?.message || 'Could not dispatch test push.');
+            }
+        } catch (err: any) {
+            Alert.alert('Test Failed', err.response?.data?.message || 'Error triggering test notification.');
+        } finally {
+            setTestingPush(false);
+        }
+    };
 
     const fetchSettings = useCallback(async () => {
         try {
@@ -436,6 +477,20 @@ export default function NotificationSettingsScreen({ navigation }: { navigation:
                             true
                         )}
                     </View>
+
+                    {/* Test Push Notification CTA */}
+                    <TouchableOpacity
+                        className="bg-sky-600 rounded-xl py-3 px-4 items-center justify-center flex-row mb-6 active:bg-sky-700"
+                        onPress={handleTestPush}
+                        disabled={testingPush}
+                        activeOpacity={0.8}
+                    >
+                        {testingPush ? (
+                            <ActivityIndicator color="#ffffff" size="small" />
+                        ) : (
+                            <Text className="text-white text-xs font-bold">🔔 Send Test Background Push Notification</Text>
+                        )}
+                    </TouchableOpacity>
                 </ScrollView>
             )}
         </SafeAreaView>

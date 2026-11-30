@@ -12,6 +12,10 @@ coverage/
 dist/
 build/
 *.tsbuildinfo
+*.apk
+*.aab
+*.jks
+*.keystore
 
 # React Native / Expo / Metro
 .expo/

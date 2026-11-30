@@ -15,6 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
 import { hasPermission, isSuperAdmin } from '../../utils/permissions';
+import { unregisterPushNotificationsAsync } from '../../utils/notifications';
 
 export default function MoreScreen({ navigation, onTabSelect }: { navigation?: any; onTabSelect?: (tab: string) => void }) {
     const [user, setUser] = useState<any>(null);
@@ -215,6 +216,7 @@ export default function MoreScreen({ navigation, onTabSelect }: { navigation?: a
                 text: 'Sign Out',
                 style: 'destructive',
                 onPress: async () => {
+                    await unregisterPushNotificationsAsync();
                     await AsyncStorage.removeItem('token');
                     await AsyncStorage.removeItem('user');
                     if (navigation) navigation.replace('Login');
