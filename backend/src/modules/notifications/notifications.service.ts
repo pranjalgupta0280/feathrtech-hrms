@@ -3,9 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
 import { NotificationSetting } from './entities/notification-setting.entity';
+import { UserDeviceToken } from './entities/user-device-token.entity';
 import { User } from '../auth-rbac/entities/user.entity';
 import { UserRole } from '../../common/constants/roles.enum';
 import { UpdateNotificationSettingDto } from './dto/update-notification-setting.dto';
+import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
+import { RevokeDeviceTokenDto } from './dto/revoke-device-token.dto';
+import { PushNotificationService } from './push-notification.service';
 
 export interface CreateNotificationDto {
     userId: string;
@@ -24,8 +28,11 @@ export class NotificationsService implements OnModuleInit {
         private readonly notificationRepo: Repository<Notification>,
         @InjectRepository(NotificationSetting)
         private readonly settingRepo: Repository<NotificationSetting>,
+        @InjectRepository(UserDeviceToken)
+        private readonly deviceTokenRepo: Repository<UserDeviceToken>,
         @InjectRepository(User)
         private readonly userRepo: Repository<User>,
+        private readonly pushNotificationService: PushNotificationService,
     ) { }
 
     async onModuleInit() {
@@ -283,7 +290,112 @@ export class NotificationsService implements OnModuleInit {
             isRead: false,
         });
 
-        return this.notificationRepo.save(notif);
+        const savedNotif = await this.notificationRepo.save(notif);
+
+        // Dispatch background push notification if enabled for recipient
+        const shouldPush = setting ? setting.pushNotifications !== false : true;
+        if (shouldPush) {
+            try {
+                const activeTokens = await this.getActiveDeviceTokens(dto.userId);
+                if (activeTokens.length > 0) {
+                    const unreadCount = await this.getUnreadCount(dto.userId);
+                    // Non-blocking background push delivery to system tray
+                    this.pushNotificationService.sendPushNotifications(activeTokens, {
+                        title: dto.title,
+                        body: dto.body,
+                        badge: unreadCount,
+                        data: {
+                            targetScreen: dto.targetScreen,
+                            targetParams: dto.targetParams || {},
+                            notificationId: savedNotif.id,
+                            type: dto.type,
+                        },
+                    }).catch(() => { });
+                }
+            } catch {
+                // Ensure push dispatch error never disrupts primary notification flow
+            }
+        }
+
+        return savedNotif;
+    }
+
+    // Register or refresh a device push token for a user
+    async registerDeviceToken(userId: string, dto: RegisterDeviceTokenDto) {
+        let tokenRecord = await this.deviceTokenRepo.findOne({
+            where: { pushToken: dto.pushToken },
+        });
+
+        if (tokenRecord) {
+            tokenRecord.userId = userId;
+            tokenRecord.platform = dto.platform;
+            tokenRecord.deviceName = dto.deviceName || tokenRecord.deviceName;
+            tokenRecord.isActive = true;
+            tokenRecord.lastUsedAt = new Date();
+        } else {
+            tokenRecord = this.deviceTokenRepo.create({
+                userId,
+                pushToken: dto.pushToken,
+                platform: dto.platform,
+                deviceName: dto.deviceName || null,
+                isActive: true,
+                lastUsedAt: new Date(),
+            });
+        }
+
+        const saved = await this.deviceTokenRepo.save(tokenRecord);
+        return {
+            message: 'Device token registered successfully',
+            deviceToken: saved,
+        };
+    }
+
+    // Revoke a device push token on logout
+    async revokeDeviceToken(userId: string, dto: RevokeDeviceTokenDto) {
+        const tokenRecord = await this.deviceTokenRepo.findOne({
+            where: { pushToken: dto.pushToken, userId },
+        });
+
+        if (tokenRecord) {
+            tokenRecord.isActive = false;
+            await this.deviceTokenRepo.save(tokenRecord);
+        }
+
+        return {
+            message: 'Device token revoked successfully',
+        };
+    }
+
+    // Get active push tokens for a user
+    async getActiveDeviceTokens(userId: string): Promise<string[]> {
+        const tokens = await this.deviceTokenRepo.find({
+            where: { userId, isActive: true },
+        });
+        return tokens.map((t) => t.pushToken);
+    }
+
+    // Send immediate test push notification to user's devices
+    async sendTestPush(userId: string) {
+        const tokens = await this.getActiveDeviceTokens(userId);
+        if (tokens.length === 0) {
+            return {
+                success: false,
+                message: 'No registered device push tokens found. Please log in on a physical device first.',
+            };
+        }
+
+        const res = await this.pushNotificationService.sendPushNotifications(tokens, {
+            title: '🔔 Test Notification (Feathr PMS)',
+            body: 'Background push notifications are working smoothly!',
+            data: { targetScreen: 'MainTabs' },
+            badge: 1,
+        });
+
+        return {
+            success: true,
+            message: `Dispatched test notification to ${tokens.length} device(s).`,
+            details: res,
+        };
     }
 }
 

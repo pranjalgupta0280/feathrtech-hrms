@@ -13,6 +13,7 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from '../../api/client';
 import { colors } from '../../constants/theme';
+import { registerForPushNotificationsAsync } from '../../utils/notifications';
 
 export default function LoginScreen({ navigation, route }: { navigation: any; route?: any }) {
     const [email, setEmail] = useState('');
@@ -74,6 +75,7 @@ export default function LoginScreen({ navigation, route }: { navigation: any; ro
                     await AsyncStorage.setItem('refresh_token', refreshToken);
                 }
                 await AsyncStorage.setItem('user', JSON.stringify(user));
+                registerForPushNotificationsAsync().catch(() => {});
 
                 if (isPlatformAdmin) {
                     navigation.replace('DevSuperAdmin');

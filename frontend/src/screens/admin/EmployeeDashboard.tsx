@@ -17,6 +17,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { uploadLeaveAttachment } from '../../api/client';
 import { colors } from '../../constants/theme';
 import DatePickerField from '../../components/DatePickerField';
+import { unregisterPushNotificationsAsync } from '../../utils/notifications';
 
 export default function EmployeeDashboard({ navigation }: { navigation: any }) {
     const [user, setUser] = useState<any>(null);
@@ -133,6 +134,7 @@ export default function EmployeeDashboard({ navigation }: { navigation: any }) {
     };
 
     const handleLogout = async () => {
+        await unregisterPushNotificationsAsync();
         await AsyncStorage.multiRemove(['token', 'user']);
         navigation.replace('Login');
     };
