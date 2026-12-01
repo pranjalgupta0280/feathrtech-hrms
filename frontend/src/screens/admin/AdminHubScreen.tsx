@@ -789,37 +789,43 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                 >
                     {canViewDirectory && (
                         <TouchableOpacity
-                            className={["py-[7px] px-[12px] items-center rounded-[8px] bg-[#f4f4f5]", (activeTab === 'directory' ? "bg-[#18181b]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'directory' ? inlineStyles.topTabBtnActive : undefined)].filter(Boolean)}
+                            className={`py-[7px] px-[12px] items-center rounded-[8px] border ${activeTab === 'directory' ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                }`}
+                            style={activeTab === 'directory' ? inlineStyles.topTabBtnActive : undefined}
                             onPress={() => setActiveTab('directory')}
                             activeOpacity={0.7}
                         >
-                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'directory' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
-                                HR Directory
-                            </Text>
+                                <Text className={`text-[12px] ${activeTab === 'directory' ? 'font-bold text-[#ffffff]' : 'font-semibold text-[#52525b]'}`}>
+                                    HR Directory
+                                </Text>
                         </TouchableOpacity>
                     )}
 
                     {canViewRoles && (
                         <TouchableOpacity
-                            className={["py-[7px] px-[12px] items-center rounded-[8px] bg-[#f4f4f5]", (activeTab === 'roles' ? "bg-[#18181b]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'roles' ? inlineStyles.topTabBtnActive : undefined)].filter(Boolean)}
+                            className={`py-[7px] px-[12px] items-center rounded-[8px] border ${activeTab === 'roles' ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                }`}
+                            style={activeTab === 'roles' ? inlineStyles.topTabBtnActive : undefined}
                             onPress={() => setActiveTab('roles')}
                             activeOpacity={0.7}
                         >
-                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'roles' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
-                                Roles & RBAC
-                            </Text>
+                                <Text className={`text-[12px] ${activeTab === 'roles' ? 'font-bold text-[#ffffff]' : 'font-semibold text-[#52525b]'}`}>
+                                    Roles & RBAC
+                                </Text>
                         </TouchableOpacity>
                     )}
 
                     {canViewOperations && (
                         <TouchableOpacity
-                            className={["py-[7px] px-[12px] items-center rounded-[8px] bg-[#f4f4f5]", (activeTab === 'operations' ? "bg-[#18181b]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'operations' ? inlineStyles.topTabBtnActive : undefined)].filter(Boolean)}
+                            className={`py-[7px] px-[12px] items-center rounded-[8px] border ${activeTab === 'operations' ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                }`}
+                            style={activeTab === 'operations' ? inlineStyles.topTabBtnActive : undefined}
                             onPress={() => setActiveTab('operations')}
                             activeOpacity={0.7}
                         >
-                            <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'operations' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
-                                Operations
-                            </Text>
+                                <Text className={`text-[12px] ${activeTab === 'operations' ? 'font-bold text-[#ffffff]' : 'font-semibold text-[#52525b]'}`}>
+                                    Operations
+                                </Text>
                         </TouchableOpacity>
                     )}
                 </ScrollView>
@@ -871,7 +877,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             <Text className="text-[22px] mr-[12px]">⚖️</Text>
                                             <View className="flex-1">
                                                 <Text className="text-[14px] font-bold text-[#1e40af]">Adjust Leave Balance</Text>
-                                                <Text className="text-[12px] text-[#3b82f6] mt-[2px]">Credit or debit employee quota individually or in bulk from a CSV file</Text>
+                                                <Text className="text-[12px] text-[#3b82f6] mt-[2px]">Credit or debit employee quota individually </Text>
                                             </View>
                                         </View>
                                         <Text className="text-[20px] font-semibold text-[#2563eb] ml-[8px]">›</Text>
@@ -1076,7 +1082,7 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         <View className="flex-1">
                                             <Text className="text-[14px] font-bold text-[#1e40af]">Adjust Leave Balance</Text>
                                             <Text className="text-[12px] text-[#3b82f6] mt-[2px]">
-                                                Credit or debit employee quota individually or in bulk from a CSV file with mandatory audit reason
+                                                Credit or debit employee quota individually with mandatory audit reason
                                             </Text>
                                         </View>
                                     </View>
@@ -1625,17 +1631,21 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                         <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[12px]">Select category and paste spreadsheet records (JSON array)</Text>
 
                         <View className="flex-row flex-wrap gap-[6px] mt-[8px]">
-                            {(['employees', 'balances', 'holidays', 'tasks'] as const).map(t => (
-                                <TouchableOpacity
-                                    key={t}
-                                    className={["px-[8px] py-[4px] rounded-[6px] bg-[#f4f4f5]", (importType === t ? "bg-[#2563eb]" : '')].filter(Boolean).join(' ')}
-                                    onPress={() => setImportType(t)}
-                                >
-                                    <Text className={["text-[11px] text-[#52525b] font-semibold", (importType === t ? "text-[#ffffff]" : '')].filter(Boolean).join(' ')}>
-                                        {t.toUpperCase()}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
+                            {(['employees', 'balances', 'holidays', 'tasks'] as const).map(t => {
+                                const isSelected = importType === t;
+                                return (
+                                    <TouchableOpacity
+                                        key={t}
+                                        className={`px-[10px] py-[5px] rounded-[6px] border ${isSelected ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                            }`}
+                                        onPress={() => setImportType(t)}
+                                    >
+                                        <Text className={`text-[11px] font-semibold ${isSelected ? 'text-[#ffffff]' : 'text-[#52525b]'}`}>
+                                            {t.toUpperCase()}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
                         </View>
 
                         <Text className="text-[10px] font-bold text-[#52525b] mb-[3px] mt-[6px] uppercase">RECORDS PAYLOAD (JSON ARRAY)</Text>
@@ -1957,23 +1967,37 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                     <Text className={["text-[11px] font-extrabold mb-[6px] tracking-[0.4px]", "mt-[12px]"].filter(Boolean).join(' ')} style={[inlineStyles.fieldLabel, undefined].filter(Boolean)}>ADJUSTMENT ACTION *</Text>
                                     <View className="flex-row gap-[10px] mb-[8px]">
                                         <TouchableOpacity
-                                            className={["flex-1 py-[12px] px-[8px] rounded-[10px] items-center justify-center border-[1.5px]", (adjustAction === 'CREDIT' ? "bg-[#f0fdf4] border-[#16a34a]" : '')].filter(Boolean).join(' ')} style={[inlineStyles.actionToggleBtn, undefined].filter(Boolean)}
+                                            className={`flex-1 py-[12px] px-[8px] rounded-[10px] items-center justify-center border-[1.5px] ${adjustAction === 'CREDIT'
+                                                    ? 'bg-[#09090b] border-[#09090b]'
+                                                    : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                                }`}
                                             onPress={() => setAdjustAction('CREDIT')}
                                             activeOpacity={0.8}
                                         >
-                                            <Text className={["text-[12px] font-semibold", (adjustAction === 'CREDIT' ? "text-[#16a34a] font-bold" : '')].filter(Boolean).join(' ')} style={[inlineStyles.actionToggleText, undefined].filter(Boolean)} numberOfLines={1}>
-                                                ➕ Credit (Add)
-                                            </Text>
+                                                <Text
+                                                    className={`text-[12px] ${adjustAction === 'CREDIT' ? 'text-[#ffffff] font-bold' : 'text-[#52525b] font-semibold'
+                                                        }`}
+                                                    numberOfLines={1}
+                                                >
+                                                    ➕ Credit (Add)
+                                                </Text>
                                         </TouchableOpacity>
 
                                         <TouchableOpacity
-                                            className={["flex-1 py-[12px] px-[8px] rounded-[10px] items-center justify-center border-[1.5px]", (adjustAction === 'DEBIT' ? "bg-[#fff1f2] border-[#e11d48]" : '')].filter(Boolean).join(' ')} style={[inlineStyles.actionToggleBtn, undefined].filter(Boolean)}
+                                            className={`flex-1 py-[12px] px-[8px] rounded-[10px] items-center justify-center border-[1.5px] ${adjustAction === 'DEBIT'
+                                                    ? 'bg-[#09090b] border-[#09090b]'
+                                                    : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                                }`}
                                             onPress={() => setAdjustAction('DEBIT')}
                                             activeOpacity={0.8}
                                         >
-                                            <Text className={["text-[12px] font-semibold", (adjustAction === 'DEBIT' ? "text-[#e11d48] font-bold" : '')].filter(Boolean).join(' ')} style={[inlineStyles.actionToggleText, undefined].filter(Boolean)} numberOfLines={1}>
-                                                ➖ Debit (Deduct)
-                                            </Text>
+                                                <Text
+                                                    className={`text-[12px] ${adjustAction === 'DEBIT' ? 'text-[#ffffff] font-bold' : 'text-[#52525b] font-semibold'
+                                                        }`}
+                                                    numberOfLines={1}
+                                                >
+                                                    ➖ Debit (Deduct)
+                                                </Text>
                                         </TouchableOpacity>
                                     </View>
 
@@ -1989,15 +2013,19 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                             onChangeText={(txt) => setAdjustmentDays(txt.replace(/[^0-9]/g, ''))}
                                         />
                                         <View className="flex-row gap-[6px]">
-                                            {['1', '2', '3', '5'].map((d) => (
-                                                <TouchableOpacity
-                                                    key={d}
-                                                    className="px-[10px] py-[9px] rounded-[8px] bg-[#f4f4f5] border border-[#e4e4e7] items-center justify-center min-w-[38px]"
-                                                    onPress={() => setAdjustmentDays(d)}
-                                                >
-                                                    <Text className="text-[12px] font-bold text-[#09090b]">+{d}</Text>
-                                                </TouchableOpacity>
-                                            ))}
+                                            {['1', '2', '3', '5'].map((d) => {
+                                                const isSel = adjustmentDays === d;
+                                                return (
+                                                    <TouchableOpacity
+                                                        key={d}
+                                                        className={`px-[10px] py-[9px] rounded-[8px] border items-center justify-center min-w-[38px] ${isSel ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                                            }`}
+                                                        onPress={() => setAdjustmentDays(d)}
+                                                    >
+                                                        <Text className={`text-[12px] font-bold ${isSel ? 'text-[#ffffff]' : 'text-[#09090b]'}`}>+{d}</Text>
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
                                         </View>
                                     </View>
 
@@ -2034,15 +2062,19 @@ export default function AdminHubScreen({ navigation, route }: { navigation: any;
                                         onChangeText={setAdjustReason}
                                     />
                                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-[6px] mb-[12px]">
-                                        {['Compensatory Off Grant', 'Policy Adjustment', 'Lapse Correction', 'Disciplinary Debit'].map((tag) => (
-                                            <TouchableOpacity
-                                                key={tag}
-                                                className="px-[10px] py-[5px] rounded-[6px] bg-[#f1f5f9]"
-                                                onPress={() => setAdjustReason(tag)}
-                                            >
-                                                <Text className="text-[11px] text-[#475569] font-semibold">{tag}</Text>
-                                            </TouchableOpacity>
-                                        ))}
+                                        {['Compensatory Off Grant', 'Policy Adjustment', 'Lapse Correction', 'Disciplinary Debit'].map((tag) => {
+                                            const isSel = adjustReason === tag;
+                                            return (
+                                                <TouchableOpacity
+                                                    key={tag}
+                                                    className={`px-[10px] py-[5px] rounded-[6px] border ${isSel ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                                        }`}
+                                                    onPress={() => setAdjustReason(tag)}
+                                                >
+                                                    <Text className={`text-[11px] font-semibold ${isSel ? 'text-[#ffffff]' : 'text-[#52525b]'}`}>{tag}</Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
                                     </ScrollView>
 
                                     {/* SUBMIT BUTTON */}
@@ -2222,9 +2254,9 @@ const inlineStyles: Record<string, any> = {
     "adjustCloseBtn": { backgroundColor: colors.surfaceSubtle },
     "adjustCloseBtnText": { color: colors.textSecondary },
     "adjustTabRow": { backgroundColor: colors.surfaceSubtle },
-    "adjustTabBtnActive": { backgroundColor: colors.surface, shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 },
-    "adjustTabText": { color: colors.textMuted },
-    "adjustTabTextActive": { color: colors.textPrimary },
+    "adjustTabBtnActive": { backgroundColor: colors.primary, shadowColor: '#000', shadowOpacity: 0.08, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 },
+    "adjustTabText": { color: colors.textSecondary },
+    "adjustTabTextActive": { color: colors.primaryText },
     "fieldLabel": { color: colors.textSecondary },
     "selectedEmpCard": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
     "selectedEmpName": { color: colors.textPrimary },

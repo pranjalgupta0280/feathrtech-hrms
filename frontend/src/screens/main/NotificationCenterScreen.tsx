@@ -199,25 +199,25 @@ export default function NotificationCenterScreen({ navigation, route }: { naviga
                     </View>
                 </View>
 
-                    <View className="flex-row items-center gap-2">
-                        {unreadCount > 0 && (
-                            <TouchableOpacity
-                                className="py-[6px] px-[10px] rounded-md bg-[#eff6ff]"
-                                onPress={handleMarkAllAsRead}
-                                activeOpacity={0.7}
-                            >
-                                <Text className="text-[12px] font-bold text-[#2563eb]">Mark all read</Text>
-                            </TouchableOpacity>
-                        )}
+                <View className="flex-row items-center gap-2">
+                    {unreadCount > 0 && (
                         <TouchableOpacity
-                            className="py-[6px] px-[9px] rounded-md bg-[#f4f4f5] items-center justify-center"
-                            onPress={() => navigation.navigate('NotificationSettings')}
+                            className="py-[6px] px-[10px] rounded-md bg-[#eff6ff]"
+                            onPress={handleMarkAllAsRead}
                             activeOpacity={0.7}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                            <Text className="text-[14px]">⚙️</Text>
+                            <Text className="text-[12px] font-bold text-[#2563eb]">Mark all read</Text>
                         </TouchableOpacity>
-                    </View>
+                    )}
+                    <TouchableOpacity
+                        className="py-[6px] px-[9px] rounded-md bg-[#f4f4f5] items-center justify-center"
+                        onPress={() => navigation.navigate('NotificationSettings')}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                        <Text className="text-[14px]">⚙️</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             {/* Filter Tabs */}
@@ -401,21 +401,21 @@ const styles = StyleSheet.create({
         borderRadius: 6,
     },
     tabBtnActive: {
-        backgroundColor: '#ffffff',
+        backgroundColor: '#09090b',
         shadowColor: '#000',
-        shadowOpacity: 0.05,
+        shadowOpacity: 0.08,
         shadowOffset: { width: 0, height: 1 },
         shadowRadius: 2,
         elevation: 1,
     },
     tabText: {
         fontSize: 12,
-        fontWeight: '500',
-        color: '#71717a',
+        fontWeight: '600',
+        color: '#52525b',
     },
     tabTextActive: {
         fontWeight: '700',
-        color: '#09090b',
+        color: '#ffffff',
     },
     container: {
         flex: 1,

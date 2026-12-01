@@ -314,8 +314,8 @@ const styles = StyleSheet.create({
         borderColor: '#e2e8f0',
     },
     optionPillSelected: {
-        backgroundColor: '#eff6ff',
-        borderColor: '#3b82f6',
+        backgroundColor: '#09090b',
+        borderColor: '#09090b',
     },
     optionPillText: {
         fontSize: 11.5,
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
         color: '#475569',
     },
     optionPillTextSelected: {
-        color: '#1d4ed8',
+        color: '#ffffff',
         fontWeight: '700',
     },
     toggleRow: {

@@ -891,43 +891,47 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
             {/* Segmented Filter Tabs */}
             <View className="flex-row bg-[#f4f4f5] mx-[16px] mt-[12px] mb-[6px] rounded-[8px] p-[4px]">
                 <TouchableOpacity
-                    className={["flex-1 py-[8px] items-center rounded-[6px]", (activeTab === 'all' ? "bg-[#ffffff]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'all' ? inlineStyles.tabBtnActive : undefined)].filter(Boolean)}
+                    className={`flex-1 py-[8px] items-center rounded-[6px] ${activeTab === 'all' ? 'bg-[#09090b]' : ''}`}
+                    style={activeTab === 'all' ? inlineStyles.tabBtnActive : undefined}
                     onPress={() => setActiveTab('all')}
                     activeOpacity={0.7}
                 >
-                    <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'all' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
-                        All ({counts.total})
-                    </Text>
+                        <Text className={`text-[12px] ${activeTab === 'all' ? 'font-bold text-[#ffffff]' : 'font-semibold text-[#52525b]'}`}>
+                            All ({counts.total})
+                        </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    className={["flex-1 py-[8px] items-center rounded-[6px]", (activeTab === 'offs' ? "bg-[#ffffff]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'offs' ? inlineStyles.tabBtnActive : undefined)].filter(Boolean)}
+                    className={`flex-1 py-[8px] items-center rounded-[6px] ${activeTab === 'offs' ? 'bg-[#09090b]' : ''}`}
+                    style={activeTab === 'offs' ? inlineStyles.tabBtnActive : undefined}
                     onPress={() => setActiveTab('offs')}
                     activeOpacity={0.7}
                 >
-                    <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'offs' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
-                        Offs ({counts.offs})
-                    </Text>
+                        <Text className={`text-[12px] ${activeTab === 'offs' ? 'font-bold text-[#ffffff]' : 'font-semibold text-[#52525b]'}`}>
+                            Offs ({counts.offs})
+                        </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    className={["flex-1 py-[8px] items-center rounded-[6px]", (activeTab === 'weekly' ? "bg-[#ffffff]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'weekly' ? inlineStyles.tabBtnActive : undefined)].filter(Boolean)}
+                    className={`flex-1 py-[8px] items-center rounded-[6px] ${activeTab === 'weekly' ? 'bg-[#09090b]' : ''}`}
+                    style={activeTab === 'weekly' ? inlineStyles.tabBtnActive : undefined}
                     onPress={() => setActiveTab('weekly')}
                     activeOpacity={0.7}
                 >
-                    <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'weekly' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
-                        Weekly ({counts.weekly})
-                    </Text>
+                        <Text className={`text-[12px] ${activeTab === 'weekly' ? 'font-bold text-[#ffffff]' : 'font-semibold text-[#52525b]'}`}>
+                            Weekly ({counts.weekly})
+                        </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                    className={["flex-1 py-[8px] items-center rounded-[6px]", (activeTab === 'celebrations' ? "bg-[#ffffff]" : '')].filter(Boolean).join(' ')} style={[undefined, (activeTab === 'celebrations' ? inlineStyles.tabBtnActive : undefined)].filter(Boolean)}
+                    className={`flex-1 py-[8px] items-center rounded-[6px] ${activeTab === 'celebrations' ? 'bg-[#09090b]' : ''}`}
+                    style={activeTab === 'celebrations' ? inlineStyles.tabBtnActive : undefined}
                     onPress={() => setActiveTab('celebrations')}
                     activeOpacity={0.7}
                 >
-                    <Text className={["text-[12px] font-medium text-[#71717a]", (activeTab === 'celebrations' ? "font-bold text-[#09090b]" : '')].filter(Boolean).join(' ')}>
-                        Celebrations ({counts.celebs})
-                    </Text>
+                        <Text className={`text-[12px] ${activeTab === 'celebrations' ? 'font-bold text-[#ffffff]' : 'font-semibold text-[#52525b]'}`}>
+                            Celebrations ({counts.celebs})
+                        </Text>
                 </TouchableOpacity>
             </View>
 
@@ -1191,537 +1195,539 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                                     return (
                                         <TouchableOpacity
                                             key={box.type}
-                                            className={["w-[48%] bg-[#fafafa] rounded-[12px] border-[1.5px] border-[#e4e4e7] p-[12px]", (isSelected ? "border-2" : '')].filter(Boolean).join(' ')} style={[undefined, (isSelected ? { borderColor: box.activeBorder, backgroundColor: box.activeBg } : undefined)].filter(Boolean)}
+                                            className={`w-[48%] rounded-[12px] border-[1.5px] p-[12px] ${isSelected ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#fafafa] border-[#e4e4e7]'
+                                                }`}
                                             onPress={() => setCelebType(box.type)}
                                             activeOpacity={0.7}
                                         >
                                             <View className="flex-row items-center justify-between mb-[6px]">
                                                 <Text className="text-[24px]">{box.icon}</Text>
                                                 {isSelected && (
-                                                    <View className={["w-[18px] h-[18px] rounded-[9px] items-center justify-center", ''].filter(Boolean).join(' ')} style={[undefined, { backgroundColor: box.activeColor }].filter(Boolean)}>
-                                                        <Text className="text-[#ffffff] text-[10px] font-extrabold">✓</Text>
+                                                    <View className="w-[18px] h-[18px] rounded-[9px] items-center justify-center bg-[#ffffff]">
+                                                        <Text className="text-[#09090b] text-[10px] font-extrabold">✓</Text>
                                                     </View>
                                                 )}
                                             </View>
-                                            <Text className={["text-[14px] font-bold text-[#18181b]", (isSelected ? "font-extrabold" : '')].filter(Boolean).join(' ')} style={[undefined, (isSelected ? { color: box.activeColor } : undefined)].filter(Boolean)}>
+                                            <Text className={`text-[14px] ${isSelected ? 'font-extrabold text-[#ffffff]' : 'font-bold text-[#18181b]'}`}>
                                                 {box.title}
                                             </Text>
-                                            <Text className="text-[11px] text-[#71717a] mt-[2px]">{box.tag}</Text>
+                                            <Text className={`text-[11px] mt-[2px] ${isSelected ? 'text-[#d4d4d8]' : 'text-[#71717a]'}`}>{box.tag}</Text>
                                         </TouchableOpacity>
-                                    );
+                                                );
                                 })}
-                            </View>
-
-                            {/* DEDICATED FORM 1: BIRTHDAY */}
-                            {celebType === 'Birthday' && (
-                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
-                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
-                                        <Text className="text-[22px]">🎂</Text>
-                                        <View className="flex-1">
-                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Employee Birthday Form</Text>
-                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Record birthday greetings & party plans</Text>
-                                        </View>
-                                    </View>
-
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EMPLOYEE NAME *</Text>
-                                    {renderMemberSearchField("Search member or enter name...", "Birthday")}
-
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">BIRTHDAY OCCASION / TITLE (OPTIONAL)</Text>
-                                    <TextInput
-                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
-                                        placeholder={celebPerson.trim() ? `e.g. ${celebPerson.trim()}'s 28th Birthday` : "e.g. Neha's 28th Birthday"}
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebTitle}
-                                        onChangeText={setCelebTitle}
-                                    />
-
-                                    <DatePickerField
-                                        label="BIRTHDAY DATE *"
-                                        value={celebDate}
-                                        onChange={setCelebDate}
-                                        required={true}
-                                    />
-
-                                    <View className="flex-row gap-[8px] mt-[6px]">
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
-                                        </TouchableOpacity>
-                                    </View>
-
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION DETAILS / VENUE</Text>
-                                    <TextInput
-                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
-                                        placeholder="e.g. Cake cutting at 4:30 PM in 4th floor cafeteria"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebDesc}
-                                        onChangeText={setCelebDesc}
-                                        multiline
-                                    />
-
-                                    {/* DAY OFF OPTION */}
-                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
-                                        <View className="flex-1 mr-[12px]">
-                                            <View className="flex-row items-center gap-[6px]">
-                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
-                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
-                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
-                                                        {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
-                                                    </Text>
-                                                </View>
                                             </View>
-                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
-                                                {celebIsOff
-                                                    ? '🏢 Office closed (Non-working day for employees)'
-                                                    : '💼 Normal working day (Celebration during office hours)'}
-                                            </Text>
-                                        </View>
-                                        <Switch
-                                            value={celebIsOff}
-                                            onValueChange={setCelebIsOff}
-                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                            thumbColor={celebIsOff ? '#2563eb' : '#f4f4f5'}
-                                        />
-                                    </View>
-                                </View>
-                            )}
 
-                            {/* DEDICATED FORM 2: ANNIVERSARY */}
-                            {celebType === 'Anniversary' && (
-                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
-                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
-                                        <Text className="text-[22px]">🎉</Text>
-                                        <View className="flex-1">
-                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Work Anniversary Form</Text>
-                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Acknowledge employee service milestones</Text>
-                                        </View>
-                                    </View>
+                                            {/* DEDICATED FORM 1: BIRTHDAY */}
+                                            {celebType === 'Birthday' && (
+                                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
+                                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
+                                                        <Text className="text-[22px]">🎂</Text>
+                                                        <View className="flex-1">
+                                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Employee Birthday Form</Text>
+                                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Record birthday greetings & party plans</Text>
+                                                        </View>
+                                                    </View>
 
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EMPLOYEE NAME *</Text>
-                                    {renderMemberSearchField("Search member or enter name...", "Anniversary")}
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EMPLOYEE NAME *</Text>
+                                                    {renderMemberSearchField("Search member or enter name...", "Birthday")}
 
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">MILESTONE TITLE (OPTIONAL)</Text>
-                                    <TextInput
-                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
-                                        placeholder={celebPerson.trim() ? `e.g. ${celebPerson.trim()}'s 3rd Work Anniversary` : "e.g. Rohan's 3rd Work Anniversary"}
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebTitle}
-                                        onChangeText={setCelebTitle}
-                                    />
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">BIRTHDAY OCCASION / TITLE (OPTIONAL)</Text>
+                                                    <TextInput
+                                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
+                                                        placeholder={celebPerson.trim() ? `e.g. ${celebPerson.trim()}'s 28th Birthday` : "e.g. Neha's 28th Birthday"}
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebTitle}
+                                                        onChangeText={setCelebTitle}
+                                                    />
 
-                                    <DatePickerField
-                                        label="ANNIVERSARY DATE *"
-                                        value={celebDate}
-                                        onChange={setCelebDate}
-                                        required={true}
-                                    />
+                                                    <DatePickerField
+                                                        label="BIRTHDAY DATE *"
+                                                        value={celebDate}
+                                                        onChange={setCelebDate}
+                                                        required={true}
+                                                    />
 
-                                    <View className="flex-row gap-[8px] mt-[6px]">
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
-                                        </TouchableOpacity>
-                                    </View>
+                                                    <View className="flex-row gap-[8px] mt-[6px]">
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
+                                                        </TouchableOpacity>
+                                                    </View>
 
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION DETAILS / MEMENTO PLAN</Text>
-                                    <TextInput
-                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
-                                        placeholder="e.g. Team lunch and loyalty badge presentation"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebDesc}
-                                        onChangeText={setCelebDesc}
-                                        multiline
-                                    />
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION DETAILS / VENUE</Text>
+                                                    <TextInput
+                                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
+                                                        placeholder="e.g. Cake cutting at 4:30 PM in 4th floor cafeteria"
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebDesc}
+                                                        onChangeText={setCelebDesc}
+                                                        multiline
+                                                    />
 
-                                    {/* DAY OFF OPTION */}
-                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
-                                        <View className="flex-1 mr-[12px]">
-                                            <View className="flex-row items-center gap-[6px]">
-                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
-                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
-                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
-                                                        {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
-                                                    </Text>
+                                                    {/* DAY OFF OPTION */}
+                                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
+                                                        <View className="flex-1 mr-[12px]">
+                                                            <View className="flex-row items-center gap-[6px]">
+                                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
+                                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
+                                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
+                                                                        {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
+                                                                {celebIsOff
+                                                                    ? '🏢 Office closed (Non-working day for employees)'
+                                                                    : '💼 Normal working day (Celebration during office hours)'}
+                                                            </Text>
+                                                        </View>
+                                                        <Switch
+                                                            value={celebIsOff}
+                                                            onValueChange={setCelebIsOff}
+                                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
+                                                            thumbColor={celebIsOff ? '#2563eb' : '#f4f4f5'}
+                                                        />
+                                                    </View>
                                                 </View>
-                                            </View>
-                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
-                                                {celebIsOff
-                                                    ? '🏢 Office closed (Non-working day for employees)'
-                                                    : '💼 Normal working day (Celebration during office hours)'}
-                                            </Text>
-                                        </View>
-                                        <Switch
-                                            value={celebIsOff}
-                                            onValueChange={setCelebIsOff}
-                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                            thumbColor={celebIsOff ? '#2563eb' : '#f4f4f5'}
-                                        />
-                                    </View>
-                                </View>
-                            )}
+                                            )}
 
-                            {/* DEDICATED FORM 3: CELEBRATION */}
-                            {celebType === 'Celebration' && (
-                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
-                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
-                                        <Text className="text-[22px]">✨</Text>
-                                        <View className="flex-1">
-                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Office Celebration Form</Text>
-                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Festivals, team achievements & parties</Text>
-                                        </View>
-                                    </View>
+                                            {/* DEDICATED FORM 2: ANNIVERSARY */}
+                                            {celebType === 'Anniversary' && (
+                                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
+                                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
+                                                        <Text className="text-[22px]">🎉</Text>
+                                                        <View className="flex-1">
+                                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Work Anniversary Form</Text>
+                                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Acknowledge employee service milestones</Text>
+                                                        </View>
+                                                    </View>
 
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION TITLE / OCCASION *</Text>
-                                    <TextInput
-                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
-                                        placeholder="e.g. Diwali Fiesta, Product Launch Bash, Holi Gathering"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebTitle}
-                                        onChangeText={setCelebTitle}
-                                    />
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EMPLOYEE NAME *</Text>
+                                                    {renderMemberSearchField("Search member or enter name...", "Anniversary")}
 
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">ORGANIZING TEAM / HOST (OPTIONAL)</Text>
-                                    <TextInput
-                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
-                                        placeholder="e.g. HR Team, Culture Committee, Engineering Guild"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebPerson}
-                                        onChangeText={setCelebPerson}
-                                    />
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">MILESTONE TITLE (OPTIONAL)</Text>
+                                                    <TextInput
+                                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
+                                                        placeholder={celebPerson.trim() ? `e.g. ${celebPerson.trim()}'s 3rd Work Anniversary` : "e.g. Rohan's 3rd Work Anniversary"}
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebTitle}
+                                                        onChangeText={setCelebTitle}
+                                                    />
 
-                                    <DatePickerField
-                                        label="CELEBRATION DATE *"
-                                        value={celebDate}
-                                        onChange={setCelebDate}
-                                        required={true}
-                                    />
+                                                    <DatePickerField
+                                                        label="ANNIVERSARY DATE *"
+                                                        value={celebDate}
+                                                        onChange={setCelebDate}
+                                                        required={true}
+                                                    />
 
-                                    <View className="flex-row gap-[8px] mt-[6px]">
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
-                                        </TouchableOpacity>
-                                    </View>
+                                                    <View className="flex-row gap-[8px] mt-[6px]">
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
+                                                        </TouchableOpacity>
+                                                    </View>
 
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">DETAILS & VENUE</Text>
-                                    <TextInput
-                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
-                                        placeholder="e.g. Sweets distribution, games and gifts in Main Cafeteria"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebDesc}
-                                        onChangeText={setCelebDesc}
-                                        multiline
-                                    />
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION DETAILS / MEMENTO PLAN</Text>
+                                                    <TextInput
+                                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
+                                                        placeholder="e.g. Team lunch and loyalty badge presentation"
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebDesc}
+                                                        onChangeText={setCelebDesc}
+                                                        multiline
+                                                    />
 
-                                    {/* DAY OFF OPTION */}
-                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
-                                        <View className="flex-1 mr-[12px]">
-                                            <View className="flex-row items-center gap-[6px]">
-                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
-                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
-                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
-                                                        {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
-                                                    </Text>
+                                                    {/* DAY OFF OPTION */}
+                                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
+                                                        <View className="flex-1 mr-[12px]">
+                                                            <View className="flex-row items-center gap-[6px]">
+                                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
+                                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
+                                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
+                                                                        {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
+                                                                {celebIsOff
+                                                                    ? '🏢 Office closed (Non-working day for employees)'
+                                                                    : '💼 Normal working day (Celebration during office hours)'}
+                                                            </Text>
+                                                        </View>
+                                                        <Switch
+                                                            value={celebIsOff}
+                                                            onValueChange={setCelebIsOff}
+                                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
+                                                            thumbColor={celebIsOff ? '#2563eb' : '#f4f4f5'}
+                                                        />
+                                                    </View>
                                                 </View>
-                                            </View>
-                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
-                                                {celebIsOff
-                                                    ? 'Office closed (Non-working day for employees)'
-                                                    : 'Normal working day (Celebration during office hours)'}
-                                            </Text>
-                                        </View>
-                                        <Switch
-                                            value={celebIsOff}
-                                            onValueChange={setCelebIsOff}
-                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                            thumbColor={celebIsOff ? '#2563eb' : '#f4f4f5'}
-                                        />
-                                    </View>
-                                </View>
-                            )}
+                                            )}
 
-                            {/* DEDICATED FORM 4: EVENT (NO EMPLOYEE NAME) */}
-                            {celebType === 'Event' && (
-                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
-                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
-                                        <Text className="text-[22px]">🎈</Text>
-                                        <View className="flex-1">
-                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Company Event Form</Text>
-                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Town halls, summits, hackathons & all-hands</Text>
-                                        </View>
-                                    </View>
+                                            {/* DEDICATED FORM 3: CELEBRATION */}
+                                            {celebType === 'Celebration' && (
+                                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
+                                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
+                                                        <Text className="text-[22px]">✨</Text>
+                                                        <View className="flex-1">
+                                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Office Celebration Form</Text>
+                                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Festivals, team achievements & parties</Text>
+                                                        </View>
+                                                    </View>
 
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EVENT TITLE *</Text>
-                                    <TextInput
-                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
-                                        placeholder="e.g. Annual Tech Summit 2026, Q4 All-Hands Townhall"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebTitle}
-                                        onChangeText={setCelebTitle}
-                                    />
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">CELEBRATION TITLE / OCCASION *</Text>
+                                                    <TextInput
+                                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
+                                                        placeholder="e.g. Diwali Fiesta, Product Launch Bash, Holi Gathering"
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebTitle}
+                                                        onChangeText={setCelebTitle}
+                                                    />
 
-                                    <DatePickerField
-                                        label="EVENT DATE *"
-                                        value={celebDate}
-                                        onChange={setCelebDate}
-                                        required={true}
-                                    />
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">ORGANIZING TEAM / HOST (OPTIONAL)</Text>
+                                                    <TextInput
+                                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
+                                                        placeholder="e.g. HR Team, Culture Committee, Engineering Guild"
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebPerson}
+                                                        onChangeText={setCelebPerson}
+                                                    />
 
-                                    <View className="flex-row gap-[8px] mt-[6px]">
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
-                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
-                                        </TouchableOpacity>
-                                    </View>
+                                                    <DatePickerField
+                                                        label="CELEBRATION DATE *"
+                                                        value={celebDate}
+                                                        onChange={setCelebDate}
+                                                        required={true}
+                                                    />
 
-                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">VENUE / MEETING LINK / AGENDA</Text>
-                                    <TextInput
-                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
-                                        placeholder="e.g. 5th Floor Auditorium or https://meet.google.com/xyz"
-                                        placeholderTextColor="#9ca3af"
-                                        value={celebDesc}
-                                        onChangeText={setCelebDesc}
-                                        multiline
-                                    />
+                                                    <View className="flex-row gap-[8px] mt-[6px]">
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
+                                                        </TouchableOpacity>
+                                                    </View>
 
-                                    {/* DAY OFF OPTION */}
-                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
-                                        <View className="flex-1 mr-[12px]">
-                                            <View className="flex-row items-center gap-[6px]">
-                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
-                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
-                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
-                                                        {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
-                                                    </Text>
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">DETAILS & VENUE</Text>
+                                                    <TextInput
+                                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
+                                                        placeholder="e.g. Sweets distribution, games and gifts in Main Cafeteria"
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebDesc}
+                                                        onChangeText={setCelebDesc}
+                                                        multiline
+                                                    />
+
+                                                    {/* DAY OFF OPTION */}
+                                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
+                                                        <View className="flex-1 mr-[12px]">
+                                                            <View className="flex-row items-center gap-[6px]">
+                                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
+                                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
+                                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
+                                                                        {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
+                                                                {celebIsOff
+                                                                    ? 'Office closed (Non-working day for employees)'
+                                                                    : 'Normal working day (Celebration during office hours)'}
+                                                            </Text>
+                                                        </View>
+                                                        <Switch
+                                                            value={celebIsOff}
+                                                            onValueChange={setCelebIsOff}
+                                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
+                                                            thumbColor={celebIsOff ? '#2563eb' : '#f4f4f5'}
+                                                        />
+                                                    </View>
                                                 </View>
+                                            )}
+
+                                            {/* DEDICATED FORM 4: EVENT (NO EMPLOYEE NAME) */}
+                                            {celebType === 'Event' && (
+                                                <View className="bg-[#f8fafc] rounded-[12px] border border-[#e2e8f0] p-[14px] mb-[12px]">
+                                                    <View className="flex-row items-center gap-[10px] mb-[12px] pb-[10px] border-b border-[#e2e8f0]">
+                                                        <Text className="text-[22px]">🎈</Text>
+                                                        <View className="flex-1">
+                                                            <Text className="text-[15px] font-extrabold text-[#0f172a]">Company Event Form</Text>
+                                                            <Text className="text-[11px] text-[#64748b] mt-[1px]">Town halls, summits, hackathons & all-hands</Text>
+                                                        </View>
+                                                    </View>
+
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">EVENT TITLE *</Text>
+                                                    <TextInput
+                                                        className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
+                                                        placeholder="e.g. Annual Tech Summit 2026, Q4 All-Hands Townhall"
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebTitle}
+                                                        onChangeText={setCelebTitle}
+                                                    />
+
+                                                    <DatePickerField
+                                                        label="EVENT DATE *"
+                                                        value={celebDate}
+                                                        onChange={setCelebDate}
+                                                        required={true}
+                                                    />
+
+                                                    <View className="flex-row gap-[8px] mt-[6px]">
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 0)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">Today</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 1)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">Tomorrow</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity className="px-[10px] py-[4px] rounded-[14px] bg-[#f4f4f5]" onPress={() => setQuickDate('celeb', 7)}>
+                                                            <Text className="text-[11px] font-semibold text-[#52525b]">+7 Days</Text>
+                                                        </TouchableOpacity>
+                                                    </View>
+
+                                                    <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">VENUE / MEETING LINK / AGENDA</Text>
+                                                    <TextInput
+                                                        className={["border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]", "h-[56px]"].filter(Boolean).join(' ')}
+                                                        placeholder="e.g. 5th Floor Auditorium or https://meet.google.com/xyz"
+                                                        placeholderTextColor="#9ca3af"
+                                                        value={celebDesc}
+                                                        onChangeText={setCelebDesc}
+                                                        multiline
+                                                    />
+
+                                                    {/* DAY OFF OPTION */}
+                                                    <View className="flex-row items-center justify-between bg-[#ffffff] border-[1.5px] border-[#e2e8f0] rounded-[10px] p-[12px] mt-[14px]">
+                                                        <View className="flex-1 mr-[12px]">
+                                                            <View className="flex-row items-center gap-[6px]">
+                                                                <Text className="text-[13px] font-bold text-[#1e293b]">Set this day as Day Off</Text>
+                                                                <View className={["px-[6px] py-[2px] rounded-[4px]", (celebIsOff ? "bg-[#fee2e2]" : "bg-[#f1f5f9]")].filter(Boolean).join(' ')}>
+                                                                    <Text className={["text-[9px] font-extrabold", (celebIsOff ? "text-[#dc2626]" : "text-[#64748b]")].filter(Boolean).join(' ')}>
+                                                                        {celebIsOff ? 'DAY OFF' : 'WORKING DAY'}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
+                                                                {celebIsOff
+                                                                    ? '🏢 Office closed (Non-working day for employees)'
+                                                                    : '💼 Normal working day (Celebration during office hours)'}
+                                                            </Text>
+                                                        </View>
+                                                        <Switch
+                                                            value={celebIsOff}
+                                                            onValueChange={setCelebIsOff}
+                                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
+                                                            thumbColor={celebIsOff ? '#2563eb' : '#f4f4f5'}
+                                                        />
+                                                    </View>
+                                                </View>
+                                            )}
+
+                                            {/* MODAL ACTIONS */}
+                                            <View className="flex-row justify-end gap-[10px] mt-[20px]">
+                                                <TouchableOpacity
+                                                    className="px-[16px] py-[10px] rounded-[8px] bg-[#f4f4f5]"
+                                                    onPress={() => setModalType(null)}
+                                                    disabled={submitting}
+                                                >
+                                                    <Text className="text-[13px] font-semibold text-[#52525b]">Cancel</Text>
+                                                </TouchableOpacity>
+
+                                                <TouchableOpacity
+                                                    className={["px-[18px] py-[10px] rounded-[8px] bg-[#2563eb]", "bg-[#7c3aed]"].filter(Boolean).join(' ')}
+                                                    onPress={handleSaveCelebration}
+                                                    disabled={submitting}
+                                                >
+                                                    {submitting ? (
+                                                        <ActivityIndicator color="#ffffff" size="small" />
+                                                    ) : (
+                                                        <Text className="text-[13px] font-bold text-[#ffffff]">
+                                                            Save {celebType} {celebIsOff ? '(Day Off)' : ''}
+                                                        </Text>
+                                                    )}
+                                                </TouchableOpacity>
                                             </View>
-                                            <Text className="text-[11px] text-[#64748b] mt-[3px] leading-[15px]">
-                                                {celebIsOff
-                                                    ? '🏢 Office closed (Non-working day for employees)'
-                                                    : '💼 Normal working day (Celebration during office hours)'}
-                                            </Text>
-                                        </View>
-                                        <Switch
-                                            value={celebIsOff}
-                                            onValueChange={setCelebIsOff}
-                                            trackColor={{ false: '#e4e4e7', true: '#93c5fd' }}
-                                            thumbColor={celebIsOff ? '#2563eb' : '#f4f4f5'}
-                                        />
-                                    </View>
-                                </View>
-                            )}
-
-                            {/* MODAL ACTIONS */}
-                            <View className="flex-row justify-end gap-[10px] mt-[20px]">
-                                <TouchableOpacity
-                                    className="px-[16px] py-[10px] rounded-[8px] bg-[#f4f4f5]"
-                                    onPress={() => setModalType(null)}
-                                    disabled={submitting}
-                                >
-                                    <Text className="text-[13px] font-semibold text-[#52525b]">Cancel</Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    className={["px-[18px] py-[10px] rounded-[8px] bg-[#2563eb]", "bg-[#7c3aed]"].filter(Boolean).join(' ')}
-                                    onPress={handleSaveCelebration}
-                                    disabled={submitting}
-                                >
-                                    {submitting ? (
-                                        <ActivityIndicator color="#ffffff" size="small" />
-                                    ) : (
-                                        <Text className="text-[13px] font-bold text-[#ffffff]">
-                                            Save {celebType} {celebIsOff ? '(Day Off)' : ''}
-                                        </Text>
-                                    )}
-                                </TouchableOpacity>
-                            </View>
-                        </ScrollView>
+                                        </ScrollView>
                     </View>
-                </KeyboardAvoidingView>
-            </Modal>
+                        </KeyboardAvoidingView>
+                    </Modal>
 
-            {/* MODAL 3: CONFIGURE REGULAR WEEKLY OFF */}
-            <Modal
-                visible={weeklyOffModalVisible}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setWeeklyOffModalVisible(false)}
-            >
-                <KeyboardAvoidingView
-                    className="flex-1"
-                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                >
-                    <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
-                        <View className="w-[100%] max-w-[440px] rounded-[16px] p-[20px] max-h-[90%]" style={inlineStyles.modalBox}>
-                            <View className="flex-row justify-between items-start mb-[12px]">
-                                <View className="flex-1">
-                                    <Text className="text-[18px] font-bold text-[#09090b]">
-                                        {selectedWeeklyOff ? 'Edit Weekly Off Pattern' : 'Configure Weekly Off'}
-                                    </Text>
-                                    <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[14px]">
-                                        Select any days from Monday to Sunday as non-working weekly offs
-                                    </Text>
-                                </View>
-                                <TouchableOpacity onPress={() => setWeeklyOffModalVisible(false)} className="p-[4px]">
-                                    <Text className="text-[18px] text-[#64748b] font-bold">✕</Text>
-                                </TouchableOpacity>
-                            </View>
+                    {/* MODAL 3: CONFIGURE REGULAR WEEKLY OFF */}
+                    <Modal
+                        visible={weeklyOffModalVisible}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setWeeklyOffModalVisible(false)}
+                    >
+                        <KeyboardAvoidingView
+                            className="flex-1"
+                            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        >
+                            <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
+                                <View className="w-[100%] max-w-[440px] rounded-[16px] p-[20px] max-h-[90%]" style={inlineStyles.modalBox}>
+                                    <View className="flex-row justify-between items-start mb-[12px]">
+                                        <View className="flex-1">
+                                            <Text className="text-[18px] font-bold text-[#09090b]">
+                                                {selectedWeeklyOff ? 'Edit Weekly Off Pattern' : 'Configure Weekly Off'}
+                                            </Text>
+                                            <Text className="text-[12px] text-[#71717a] mt-[2px] mb-[14px]">
+                                                Select any days from Monday to Sunday as non-working weekly offs
+                                            </Text>
+                                        </View>
+                                        <TouchableOpacity onPress={() => setWeeklyOffModalVisible(false)} className="p-[4px]">
+                                            <Text className="text-[18px] text-[#64748b] font-bold">✕</Text>
+                                        </TouchableOpacity>
+                                    </View>
 
-                            <ScrollView className="max-h-[460px]" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                                {/* Location / Scope */}
-                                <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">LOCATION / SCOPE *</Text>
-                                <TextInput
-                                    className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
-                                    placeholder="e.g. Company Default (All Locations) or Noida"
-                                    placeholderTextColor="#9ca3af"
-                                    value={woLocation}
-                                    onChangeText={setWoLocation}
-                                />
+                                    <ScrollView className="max-h-[460px]" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                                        {/* Location / Scope */}
+                                        <Text className="text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase">LOCATION / SCOPE *</Text>
+                                        <TextInput
+                                            className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
+                                            placeholder="e.g. Company Default (All Locations) or Noida"
+                                            placeholderTextColor="#9ca3af"
+                                            value={woLocation}
+                                            onChangeText={setWoLocation}
+                                        />
 
-                                {/* Quick Presets */}
-                                <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[12px]"].filter(Boolean).join(' ')}>QUICK PRESETS</Text>
-                                <View className="flex-row flex-wrap gap-[6px] mb-[10px]">
-                                    <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('5day')}>
-                                        <Text className="text-[11px] font-semibold text-[#334155]">⚡ Sat & Sun (5-Day)</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('6day')}>
-                                        <Text className="text-[11px] font-semibold text-[#334155]">⚡ Sun Only (6-Day)</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('gulf')}>
-                                        <Text className="text-[11px] font-semibold text-[#334155]">⚡ Fri & Sat</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('clear')}>
-                                        <Text className="text-[11px] font-semibold text-[#334155]">Clear All</Text>
-                                    </TouchableOpacity>
-                                </View>
-
-                                {/* 7 Days Toggle Buttons (Monday to Sunday) */}
-                                <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[14px]"].filter(Boolean).join(' ')}>
-                                    SELECT WEEKLY OFF DAYS (MONDAY TO SUNDAY)
-                                </Text>
-                                <View className="flex-row gap-[5px] mb-[10px]">
-                                    {ALL_WEEK_DAYS.map((d) => {
-                                        const isSelected = woSelectedDays.includes(d.key);
-                                        return (
-                                            <TouchableOpacity
-                                                key={d.key}
-                                                className={["flex-1 py-[8px] rounded-[8px] items-center justify-center", (isSelected ? "bg-[#0284c7] border border-[#0369a1]" : "bg-[#f8fafc] border border-[#e2e8f0]")].filter(Boolean).join(' ')}
-                                                onPress={() => toggleWeeklyOffDay(d.key)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text
-                                                    className={["text-[12px] font-extrabold", (isSelected ? "text-[#ffffff]" : "text-[#475569]")].filter(Boolean).join(' ')}
-                                                >
-                                                    {d.short}
-                                                </Text>
-                                                <Text
-                                                    className={["text-[9px] font-bold mt-[2px]", (isSelected ? "text-[#e0f2fe]" : "text-[#94a3b8]")].filter(Boolean).join(' ')}
-                                                >
-                                                    {isSelected ? '✓ OFF' : 'WORK'}
-                                                </Text>
+                                        {/* Quick Presets */}
+                                        <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[12px]"].filter(Boolean).join(' ')}>QUICK PRESETS</Text>
+                                        <View className="flex-row flex-wrap gap-[6px] mb-[10px]">
+                                            <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('5day')}>
+                                                <Text className="text-[11px] font-semibold text-[#334155]">⚡ Sat & Sun (5-Day)</Text>
                                             </TouchableOpacity>
-                                        );
-                                    })}
-                                </View>
+                                            <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('6day')}>
+                                                <Text className="text-[11px] font-semibold text-[#334155]">⚡ Sun Only (6-Day)</Text>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('gulf')}>
+                                                <Text className="text-[11px] font-semibold text-[#334155]">⚡ Fri & Sat</Text>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity className="bg-[#f1f5f9] border border-[#cbd5e1] px-[9px] py-[5px] rounded-[6px]" onPress={() => applyPreset('clear')}>
+                                                <Text className="text-[11px] font-semibold text-[#334155]">Clear All</Text>
+                                            </TouchableOpacity>
+                                        </View>
 
-                                {/* Summary Box */}
-                                <View className="bg-[#f0f9ff] border border-[#bae6fd] p-[10px] rounded-[8px] mb-[12px]">
-                                    <Text className="text-[12px] font-bold text-[#0369a1]">
-                                        📋 Selected: {woSelectedDays.length === 0 ? 'No Weekly Off' : woSelectedDays.join(', ')}
-                                    </Text>
-                                    <Text className="text-[11px] text-[#0284c7] mt-[2px]">
-                                        {woSelectedDays.length} off day(s) · {7 - woSelectedDays.length} working day(s) per week
-                                    </Text>
-                                </View>
+                                        {/* 7 Days Toggle Buttons (Monday to Sunday) */}
+                                        <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[14px]"].filter(Boolean).join(' ')}>
+                                            SELECT WEEKLY OFF DAYS (MONDAY TO SUNDAY)
+                                        </Text>
+                                        <View className="flex-row gap-[5px] mb-[10px]">
+                                            {ALL_WEEK_DAYS.map((d) => {
+                                                const isSelected = woSelectedDays.includes(d.key);
+                                                return (
+                                                    <TouchableOpacity
+                                                        key={d.key}
+                                                        className={`flex-1 py-[8px] rounded-[8px] items-center justify-center border ${isSelected ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                                            }`}
+                                                        onPress={() => toggleWeeklyOffDay(d.key)}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        <Text
+                                                            className={`text-[12px] font-extrabold ${isSelected ? 'text-[#ffffff]' : 'text-[#18181b]'}`}
+                                                        >
+                                                            {d.short}
+                                                        </Text>
+                                                        <Text
+                                                            className={`text-[9px] font-bold mt-[2px] ${isSelected ? 'text-[#d4d4d8]' : 'text-[#71717a]'}`}
+                                                        >
+                                                            {isSelected ? '✓ OFF' : 'WORK'}
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </View>
 
-                                {/* Alternate Saturdays Switch */}
-                                <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] p-[12px] rounded-[8px] mb-[12px]">
-                                    <View className="flex-1 mr-[8px]">
-                                        <Text className="text-[13px] font-bold text-[#1e293b]">Alternate Saturdays Off</Text>
-                                        <Text className="text-[11px] text-[#64748b] mt-[2px]">Declare 2nd & 4th Saturdays of every month as off</Text>
+                                        {/* Summary Box */}
+                                        <View className="bg-[#f0f9ff] border border-[#bae6fd] p-[10px] rounded-[8px] mb-[12px]">
+                                            <Text className="text-[12px] font-bold text-[#0369a1]">
+                                                📋 Selected: {woSelectedDays.length === 0 ? 'No Weekly Off' : woSelectedDays.join(', ')}
+                                            </Text>
+                                            <Text className="text-[11px] text-[#0284c7] mt-[2px]">
+                                                {woSelectedDays.length} off day(s) · {7 - woSelectedDays.length} working day(s) per week
+                                            </Text>
+                                        </View>
+
+                                        {/* Alternate Saturdays Switch */}
+                                        <View className="flex-row items-center justify-between bg-[#f8fafc] border border-[#e2e8f0] p-[12px] rounded-[8px] mb-[12px]">
+                                            <View className="flex-1 mr-[8px]">
+                                                <Text className="text-[13px] font-bold text-[#1e293b]">Alternate Saturdays Off</Text>
+                                                <Text className="text-[11px] text-[#64748b] mt-[2px]">Declare 2nd & 4th Saturdays of every month as off</Text>
+                                            </View>
+                                            <Switch
+                                                value={woAlternateSat}
+                                                onValueChange={setWoAlternateSat}
+                                                trackColor={{ false: '#e2e8f0', true: '#0284c7' }}
+                                                thumbColor="#ffffff"
+                                            />
+                                        </View>
+
+                                        {/* Pattern Title / Note */}
+                                        <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[12px]"].filter(Boolean).join(' ')}>SCHEDULE TITLE / PATTERN NOTE</Text>
+                                        <TextInput
+                                            className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
+                                            placeholder="e.g. 5-Day Week (Sat & Sun off)"
+                                            placeholderTextColor="#9ca3af"
+                                            value={woPatternNote}
+                                            onChangeText={setWoPatternNote}
+                                        />
+
+                                        {/* Effective Date */}
+                                        <DatePickerField
+                                            label="EFFECTIVE FROM DATE"
+                                            value={woEffectiveFrom}
+                                            onChange={setWoEffectiveFrom}
+                                        />
+                                    </ScrollView>
+
+                                    <View className={["flex-row justify-end gap-[10px] mt-[20px]", "mt-[14px]"].filter(Boolean).join(' ')}>
+                                        <TouchableOpacity
+                                            className="px-[16px] py-[10px] rounded-[8px] bg-[#f4f4f5]"
+                                            onPress={() => setWeeklyOffModalVisible(false)}
+                                            disabled={savingWeeklyOff}
+                                        >
+                                            <Text className="text-[13px] font-semibold text-[#52525b]">Cancel</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            className={["px-[18px] py-[10px] rounded-[8px] bg-[#2563eb]", "bg-[#0284c7]", (savingWeeklyOff ? "opacity-[0.7px]" : '')].filter(Boolean).join(' ')}
+                                            onPress={handleSaveWeeklyOff}
+                                            disabled={savingWeeklyOff}
+                                        >
+                                            {savingWeeklyOff ? (
+                                                <ActivityIndicator size="small" color="#ffffff" />
+                                            ) : (
+                                                <Text className="text-[13px] font-bold text-[#ffffff]">Save Weekly Off</Text>
+                                            )}
+                                        </TouchableOpacity>
                                     </View>
-                                    <Switch
-                                        value={woAlternateSat}
-                                        onValueChange={setWoAlternateSat}
-                                        trackColor={{ false: '#e2e8f0', true: '#0284c7' }}
-                                        thumbColor="#ffffff"
-                                    />
                                 </View>
-
-                                {/* Pattern Title / Note */}
-                                <Text className={["text-[11px] font-bold text-[#52525b] mb-[4px] mt-[8px] uppercase", "mt-[12px]"].filter(Boolean).join(' ')}>SCHEDULE TITLE / PATTERN NOTE</Text>
-                                <TextInput
-                                    className="border border-[#e4e4e7] rounded-[8px] px-[12px] py-[9px] text-[14px] text-[#09090b] bg-[#fafafa]"
-                                    placeholder="e.g. 5-Day Week (Sat & Sun off)"
-                                    placeholderTextColor="#9ca3af"
-                                    value={woPatternNote}
-                                    onChangeText={setWoPatternNote}
-                                />
-
-                                {/* Effective Date */}
-                                <DatePickerField
-                                    label="EFFECTIVE FROM DATE"
-                                    value={woEffectiveFrom}
-                                    onChange={setWoEffectiveFrom}
-                                />
-                            </ScrollView>
-
-                            <View className={["flex-row justify-end gap-[10px] mt-[20px]", "mt-[14px]"].filter(Boolean).join(' ')}>
-                                <TouchableOpacity
-                                    className="px-[16px] py-[10px] rounded-[8px] bg-[#f4f4f5]"
-                                    onPress={() => setWeeklyOffModalVisible(false)}
-                                    disabled={savingWeeklyOff}
-                                >
-                                    <Text className="text-[13px] font-semibold text-[#52525b]">Cancel</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                    className={["px-[18px] py-[10px] rounded-[8px] bg-[#2563eb]", "bg-[#0284c7]", (savingWeeklyOff ? "opacity-[0.7px]" : '')].filter(Boolean).join(' ')}
-                                    onPress={handleSaveWeeklyOff}
-                                    disabled={savingWeeklyOff}
-                                >
-                                    {savingWeeklyOff ? (
-                                        <ActivityIndicator size="small" color="#ffffff" />
-                                    ) : (
-                                        <Text className="text-[13px] font-bold text-[#ffffff]">Save Weekly Off</Text>
-                                    )}
-                                </TouchableOpacity>
                             </View>
-                        </View>
-                    </View>
-                </KeyboardAvoidingView>
-            </Modal>
-        </SafeAreaView>
-    );
+                        </KeyboardAvoidingView>
+                    </Modal>
+                </SafeAreaView>
+                );
 }
 
-const inlineStyles: Record<string, any> = {
-    "safeArea": { backgroundColor: colors.background },
-    "header": { backgroundColor: colors.surface, borderColor: colors.border },
-    "actionToolbar": { backgroundColor: colors.surface, borderColor: colors.border },
-    "tabBtnActive": { shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: { width: 0, height: 1 }, shadowRadius: 2, elevation: 1 },
-    "emptyCard": { backgroundColor: colors.surface, borderColor: colors.border },
-    "eventCard": { backgroundColor: colors.surface, borderColor: colors.border },
-    "modalBox": { backgroundColor: colors.surface },
-    "weeklyCard": { backgroundColor: colors.surface, borderColor: colors.border },
-    "suggestionsDropdown": { shadowColor: '#0f172a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 6 }
+                const inlineStyles: Record<string, any> = {
+                    "safeArea": {backgroundColor: colors.background },
+                "header": {backgroundColor: colors.surface, borderColor: colors.border },
+                "actionToolbar": {backgroundColor: colors.surface, borderColor: colors.border },
+                "tabBtnActive": {shadowColor: '#000', shadowOpacity: 0.05, shadowOffset: {width: 0, height: 1 }, shadowRadius: 2, elevation: 1 },
+                "emptyCard": {backgroundColor: colors.surface, borderColor: colors.border },
+                "eventCard": {backgroundColor: colors.surface, borderColor: colors.border },
+                "modalBox": {backgroundColor: colors.surface },
+                "weeklyCard": {backgroundColor: colors.surface, borderColor: colors.border },
+                "suggestionsDropdown": {shadowColor: '#0f172a', shadowOffset: {width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 6 }
 };

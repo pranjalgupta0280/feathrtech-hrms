@@ -815,15 +815,16 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                                             return (
                                                 <TouchableOpacity
                                                     key={btn.label}
-                                                    className={`px-[8px] py-[5px] bg-[#FFFFFF] rounded-[6px] border border-[#E4E4E7] ${isSelected ? 'bg-[#09090B] border-[#09090B]' : ''}`}
+                                                    className={`px-[8px] py-[5px] rounded-[6px] border ${isSelected ? 'bg-[#09090B] border-[#09090B]' : 'bg-[#F4F4F5] border-[#E4E4E7]'
+                                                        }`}
                                                     onPress={() => {
                                                         setDueDate(calculated);
                                                         fetchAssigneeAvailability(calculated);
                                                     }}
                                                 >
-                                                    <Text className={`text-[11px] font-semibold text-[#52525B] ${isSelected ? 'font-bold text-[#ffffff]' : ''}`}>
-                                                        {btn.label}
-                                                    </Text>
+                                                        <Text className={`text-[11px] ${isSelected ? 'font-bold text-[#ffffff]' : 'font-semibold text-[#52525B]'}`}>
+                                                            {btn.label}
+                                                        </Text>
                                                 </TouchableOpacity>
                                             );
                                         })}

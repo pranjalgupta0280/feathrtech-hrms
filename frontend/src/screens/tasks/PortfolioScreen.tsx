@@ -291,42 +291,42 @@ export default function PortfolioScreen({ navigation }: { navigation?: any }) {
                 {/* 4. HEALTH KPI SUMMARY CARDS */}
                 <View className="flex-row gap-2 mb-3.5">
                     <TouchableOpacity
-                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-slate-200 border-t-4 border-t-green-600 shadow-sm ${selectedHealthFilter === 'Green' ? 'bg-slate-50 border-zinc-950 border-[1.5px]' : 'bg-white'}`}
+                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-t-4 border-t-green-600 shadow-sm ${selectedHealthFilter === 'Green' ? 'bg-[#09090b] border-[#09090b]' : 'bg-white border-slate-200'}`}
                         onPress={() => handleHealthCardPress('Green')}
                         activeOpacity={0.7}
                     >
                         <View className="flex-row items-center gap-1 mb-0.5">
                             <View className="w-1.5 h-1.5 rounded-full bg-green-600" />
-                            <Text className="text-[11px] font-semibold text-slate-500">Green</Text>
+                            <Text className={`text-[11px] font-semibold ${selectedHealthFilter === 'Green' ? 'text-zinc-200' : 'text-slate-500'}`}>Green</Text>
                         </View>
-                        <Text className="text-xl font-extrabold text-zinc-950">{counts.green}</Text>
-                        <Text className="text-[10px] text-slate-400 font-medium mt-0.5">On Track</Text>
+                        <Text className={`text-xl font-extrabold ${selectedHealthFilter === 'Green' ? 'text-white' : 'text-zinc-950'}`}>{counts.green}</Text>
+                        <Text className={`text-[10px] font-medium mt-0.5 ${selectedHealthFilter === 'Green' ? 'text-zinc-400' : 'text-slate-400'}`}>On Track</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-slate-200 border-t-4 border-t-amber-500 shadow-sm ${selectedHealthFilter === 'Amber' ? 'bg-slate-50 border-zinc-950 border-[1.5px]' : 'bg-white'}`}
+                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-t-4 border-t-amber-500 shadow-sm ${selectedHealthFilter === 'Amber' ? 'bg-[#09090b] border-[#09090b]' : 'bg-white border-slate-200'}`}
                         onPress={() => handleHealthCardPress('Amber')}
                         activeOpacity={0.7}
                     >
                         <View className="flex-row items-center gap-1 mb-0.5">
                             <View className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                            <Text className="text-[11px] font-semibold text-slate-500">Amber</Text>
+                            <Text className={`text-[11px] font-semibold ${selectedHealthFilter === 'Amber' ? 'text-zinc-200' : 'text-slate-500'}`}>Amber</Text>
                         </View>
-                        <Text className="text-xl font-extrabold text-zinc-950">{counts.amber}</Text>
-                        <Text className="text-[10px] text-slate-400 font-medium mt-0.5">At Risk</Text>
+                        <Text className={`text-xl font-extrabold ${selectedHealthFilter === 'Amber' ? 'text-white' : 'text-zinc-950'}`}>{counts.amber}</Text>
+                        <Text className={`text-[10px] font-medium mt-0.5 ${selectedHealthFilter === 'Amber' ? 'text-zinc-400' : 'text-slate-400'}`}>At Risk</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-slate-200 border-t-4 border-t-red-600 shadow-sm ${selectedHealthFilter === 'Red' ? 'bg-slate-50 border-zinc-950 border-[1.5px]' : 'bg-white'}`}
+                        className={`flex-1 rounded-[14px] py-2.5 px-2.5 border border-t-4 border-t-red-600 shadow-sm ${selectedHealthFilter === 'Red' ? 'bg-[#09090b] border-[#09090b]' : 'bg-white border-slate-200'}`}
                         onPress={() => handleHealthCardPress('Red')}
                         activeOpacity={0.7}
                     >
                         <View className="flex-row items-center gap-1 mb-0.5">
                             <View className="w-1.5 h-1.5 rounded-full bg-red-600" />
-                            <Text className="text-[11px] font-semibold text-slate-500">Red</Text>
+                            <Text className={`text-[11px] font-semibold ${selectedHealthFilter === 'Red' ? 'text-zinc-200' : 'text-slate-500'}`}>Red</Text>
                         </View>
-                        <Text className="text-xl font-extrabold text-zinc-950">{counts.red}</Text>
-                        <Text className="text-[10px] text-slate-400 font-medium mt-0.5">Critical</Text>
+                        <Text className={`text-xl font-extrabold ${selectedHealthFilter === 'Red' ? 'text-white' : 'text-zinc-950'}`}>{counts.red}</Text>
+                        <Text className={`text-[10px] font-medium mt-0.5 ${selectedHealthFilter === 'Red' ? 'text-zinc-400' : 'text-slate-400'}`}>Critical</Text>
                     </TouchableOpacity>
                 </View>
 

@@ -363,7 +363,7 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                         onPress={() => setActiveFilter('all')}
                         activeOpacity={0.7}
                     >
-                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'all') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>All Offs</Text>
+                        <Text className={`text-[12px] ${(activeFilter === 'all') ? 'font-bold' : 'font-semibold'}`} style={{ color: activeFilter === 'all' ? colors.primaryText : colors.textSecondary }}>All Offs</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -371,7 +371,7 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                         onPress={() => setActiveFilter('holiday')}
                         activeOpacity={0.7}
                     >
-                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'holiday') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>Holidays</Text>
+                        <Text className={`text-[12px] ${(activeFilter === 'holiday') ? 'font-bold' : 'font-semibold'}`} style={{ color: activeFilter === 'holiday' ? colors.primaryText : colors.textSecondary }}>Holidays</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -379,7 +379,7 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                         onPress={() => setActiveFilter('optional')}
                         activeOpacity={0.7}
                     >
-                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'optional') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>Optional</Text>
+                        <Text className={`text-[12px] ${(activeFilter === 'optional') ? 'font-bold' : 'font-semibold'}`} style={{ color: activeFilter === 'optional' ? colors.primaryText : colors.textSecondary }}>Optional</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -387,7 +387,7 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                         onPress={() => setActiveFilter('event')}
                         activeOpacity={0.7}
                     >
-                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'event') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>Events</Text>
+                        <Text className={`text-[12px] ${(activeFilter === 'event') ? 'font-bold' : 'font-semibold'}`} style={{ color: activeFilter === 'event' ? colors.primaryText : colors.textSecondary }}>Events</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -395,7 +395,7 @@ export default function CompanyCalendarScreen({ navigation, onTabSelect }: { nav
                         onPress={() => setActiveFilter('celebration')}
                         activeOpacity={0.7}
                     >
-                        <Text className={`text-[12px] font-semibold ${(activeFilter === 'celebration') ? "text-[#ffffff] font-bold" : ''}`} style={{ color: colors.textSecondary }}>Celebrations</Text>
+                        <Text className={`text-[12px] ${(activeFilter === 'celebration') ? 'font-bold' : 'font-semibold'}`} style={{ color: activeFilter === 'celebration' ? colors.primaryText : colors.textSecondary }}>Celebrations</Text>
                     </TouchableOpacity>
                 </ScrollView>
             </View>

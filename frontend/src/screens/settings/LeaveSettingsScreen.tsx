@@ -351,53 +351,53 @@ export default function LeaveSettingsScreen({ navigation }: { navigation: any })
                                         }));
 
                                         return (
-                                                    <View key={id} style={[styles.employeeBadge, hasCustom && styles.employeeBadgeCustom]}>
-                                                        <Text style={[styles.employeeBadgeText, hasCustom && styles.employeeBadgeTextCustom]} numberOfLines={1}>
-                                                            👤 {emp.name} {hasCustom ? '⚡' : ''}
-                                                        </Text>
-                                                        <TouchableOpacity
-                                                            onPress={() => handleRemoveSelectedEmployee(id)}
-                                                            style={[styles.removeBadgeBtn, hasCustom && styles.removeBadgeBtnCustom]}
-                                                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                                        >
-                                                            <Text style={[styles.removeBadgeText, hasCustom && styles.removeBadgeTextCustom]}>✕</Text>
-                                                        </TouchableOpacity>
-                                                    </View>
-                                                    );
-                                    })}
+                                            <View key={id} style={[styles.employeeBadge, hasCustom && styles.employeeBadgeCustom]}>
+                                                <Text style={[styles.employeeBadgeText, hasCustom && styles.employeeBadgeTextCustom]} numberOfLines={1}>
+                                                    👤 {emp.name} {hasCustom ? '⚡' : ''}
+                                                </Text>
+                                                <TouchableOpacity
+                                                    onPress={() => handleRemoveSelectedEmployee(id)}
+                                                    style={[styles.removeBadgeBtn, hasCustom && styles.removeBadgeBtnCustom]}
+                                                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                                >
+                                                    <Text style={[styles.removeBadgeText, hasCustom && styles.removeBadgeTextCustom]}>✕</Text>
+                                                </TouchableOpacity>
                                             </View>
-                            </View>
-                        )}
-                            </View>
-
-                    {/* SECTION 1: ANNUAL LEAVE ALLOCATIONS */}
-                        <View style={styles.sectionCard}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                                <Text style={styles.subSectionTitle}>🏖️ Annual Leave Quota Allocations</Text>
-                                <View style={styles.policyCounterPill}>
-                                    <Text style={styles.policyCounterText}>{leaveTypes.length} Leave Types Saved</Text>
+                                        );
+                                    })}
                                 </View>
                             </View>
-                            <Text style={styles.toggleSub}>
-                                {isAllEmployees
+                        )}
+                    </View>
+
+                    {/* SECTION 1: ANNUAL LEAVE ALLOCATIONS */}
+                    <View style={styles.sectionCard}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <Text style={styles.subSectionTitle}>🏖️ Annual Leave Quota Allocations</Text>
+                            <View style={styles.policyCounterPill}>
+                                <Text style={styles.policyCounterText}>{leaveTypes.length} Leave Types Saved</Text>
+                            </View>
+                        </View>
+                        <Text style={styles.toggleSub}>
+                            {isAllEmployees
                                 ? 'Displays saved initial counts from policy setup. Adjusting here updates standard allocations company-wide.'
                                 : 'Select an employee to view their saved quotas. Changing counts overrides allocations specifically for that employee.'}
-                            </Text>
+                        </Text>
 
-                            {/* Render all saved leave types dynamically */}
-                            {leaveTypes.map((lt) => {
-                                const defaultVal = Number(lt.defaultQuota ?? lt.entitlement ?? 0);
-                                const currentVal = quotas[lt.code] !== undefined ? quotas[lt.code] : defaultVal;
-                                const isModifiedForEmployee = !isAllEmployees && currentVal !== defaultVal;
+                        {/* Render all saved leave types dynamically */}
+                        {leaveTypes.map((lt) => {
+                            const defaultVal = Number(lt.defaultQuota ?? lt.entitlement ?? 0);
+                            const currentVal = quotas[lt.code] !== undefined ? quotas[lt.code] : defaultVal;
+                            const isModifiedForEmployee = !isAllEmployees && currentVal !== defaultVal;
 
-                                // Presets centered around initial default
-                                const presets = [
-                                    Math.max(0, defaultVal - 4),
-                                    Math.max(0, defaultVal - 2),
-                                    defaultVal,
-                                    defaultVal + 2,
-                                    defaultVal + 4,
-                                ].filter((v, idx, arr) => arr.indexOf(v) === idx && v >= 0);
+                            // Presets centered around initial default
+                            const presets = [
+                                Math.max(0, defaultVal - 4),
+                                Math.max(0, defaultVal - 2),
+                                defaultVal,
+                                defaultVal + 2,
+                                defaultVal + 4,
+                            ].filter((v, idx, arr) => arr.indexOf(v) === idx && v >= 0);
 
                             const singleEmp = selectedEmployeeIds.length === 1
                                 ? employees.find((e) => e.id === selectedEmployeeIds[0])
@@ -412,101 +412,101 @@ export default function LeaveSettingsScreen({ navigation }: { navigation: any })
                                         isModifiedForEmployee && styles.leaveTypeQuotaItemCardModified,
                                     ]}
                                 >
-                                {/* Header Row */ }
-                                <View style={styles.leaveTypeHeaderRow}>
-                                    <View style={{ flex: 1 }}>
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                            <Text style={styles.leaveTypeNameText}>
-                                                {lt.name} <Text style={{ color: '#0284c7' }}>({lt.code})</Text>
+                                    {/* Header Row */}
+                                    <View style={styles.leaveTypeHeaderRow}>
+                                        <View style={{ flex: 1 }}>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                                <Text style={styles.leaveTypeNameText}>
+                                                    {lt.name} <Text style={{ color: '#0284c7' }}>({lt.code})</Text>
+                                                </Text>
+                                                {lt.isPaid ? (
+                                                    <View style={styles.paidPill}>
+                                                        <Text style={styles.paidPillText}>PAID</Text>
+                                                    </View>
+                                                ) : (
+                                                    <View style={[styles.paidPill, { backgroundColor: '#f1f5f9' }]}>
+                                                        <Text style={[styles.paidPillText, { color: '#64748b' }]}>UNPAID</Text>
+                                                    </View>
+                                                )}
+                                            </View>
+                                            <Text style={styles.savedDefaultCountText}>
+                                                Saved Initial Policy Count: <Text style={styles.savedCountStrong}>{defaultVal} Days / Year</Text>
                                             </Text>
-                                            {lt.isPaid ? (
-                                                <View style={styles.paidPill}>
-                                                    <Text style={styles.paidPillText}>PAID</Text>
-                                                </View>
-                                            ) : (
-                                                <View style={[styles.paidPill, { backgroundColor: '#f1f5f9' }]}>
-                                                    <Text style={[styles.paidPillText, { color: '#64748b' }]}>UNPAID</Text>
-                                                </View>
-                                            )}
                                         </View>
-                                        <Text style={styles.savedDefaultCountText}>
-                                            Saved Initial Policy Count: <Text style={styles.savedCountStrong}>{defaultVal} Days / Year</Text>
-                                        </Text>
+
+                                        {/* Status Badge */}
+                                        {isModifiedForEmployee ? (
+                                            <View style={styles.customHighlightBadge}>
+                                                <Text style={styles.customHighlightBadgeText}>
+                                                    ⚡ Custom for {singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'}
+                                                </Text>
+                                            </View>
+                                        ) : (
+                                            !isAllEmployees && (
+                                                <View style={styles.standardMatchBadge}>
+                                                    <Text style={styles.standardMatchBadgeText}>✓ Matches Default</Text>
+                                                </View>
+                                            )
+                                        )}
                                     </View>
 
-                                    {/* Status Badge */}
-                                    {isModifiedForEmployee ? (
-                                        <View style={styles.customHighlightBadge}>
-                                            <Text style={styles.customHighlightBadgeText}>
-                                                ⚡ Custom for {singleEmp ? singleEmp.name.split(' ')[0] : 'Staff'}
-                                            </Text>
-                                        </View>
-                                    ) : (
-                                        !isAllEmployees && (
-                                            <View style={styles.standardMatchBadge}>
-                                                <Text style={styles.standardMatchBadgeText}>✓ Matches Default</Text>
+                                    {/* Prominent explanation banner when specifically modified */}
+                                    {
+                                        isModifiedForEmployee && (
+                                            <View style={styles.modifiedExplanationBox}>
+                                                <Text style={styles.modifiedExplanationText}>
+                                                    ⚡ Changed specifically for <Text style={{ fontWeight: '700' }}>{empLabel}</Text>: <Text style={{ fontWeight: '800', color: '#0369a1' }}>{currentVal} Days</Text> (Standard Default: {defaultVal} Days)
+                                                </Text>
+                                                <TouchableOpacity
+                                                    style={styles.revertActionBtn}
+                                                    onPress={() => handleRevertQuota(lt.code, defaultVal)}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={styles.revertActionBtnText}>↺ Revert to Default ({defaultVal}d)</Text>
+                                                </TouchableOpacity>
                                             </View>
                                         )
-                                    )}
-                                </View>
+                                    }
 
-                                {/* Prominent explanation banner when specifically modified */ }
-                                {
-                                    isModifiedForEmployee && (
-                                        <View style={styles.modifiedExplanationBox}>
-                                            <Text style={styles.modifiedExplanationText}>
-                                                ⚡ Changed specifically for <Text style={{ fontWeight: '700' }}>{empLabel}</Text>: <Text style={{ fontWeight: '800', color: '#0369a1' }}>{currentVal} Days</Text> (Standard Default: {defaultVal} Days)
-                                            </Text>
+                                    {/* Presets Row */}
+                                    <View style={styles.quickChipsRow}>
+                                        {presets.map((days) => (
                                             <TouchableOpacity
-                                                style={styles.revertActionBtn}
-                                                onPress={() => handleRevertQuota(lt.code, defaultVal)}
-                                                activeOpacity={0.7}
-                                            >
-                                                <Text style={styles.revertActionBtnText}>↺ Revert to Default ({defaultVal}d)</Text>
-                                            </TouchableOpacity>
-                                        </View>
-                                    )
-                                }
-
-                                {/* Presets Row */ }
-                                <View style={styles.quickChipsRow}>
-                                    {presets.map((days) => (
-                                        <TouchableOpacity
-                                            key={days}
-                                            style={[
-                                                styles.chip,
-                                                currentVal === days && styles.chipActive,
-                                                days === defaultVal && currentVal !== days && styles.chipDefaultRef,
-                                            ]}
-                                            onPress={() => handleUpdateQuota(lt.code, days)}
-                                        >
-                                            <Text
+                                                key={days}
                                                 style={[
-                                                    styles.chipText,
-                                                    currentVal === days && styles.chipTextActive,
-                                                    days === defaultVal && currentVal !== days && styles.chipDefaultRefText,
+                                                    styles.chip,
+                                                    currentVal === days && styles.chipActive,
+                                                    days === defaultVal && currentVal !== days && styles.chipDefaultRef,
                                                 ]}
+                                                onPress={() => handleUpdateQuota(lt.code, days)}
                                             >
-                                                {days} Days{days === defaultVal ? ' (Default)' : ''}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
+                                                <Text
+                                                    style={[
+                                                        styles.chipText,
+                                                        currentVal === days && styles.chipTextActive,
+                                                        days === defaultVal && currentVal !== days && styles.chipDefaultRefText,
+                                                    ]}
+                                                >
+                                                    {days} Days{days === defaultVal ? ' (Default)' : ''}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
 
-                                {/* Numeric input */ }
-                                <TextInput
-                                    style={[
-                                        styles.textInput,
-                                        isModifiedForEmployee && styles.textInputModified,
-                                    ]}
-                                    value={String(currentVal)}
-                                    onChangeText={(v) => handleUpdateQuota(lt.code, parseFloat(v) || 0)}
-                                    keyboardType="numeric"
-                                    placeholder={`Days for ${lt.code}`}
-                                    placeholderTextColor="#94a3b8"
-                                />
+                                    {/* Numeric input */}
+                                    <TextInput
+                                        style={[
+                                            styles.textInput,
+                                            isModifiedForEmployee && styles.textInputModified,
+                                        ]}
+                                        value={String(currentVal)}
+                                        onChangeText={(v) => handleUpdateQuota(lt.code, parseFloat(v) || 0)}
+                                        keyboardType="numeric"
+                                        placeholder={`Days for ${lt.code}`}
+                                        placeholderTextColor="#94a3b8"
+                                    />
                                 </View>
-                        );
+                            );
                         })}
                     </View>
 
@@ -818,692 +818,692 @@ export default function LeaveSettingsScreen({ navigation }: { navigation: any })
                                                 {item.employeeCode ? ` (${item.employeeCode})` : ''}
                                             </Text>
                                         </View>
-                                                <View style={[styles.empLimitBadge, hasAnyCustom && styles.empLimitBadgeCustom]}>
-                                                    <Text style={[styles.empLimitText, hasAnyCustom && styles.empLimitTextCustom]}>
-                                                        {leaveTypes.slice(0, 3).map((lt) => {
-                                                            const def = Number(lt.defaultQuota ?? lt.entitlement ?? 0);
-                                                            const val = item.quotas?.[lt.code] !== undefined ? item.quotas[lt.code] : def;
-                                                            const isDiff = val !== def;
-                                                            return `${lt.code}:${val}${isDiff ? '*' : ''}`;
-                                                        }).join(' ')}
-                                                    </Text>
-                                                </View>
-                                            </TouchableOpacity>
-                                            );
+                                        <View style={[styles.empLimitBadge, hasAnyCustom && styles.empLimitBadgeCustom]}>
+                                            <Text style={[styles.empLimitText, hasAnyCustom && styles.empLimitTextCustom]}>
+                                                {leaveTypes.slice(0, 3).map((lt) => {
+                                                    const def = Number(lt.defaultQuota ?? lt.entitlement ?? 0);
+                                                    const val = item.quotas?.[lt.code] !== undefined ? item.quotas[lt.code] : def;
+                                                    const isDiff = val !== def;
+                                                    return `${lt.code}:${val}${isDiff ? '*' : ''}`;
+                                                }).join(' ')}
+                                            </Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
                             }}
-                                            ListEmptyComponent={
-                                                <View style={styles.emptyList}>
-                                                    <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
-                                                </View>
-                                            }
+                            ListEmptyComponent={
+                                <View style={styles.emptyList}>
+                                    <Text style={styles.emptyListText}>No employees found matching "{searchQuery}"</Text>
+                                </View>
+                            }
                         />
 
-                                            {/* Modal Bottom Done Bar */}
-                                            <View style={styles.modalBottomBar}>
-                                                <TouchableOpacity
-                                                    style={styles.modalDoneBtn}
-                                                    onPress={() => setModalVisible(false)}
-                                                >
-                                                    <Text style={styles.modalDoneBtnText}>
-                                                        {isAllEmployees
-                                                            ? 'Apply Company-Wide (All Employees)'
-                                                            : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
-                                                    </Text>
-                                                </TouchableOpacity>
-                                            </View>
-                                        </View>
-                                    </View>
+                        {/* Modal Bottom Done Bar */}
+                        <View style={styles.modalBottomBar}>
+                            <TouchableOpacity
+                                style={styles.modalDoneBtn}
+                                onPress={() => setModalVisible(false)}
+                            >
+                                <Text style={styles.modalDoneBtnText}>
+                                    {isAllEmployees
+                                        ? 'Apply Company-Wide (All Employees)'
+                                        : `Apply Selection (${selectedEmployeeIds.length} Staff)`}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
             </Modal>
-                </SafeAreaView>
-                );
+        </SafeAreaView>
+    );
 }
 
-                const styles = StyleSheet.create({
-                    safeContainer: {
-                    flex: 1,
-                backgroundColor: '#f8fafc',
+const styles = StyleSheet.create({
+    safeContainer: {
+        flex: 1,
+        backgroundColor: '#f8fafc',
     },
-                header: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-                backgroundColor: '#ffffff',
-                borderBottomWidth: 1,
-                borderBottomColor: '#f1f5f9',
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        backgroundColor: '#ffffff',
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f9',
     },
-                headerBtn: {
-                    width: 36,
-                height: 36,
-                borderRadius: 18,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: '#f1f5f9',
+    headerBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#f1f5f9',
     },
-                headerTitle: {
-                    fontSize: 16,
-                fontWeight: '700',
-                color: '#09090b',
+    headerTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#09090b',
     },
-                headerSub: {
-                    fontSize: 11,
-                color: '#64748b',
-                marginTop: 1,
+    headerSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 1,
     },
-                loaderCenter: {
-                    flex: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 20,
+    loaderCenter: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
     },
-                loaderText: {
-                    fontSize: 13,
-                color: '#64748b',
-                marginTop: 10,
+    loaderText: {
+        fontSize: 13,
+        color: '#64748b',
+        marginTop: 10,
     },
-                container: {
-                    flex: 1,
+    container: {
+        flex: 1,
     },
-                scrollContent: {
-                    padding: 16,
-                paddingBottom: 40,
+    scrollContent: {
+        padding: 16,
+        paddingBottom: 40,
     },
-                sectionCard: {
-                    backgroundColor: '#ffffff',
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-                padding: 16,
-                marginBottom: 14,
+    sectionCard: {
+        backgroundColor: '#ffffff',
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        padding: 16,
+        marginBottom: 14,
     },
-                subSectionTitle: {
-                    fontSize: 14,
-                fontWeight: '700',
-                color: '#09090b',
-                marginBottom: 4,
+    subSectionTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#09090b',
+        marginBottom: 4,
     },
-                inputLabel: {
-                    fontSize: 11,
-                fontWeight: '700',
-                color: '#475569',
-                textTransform: 'uppercase',
-                letterSpacing: 0.3,
-                marginBottom: 6,
-    },
-
-                // Dropdown Trigger Styles
-                dropdownTrigger: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: '#f8fafc',
-                borderWidth: 1.5,
-                borderColor: '#e2e8f0',
-                borderRadius: 12,
-                padding: 12,
-                marginTop: 4,
-    },
-                scopeIconBox: {
-                    width: 38,
-                height: 38,
-                borderRadius: 10,
-                backgroundColor: '#fef3c7',
-                alignItems: 'center',
-                justifyContent: 'center',
-    },
-                scopeIcon: {
-                    fontSize: 18,
-    },
-                scopeTitle: {
-                    fontSize: 13,
-                fontWeight: '700',
-                color: '#0f172a',
-    },
-                scopeSub: {
-                    fontSize: 11,
-                color: '#64748b',
-                marginTop: 2,
-    },
-                chevronBox: {
-                    paddingHorizontal: 8,
-                paddingVertical: 4,
-    },
-                chevronText: {
-                    fontSize: 12,
-                color: '#64748b',
-                fontWeight: '700',
+    inputLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#475569',
+        textTransform: 'uppercase',
+        letterSpacing: 0.3,
+        marginBottom: 6,
     },
 
-                // Selected Employee Badges on Main Screen
-                selectedPillsContainer: {
-                    marginTop: 12,
-                paddingTop: 12,
-                borderTopWidth: 1,
-                borderTopColor: '#f1f5f9',
+    // Dropdown Trigger Styles
+    dropdownTrigger: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f8fafc',
+        borderWidth: 1.5,
+        borderColor: '#e2e8f0',
+        borderRadius: 12,
+        padding: 12,
+        marginTop: 4,
     },
-                selectedPillsHeader: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 8,
+    scopeIconBox: {
+        width: 38,
+        height: 38,
+        borderRadius: 10,
+        backgroundColor: '#fef3c7',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-                selectedCountText: {
-                    fontSize: 11,
-                fontWeight: '700',
-                color: '#475569',
+    scopeIcon: {
+        fontSize: 18,
     },
-                manageLinkText: {
-                    fontSize: 11,
-                fontWeight: '700',
-                color: '#d97706',
+    scopeTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
     },
-                pillsWrap: {
-                    flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: 6,
+    scopeSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
     },
-                employeeBadge: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: '#fef3c7',
-                borderColor: '#fde68a',
-                borderWidth: 1,
-                borderRadius: 14,
-                paddingLeft: 10,
-                paddingRight: 6,
-                paddingVertical: 4,
-                maxWidth: 160,
+    chevronBox: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
     },
-                employeeBadgeText: {
-                    fontSize: 11,
-                fontWeight: '600',
-                color: '#b45309',
-                flexShrink: 1,
-                marginRight: 4,
-    },
-                removeBadgeBtn: {
-                    width: 16,
-                height: 16,
-                borderRadius: 8,
-                backgroundColor: '#fde68a',
-                alignItems: 'center',
-                justifyContent: 'center',
-    },
-                removeBadgeText: {
-                    fontSize: 9,
-                fontWeight: '800',
-                color: '#b45309',
+    chevronText: {
+        fontSize: 12,
+        color: '#64748b',
+        fontWeight: '700',
     },
 
-                // Form inputs & quick chips
-                quickChipsRow: {
-                    flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: 6,
-                marginBottom: 8,
+    // Selected Employee Badges on Main Screen
+    selectedPillsContainer: {
+        marginTop: 12,
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: '#f1f5f9',
     },
-                chip: {
-                    paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 8,
-                backgroundColor: '#f8fafc',
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
+    selectedPillsHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
     },
-                chipActive: {
-                    backgroundColor: '#fef3c7',
-                borderColor: '#d97706',
+    selectedCountText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#475569',
     },
-                chipText: {
-                    fontSize: 12,
-                fontWeight: '600',
-                color: '#475569',
+    manageLinkText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#d97706',
     },
-                chipTextActive: {
-                    color: '#d97706',
-                fontWeight: '700',
+    pillsWrap: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
     },
-                textInput: {
-                    backgroundColor: '#f8fafc',
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-                borderRadius: 8,
-                paddingHorizontal: 12,
-                paddingVertical: 9,
-                fontSize: 13,
-                color: '#09090b',
-                marginBottom: 10,
+    employeeBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fef3c7',
+        borderColor: '#fde68a',
+        borderWidth: 1,
+        borderRadius: 14,
+        paddingLeft: 10,
+        paddingRight: 6,
+        paddingVertical: 4,
+        maxWidth: 160,
     },
-                toggleRow: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: '#f8fafc',
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-                borderRadius: 10,
-                padding: 12,
-                marginTop: 6,
-                marginBottom: 10,
+    employeeBadgeText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#b45309',
+        flexShrink: 1,
+        marginRight: 4,
     },
-                toggleTitle: {
-                    fontSize: 13,
-                fontWeight: '700',
-                color: '#0f172a',
+    removeBadgeBtn: {
+        width: 16,
+        height: 16,
+        borderRadius: 8,
+        backgroundColor: '#fde68a',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-                toggleSub: {
-                    fontSize: 11,
-                color: '#64748b',
-                marginTop: 2,
-                lineHeight: 15,
-    },
-                saveBtn: {
-                    backgroundColor: '#d97706',
-                borderRadius: 10,
-                paddingVertical: 14,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginTop: 6,
-    },
-                saveBtnText: {
-                    fontSize: 14,
-                fontWeight: '700',
-                color: '#ffffff',
+    removeBadgeText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#b45309',
     },
 
-                // Modal Styles
-                modalOverlay: {
-                    flex: 1,
-                backgroundColor: 'rgba(15, 23, 42, 0.55)',
-                justifyContent: 'flex-end',
+    // Form inputs & quick chips
+    quickChipsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+        marginBottom: 8,
     },
-                modalContent: {
-                    backgroundColor: '#ffffff',
-                borderTopLeftRadius: 20,
-                borderTopRightRadius: 20,
-                paddingHorizontal: 16,
-                paddingTop: 16,
-                paddingBottom: 24,
-                maxHeight: '85%',
+    chip: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 8,
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
     },
-                modalHeader: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingBottom: 12,
-                borderBottomWidth: 1,
-                borderBottomColor: '#f1f5f9',
+    chipActive: {
+        backgroundColor: '#09090b',
+        borderColor: '#09090b',
     },
-                modalTitle: {
-                    fontSize: 16,
-                fontWeight: '700',
-                color: '#09090b',
+    chipText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#475569',
     },
-                modalSub: {
-                    fontSize: 11,
-                color: '#64748b',
-                marginTop: 1,
+    chipTextActive: {
+        color: '#ffffff',
+        fontWeight: '700',
     },
-                modalCloseBtn: {
-                    width: 32,
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: '#f1f5f9',
-                alignItems: 'center',
-                justifyContent: 'center',
+    textInput: {
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        fontSize: 13,
+        color: '#09090b',
+        marginBottom: 10,
     },
-                modalCloseText: {
-                    fontSize: 13,
-                color: '#64748b',
-                fontWeight: '700',
+    toggleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 10,
+        padding: 12,
+        marginTop: 6,
+        marginBottom: 10,
     },
-                allEmployeesOption: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: '#f8fafc',
-                borderWidth: 1.5,
-                borderColor: '#e2e8f0',
-                borderRadius: 12,
-                padding: 12,
-                marginTop: 12,
+    toggleTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
     },
-                allEmployeesOptionActive: {
-                    backgroundColor: '#fffbeb',
-                borderColor: '#d97706',
+    toggleSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+        lineHeight: 15,
     },
-                allOptionTitle: {
-                    fontSize: 13,
-                fontWeight: '700',
-                color: '#0f172a',
+    saveBtn: {
+        backgroundColor: '#d97706',
+        borderRadius: 10,
+        paddingVertical: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 6,
     },
-                allOptionTitleActive: {
-                    color: '#d97706',
-    },
-                allOptionSub: {
-                    fontSize: 11,
-                color: '#64748b',
-                marginTop: 2,
-    },
-                radioCircle: {
-                    width: 20,
-                height: 20,
-                borderRadius: 10,
-                borderWidth: 2,
-                borderColor: '#cbd5e1',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginLeft: 10,
-    },
-                radioCircleActive: {
-                    borderColor: '#d97706',
-    },
-                radioInner: {
-                    width: 10,
-                height: 10,
-                borderRadius: 5,
-                backgroundColor: '#d97706',
-    },
-                dividerRow: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                marginVertical: 14,
-    },
-                dividerLine: {
-                    flex: 1,
-                height: 1,
-                backgroundColor: '#e2e8f0',
-    },
-                dividerText: {
-                    fontSize: 10,
-                fontWeight: '700',
-                color: '#94a3b8',
-                marginHorizontal: 10,
-                letterSpacing: 0.5,
-    },
-                searchBarContainer: {
-                    position: 'relative',
-                marginBottom: 8,
-    },
-                searchBarInput: {
-                    backgroundColor: '#f8fafc',
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-                borderRadius: 10,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                fontSize: 13,
-                color: '#09090b',
-                paddingRight: 32,
-    },
-                clearSearchBtn: {
-                    position: 'absolute',
-                right: 10,
-                top: 10,
-    },
-                multiActionRow: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 8,
-                paddingHorizontal: 2,
-    },
-                multiActionCount: {
-                    fontSize: 11,
-                fontWeight: '600',
-                color: '#64748b',
-    },
-                toggleSelectAllBtn: {
-                    paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 6,
-                backgroundColor: '#f1f5f9',
-    },
-                toggleSelectAllText: {
-                    fontSize: 11,
-                fontWeight: '700',
-                color: '#d97706',
-    },
-                empListItem: {
-                    flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 8,
-                paddingHorizontal: 8,
-                borderRadius: 10,
-                marginBottom: 4,
-                backgroundColor: '#ffffff',
-    },
-                empListItemSelected: {
-                    backgroundColor: '#fffbeb',
-    },
-                empCheckbox: {
-                    width: 20,
-                height: 20,
-                borderRadius: 6,
-                borderWidth: 1.5,
-                borderColor: '#cbd5e1',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginRight: 8,
-    },
-                empCheckboxSelected: {
-                    backgroundColor: '#d97706',
-                borderColor: '#d97706',
-    },
-                empCheckmark: {
-                    color: '#ffffff',
-                fontSize: 12,
-                fontWeight: '800',
-    },
-                empAvatar: {
-                    width: 32,
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: '#e2e8f0',
-                alignItems: 'center',
-                justifyContent: 'center',
-    },
-                empAvatarText: {
-                    fontSize: 12,
-                fontWeight: '700',
-                color: '#334155',
-    },
-                empListName: {
-                    fontSize: 12,
-                fontWeight: '700',
-                color: '#0f172a',
-    },
-                empListSub: {
-                    fontSize: 10,
-                color: '#64748b',
-                marginTop: 1,
-    },
-                empLimitBadge: {
-                    backgroundColor: '#fef3c7',
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 6,
-    },
-                empLimitText: {
-                    fontSize: 10,
-                fontWeight: '600',
-                color: '#92400e',
-    },
-                emptyList: {
-                    padding: 20,
-                alignItems: 'center',
-    },
-                emptyListText: {
-                    fontSize: 12,
-                color: '#94a3b8',
-    },
-                modalBottomBar: {
-                    paddingTop: 12,
-                borderTopWidth: 1,
-                borderTopColor: '#f1f5f9',
-                marginTop: 6,
-    },
-                modalDoneBtn: {
-                    backgroundColor: '#d97706',
-                borderRadius: 10,
-                paddingVertical: 12,
-                alignItems: 'center',
-    },
-                modalDoneBtnText: {
-                    fontSize: 13,
-                fontWeight: '700',
-                color: '#ffffff',
+    saveBtnText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#ffffff',
     },
 
-                // Dynamic Leave Types Cards & Highlight Overrides
-                policyCounterPill: {
-                    backgroundColor: '#e0f2fe',
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 6,
+    // Modal Styles
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.55)',
+        justifyContent: 'flex-end',
     },
-                policyCounterText: {
-                    fontSize: 10,
-                fontWeight: '700',
-                color: '#0284c7',
+    modalContent: {
+        backgroundColor: '#ffffff',
+        borderTopLeftRadius: 20,
+        borderTopRightRadius: 20,
+        paddingHorizontal: 16,
+        paddingTop: 16,
+        paddingBottom: 24,
+        maxHeight: '85%',
     },
-                leaveTypeQuotaItemCard: {
-                    backgroundColor: '#f8fafc',
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: '#e2e8f0',
-                padding: 12,
-                marginTop: 10,
+    modalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingBottom: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f1f5f9',
     },
-                leaveTypeQuotaItemCardModified: {
-                    backgroundColor: '#f0f9ff',
-                borderColor: '#0284c7',
-                borderWidth: 1.5,
+    modalTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#09090b',
     },
-                leaveTypeHeaderRow: {
-                    flexDirection: 'row',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                marginBottom: 8,
+    modalSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 1,
     },
-                leaveTypeNameText: {
-                    fontSize: 13,
-                fontWeight: '700',
-                color: '#0f172a',
+    modalCloseBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: '#f1f5f9',
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-                paidPill: {
-                    backgroundColor: '#dcfce7',
-                paddingHorizontal: 6,
-                paddingVertical: 2,
-                borderRadius: 4,
+    modalCloseText: {
+        fontSize: 13,
+        color: '#64748b',
+        fontWeight: '700',
     },
-                paidPillText: {
-                    fontSize: 9,
-                fontWeight: '800',
-                color: '#15803d',
+    allEmployeesOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#f8fafc',
+        borderWidth: 1.5,
+        borderColor: '#e2e8f0',
+        borderRadius: 12,
+        padding: 12,
+        marginTop: 12,
     },
-                savedDefaultCountText: {
-                    fontSize: 11,
-                color: '#64748b',
-                marginTop: 2,
+    allEmployeesOptionActive: {
+        backgroundColor: '#fffbeb',
+        borderColor: '#d97706',
     },
-                savedCountStrong: {
-                    fontWeight: '700',
-                color: '#0f172a',
+    allOptionTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
     },
-                customHighlightBadge: {
-                    backgroundColor: '#0284c7',
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 6,
+    allOptionTitleActive: {
+        color: '#d97706',
     },
-                customHighlightBadgeText: {
-                    fontSize: 10,
-                fontWeight: '700',
-                color: '#ffffff',
+    allOptionSub: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
     },
-                standardMatchBadge: {
-                    backgroundColor: '#f1f5f9',
-                paddingHorizontal: 7,
-                paddingVertical: 2,
-                borderRadius: 6,
+    radioCircle: {
+        width: 20,
+        height: 20,
+        borderRadius: 10,
+        borderWidth: 2,
+        borderColor: '#cbd5e1',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 10,
     },
-                standardMatchBadgeText: {
-                    fontSize: 10,
-                fontWeight: '600',
-                color: '#64748b',
+    radioCircleActive: {
+        borderColor: '#d97706',
     },
-                modifiedExplanationBox: {
-                    backgroundColor: '#e0f2fe',
-                borderColor: '#bae6fd',
-                borderWidth: 1,
-                borderRadius: 8,
-                padding: 8,
-                marginBottom: 8,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 6,
+    radioInner: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        backgroundColor: '#d97706',
     },
-                modifiedExplanationText: {
-                    fontSize: 11,
-                color: '#0369a1',
-                flex: 1,
+    dividerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginVertical: 14,
     },
-                revertActionBtn: {
-                    backgroundColor: '#0284c7',
-                paddingHorizontal: 8,
-                paddingVertical: 4,
-                borderRadius: 6,
+    dividerLine: {
+        flex: 1,
+        height: 1,
+        backgroundColor: '#e2e8f0',
     },
-                revertActionBtnText: {
-                    fontSize: 10,
-                fontWeight: '700',
-                color: '#ffffff',
+    dividerText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#94a3b8',
+        marginHorizontal: 10,
+        letterSpacing: 0.5,
     },
-                chipDefaultRef: {
-                    borderColor: '#0284c7',
+    searchBarContainer: {
+        position: 'relative',
+        marginBottom: 8,
     },
-                chipDefaultRefText: {
-                    color: '#0284c7',
-                fontWeight: '700',
+    searchBarInput: {
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        fontSize: 13,
+        color: '#09090b',
+        paddingRight: 32,
     },
-                textInputModified: {
-                    borderColor: '#0284c7',
-                borderWidth: 1.5,
-                backgroundColor: '#ffffff',
+    clearSearchBtn: {
+        position: 'absolute',
+        right: 10,
+        top: 10,
     },
-                employeeBadgeCustom: {
-                    backgroundColor: '#e0f2fe',
-                borderColor: '#0284c7',
+    multiActionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+        paddingHorizontal: 2,
     },
-                employeeBadgeTextCustom: {
-                    color: '#0369a1',
-                fontWeight: '700',
+    multiActionCount: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#64748b',
     },
-                removeBadgeBtnCustom: {
-                    backgroundColor: '#bae6fd',
+    toggleSelectAllBtn: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+        backgroundColor: '#f1f5f9',
     },
-                removeBadgeTextCustom: {
-                    color: '#0369a1',
+    toggleSelectAllText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#d97706',
     },
-                empCustomPill: {
-                    backgroundColor: '#e0f2fe',
-                paddingHorizontal: 5,
-                paddingVertical: 1,
-                borderRadius: 4,
+    empListItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 8,
+        borderRadius: 10,
+        marginBottom: 4,
+        backgroundColor: '#ffffff',
     },
-                empCustomPillText: {
-                    fontSize: 9,
-                fontWeight: '800',
-                color: '#0284c7',
+    empListItemSelected: {
+        backgroundColor: '#fffbeb',
     },
-                empLimitBadgeCustom: {
-                    backgroundColor: '#e0f2fe',
+    empCheckbox: {
+        width: 20,
+        height: 20,
+        borderRadius: 6,
+        borderWidth: 1.5,
+        borderColor: '#cbd5e1',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 8,
     },
-                empLimitTextCustom: {
-                    fontSize: 10,
-                fontWeight: '700',
-                color: '#0369a1',
+    empCheckboxSelected: {
+        backgroundColor: '#d97706',
+        borderColor: '#d97706',
+    },
+    empCheckmark: {
+        color: '#ffffff',
+        fontSize: 12,
+        fontWeight: '800',
+    },
+    empAvatar: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: '#e2e8f0',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    empAvatarText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#334155',
+    },
+    empListName: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    empListSub: {
+        fontSize: 10,
+        color: '#64748b',
+        marginTop: 1,
+    },
+    empLimitBadge: {
+        backgroundColor: '#fef3c7',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    empLimitText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#92400e',
+    },
+    emptyList: {
+        padding: 20,
+        alignItems: 'center',
+    },
+    emptyListText: {
+        fontSize: 12,
+        color: '#94a3b8',
+    },
+    modalBottomBar: {
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: '#f1f5f9',
+        marginTop: 6,
+    },
+    modalDoneBtn: {
+        backgroundColor: '#d97706',
+        borderRadius: 10,
+        paddingVertical: 12,
+        alignItems: 'center',
+    },
+    modalDoneBtnText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+
+    // Dynamic Leave Types Cards & Highlight Overrides
+    policyCounterPill: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    policyCounterText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#0284c7',
+    },
+    leaveTypeQuotaItemCard: {
+        backgroundColor: '#f8fafc',
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        padding: 12,
+        marginTop: 10,
+    },
+    leaveTypeQuotaItemCardModified: {
+        backgroundColor: '#f0f9ff',
+        borderColor: '#0284c7',
+        borderWidth: 1.5,
+    },
+    leaveTypeHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    leaveTypeNameText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    paidPill: {
+        backgroundColor: '#dcfce7',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    paidPillText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#15803d',
+    },
+    savedDefaultCountText: {
+        fontSize: 11,
+        color: '#64748b',
+        marginTop: 2,
+    },
+    savedCountStrong: {
+        fontWeight: '700',
+        color: '#0f172a',
+    },
+    customHighlightBadge: {
+        backgroundColor: '#0284c7',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+    },
+    customHighlightBadgeText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    standardMatchBadge: {
+        backgroundColor: '#f1f5f9',
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    standardMatchBadgeText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#64748b',
+    },
+    modifiedExplanationBox: {
+        backgroundColor: '#e0f2fe',
+        borderColor: '#bae6fd',
+        borderWidth: 1,
+        borderRadius: 8,
+        padding: 8,
+        marginBottom: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: 6,
+    },
+    modifiedExplanationText: {
+        fontSize: 11,
+        color: '#0369a1',
+        flex: 1,
+    },
+    revertActionBtn: {
+        backgroundColor: '#0284c7',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 6,
+    },
+    revertActionBtnText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#ffffff',
+    },
+    chipDefaultRef: {
+        borderColor: '#0284c7',
+    },
+    chipDefaultRefText: {
+        color: '#0284c7',
+        fontWeight: '700',
+    },
+    textInputModified: {
+        borderColor: '#0284c7',
+        borderWidth: 1.5,
+        backgroundColor: '#ffffff',
+    },
+    employeeBadgeCustom: {
+        backgroundColor: '#e0f2fe',
+        borderColor: '#0284c7',
+    },
+    employeeBadgeTextCustom: {
+        color: '#0369a1',
+        fontWeight: '700',
+    },
+    removeBadgeBtnCustom: {
+        backgroundColor: '#bae6fd',
+    },
+    removeBadgeTextCustom: {
+        color: '#0369a1',
+    },
+    empCustomPill: {
+        backgroundColor: '#e0f2fe',
+        paddingHorizontal: 5,
+        paddingVertical: 1,
+        borderRadius: 4,
+    },
+    empCustomPillText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#0284c7',
+    },
+    empLimitBadgeCustom: {
+        backgroundColor: '#e0f2fe',
+    },
+    empLimitTextCustom: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#0369a1',
     },
 });

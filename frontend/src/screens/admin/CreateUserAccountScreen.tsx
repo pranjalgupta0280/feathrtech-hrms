@@ -1100,17 +1100,17 @@ const styles = StyleSheet.create({
         borderColor: '#e4e4e7',
     },
     roleChipActive: {
-        backgroundColor: '#eff6ff',
-        borderColor: '#2563eb',
+        backgroundColor: '#09090b',
+        borderColor: '#09090b',
     },
     roleChipText: {
         fontSize: 13,
-        fontWeight: '500',
+        fontWeight: '600',
         color: '#3f3f46',
     },
     roleChipTextActive: {
         fontWeight: '700',
-        color: '#1d4ed8',
+        color: '#ffffff',
     },
     approverContainer: {
         backgroundColor: '#f8faff',
@@ -1269,15 +1269,16 @@ const styles = StyleSheet.create({
         borderColor: '#e4e4e7',
     },
     deptChipActive: {
-        backgroundColor: '#eff6ff',
-        borderColor: '#93c5fd',
+        backgroundColor: '#09090b',
+        borderColor: '#09090b',
     },
     deptChipText: {
         fontSize: 12,
+        fontWeight: '600',
         color: '#52525b',
     },
     deptChipTextActive: {
-        color: '#1d4ed8',
+        color: '#ffffff',
         fontWeight: '700',
     },
     submitBtn: {

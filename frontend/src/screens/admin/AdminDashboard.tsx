@@ -417,13 +417,17 @@ export default function AdminDashboard({ route, navigation }: { route?: any; nav
                                 return (
                                     <TouchableOpacity
                                         key={st}
-                                        className={["px-[10px] py-[6px] rounded-[8px] border", ''].filter(Boolean).join(' ')} style={[inlineStyles.chip, (isSel ? inlineStyles.chipActive : undefined)].filter(Boolean)}
+                                        className="px-[10px] py-[6px] rounded-[8px] border"
+                                        style={[inlineStyles.chip, isSel ? inlineStyles.chipActive : undefined]}
                                         onPress={() => setStatusFilter(st)}
                                         activeOpacity={0.7}
                                     >
-                                        <Text className={["text-[11px] font-semibold", (isSel ? "text-[#ffffff] font-bold" : '')].filter(Boolean).join(' ')} style={[inlineStyles.chipText, undefined].filter(Boolean)}>
-                                            {st}
-                                        </Text>
+                                            <Text
+                                                className={`text-[11px] ${isSel ? 'font-bold' : 'font-semibold'}`}
+                                                style={[inlineStyles.chipText, isSel ? inlineStyles.chipTextActive : undefined]}
+                                            >
+                                                {st}
+                                            </Text>
                                     </TouchableOpacity>
                                 );
                             })}
@@ -786,6 +790,7 @@ const inlineStyles: Record<string, any> = {
     "chip": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
     "chipActive": { backgroundColor: colors.primary, borderColor: colors.primary },
     "chipText": { color: colors.textSecondary },
+    "chipTextActive": { color: colors.primaryText },
     "emptyCard": { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
     "emptyTitle": { color: colors.textPrimary },
     "emptyText": { color: colors.textMuted },

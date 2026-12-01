@@ -258,116 +258,120 @@ export default function EditLeaveRequestScreen({
                     <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">LEAVE TYPE *</Text>
 
                     <View className="flex-row flex-wrap gap-[9px]">
-                        {leaveTypes.map((type) => (
-                            <TouchableOpacity
-                                key={type.id}
-                                className={`px-[14px] py-[10px] rounded-[20px] bg-[#f1f5f9] border border-[#e2e8f0] ${(selectedTypeId === type.id) ? "bg-[#dbeafe] border-[#2563eb]" : ''}`}
-                                onPress={() => setSelectedTypeId(type.id)}
-                            >
-                                <Text
-                                    className={`text-[#475569] font-semibold ${(selectedTypeId === type.id) ? "text-[#1d4ed8]" : ''}`}
-                                >
-                                    {type.name}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
-                    </View>
-
-                    <DatePickerField
-                        label="START DATE"
-                        value={startDate}
-                        onChange={setStartDate}
-                        minDate={
-                            leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays != null
-                                ? (() => {
-                                    const d = new Date();
-                                    d.setDate(d.getDate() - Number(leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays));
-                                    return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-                                })()
-                                : undefined
-                        }
-                        required={true}
-                    />
-
-                    <DatePickerField
-                        label="END DATE"
-                        value={endDate}
-                        onChange={setEndDate}
-                        minDate={startDate}
-                        required={true}
-                    />
-
-                    <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">TOTAL WORKING DAYS *</Text>
-                    <TextInput
-                        className="bg-[#fff] border border-[#e2e8f0] rounded-[10px] p-[13px] text-[#111827] text-[14px]"
-                        value={totalDays}
-                        onChangeText={setTotalDays}
-                        keyboardType="decimal-pad"
-                        placeholder="Number of days"
-                    />
-
-                    <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">REASON *</Text>
-                    <TextInput
-                        className="bg-[#fff] border border-[#e2e8f0] rounded-[10px] p-[13px] text-[#111827] text-[14px] min-h-[105px]"
-                        value={reason}
-                        onChangeText={setReason}
-                        placeholder="Explain your reason for leave..."
-                        multiline
-                        textAlignVertical="top"
-                        onFocus={() => {
-                            setTimeout(() => {
-                                scrollViewRef.current?.scrollToEnd({ animated: true });
-                            }, 150);
-                        }}
-                    />
-
-                    <View className="flex-row items-center mt-[22px] p-[14px] bg-[#fff] rounded-[10px] border border-[#e2e8f0]">
-                        <View className="flex-1">
-                            <Text className="font-bold text-[#111827]">
-                                Loss of Pay
-                            </Text>
-                            <Text className="text-[#64748b] text-[12px] mt-[3px]">
-                                Apply as unpaid leave
-                            </Text>
-                        </View>
-
-                        <Switch
-                            value={isUnpaid}
-                            onValueChange={setIsUnpaid}
-                        />
-                    </View>
-
-                    <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">ATTACHMENT</Text>
-
-                    <TouchableOpacity
-                        className="p-[15px] rounded-[10px] border-dashed border-[#94a3b8] bg-[#fff]"
-                        onPress={handlePickDocument}
-                    >
-                        <Text className="text-[#2563eb] font-semibold">
-                            {attachment
-                                ? attachment.name
-                                : existingAttachmentUrl
-                                    ? 'Existing attachment available · Replace'
-                                    : '＋ Upload certificate / document'}
+                                    {leaveTypes.map((type) => {
+                                        const isSelected = selectedTypeId === type.id;
+                                        return (
+                                            <TouchableOpacity
+                                                key={type.id}
+                                                className={`px-[14px] py-[10px] rounded-[20px] border ${isSelected ? 'bg-[#09090b] border-[#09090b]' : 'bg-[#f4f4f5] border-[#e4e4e7]'
+                                                    }`}
+                                                onPress={() => setSelectedTypeId(type.id)}
+                                            >
+                        <Text
+                            className={isSelected ? 'text-[#ffffff] font-bold' : 'text-[#52525b] font-semibold'}
+                        >
+                            {type.name}
                         </Text>
                     </TouchableOpacity>
+                    );
+                        })}
+                </View>
 
-                    <TouchableOpacity
-                        className={`mt-[30px] bg-[#2563eb] rounded-[12px] p-[16px] items-center ${(submitting) ? "opacity-[0.6]" : ''}`}
-                        onPress={handleResubmit}
-                        disabled={submitting}
-                    >
-                        {submitting ? (
-                            <ActivityIndicator color="#fff" />
-                        ) : (
-                            <Text className="text-[#fff] text-[15px] font-extrabold">
-                                Resubmit Leave Request
-                            </Text>
-                        )}
-                    </TouchableOpacity>
-                </ScrollView>
-            </KeyboardAvoidingView>
-        </SafeAreaView>
+                <DatePickerField
+                    label="START DATE"
+                    value={startDate}
+                    onChange={setStartDate}
+                    minDate={
+                        leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays != null
+                            ? (() => {
+                                const d = new Date();
+                                d.setDate(d.getDate() - Number(leaveTypes.find((t) => t.id === selectedTypeId)?.backdateDays));
+                                return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+                            })()
+                            : undefined
+                    }
+                    required={true}
+                />
+
+                <DatePickerField
+                    label="END DATE"
+                    value={endDate}
+                    onChange={setEndDate}
+                    minDate={startDate}
+                    required={true}
+                />
+
+                <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">TOTAL WORKING DAYS *</Text>
+                <TextInput
+                    className="bg-[#fff] border border-[#e2e8f0] rounded-[10px] p-[13px] text-[#111827] text-[14px]"
+                    value={totalDays}
+                    onChangeText={setTotalDays}
+                    keyboardType="decimal-pad"
+                    placeholder="Number of days"
+                />
+
+                <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">REASON *</Text>
+                <TextInput
+                    className="bg-[#fff] border border-[#e2e8f0] rounded-[10px] p-[13px] text-[#111827] text-[14px] min-h-[105px]"
+                    value={reason}
+                    onChangeText={setReason}
+                    placeholder="Explain your reason for leave..."
+                    multiline
+                    textAlignVertical="top"
+                    onFocus={() => {
+                        setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                        }, 150);
+                    }}
+                />
+
+                <View className="flex-row items-center mt-[22px] p-[14px] bg-[#fff] rounded-[10px] border border-[#e2e8f0]">
+                    <View className="flex-1">
+                        <Text className="font-bold text-[#111827]">
+                            Loss of Pay
+                        </Text>
+                        <Text className="text-[#64748b] text-[12px] mt-[3px]">
+                            Apply as unpaid leave
+                        </Text>
+                    </View>
+
+                    <Switch
+                        value={isUnpaid}
+                        onValueChange={setIsUnpaid}
+                    />
+                </View>
+
+                <Text className="text-[11px] font-extrabold text-[#64748b] mt-[18px] mb-[9px]">ATTACHMENT</Text>
+
+                <TouchableOpacity
+                    className="p-[15px] rounded-[10px] border-dashed border-[#94a3b8] bg-[#fff]"
+                    onPress={handlePickDocument}
+                >
+                    <Text className="text-[#2563eb] font-semibold">
+                        {attachment
+                            ? attachment.name
+                            : existingAttachmentUrl
+                                ? 'Existing attachment available · Replace'
+                                : '＋ Upload certificate / document'}
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    className={`mt-[30px] bg-[#2563eb] rounded-[12px] p-[16px] items-center ${(submitting) ? "opacity-[0.6]" : ''}`}
+                    onPress={handleResubmit}
+                    disabled={submitting}
+                >
+                    {submitting ? (
+                        <ActivityIndicator color="#fff" />
+                    ) : (
+                        <Text className="text-[#fff] text-[15px] font-extrabold">
+                            Resubmit Leave Request
+                        </Text>
+                    )}
+                </TouchableOpacity>
+            </ScrollView>
+        </KeyboardAvoidingView>
+        </SafeAreaView >
     );
 }
 
