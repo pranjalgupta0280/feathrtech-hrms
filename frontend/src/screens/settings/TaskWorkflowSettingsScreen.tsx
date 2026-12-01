@@ -998,8 +998,6 @@ const styles = StyleSheet.create({
         borderColor: '#e2e8f0',
     },
     chipActive: {
-        backgroundColor: '#e0e7ff',
-        borderColor: '#4f46e5',
         backgroundColor: '#09090b',
         borderColor: '#09090b',
     },
@@ -1009,7 +1007,6 @@ const styles = StyleSheet.create({
         color: '#475569',
     },
     chipTextActive: {
-        color: '#4f46e5',
         color: '#ffffff',
         fontWeight: '700',
     },

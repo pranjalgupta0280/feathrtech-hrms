@@ -244,7 +244,7 @@ export default function EditLeaveTypeScreen({
         <SafeAreaView className="flex-1 bg-[#f8fafc]">
             <KeyboardAvoidingView
                 className="flex-1"
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
             >
                 <ScrollView

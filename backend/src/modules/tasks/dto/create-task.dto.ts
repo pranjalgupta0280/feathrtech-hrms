@@ -27,6 +27,13 @@ export class CreateSubtaskInlineDto {
     @IsOptional()
     @IsString()
     dueDate?: string;
+
+    @ApiPropertyOptional({ type: () => [CreateSubtaskInlineDto] })
+    @IsOptional()
+    @IsArray()
+    @ValidateNested({ each: true })
+    @Type(() => CreateSubtaskInlineDto)
+    children?: CreateSubtaskInlineDto[];
 }
 
 export class CreateTaskDto {

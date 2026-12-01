@@ -353,7 +353,7 @@ export default function DevSuperAdminScreen({ navigation }: { navigation: any })
         return (
             <SafeAreaView className="flex-1" style={{ backgroundColor: colors.background }}>
                 <KeyboardAvoidingView
-                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     className="flex-1"
                 >
                     {/* Header */}

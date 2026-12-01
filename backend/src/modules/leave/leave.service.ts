@@ -21,6 +21,7 @@ import { Attendance } from '../attendance/attendance.entity';
 import { AuditService } from '../audit/audit.service';
 import { AuditCategory, AuditSeverity } from '../audit/entities/audit-log.entity';
 import * as fs from 'fs';
+import { saveLocalPhoto } from '../../common/utils/file-upload.util';
 const pdf = require('pdf-parse');
 
 @Injectable()
@@ -2087,7 +2088,10 @@ export class LeaveService implements OnModuleInit {
         }
 
         try {
-            const dataBuffer = fs.readFileSync(file.path);
+            const dataBuffer = file.buffer || (file.path ? fs.readFileSync(file.path) : null);
+            if (!dataBuffer) {
+                throw new BadRequestException('PDF file content could not be read');
+            }
             let rawText = '';
             let totalPages = 1;
 
@@ -2111,7 +2115,7 @@ export class LeaveService implements OnModuleInit {
                 .replace(/\n{3,}/g, '\n\n')
                 .trim();
 
-            const documentUrl = `/uploads/policies/${file.filename}`;
+            const documentUrl = await saveLocalPhoto(file, 'policies');
 
             return {
                 message: 'PDF document scraped successfully',

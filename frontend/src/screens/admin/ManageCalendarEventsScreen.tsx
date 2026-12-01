@@ -1574,7 +1574,7 @@ export default function ManageCalendarEventsScreen({ navigation }: { navigation?
                     >
                         <KeyboardAvoidingView
                             className="flex-1"
-                            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                            behavior="padding"
                         >
                             <View className="flex-1 bg-[rgba(0,0,0,0.5)] justify-center items-center p-[16px]">
                                 <View className="w-[100%] max-w-[440px] rounded-[16px] p-[20px] max-h-[90%]" style={inlineStyles.modalBox}>

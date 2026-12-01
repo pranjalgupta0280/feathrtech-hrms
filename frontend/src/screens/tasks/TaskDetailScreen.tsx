@@ -26,7 +26,44 @@ interface Subtask {
     isCompleted: boolean;
     assigneeId?: string;
     dueDate?: string;
+    parentSubtaskId?: string | null;
+    children?: Subtask[];
 }
+
+const countSubtaskTree = (items: Subtask[]): { total: number; completed: number } => {
+    let total = 0;
+    let completed = 0;
+    for (const item of items) {
+        total += 1;
+        if (item.isCompleted) completed += 1;
+        if (item.children && item.children.length > 0) {
+            const sub = countSubtaskTree(item.children);
+            total += sub.total;
+            completed += sub.completed;
+        }
+    }
+    return { total, completed };
+};
+
+const toggleSubtaskInTree = (items: Subtask[], id: string, nextCompleted: boolean): Subtask[] => {
+    const markSubtree = (node: Subtask, val: boolean): Subtask => ({
+        ...node,
+        isCompleted: val,
+        children: node.children ? node.children.map((c) => markSubtree(c, val)) : undefined,
+    });
+
+    return items.map((item) => {
+        if (item.id === id) {
+            return markSubtree(item, nextCompleted);
+        }
+        if (item.children && item.children.length > 0) {
+            const updatedChildren = toggleSubtaskInTree(item.children, id, nextCompleted);
+            const allDone = updatedChildren.length > 0 && updatedChildren.every((c) => c.isCompleted);
+            return { ...item, isCompleted: allDone, children: updatedChildren };
+        }
+        return item;
+    });
+};
 
 interface UserBrief {
     id: string;
@@ -140,10 +177,13 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
     const [watcherSearch, setWatcherSearch] = useState('');
     const [loadingAvailability, setLoadingAvailability] = useState(false);
 
-    // Subtasks
+    // Subtasks (supports nested parent->children hierarchy)
     const [subtasks, setSubtasks] = useState<Subtask[]>(initialTask.subtasks || []);
     const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
     const [addingSubtask, setAddingSubtask] = useState(false);
+    const [activeParentSubtaskId, setActiveParentSubtaskId] = useState<string | null>(null);
+    const [nestedSubtaskTitle, setNestedSubtaskTitle] = useState('');
+    const [collapsedSubtasks, setCollapsedSubtasks] = useState<Record<string, boolean>>({});
 
     //dropdown 
     const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
@@ -467,26 +507,46 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
 
         try {
             const res = await apiClient.patch(`/tasks/subtasks/${st.id}/toggle`);
-            if (res.data?.subtask) {
-                setSubtasks((prev) =>
-                    prev.map((s) => (s.id === st.id ? { ...s, isCompleted: res.data.subtask.isCompleted } : s))
-                );
+            if (Array.isArray(res.data?.subtasks)) {
+                setSubtasks(res.data.subtasks);
+            } else if (res.data?.subtask) {
+                setSubtasks((prev) => toggleSubtaskInTree(prev, st.id, res.data.subtask.isCompleted));
+            }
+            if (res.data?.taskStatus) {
+                setStatus(res.data.taskStatus);
             }
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Failed to toggle subtask');
         }
     };
 
-    // PM Add Subtask
-    const handleAddSubtask = async () => {
-        if (!newSubtaskTitle.trim() || !task.id) return;
+    // PM Add Subtask (root or nested under parentSubtaskId)
+    const handleAddSubtask = async (parentSubtaskId?: string | null) => {
+        const isNested = Boolean(parentSubtaskId);
+        const text = (isNested ? nestedSubtaskTitle : newSubtaskTitle).trim();
+        if (!text || !task.id) return;
+
         try {
             setAddingSubtask(true);
             const res = await apiClient.post(`/tasks/${task.id}/subtasks`, {
-                title: newSubtaskTitle.trim(),
+                title: text,
+                ...(parentSubtaskId ? { parentSubtaskId } : {}),
             });
-            if (res.data?.subtask) {
+            if (Array.isArray(res.data?.subtasks)) {
+                setSubtasks(res.data.subtasks);
+            } else if (res.data?.subtask) {
                 setSubtasks((prev) => [...prev, res.data.subtask]);
+            }
+            if (res.data?.taskStatus) {
+                setStatus(res.data.taskStatus);
+            }
+            if (isNested) {
+                setNestedSubtaskTitle('');
+                setActiveParentSubtaskId(null);
+                if (parentSubtaskId) {
+                    setCollapsedSubtasks((prev) => ({ ...prev, [parentSubtaskId]: false }));
+                }
+            } else {
                 setNewSubtaskTitle('');
                 setTimeout(() => {
                     scrollViewRef.current?.scrollToEnd({ animated: true });
@@ -502,8 +562,15 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
     // PM Delete Subtask
     const handleDeleteSubtask = async (subtaskId: string) => {
         try {
-            await apiClient.delete(`/tasks/subtasks/${subtaskId}`);
-            setSubtasks((prev) => prev.filter((s) => s.id !== subtaskId));
+            const res = await apiClient.delete(`/tasks/subtasks/${subtaskId}`);
+            if (Array.isArray(res.data?.subtasks)) {
+                setSubtasks(res.data.subtasks);
+            } else {
+                setSubtasks((prev) => prev.filter((s) => s.id !== subtaskId));
+            }
+            if (res.data?.taskStatus) {
+                setStatus(res.data.taskStatus);
+            }
         } catch (err: any) {
             Alert.alert('Error', err.response?.data?.message || 'Could not delete subtask');
         }
@@ -542,17 +609,164 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
         );
     }, [watcherList, assigneeList, watcherSearch]);
 
-    const completedSubtasksCount = useMemo(() => {
-        return subtasks.filter((s) => s.isCompleted).length;
-    }, [subtasks]);
+    const subtaskStats = useMemo(() => countSubtaskTree(subtasks), [subtasks]);
+    const totalSubtasksCount = subtaskStats.total;
+    const completedSubtasksCount = subtaskStats.completed;
 
     const subtaskPercent = useMemo(() => {
-        if (subtasks.length > 0) {
-            return Math.round((completedSubtasksCount / subtasks.length) * 100);
+        if (totalSubtasksCount > 0) {
+            return Math.round((completedSubtasksCount / totalSubtasksCount) * 100);
         }
         const isDone = ['done', 'completed'].includes((status || '').trim().toLowerCase());
         return isDone ? 100 : 0;
-    }, [subtasks.length, completedSubtasksCount, status]);
+    }, [totalSubtasksCount, completedSubtasksCount, status]);
+
+    const toggleCollapseSubtask = (subtaskId: string) => {
+        setCollapsedSubtasks((prev) => ({ ...prev, [subtaskId]: !prev[subtaskId] }));
+    };
+
+    const renderSubtaskNode = (st: Subtask, depth: number = 0): React.ReactNode => {
+        const canToggle = canUserToggleSubtask(st);
+        const assigneeObj = assignees.find((a) => a.id === st.assigneeId);
+        const isMySubtask = st.assigneeId === currentUser?.id;
+        const children = st.children || [];
+        const hasChildren = children.length > 0;
+        const isCollapsed = Boolean(collapsedSubtasks[st.id]);
+        const isAddingHere = activeParentSubtaskId === st.id;
+        const indentPx = Math.min(depth, 5) * 16;
+        const childStats = hasChildren ? countSubtaskTree(children) : null;
+
+        return (
+            <View key={st.id}>
+                <View
+                    style={{
+                        marginLeft: indentPx,
+                        paddingLeft: depth > 0 ? 10 : 0,
+                        borderLeftWidth: depth > 0 ? 2 : 0,
+                        borderLeftColor: '#E4E4E7',
+                    }}
+                    className="flex-row items-center justify-between py-[10px] border-[#F4F4F5] border-b"
+                >
+                    <View className="flex-row items-center flex-1 gap-[8px]">
+                        {hasChildren ? (
+                            <TouchableOpacity
+                                onPress={() => toggleCollapseSubtask(st.id)}
+                                hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                                className="px-[4px] py-[2px] rounded-[4px] bg-[#F4F4F5]"
+                            >
+                                <Text className="text-[11px] font-bold text-[#52525B]">
+                                    {isCollapsed ? '▸' : '▾'}
+                                </Text>
+                            </TouchableOpacity>
+                        ) : null}
+
+                        <TouchableOpacity
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}
+                            onPress={() => handleToggleSubtask(st)}
+                            activeOpacity={canToggle ? 0.7 : 0.9}
+                        >
+                            <Text className="text-[15px]" style={[!canToggle && { opacity: 0.5 }].filter(Boolean)}>
+                                {st.isCompleted ? '☑️' : '⬜'}
+                            </Text>
+                            <View className="flex-1">
+                                <Text
+                                    className={`text-[13px] font-medium ${st.isCompleted ? 'line-through text-[#71717a]' : !canToggle ? 'text-[#71717a]' : 'text-[#09090b]'}`}
+                                >
+                                    {st.title}
+                                </Text>
+                                <View className="flex-row items-center flex-wrap gap-[6px] mt-[2px]">
+                                    {hasChildren && childStats && (
+                                        <View className="px-[6px] py-[1px] rounded-[4px] bg-[#F4F4F5] border border-[#E4E4E7]">
+                                            <Text className="text-[9.5px] font-bold text-[#52525B]">
+                                                {childStats.completed}/{childStats.total} sub
+                                            </Text>
+                                        </View>
+                                    )}
+                                    {st.assigneeId && (
+                                        <View className={`px-[6px] py-[1px] rounded-[4px] ${isMySubtask ? 'bg-[#e0f2fe]' : 'bg-[#f4f4f5]'}`}>
+                                            <Text className={`text-[9.5px] font-extrabold ${isMySubtask ? 'text-[#0369a1]' : 'text-[#52525b]'}`}>
+                                                {isMySubtask ? '👤 Your Subtask' : (assigneeObj ? `🔒 ${assigneeObj.fullName.split(' ')[0]}` : '🔒 Assigned')}
+                                            </Text>
+                                        </View>
+                                    )}
+                                </View>
+                            </View>
+                        </TouchableOpacity>
+                    </View>
+
+                    {isManagerOrAdmin && !isWatcherOnly && (
+                        <View className="flex-row items-center gap-[6px] ml-[6px]">
+                            <TouchableOpacity
+                                onPress={() => {
+                                    if (isAddingHere) {
+                                        setActiveParentSubtaskId(null);
+                                        setNestedSubtaskTitle('');
+                                    } else {
+                                        setActiveParentSubtaskId(st.id);
+                                        setNestedSubtaskTitle('');
+                                        setCollapsedSubtasks((prev) => ({ ...prev, [st.id]: false }));
+                                    }
+                                }}
+                                className={`px-[7px] py-[3px] rounded-[6px] border ${
+                                    isAddingHere ? 'bg-[#09090B] border-[#09090B]' : 'bg-[#F4F4F5] border-[#E4E4E7]'
+                                }`}
+                                activeOpacity={0.7}
+                            >
+                                <Text className={`text-[10px] font-bold ${isAddingHere ? 'text-[#FFFFFF]' : 'text-[#09090B]'}`}>
+                                    + Sub
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity onPress={() => handleDeleteSubtask(st.id)}>
+                                <Text className="p-[4px] text-[13px] font-bold text-[#b91c1c]">✕</Text>
+                            </TouchableOpacity>
+                        </View>
+                    )}
+                </View>
+
+                {isAddingHere && isManagerOrAdmin && !isWatcherOnly && (
+                    <View
+                        style={{
+                            marginLeft: Math.min(depth + 1, 5) * 16,
+                            paddingLeft: 10,
+                            borderLeftWidth: 2,
+                            borderLeftColor: '#09090B',
+                        }}
+                        className="flex-row items-center gap-[6px] py-[8px]"
+                    >
+                        <TextInput
+                            className="flex-1 bg-[#F9FAFB] border border-[#E4E4E7] rounded-[8px] px-[10px] py-[7px] text-[12px] text-[#09090B]"
+                            placeholder={`Add sub-item under "${st.title.slice(0, 22)}"...`}
+                            placeholderTextColor="#a1a1aa"
+                            value={nestedSubtaskTitle}
+                            onChangeText={setNestedSubtaskTitle}
+                            autoFocus
+                            returnKeyType="done"
+                            onSubmitEditing={() => handleAddSubtask(st.id)}
+                        />
+                        <TouchableOpacity
+                            className="px-[10px] py-[7px] bg-[#09090B] rounded-[8px]"
+                            onPress={() => handleAddSubtask(st.id)}
+                            disabled={addingSubtask}
+                        >
+                            <Text className="text-[11px] font-bold text-[#FFFFFF]">Add</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            className="px-[8px] py-[7px] bg-[#F4F4F5] rounded-[8px] border border-[#E4E4E7]"
+                            onPress={() => {
+                                setActiveParentSubtaskId(null);
+                                setNestedSubtaskTitle('');
+                            }}
+                        >
+                            <Text className="text-[11px] font-semibold text-[#52525B]">✕</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+                {hasChildren && !isCollapsed && children.map((child) => renderSubtaskNode(child, depth + 1))}
+            </View>
+        );
+    };
 
     const selectedProject = useMemo(() => {
         return projects.find((p) => p.id === taskProjectId);
@@ -590,7 +804,7 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
 
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
             >
                 <ScrollView
@@ -1097,7 +1311,7 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                     <View className="p-[16px] bg-[#FFFFFF] rounded-[14px] border border-[#E4E4E7]">
                         <View className="flex-row items-center justify-between mb-[10px]">
                             <Text className="text-[14px] font-extrabold text-[#09090B]">
-                                Checklist Deliverables ({completedSubtasksCount}/{subtasks.length})
+                                Checklist Deliverables ({completedSubtasksCount}/{totalSubtasksCount})
                             </Text>
                             <Text className="text-[12px] font-bold text-[#52525B]">{subtaskPercent}% Done</Text>
                         </View>
@@ -1107,50 +1321,14 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                             <View className="h-full bg-[#18181B] rounded-[3px]" style={{ width: `${subtaskPercent}%` }} />
                         </View>
 
-                        {/* Checklist Items */}
+                        {/* Checklist Items (Nested Tree) */}
                         {subtasks.length === 0 ? (
                             <Text className="py-[8px] text-[12px] text-[#71717A]">No checklist items added for this task.</Text>
                         ) : (
-                            subtasks.map((st) => {
-                                const canToggle = canUserToggleSubtask(st);
-                                const assigneeObj = assignees.find((a) => a.id === st.assigneeId);
-                                const isMySubtask = st.assigneeId === currentUser?.id;
-                                return (
-                                    <View key={st.id} className="flex-row items-center justify-between py-[10px] border-[#F4F4F5] border-b">
-                                        <TouchableOpacity
-                                            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}
-                                            onPress={() => handleToggleSubtask(st)}
-                                            activeOpacity={canToggle ? 0.7 : 0.9}
-                                        >
-                                            <Text className="text-[16px]" style={[!canToggle && { opacity: 0.5 }].filter(Boolean)}>
-                                                {st.isCompleted ? '☑️' : '⬜'}
-                                            </Text>
-                                            <Text
-                                                className={`text-[13px] font-medium ${st.isCompleted ? 'line-through text-[#71717a]' : !canToggle ? 'text-[#71717a]' : 'text-[#09090b]'}`}
-                                            >
-                                                {st.title}
-                                            </Text>
-                                            {st.assigneeId && (
-                                                <View className={`px-[6px] py-[2px] rounded-[4px] ${isMySubtask ? 'bg-[#e0f2fe]' : 'bg-[#f4f4f5]'}`}>
-                                                    <Text className={`text-[9.5px] font-extrabold ${isMySubtask ? 'text-[#0369a1]' : 'text-[#52525b]'}`}>
-                                                        {isMySubtask ? '👤 Your Subtask' : (assigneeObj ? `🔒 ${assigneeObj.fullName.split(' ')[0]}` : '🔒 Assigned')}
-                                                    </Text>
-                                                </View>
-                                            )}
-                                        </TouchableOpacity>
-
-                                        {/* PM can delete subtask */}
-                                        {isManagerOrAdmin && !isWatcherOnly && (
-                                            <TouchableOpacity onPress={() => handleDeleteSubtask(st.id)}>
-                                                <Text className="p-[4px] text-[13px] font-bold text-[#b91c1c]">✕</Text>
-                                            </TouchableOpacity>
-                                        )}
-                                    </View>
-                                );
-                            })
+                            subtasks.map((st) => renderSubtaskNode(st, 0))
                         )}
 
-                        {/* PM Add Subtask */}
+                        {/* PM Add Root Subtask */}
                         {isManagerOrAdmin && !isWatcherOnly && (
                             <View className="flex-row gap-[8px]" style={{ marginTop: 14 }}>
                                 <TextInput
@@ -1167,11 +1345,11 @@ export default function TaskDetailScreen({ route, navigation }: { route: any; na
                                         isSubtaskFocusedRef.current = false;
                                     }}
                                     returnKeyType="done"
-                                    onSubmitEditing={handleAddSubtask}
+                                    onSubmitEditing={() => handleAddSubtask()}
                                 />
                                 <TouchableOpacity
                                     className="items-center justify-center px-[14px] bg-[#09090B] rounded-[10px]"
-                                    onPress={handleAddSubtask}
+                                    onPress={() => handleAddSubtask()}
                                     disabled={addingSubtask}
                                 >
                                     <Text className="text-[12px] font-bold text-[#FFFFFF]">+ Add</Text>

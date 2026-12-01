@@ -47,6 +47,148 @@ export class TasksService implements OnModuleInit {
         );
     }
 
+    /**
+     * Converts flat task subtasks into a nested parent->children hierarchy.
+     */
+    private buildSubtaskTree(flatSubtasks: Subtask[] = []): any[] {
+        if (!Array.isArray(flatSubtasks) || flatSubtasks.length === 0) {
+            return [];
+        }
+
+        const sorted = [...flatSubtasks].sort(
+            (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
+        );
+
+        const nodeMap = new Map<string, any>();
+        for (const st of sorted) {
+            nodeMap.set(st.id, { ...st, children: [] });
+        }
+
+        const roots: any[] = [];
+        for (const st of sorted) {
+            const node = nodeMap.get(st.id);
+            if (st.parentSubtaskId && nodeMap.has(st.parentSubtaskId)) {
+                nodeMap.get(st.parentSubtaskId).children.push(node);
+            } else {
+                roots.push(node);
+            }
+        }
+        return roots;
+    }
+
+    /**
+     * Recursively saves inline subtasks (including arbitrary nested children) when creating a task.
+     */
+    private async saveInlineSubtasksRecursive(
+        taskId: string,
+        items: any[],
+        parentSubtaskId: string | null,
+        defaultAssigneeId: string,
+        defaultDueDate?: string,
+    ): Promise<void> {
+        for (const st of items) {
+            if (!st?.title?.trim()) continue;
+            const entity = this.subtaskRepo.create({
+                taskId,
+                parentSubtaskId,
+                title: st.title.trim(),
+                isCompleted: false,
+                assigneeId: st.assigneeId || defaultAssigneeId,
+                dueDate: st.dueDate || defaultDueDate,
+            });
+            const saved = await this.subtaskRepo.save(entity);
+            if (Array.isArray(st.children) && st.children.length > 0) {
+                await this.saveInlineSubtasksRecursive(
+                    taskId,
+                    st.children,
+                    saved.id,
+                    defaultAssigneeId,
+                    defaultDueDate,
+                );
+            }
+        }
+    }
+
+    /**
+     * Reconciles ancestor subtask completion bottom-up and updates root Task status accordingly.
+     */
+    private async reconcileSubtaskHierarchy(taskId: string) {
+        const allSubtasks = await this.subtaskRepo.find({
+            where: { taskId },
+            relations: ['assignee'],
+            order: { createdAt: 'ASC' },
+        });
+
+        const childrenByParent = new Map<string, Subtask[]>();
+        for (const st of allSubtasks) {
+            if (st.parentSubtaskId) {
+                const list = childrenByParent.get(st.parentSubtaskId) || [];
+                list.push(st);
+                childrenByParent.set(st.parentSubtaskId, list);
+            }
+        }
+
+        const byId = new Map(allSubtasks.map((s) => [s.id, s]));
+        const getDepth = (s: Subtask): number => {
+            let depth = 0;
+            let cur: Subtask | undefined = s;
+            const visited = new Set<string>();
+            while (cur?.parentSubtaskId && byId.has(cur.parentSubtaskId) && !visited.has(cur.id)) {
+                visited.add(cur.id);
+                depth++;
+                cur = byId.get(cur.parentSubtaskId);
+            }
+            return depth;
+        };
+
+        const parentsBottomUp = [...allSubtasks]
+            .filter((s) => (childrenByParent.get(s.id)?.length || 0) > 0)
+            .sort((a, b) => getDepth(b) - getDepth(a));
+
+        const now = new Date();
+        for (const parent of parentsBottomUp) {
+            const children = childrenByParent.get(parent.id) || [];
+            const allDone = children.length > 0 && children.every((c) => c.isCompleted);
+            if (parent.isCompleted !== allDone) {
+                parent.isCompleted = allDone;
+                parent.completedAt = allDone ? now : null;
+                await this.subtaskRepo.update(parent.id, {
+                    isCompleted: allDone,
+                    completedAt: allDone ? now : null,
+                });
+            }
+        }
+
+        const totalSubtasks = allSubtasks.length;
+        const completedSubtasks = allSubtasks.filter((s) => s.isCompleted).length;
+
+        const parentTask = await this.taskRepo.findOne({ where: { id: taskId } });
+        let taskStatus = parentTask?.status || 'To Do';
+
+        if (parentTask && totalSubtasks > 0) {
+            let reconciled = parentTask.status;
+            if (completedSubtasks === totalSubtasks) {
+                reconciled = 'Done';
+            } else if (completedSubtasks > 0) {
+                reconciled = 'In Progress';
+            } else if (parentTask.status === 'Done') {
+                reconciled = 'To Do';
+            }
+            if (reconciled !== parentTask.status) {
+                parentTask.status = reconciled;
+                await this.taskRepo.save(parentTask);
+                taskStatus = reconciled;
+            }
+        }
+
+        return {
+            subtasks: this.buildSubtaskTree(allSubtasks),
+            totalSubtasks,
+            completedSubtasks,
+            taskStatus,
+        };
+    }
+
     private isTaskWatcher(task: Task, userId: string): boolean {
         return (
             task.watchers?.some((watcher) => watcher.id === userId) === true
@@ -374,18 +516,15 @@ export class TasksService implements OnModuleInit {
 
         const savedTask = await this.taskRepo.save(task);
 
-        // 9. Add inline subtasks if provided
+        // 9. Add inline subtasks (supports arbitrary nesting) if provided
         if (dto.subtasks && dto.subtasks.length > 0) {
-            const subtaskEntities = dto.subtasks.map((st) =>
-                this.subtaskRepo.create({
-                    taskId: savedTask.id,
-                    title: st.title.trim(),
-                    isCompleted: false,
-                    assigneeId: st.assigneeId || primaryAssigneeId,
-                    dueDate: st.dueDate || dto.dueDate,
-                }),
+            await this.saveInlineSubtasksRecursive(
+                savedTask.id,
+                dto.subtasks,
+                null,
+                primaryAssigneeId,
+                dto.dueDate,
             );
-            await this.subtaskRepo.save(subtaskEntities);
         }
 
         const fullTask = await this.getTaskDetail(savedTask.id);
@@ -626,6 +765,7 @@ export class TasksService implements OnModuleInit {
 
             return {
                 ...task,
+                subtasks: this.buildSubtaskTree(task.subtasks),
                 totalSubtasks,
                 completedSubtasks,
                 percent,
@@ -716,6 +856,7 @@ export class TasksService implements OnModuleInit {
 
         return {
             ...task,
+            subtasks: this.buildSubtaskTree(task.subtasks),
             totalSubtasks,
             completedSubtasks,
             percent,
@@ -819,7 +960,7 @@ export class TasksService implements OnModuleInit {
         };
     }
 
-    // ADD SUBTASK (PM / SUPER ADMIN ONLY; WATCHERS BLOCKED)
+    // ADD SUBTASK OR NESTED SUBTASK (PM / SUPER ADMIN ONLY; WATCHERS BLOCKED)
     async createSubtask(currentUser: User, taskId: string, dto: CreateSubtaskDto) {
         const task = await this.taskRepo.findOne({
             where: { id: taskId },
@@ -842,8 +983,21 @@ export class TasksService implements OnModuleInit {
             throw new ForbiddenException('Only the Project Manager or users with task create/edit permissions can add subtasks to this task.');
         }
 
+        let parentSubtaskId: string | null = null;
+        if (dto.parentSubtaskId) {
+            const parentSubtask = await this.subtaskRepo.findOne({ where: { id: dto.parentSubtaskId } });
+            if (!parentSubtask) {
+                throw new NotFoundException('Parent subtask not found');
+            }
+            if (parentSubtask.taskId !== taskId) {
+                throw new BadRequestException('Parent subtask does not belong to this task');
+            }
+            parentSubtaskId = parentSubtask.id;
+        }
+
         const subtask = this.subtaskRepo.create({
             taskId,
+            parentSubtaskId,
             title: dto.title.trim(),
             isCompleted: false,
             assigneeId: dto.assigneeId || task.assigneeId,
@@ -851,20 +1005,17 @@ export class TasksService implements OnModuleInit {
         });
 
         const saved = await this.subtaskRepo.save(subtask);
-
-        // If parent task was 'Done', demote to 'In Progress' since a new pending subtask was added
-        if (task.status === 'Done') {
-            task.status = 'In Progress';
-            await this.taskRepo.save(task);
-        }
+        const reconciled = await this.reconcileSubtaskHierarchy(taskId);
 
         return {
-            message: 'Subtask added successfully',
+            message: parentSubtaskId ? 'Nested subtask added successfully' : 'Subtask added successfully',
             subtask: saved,
+            subtasks: reconciled.subtasks,
+            taskStatus: reconciled.taskStatus,
         };
     }
 
-    // TOGGLE SUBTASK CHECKBOX (PM: ANY SUBTASK; RESPECTIVE ASSIGNEE: OWN SUBTASK ONLY; WATCHERS: BLOCKED)
+    // TOGGLE SUBTASK CHECKBOX (CASCADES DOWN TO DESCENDANTS & BUBBLES UP TO ANCESTORS)
     async toggleSubtask(currentUser: User, subtaskId: string) {
         const subtask = await this.subtaskRepo.findOne({
             where: { id: subtaskId },
@@ -880,52 +1031,59 @@ export class TasksService implements OnModuleInit {
         const isRespectiveAssignee = subtask.assigneeId === currentUser.id || (!subtask.assigneeId && task?.assigneeId === currentUser.id);
         const isWatcher = task?.watchers?.some((w) => w.id === currentUser.id);
 
-        // 1. Watchers: can only watch not change
         if (isWatcher && !isPM && !isSuperAdmin && !isRespectiveAssignee && !userHasPermission(currentUser, 'task.edit_all')) {
             throw new ForbiddenException('Watchers have view-only access and cannot check or uncheck subtasks.');
         }
 
-        // 2. Only PM, respective assignees, or task.edit_all can check their subtasks
         if (!isPM && !isSuperAdmin && !isRespectiveAssignee && !userHasPermission(currentUser, 'task.edit_all')) {
             throw new ForbiddenException('Only the Project Manager, the respective assignee, or users with task.edit_all can check or uncheck this subtask.');
         }
 
-        subtask.isCompleted = !subtask.isCompleted;
-        subtask.completedAt = subtask.isCompleted ? new Date() : null;
+        const nextCompleted = !subtask.isCompleted;
+        const completedAt = nextCompleted ? new Date() : null;
+        subtask.isCompleted = nextCompleted;
+        subtask.completedAt = completedAt;
 
         const saved = await this.subtaskRepo.save(subtask);
 
-        // Auto-reconcile parent task status based on subtasks
-        if (task) {
-            const siblingSubtasks = await this.subtaskRepo.find({ where: { taskId: task.id } });
-            const totalCount = siblingSubtasks.length;
-            const compCount = siblingSubtasks.filter((s) => s.isCompleted).length;
-
-            let reconciledStatus = task.status;
-            if (totalCount > 0) {
-                if (compCount === totalCount) {
-                    reconciledStatus = 'Done';
-                } else if (compCount > 0) {
-                    reconciledStatus = 'In Progress';
-                } else {
-                    if (task.status === 'Done') {
-                        reconciledStatus = 'In Progress';
-                    }
-                }
-            }
-            if (reconciledStatus !== task.status) {
-                task.status = reconciledStatus;
-                await this.taskRepo.save(task);
+        // Cascade completion status to all nested descendants of this subtask
+        const allTaskSubtasks = await this.subtaskRepo.find({ where: { taskId: subtask.taskId } });
+        const childrenByParent = new Map<string, string[]>();
+        for (const s of allTaskSubtasks) {
+            if (s.parentSubtaskId) {
+                const list = childrenByParent.get(s.parentSubtaskId) || [];
+                list.push(s.id);
+                childrenByParent.set(s.parentSubtaskId, list);
             }
         }
+
+        const descendantIds: string[] = [];
+        const queue = [...(childrenByParent.get(subtask.id) || [])];
+        while (queue.length > 0) {
+            const childId = queue.shift()!;
+            descendantIds.push(childId);
+            const grandChildren = childrenByParent.get(childId);
+            if (grandChildren) queue.push(...grandChildren);
+        }
+
+        if (descendantIds.length > 0) {
+            await this.subtaskRepo.update(
+                { id: In(descendantIds) },
+                { isCompleted: nextCompleted, completedAt },
+            );
+        }
+
+        const reconciled = await this.reconcileSubtaskHierarchy(subtask.taskId);
 
         return {
             message: saved.isCompleted ? 'Subtask marked completed' : 'Subtask marked pending',
             subtask: saved,
+            subtasks: reconciled.subtasks,
+            taskStatus: reconciled.taskStatus,
         };
     }
 
-    // DELETE SUBTASK (PM / SUPER ADMIN ONLY; WATCHERS BLOCKED)
+    // DELETE SUBTASK & ITS NESTED DESCENDANTS (PM / SUPER ADMIN ONLY; WATCHERS BLOCKED)
     async deleteSubtask(currentUser: User, subtaskId: string) {
         const subtask = await this.subtaskRepo.findOne({
             where: { id: subtaskId },
@@ -943,25 +1101,16 @@ export class TasksService implements OnModuleInit {
             throw new ForbiddenException('Only the Project Manager or users with task delete/edit permissions can delete subtasks.');
         }
 
+        const taskId = subtask.taskId;
         await this.subtaskRepo.delete(subtaskId);
 
-        // Auto-reconcile parent task status
-        if (subtask.taskId) {
-            const remaining = await this.subtaskRepo.find({ where: { taskId: subtask.taskId } });
-            const parentTask = await this.taskRepo.findOne({ where: { id: subtask.taskId } });
-            if (parentTask && remaining.length > 0) {
-                const compCount = remaining.filter((s) => s.isCompleted).length;
-                if (compCount === remaining.length && parentTask.status !== 'Done') {
-                    parentTask.status = 'Done';
-                    await this.taskRepo.save(parentTask);
-                } else if (compCount < remaining.length && parentTask.status === 'Done') {
-                    parentTask.status = compCount > 0 ? 'In Progress' : 'To Do';
-                    await this.taskRepo.save(parentTask);
-                }
-            }
-        }
+        const reconciled = taskId ? await this.reconcileSubtaskHierarchy(taskId) : null;
 
-        return { message: 'Subtask removed successfully' };
+        return {
+            message: 'Subtask removed successfully',
+            subtasks: reconciled?.subtasks || [],
+            taskStatus: reconciled?.taskStatus,
+        };
     }
 
     // GET ALL PROJECTS

@@ -21,6 +21,7 @@ import {
     LeaveDetailScreen,
     LeavePolicyScreen,
     KanbanBoardScreen,
+    CreateTaskScreen,
     TaskDetailScreen,
     MainTabsScreen,
     TimesheetScreen,
@@ -125,6 +126,11 @@ export default function App() {
                 <Stack.Screen
                     name="KanbanBoard"
                     component={KanbanBoardScreen}
+                    options={{ animation: 'slide_from_right' }}
+                />
+                <Stack.Screen
+                    name="CreateTask"
+                    component={CreateTaskScreen}
                     options={{ animation: 'slide_from_right' }}
                 />
                 <Stack.Screen

@@ -4,6 +4,7 @@ import {
     PrimaryGeneratedColumn,
     Column,
     ManyToOne,
+    OneToMany,
     JoinColumn,
     CreateDateColumn,
     UpdateDateColumn,
@@ -22,6 +23,16 @@ export class Subtask {
     @ManyToOne(() => Task, (task) => task.subtasks, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'task_id' })
     task: Task;
+
+    @Column({ name: 'parent_subtask_id', type: 'uuid', nullable: true })
+    parentSubtaskId: string | null;
+
+    @ManyToOne(() => Subtask, (subtask) => subtask.children, { onDelete: 'CASCADE', nullable: true })
+    @JoinColumn({ name: 'parent_subtask_id' })
+    parentSubtask: Subtask | null;
+
+    @OneToMany(() => Subtask, (subtask) => subtask.parentSubtask)
+    children: Subtask[];
 
     @Column({ length: 250 })
     title: string;

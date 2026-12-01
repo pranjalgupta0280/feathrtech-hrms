@@ -437,7 +437,7 @@ export default function HomeScreen({
 
     return (
         <SafeAreaView className="flex-1 bg-slate-50">
-            <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+            <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : "height"}>
                 <ScrollView
                     className="flex-1"
                     contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32, gap: 12 }}

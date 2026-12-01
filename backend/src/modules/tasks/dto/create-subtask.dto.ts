@@ -17,5 +17,10 @@ export class CreateSubtaskDto {
     @IsOptional()
     @IsString()
     dueDate?: string;
+
+    @ApiPropertyOptional({ example: 'uuid-parent-subtask-id' })
+    @IsOptional()
+    @IsUUID()
+    parentSubtaskId?: string;
 }
 

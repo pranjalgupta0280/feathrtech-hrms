@@ -1,0 +1,62 @@
+================================================================================
+         FEATHR PMS - CLOUDFLARE R2 IMAGE & FILE STORAGE GUIDE
+================================================================================
+
+1. ARCHITECTURE FLOWCHART (MOBILE -> BACKEND -> CLOUDFLARE R2)
+--------------------------------------------------------------------------------
+
+  [ Mobile App ]            [ NestJS Backend (Render) ]         [ Cloudflare R2 ]
+         |                               |                              |
+         | 1. POST selfie / attachment   |                              |
+         |------------------------------>|                              |
+         |                               | 2. Upload buffer via S3 SDK  |
+         |                               |----------------------------->|
+         |                               |                              | (Stored permanently)
+         |                               | 3. Public HTTPS URL returned |
+         |                               |<-----------------------------|
+         |                               | (Save URL in PostgreSQL DB)  |
+         | 4. Return image URL           |                              |
+         |<------------------------------|                              |
+         |                                                              |
+         | 5. Render image directly from Cloudflare CDN                 |
+         |------------------------------------------------------------->|
+
+================================================================================
+2. CLOUDFLARE DASHBOARD SETUP (WHAT YOU DO)
+--------------------------------------------------------------------------------
+1. Log in to https://dash.cloudflare.com
+2. Left sidebar -> R2 Object Storage -> Create bucket (e.g. `feathrtech-uploads`).
+3. Enable Public Access:
+   - Open bucket -> Settings -> Public Development URL (`r2.dev` subdomain) -> Enable.
+   - Copy the Public URL (e.g. `https://pub-xxxxxxxxxxxx.r2.dev`).
+4. Create API Token:
+   - Go to R2 Overview -> Manage R2 API Tokens -> Create API Token.
+   - Permissions: Object Read & Write (for `feathrtech-uploads` bucket).
+   - Copy these 3 values (shown only once):
+       * Account ID (or S3 Endpoint: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`)
+       * Access Key ID
+       * Secret Access Key
+
+================================================================================
+3. BACKEND & RENDER ENV VARIABLES
+--------------------------------------------------------------------------------
+Add these to Render (Web Service -> Environment) and local `backend/.env`:
+
+  R2_ACCOUNT_ID=<your-cloudflare-account-id>
+  R2_ACCESS_KEY_ID=<your-r2-access-key-id>
+  R2_SECRET_ACCESS_KEY=<your-r2-secret-access-key>
+  R2_BUCKET_NAME=feathrtech-uploads
+  R2_PUBLIC_URL=https://pub-xxxxxxxxxxxx.r2.dev
+
+================================================================================
+4. CODEBASE CHANGES REQUIRED (ALREADY COMPATIBLE)
+--------------------------------------------------------------------------------
+- `@aws-sdk/client-s3` is already installed in `backend/package.json`.
+- Update `backend/src/common/utils/file-upload.util.ts` (`saveLocalPhoto`) to
+  upload to R2 using `PutObjectCommand` when `R2_*` env vars are set (with local
+  disk fallback when running offline without R2 vars).
+- Update `backend/src/modules/leave/leave.controller.ts` (policy & attachment
+  multer routes) from `diskStorage` to memory storage + R2 upload helper.
+- Frontend `getFileUrl()` in `frontend/src/api/client.ts` already passes full
+  `https://...` URLs directly, so no frontend UI changes are needed.
+================================================================================

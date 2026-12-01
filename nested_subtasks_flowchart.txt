@@ -1,0 +1,35 @@
+================================================================================
+              FEATHR PMS - NESTED SUBTASKS HIERARCHY & FLOWCHART
+================================================================================
+
+1. DATA MODEL (SELF-REFERENCING TREE)
+--------------------------------------------------------------------------------
+  [ Task ]
+     |-- task_id (root reference on every subtask for fast O(1) loading)
+     |
+     +-- Subtask A (parent_subtask_id = NULL)
+     |     |-- Subtask A.1 (parent_subtask_id = A.id)
+     |     |     +-- Subtask A.1.1 (parent_subtask_id = A.1.id)
+     |     +-- Subtask A.2 (parent_subtask_id = A.id)
+     |
+     +-- Subtask B (parent_subtask_id = NULL)
+
+
+2. COMPLETION CASCADE & ROLL-UP FLOWCHART
+--------------------------------------------------------------------------------
+
+  [ User toggles Subtask X ]
+              |
+              +---> (1) CASCADE DOWNWARD:
+              |         All descendants of X inherit X's new isCompleted state
+              |
+              +---> (2) ROLL-UP BOTTOM-UP (Ancestors):
+              |         For each ancestor subtask (deepest to shallowest):
+              |         - All children done?   -> Mark ancestor COMPLETED
+              |         - Any child pending?   -> Mark ancestor PENDING
+              |
+              +---> (3) RECONCILE ROOT TASK STATUS:
+                        - 100% subtasks done   -> Task = 'Done'
+                        - >0% subtasks done    -> Task = 'In Progress'
+                        - 0% (was Done)        -> Task = 'To Do'
+================================================================================

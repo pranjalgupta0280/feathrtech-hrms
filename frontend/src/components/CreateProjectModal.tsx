@@ -11,6 +11,7 @@ import {
     ActivityIndicator,
     Alert,
     Platform,
+    KeyboardAvoidingView,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';

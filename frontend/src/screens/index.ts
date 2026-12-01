@@ -7,6 +7,7 @@ export { default as DevSuperAdminScreen } from './auth/DevSuperAdminScreen';
 
 // 2. Tasks & Project Delivery
 export { default as KanbanBoardScreen } from './tasks/KanbanBoardScreen';
+export { default as CreateTaskScreen } from './tasks/CreateTaskScreen';
 export { default as TaskDetailScreen } from './tasks/TaskDetailScreen';
 export { default as PortfolioScreen } from './tasks/PortfolioScreen';
 export { default as ProjectDetailScreen } from './tasks/ProjectDetailScreen';
